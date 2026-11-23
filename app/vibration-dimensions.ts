@@ -1,10 +1,12 @@
 import type { BindingCatalog } from "./collector-catalog";
 import type { AssemblyComponent } from "./suction-catalog";
 
+import { reonVibrationExecution } from "./reon-vibration";
+
 export const VIBRATION_REFERENCE_COLUMN = "KMS_MOUNTING_REFERENCE";
-export const VIBRATION_DIMENSIONS_REVISION = "kms-mounting-v1";
+export const VIBRATION_DIMENSIONS_REVISION = "kms-mounting-v1:reon-rsv12-eu";
 const prefix = "KMS_MOUNTING_", referenceId = "dendor-kms-mounting-2026-10-28";
-export type VibrationCad = { source: string; sourceHash: string; bounds: number[]; planesMm: number[]; matingAreasMm2: number[]; lengthMm: number };
+export type VibrationCad = { source: string; sourceHash: string; bounds: number[]; planesMm: number[]; matingAreasMm2: number[]; lengthMm: number; center?: number[]; flangeClockingDiffers?: boolean; gripMm?: number[] };
 export type VibrationExecution = { pn: number; source: string; status: "confirmed" | "ambiguous" | "missing"; candidateLengthsMm: number[]; reason: string; lengthMm?: number; separateGasket?: boolean; sealingSource?: string; cad?: VibrationCad; cadReview?: VibrationCad };
 type ReferenceRow = { componentId: string; family: string; tableId: string; dn: number; executions: VibrationExecution[] };
 type Reference = { version: number; id: string; sourceSha256: string; rows: ReferenceRow[] };
@@ -39,6 +41,8 @@ export function mergeVibrationDimensions(input: BindingCatalog, raw: unknown): B
 }
 
 export function vibrationExecutions(item: AssemblyComponent): VibrationExecution[] {
+  const reon = reonVibrationExecution(item);
+  if (reon) return [reon];
   const value = item.fields.find(field => field.column === VIBRATION_REFERENCE_COLUMN)?.value;
   if (typeof value !== "string") return [];
   try { const row = JSON.parse(value) as ReferenceRow & { referenceId: string }; return row.referenceId === referenceId && matches(item, row) && Array.isArray(row.executions) ? row.executions : []; }

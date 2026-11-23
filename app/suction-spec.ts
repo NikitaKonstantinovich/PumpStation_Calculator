@@ -19,12 +19,13 @@ import flangeHardware from "../data/flange-hardware-supplement.json";
 import fastenerReference from "./suction-fasteners.json";
 import { INSTRUMENT_CONNECTION_REVISION, addInstrumentSideConnection, isAcceptedInstrumentFitting, acceptInstrumentFitting } from "./instrument-connection";
 import { addValveLimitSwitches, VALVE_LIMIT_SWITCHES_REVISION } from "./valve-limit-switches";
+import { flangeValveBrand, needsLineValveControls } from "./reon-valves";
 import type { Pump } from "./pump-catalog";
 import { INSTRUMENT_PRESSURE_REVISION } from "./instrument-pressure";
 
 export function suctionFingerprint(project:ProjectConfig) {
   const e=project.entities, settings=e["station-settings"] as SettingsEntity;
-  return JSON.stringify([INSTRUMENT_CONNECTION_REVISION,PUMP_LINE_RULES_REVISION,VALVE_LIMIT_SWITCHES_REVISION,"instruments-v2","seals-v2","instrument-valve-v1",settings.vibrationCompensators,settings.inletHead??null,e["station-dn"],e["system-input"],secondaryAllowed({stationType:settings.stationType,jockey:settings.jockeyPump})?e["system-input-2"]:null,settings.stationType,settings.jockeyPump,baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).suction.configuration!)]);
+  return JSON.stringify([INSTRUMENT_CONNECTION_REVISION,PUMP_LINE_RULES_REVISION,VALVE_LIMIT_SWITCHES_REVISION,"instruments-v2","seals-v2","instrument-valve-v1",settings.vibrationCompensators, flangeValveBrand(settings),settings.inletHead??null,e["station-dn"],e["system-input"],secondaryAllowed({stationType:settings.stationType,jockey:settings.jockeyPump})?e["system-input-2"]:null,settings.stationType,settings.jockeyPump,baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).suction.configuration!)]);
 }
 
 export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:AssemblyComponent[]}, catalog:CollectorCatalog, valves:SpecItem[]=(project.entities["station-spec"] as {items:SpecItem[]}).items, pumps?:readonly Pump[]|null, automaticInsertions=false):SpecItem[] {
@@ -44,7 +45,7 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
     if(branch && (branch.dn!==h.dn || branch.connection!==h.connection || branch.pn!==h.pn)) errors.push("Параметры отвода коллектора не совпадают с арматурой. Исправьте переопределения в конструкторе коллекторов.");
     if(errors.length || !h.port) {add(`${prefix}-error`,`${title}: ошибка комплектации всасывающей линии`,1,errors.join(" "),undefined,"компл.");continue;}
     const p=h.port, v=h.dn, pn=h.pn;
-    const threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "inlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), terminal: "valve" });
+    const threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "inlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "valve" });
     if(h.connection==="flanged") {
       if(h.valveType!=="butterfly") gasket(`${prefix}-valve-gaskets`,v,pn,2*count);
       const outward=rows.find(row=>row.insertionRequirement&&row.assemblyRole?.startsWith(`${prefix}-`));
@@ -65,7 +66,7 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
         fasteners(`${prefix}-valve-inlet-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),source:[source,pump?.source].filter(Boolean).join(" ")});
         fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(after,integral),source});
       }
-      if(!secondary&&(settings.stationType==="fire"||settings.stationType==="combined")&&h.valveType==="butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, valve);
+      if ((flangeValveBrand(settings)==="reon" ? needsLineValveControls(settings,secondary) : !secondary&&(settings.stationType==="fire"||settings.stationType==="combined")) && h.valveType==="butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, valve, flangeValveBrand(settings));
     }
     if(threads) flax(`${prefix}-flax`,count*threads*.1,`${title} · ${count} нас. × ${threads} резьбовых соединения × 0,1 м`);
   }

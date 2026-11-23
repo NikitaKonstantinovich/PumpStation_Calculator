@@ -14,7 +14,10 @@ export function material(c: Component) {
   const kipColors = { valve: 0xaeb6bb, gauge: 0xc9ced2, adapter: 0xb69a52, bush: 0xb69a52, relay: 0x464c54, transducer: 0xc3cbd0, connector: 0x30343a };
   const nativeColors = c.instrumentMount?.role === "gauge" || c.instrumentMount?.role === "valve";
   const cabinetColor=c.frameMount?.role==="cabinet"?0xbfc6cc:c.frameMount?.role.startsWith("stand-")?(c.frameColor==="red"?0xa31720:0x005293):undefined;
-  return new THREE.MeshStandardMaterial({ ...PIPE_APPEARANCE, color: cabinetColor ?? (c.kind==="frame"&&c.frameColor ? (c.frameColor==="red"?0xa31720:0x005293) : c.tankMount?.role==="tank"?0x22538a:c.tankMount?.role==="valve"?0xb8bec4:nativeColors ? 0xffffff : c.instrumentMount ? kipColors[c.instrumentMount.role] : colors[c.kind]), vertexColors: nativeColors, transparent: c.opacity < 1, opacity: c.opacity, side: THREE.DoubleSide });
+  const reonColor = c.equipmentId?.startsWith("reon:rsv811-red-") ? 0xb5272c
+    : c.equipmentId?.startsWith("reon:rsv811-blue-") ? 0x245d9d
+    : c.equipmentId?.startsWith("reon:rsv811-kv-") && c.valveControl ? c.valveControl.role === "bracket" ? 0x45494c : 0x315982 : undefined;
+  return new THREE.MeshStandardMaterial({ ...PIPE_APPEARANCE, color: reonColor ?? cabinetColor ?? (c.kind==="frame"&&c.frameColor ? (c.frameColor==="red"?0xa31720:0x005293) : c.tankMount?.role==="tank"?0x22538a:c.tankMount?.role==="valve"?0xb8bec4:nativeColors ? 0xffffff : c.instrumentMount ? kipColors[c.instrumentMount.role] : colors[c.kind]), vertexColors: nativeColors, transparent: c.opacity < 1, opacity: c.opacity, side: THREE.DoubleSide });
 }
 export function cylinder(a: Vec3, b: Vec3, diameter: number, mat: THREE.Material): THREE.Mesh {
   const start = vector(a), end = vector(b), delta = end.clone().sub(start);

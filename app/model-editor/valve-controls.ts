@@ -1,14 +1,16 @@
 import importedMounts from "../../data/valve-control-mounts.json";
+import reonModels from "../../data/reon-valve-models.json";
+import { reonControlKitId } from "../reon-valves";
 import type { ProjectConfig, SpecEntity, SpecItem } from "../project-config";
 import type { Assembly, Bounds, Component, Vec3 } from "./model";
 
-export const VALVE_CONTROL_REVISION = importedMounts.revision + "-shared-switch-part-v1";
+export const VALVE_CONTROL_REVISION = `${importedMounts.revision}:${reonModels.controls.revision}`;
 export type ValveControl = {
   version: 1; parentId: string; role: "bracket" | "switch-1" | "switch-2";
   revision: string; position: Vec3; rotation: Vec3; manual?: boolean;
 };
 type Pose = { position: Vec3; rotation: Vec3 };
-type Asset = { name: string; source: string; sourceHash: string; meshUrl: string; bounds: number[] };
+type Asset = { name: string; source?: string; sourceHash: string; meshUrl: string; bounds: number[] };
 const vec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 1e7);
 export function parseValveControl(v: unknown): ValveControl | undefined {
   if (!v || typeof v !== "object") return;
@@ -56,39 +58,46 @@ export function addValveControls(assembly: Assembly, project: ProjectConfig): As
   for (const parent of assembly.components) {
     if (parent.valveControl || parent.sourceKey === "manual") continue;
     const hash=parent.shape?.kind === "mesh" ? parent.shape.modelHash : parent.cadSource?.hash;
-    const mount=importedMounts.rows.find(m=>m.valveHash===hash);
+    const reon = reonModels.controls.rows.find(m => m.valveHash === hash);
+    const mount = reon ?? importedMounts.rows.find(m => m.valveHash === hash);
     if (!mount) continue;
+    const kitId = reon && reonControlKitId(reon.dn);
+    const switchAsset = reon ? reonModels.controls.switch : importedMounts.switch;
+    const revision = reon ? reonModels.controls.revision : importedMounts.revision;
     let bracket: SpecItem | undefined, sensor: SpecItem | undefined;
     let bracketComponent: Component | undefined, sensorComponent: Component | undefined;
     if (parent.line && /^(primary|secondary)(SuctionValve|DischargeValve)$/.test(parent.line.role)) {
       const prefix=parent.line.role.startsWith("primary")?"primary":"secondary";
       const auxiliary=assembly.components.filter(c=>c.line?.pumpId===parent.line!.pumpId && c.line?.side===parent.line!.side);
-      bracketComponent=auxiliary.find(c=>c.line?.role===`${prefix}-limit-switches-bracket` && c.line.quantity===1);
+      bracketComponent=auxiliary.find(c=>c.line?.role===`${prefix}-limit-switches-${reon?"kit":"bracket"}` && c.line.quantity===1);
       sensorComponent=auxiliary.find(c=>c.line?.role===`${prefix}-limit-switches-switch` && c.line.quantity===2);
       bracket=rows.find(r=>r.section===parent.line!.side && r.position===bracketComponent?.line?.specPosition);
-      sensor=rows.find(r=>r.section===parent.line!.side && r.position===sensorComponent?.line?.specPosition);
+      sensor=reon ? bracket : rows.find(r=>r.section===parent.line!.side && r.position===sensorComponent?.line?.specPosition);
     } else {
       const row=rows.find(r=>parent.id.startsWith(`spec-${r.position}-`) && r.equipmentId===parent.equipmentId);
       if (row?.hydraulicAssembly?.requirement.kind !== "isolating-valve") continue;
-      bracket=row.hydraulicAssembly.parts.find(r=>r.assemblyRole==="separator-limit-switches-bracket" && r.quantity===1);
-      sensor=row.hydraulicAssembly.parts.find(r=>r.assemblyRole==="separator-limit-switches-switch" && r.quantity===2);
+      bracket=row.hydraulicAssembly.parts.find(r=>r.assemblyRole===`separator-limit-switches-${reon?"kit":"bracket"}` && r.quantity===1);
+      sensor=reon ? bracket : row.hydraulicAssembly.parts.find(r=>r.assemblyRole==="separator-limit-switches-switch" && r.quantity===2);
     }
-    if (bracket?.equipmentId !== (mount.dn<=80?"кронштейны-001-r0005":"кронштейны-001-r0006") || sensor?.equipmentId!=="кипиа-004-r0028") continue;
+    const bracketId = reon ? kitId : mount.dn <= 80 ? "кронштейны-001-r0005" : "кронштейны-001-r0006";
+    if (!bracketId || bracket?.equipmentId !== bracketId || sensor?.equipmentId !== (reon ? kitId : "кипиа-004-r0028")) continue;
     for (const c of [bracketComponent,sensorComponent]) if (c) removed.add(c.id);
     const nativePose: Pose=parent.shape?.kind === "mesh" ? { position: parent.shape.modelPosition ?? [0,0,0], rotation: parent.shape.modelRotation ?? [0,0,0] } : { position: [0,0,0], rotation: [0,0,0] };
     const parts: Array<{ asset: Asset; row: SpecItem; old?: Component; role: ValveControl["role"]; position: number[]; rotation: number[] }> = [
       { asset: mount.bracket, row: bracket, old: bracketComponent, role: "bracket", position: mount.bracketPosition, rotation: mount.bracketRotation },
-      ...mount.switchPositions.map((position,i)=>({ asset: importedMounts.switch, row: sensor!, old: sensorComponent, role: `switch-${i+1}` as ValveControl["role"], position, rotation: mount.switchRotations[i] })),
+      ...mount.switchPositions.map((position,i)=>({ asset: switchAsset, row: sensor!, old: reon ? bracketComponent : sensorComponent, role: `switch-${i+1}` as ValveControl["role"], position, rotation: mount.switchRotations[i] })),
     ];
     for (const part of parts) {
       const local=composeValvePose(nativePose,{ position: part.position as Vec3, rotation: part.rotation as Vec3 }), pose=composeValvePose(parent,local), bounds=part.asset.bounds as Bounds;
-      const note=`Автоматическая посадка Dendor 017W DN${mount.dn}: кронштейн по сверловке Ø${mount.boltCircle}, выключатели по пазам. Номинальное положение в регулировочных пазах; ход срабатывания настраивается при сборке.`;
-      children.push({ id: `${parent.id}-control-${part.role}`, name: part.asset.name, kind: "equipment",
+      const note = reon
+        ? `Комплект РЕОН RSV811 DN${mount.dn}, ISO 5211 Ø${mount.boltCircle}. ${part.asset.source ? "Площадка из локальной STEP-библиотеки." : "Компоновочная геометрия."} Ход срабатывания и поставляемую площадку сверить при сборке.`
+        : `Автоматическая посадка Dendor 017W DN${mount.dn}: кронштейн по сверловке Ø${mount.boltCircle}, выключатели по пазам. Номинальное положение в регулировочных пазах; ход срабатывания настраивается при сборке.`;
+      children.push({ id: `${parent.id}-control-${part.role}`, name: `${part.asset.name}${part.role.startsWith("switch")?` · ${part.role.endsWith("1")?"1":"2"}`:""}`, kind: "equipment",
         sourceKey: `equipment:${part.row.equipmentId}`, equipmentId: part.row.equipmentId, sourceNote: note, ...pose, bounds, meshUrl: part.asset.meshUrl,
-        cadSource: { path: part.asset.source, hash: part.asset.sourceHash }, ports: [], hidden: false, locked: false, opacity: 1,
+        ...(part.asset.source ? {cadSource: {path: part.asset.source, hash: part.asset.sourceHash}} : {}), ports: [], hidden: false, locked: false, opacity: 1,
         parameters: { length: bounds[3]-bounds[0], width: bounds[4]-bounds[1], height: bounds[5]-bounds[2], diameter: 1, routeOffset: 0 },
-        valveControl: { version: 1, parentId: parent.id, role: part.role, revision: VALVE_CONTROL_REVISION, ...local },
-        ...(part.old?.line ? { line: { ...part.old.line, instance: part.role==="switch-2"?1:0, quantity: 1, length: null, fidelity: "cad", issues: [], baseline: pose, geometryRevision: VALVE_CONTROL_REVISION } } : {}),
+        valveControl: { version: 1, parentId: parent.id, role: part.role, revision, ...local },
+        ...(part.old?.line ? { line: { ...part.old.line, instance: part.role==="switch-2"?1:0, quantity: 1, length: null, fidelity: part.asset.source ? "cad" : "outline", issues: reon ? [note] : [], baseline: pose, geometryRevision: revision } } : {}),
       });
     }
   }

@@ -9,6 +9,7 @@ import {buildDischargeSpec,coreBuildDischargeSpec,replaceDischargeSpec,checkDisc
 import {normalizeSpecificationItems,specificationOption} from "./specification-items";
 import type {CollectorsEntity} from "./collector-project";
 import {bindProjectComponents} from "./base-values-components";
+import { flangeValveBrand, isDendorValve, reonValveColor, reonValveFamily, reonValveId, type FlangeValveBrand } from "./reon-valves";
 const isSecondaryEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || (settings.stationType === "fire" && settings.jockeyPump);
 
 type DnField="suctionCollectorDn"|"dischargeCollectorDn"|"suctionValveDn"|"dischargeValveDn"|"secondarySuctionCollectorDn"|"secondaryDischargeCollectorDn"|"secondarySuctionValveDn"|"secondaryDischargeValveDn";
@@ -21,6 +22,7 @@ type CircuitDnConfig={
   connectionField:"connectionType"|"secondaryConnectionType";pnField:"pn"|"secondaryPn";suctionTypeField:"suctionValveType"|"secondarySuctionValveType";dischargeTypeField:"dischargeValveType"|"secondaryDischargeValveType";
   rows:Array<{field:DnField;title:string;subtitle:string;flow:number}>;
   threadedAllowed:boolean;forcedFlanged:boolean;color:"red"|"blue";
+  flangeValveBrand: FlangeValveBrand;
 };
 const isJockeyCircuit=(settings:SettingsEntity,secondary:boolean)=>secondary&&settings.stationType==="fire"&&settings.jockeyPump;
 
@@ -41,7 +43,9 @@ export const coreGetCircuitDnConfig=(entity:DnEntity,input:InputEntity,settings:
   const {connection,forcedFlanged,threadedAllowed}=resolveDnConnection(settings,maxValveDn,secondary,savedConnection);
   const suctionValveType:ShutoffValveType=suction.valveType,dischargeValveType:ShutoffValveType=discharge.valveType;
   const fields=secondary?{suctionCollector:"secondarySuctionCollectorDn" as const,dischargeCollector:"secondaryDischargeCollectorDn" as const,suctionValve:"secondarySuctionValveDn" as const,dischargeValve:"secondaryDischargeValveDn" as const}:{suctionCollector:"suctionCollectorDn" as const,dischargeCollector:"dischargeCollectorDn" as const,suctionValve:"suctionValveDn" as const,dischargeValve:"dischargeValveDn" as const};
-  return {suction,discharge,id:secondary?"secondary":"primary",title:secondary?(jockey?"Контур 2 · жокей-насос":"Контур 2 · совмещённая НС"):"Основной контур",stationFlow,pumpFlow,workingPumpCount:input.workingPumpCount,totalPumpCount:input.workingPumpCount+input.reservePumpCount,values,connection,pn:(secondary?entity.secondaryPn:entity.pn)??16,suctionValveType,dischargeValveType,connectionField:secondary?"secondaryConnectionType":"connectionType",pnField:secondary?"secondaryPn":"pn",suctionTypeField:secondary?"secondarySuctionValveType":"suctionValveType",dischargeTypeField:secondary?"secondaryDischargeValveType":"dischargeValveType",threadedAllowed,forcedFlanged,color:settings.stationType==="fire"||settings.stationType==="combined"&&!secondary?"red":"blue",rows:[
+  const brand = flangeValveBrand(settings);
+  return {suction,discharge,id:secondary?"secondary":"primary",title:secondary?(jockey?"Контур 2 · жокей-насос":"Контур 2 · совмещённая НС"):"Основной контур",stationFlow,pumpFlow,workingPumpCount:input.workingPumpCount,totalPumpCount:input.workingPumpCount+input.reservePumpCount,values,connection,pn:(secondary?entity.secondaryPn:entity.pn)??16,suctionValveType,dischargeValveType,connectionField:secondary?"secondaryConnectionType":"connectionType",pnField:secondary?"secondaryPn":"pn",suctionTypeField:secondary?"secondarySuctionValveType":"suctionValveType",dischargeTypeField:secondary?"secondaryDischargeValveType":"dischargeValveType",threadedAllowed,forcedFlanged,flangeValveBrand:brand,
+    color:brand==="reon"?reonValveColor(settings):settings.stationType==="fire"||settings.stationType==="combined"&&!secondary?"red":"blue",rows:[
     {field:fields.suctionCollector,title:"Всасывающий коллектор",subtitle:"Расход контура",flow:stationFlow},{field:fields.dischargeCollector,title:"Напорный коллектор",subtitle:"Расход контура",flow:stationFlow},{field:fields.suctionValve,title:"Арматура на всасе насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},{field:fields.dischargeValve,title:"Арматура на напоре насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},
   ]};
 };
@@ -106,7 +110,7 @@ export const coreRankValve=(candidates:ComponentItem[],kind:ValveSelectionKind,d
     }).sort((a,b)=>a.rating-b.rating||a.price.amount-b.price.amount||a.item.id.localeCompare(b.item.id))[0];
     return best?{...best,execution:"резьбовое ВР/ВР",material:"Латунь"}:null;
   }
-  candidates=candidates.filter(item=>kind==="butterfly"||kind==="check"&&/фланц/i.test(componentText(item)));
+  candidates=candidates.filter(item=>!item.id.startsWith("reon:")&&(kind==="butterfly"||kind==="check"&&/фланц/i.test(componentText(item))));
   candidates=candidates.filter(item=>{const pns=kind==="check"?checkValvePns(item):componentPns(item);return !pns.length||pns.includes(pn);});
   const actuation=kind==="butterfly"?(dn<=150?/рукоятк/i:/редуктор/i):null;
   const material=kind==="check"?checkValveMaterial(collectorMaterial,connection):null;
@@ -114,6 +118,21 @@ export const coreRankValve=(candidates:ComponentItem[],kind:ValveSelectionKind,d
   const best=ranked[0];if(!best)return null;
   return {item:best.item,price:best.price,execution:kind==="butterfly"?(dn<=150?"с рукояткой":"с редуктором"):"фланцевое",material};
 };
+
+function valveForCircuit(items: ComponentItem[], kind: ValveSelectionKind, dn: number, connection: ValveConnection, circuit: CircuitDnConfig, material: CollectorMaterial): ValveSelection | null {
+  const { pn, color } = circuit;
+  if (connection !== "flanged" || kind === "ball") {
+    return selectValveComponent(items, kind, dn, connection, pn, color, material);
+  }
+  if (circuit.flangeValveBrand === "dendor") {
+    return selectValveComponent(items.filter(isDendorValve), kind, dn, connection, pn, color, material);
+  }
+  const id=reonValveId(kind,color,dn);
+  const item=pn===16?items.find(candidate=>candidate.id===id):undefined;
+  if(!item)return null;
+  return {item, price:item.prices[0]??null, execution:kind==="butterfly"?"с рукояткой":"межфланцевое",
+    material:String(item.fields.find(field=>componentFieldLabel(field)==="Материал корпуса")?.value??"Чугун"), rating:16};
+}
 
 const HYDRAULIC_SPEC_OPTIONS:SpecOption[]=["primarySuctionValve","primaryDischargeValve","primaryCheckValve","secondarySuctionValve","secondaryDischargeValve","secondaryCheckValve"];
 export const valveSpecItem=(selection:ValveSelection|null,kind:ValveSelectionKind,circuit:CircuitDnConfig,dn:number,section:SpecSection,position:string,option:SpecOption,collectorMaterial:CollectorMaterial):SpecItem=>{
@@ -130,6 +149,19 @@ export const valveSpecItem=(selection:ValveSelection|null,kind:ValveSelectionKin
     description:selection?`${circuit.title} · резьбовой обратный клапан с латунным сердечником`:`${circuit.title} · обратный клапан с латунным сердечником по DN и PN не найден в базе`,
     section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify",
   };
+  if(circuit.flangeValveBrand==="reon"&&circuit.connection==="flanged"){
+    const series=reonValveFamily(kind,circuit.color);
+    const article=selection?.item.fields.find(field=>componentFieldLabel(field)==="Артикул")?.value;
+    const customColor=kind==="butterfly"&&circuit.color==="blue";
+    const source=selection?.item.fields.find(field=>componentFieldLabel(field)==="Источник")?.value;
+    const color=kind==="butterfly"?(customColor?" · синий корпус":" · красный корпус"):"";
+    const material=selection?.material?` · ${selection.material}`:"";
+    const name=selection?.item.family??(kind==="butterfly"?`Дисковый затвор РЕОН ${series}`:`Обратный клапан РЕОН ${series}`);
+    return {position,name,details:`DN${dn} · соединение PN${circuit.pn} · межфланцевое${color}${kind==="butterfly"?" · рукоятка":""}${material}${article?` · ${article}`:""}`,
+      quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,selectedPn:circuit.pn,
+      description:selection?`${circuit.title} · ${customColor?"Синий корпус по заказу. Цвет и цену подтверждает поставщик. ":""}${kind==="butterfly"?"По паспорту требуется проверка ответных воротниковых фланцев и их прохода. ":""}${source??""}`:`${circuit.title} · для РЕОН ${series} не подтверждено исполнение DN${dn} PN${circuit.pn}`,
+      section,option,technicalStatus:selection&&!customColor?"ready":"unverified",status:selection?.price?"selected":"clarify"};
+  }
   const connectionLabel=circuit.connection==="threaded"?"Резьбовое до 2″":"Фланцевое",colorLabel=selection&&componentColor(selection.item)!==circuit.color?`Подобрано совместимое исполнение другого цвета`:(circuit.color==="red"?"Красное исполнение":"Синее исполнение в приоритете"),typeLabel=kind==="butterfly"?"Затвор дисковый":"Клапан обратный",execution=kind==="butterfly"?(dn<=150?"рукоятка":"редуктор"):circuit.connection==="threaded"?"резьбовой":"фланцевый";
   const material=kind==="check"?(selection?.material??checkValveMaterial(collectorMaterial,circuit.connection)):null,materialDetails=material?` · Материал: ${material}`:"";
   return {position,name:selection?.item.family??typeLabel,details:`DN${dn} · PN${circuit.pn} · ${connectionLabel} · ${colorLabel} · ${execution}${materialDetails}`,quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,description:selection?`${circuit.title} · подобрано из базы комплектующих по DN, PN и материалу коллектора`:`${circuit.title} · точное исполнение по DN, PN, соединению, цвету и материалу коллектора не найдено в базе`,section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify"};
@@ -139,9 +171,9 @@ export const coreBuildValveSpecItems=(database:ComponentsDatabase,entity:DnEntit
   return circuits.flatMap(circuit=>{const secondaryCircuit=circuit.id==="secondary",suctionDn=circuit.values[secondaryCircuit?"secondarySuctionValveDn":"suctionValveDn"],dischargeDn=circuit.values[secondaryCircuit?"secondaryDischargeValveDn":"dischargeValveDn"],prefix=secondaryCircuit?"secondary":"primary";
     const suctionKind:ValveSelectionKind=circuit.suctionValveType,dischargeKind:ValveSelectionKind=circuit.dischargeValveType;
     return [
-      valveSpecItem(selectValveComponent(database.items,suctionKind,suctionDn,circuit.suction.connection,circuit.pn,circuit.color,collectorMaterial),suctionKind,{...circuit,connection:circuit.suction.connection},suctionDn,"suction",secondaryCircuit?"03.20":"03.10",`${prefix}SuctionValve` as SpecOption,collectorMaterial),
-      valveSpecItem(selectValveComponent(database.items,dischargeKind,dischargeDn,circuit.discharge.connection,circuit.pn,circuit.color,dischargeMaterial??collectorMaterial),dischargeKind,{...circuit,connection:circuit.discharge.connection},dischargeDn,"discharge",secondaryCircuit?"04.20":"04.10",`${prefix}DischargeValve` as SpecOption,dischargeMaterial??collectorMaterial),
-      valveSpecItem(selectValveComponent(database.items,"check",dischargeDn,circuit.discharge.connection,circuit.pn,circuit.color,dischargeMaterial??collectorMaterial),"check",{...circuit,connection:circuit.discharge.connection},dischargeDn,"discharge",secondaryCircuit?"04.21":"04.11",`${prefix}CheckValve` as SpecOption,dischargeMaterial??collectorMaterial),
+      valveSpecItem(valveForCircuit(database.items,suctionKind,suctionDn,circuit.suction.connection,circuit,collectorMaterial),suctionKind,{...circuit,connection:circuit.suction.connection},suctionDn,"suction",secondaryCircuit?"03.20":"03.10",`${prefix}SuctionValve` as SpecOption,collectorMaterial),
+      valveSpecItem(valveForCircuit(database.items,dischargeKind,dischargeDn,circuit.discharge.connection,circuit,dischargeMaterial??collectorMaterial),dischargeKind,{...circuit,connection:circuit.discharge.connection},dischargeDn,"discharge",secondaryCircuit?"04.20":"04.10",`${prefix}DischargeValve` as SpecOption,dischargeMaterial??collectorMaterial),
+      valveSpecItem(valveForCircuit(database.items,"check",dischargeDn,circuit.discharge.connection,circuit,dischargeMaterial??collectorMaterial),"check",{...circuit,connection:circuit.discharge.connection},dischargeDn,"discharge",secondaryCircuit?"04.21":"04.11",`${prefix}CheckValve` as SpecOption,dischargeMaterial??collectorMaterial),
     ];
   });
 };

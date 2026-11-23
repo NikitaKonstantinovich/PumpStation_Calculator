@@ -19,8 +19,8 @@ export type LineGeometry = {
     leftAxial: number; rightAxial: number; source: string; issues: string[];
   }>;
   gasketModels?: Array<{ pn: number; shape: InsertionShape; source: string; length: number }>;
-  valveModels?: Array<{ drive: string; shape: InsertionShape; source: string; length: number; catalogLength: number; series: string; flowDirection?: "left-to-right" }>;
-  vibrationModels?: Array<{ pn: number; length: number | null; shape?: InsertionShape; bounds?: Bounds; fidelity: LineGeometry["fidelity"]; source: string; issues: string[] }>;
+  valveModels?: Array<{ drive: string; shape: InsertionShape; source: string; length: number; catalogLength: number; series: string; cadSource?: Component["cadSource"]; flowDirection?: "left-to-right" }>;
+  vibrationModels?: Array<{ pn: number; length: number | null; provisional?: boolean; cadSource?: Component["cadSource"]; shape?: InsertionShape; bounds?: Bounds; fidelity: LineGeometry["fidelity"]; source: string; issues: string[] }>;
 };
 export type LineCatalog = { version: 1; revision: string; items: Record<string, LineGeometry>; issues: string[]; fasteners?: FastenerCatalog };
 export type LineBinding = {

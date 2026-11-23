@@ -16,7 +16,7 @@ const instrumentValveData=JSON.parse(await readFile(new URL("../data/instrument-
 function fixture({pumpDn=40,pumpConnection="threaded",valveDn=40,valveConnection="threaded",type="utility",pn=16,count=3,material="st20",network="flanged",networkDn}={}){
   const p=createProject();
   Object.assign(p.entities["system-input"],{selectedPumpId:"manual-test",flowRate:6,head:30,staticHead:0,workingPumpCount:count-1,reservePumpCount:1,calculated:true});
-  Object.assign(p.entities["station-settings"],{stationType:type});
+  Object.assign(p.entities["station-settings"],{stationType:type,dendorValves:true});
   Object.assign(p.entities["station-dn"],{collectorMaterial:material,suctionValveDn:valveDn,dischargeValveDn:valveDn,connectionType:valveConnection,suctionValveType:valveConnection==="threaded"?"ball":"butterfly",pn,pumpSuctionPort:{pumpId:"manual-test",dn:pumpDn,connection:pumpConnection,source:"test"}});
   p.entities["station-collectors"].suction.overrides={connection:network,dn:networkDn??(network==="flanged"?100:50)};
   return synchronizeCollectors(p);

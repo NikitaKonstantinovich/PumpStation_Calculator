@@ -14,10 +14,11 @@ import { mergeCadDimensions } from "../app/component-cad-dimensions.ts";
 import { mergeSupplierFlanges } from "./supplier-flanges.mjs";
 import { mergeInsertAnalogs } from "../app/component-insert-analog-source.ts";
 import { mergeSt20ConcentricReducers } from "./st20-concentric-reducers.mjs";
-import { mergeVibrationDimensions } from "../app/vibration-dimensions.ts";
 import { mergeThreadEnds } from "./thread-ends.mjs";
 import { mergeStandardStainlessFlanges } from "./standard-stainless-flanges.mjs";
 import { mergeIsoStainlessFlanges } from "./iso-stainless-flanges.mjs";
+
+const { mergeVibrationDimensions } = await loadTs(new URL("../app/vibration-dimensions.ts", import.meta.url));
 
 const sourceUrl = new URL("../public/binding-components.json", import.meta.url);
 const original = await readFile(sourceUrl, "utf8");

@@ -1,3 +1,5 @@
+import { reonValveItems } from "../../reon-valves";
+import { reonVibrationItems } from "../../reon-vibration";
 import { currentUser, json, sha256 } from "../../auth-server";
 import { guardDisabledBetaFeature } from "../../release-server";
 import { currentInsertCatalog, currentInsertSource } from "../../component-insert-catalog-server";
@@ -22,7 +24,7 @@ export async function POST(request: Request) {
     if (!Array.isArray(body.ids) || body.ids.length > 1000 || body.ids.some((id: unknown) => typeof id !== "string" || !id || id.length > 240)) return json({ error: "Некорректный список оборудования." }, 400);
     const source = await currentInsertSource(), catalog = await currentInsertCatalog(source), context = insertionGeometryContext(source, catalog);
     const saved = await readSavedInsertions();
-    const items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...saved.map(savedInsertionComponent)].map(item => [item.id, item]));
+    const items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems, ...saved.map(savedInsertionComponent)].map(item => [item.id, item]));
     const result: LineCatalog = { version: 1, revision: catalog.version, items: {}, issues: [], fasteners: fastenerCatalog([...items.values()]) };
     for (const id of new Set<string>(body.ids)) {
       const item = items.get(id); if (!item) { result.issues.push(`Нет записи каталога: ${id}`); continue; }

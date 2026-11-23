@@ -23,11 +23,12 @@ import flangeHardware from "../data/flange-hardware-supplement.json";
 import type { Pump } from "./pump-catalog";
 import { DISCHARGE_INSTRUMENT_PRESSURE_REVISION, dischargeInstrumentPressure } from "./instrument-pressure";
 import { addValveLimitSwitches, VALVE_LIMIT_SWITCHES_REVISION } from "./valve-limit-switches";
+import { flangeValveBrand, needsLineValveControls } from "./reon-valves";
 export { selectDischargeInsertion };
 
 export function dischargeFingerprint(project: ProjectConfig) {
   const e = project.entities, settings = e["station-settings"] as SettingsEntity;
-  return JSON.stringify([FIRE_INSERTION_INSTRUMENTS_REVISION,INSTRUMENT_CONNECTION_REVISION,PUMP_LINE_RULES_REVISION,VALVE_LIMIT_SWITCHES_REVISION,"discharge-v1", settings.vibrationCompensators, settings.inletHead ?? null, e["station-dn"], e["system-input"], secondaryAllowed({ stationType: settings.stationType, jockey: settings.jockeyPump }) ? e["system-input-2"] : null, baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).discharge.configuration!)]);
+  return JSON.stringify([FIRE_INSERTION_INSTRUMENTS_REVISION,INSTRUMENT_CONNECTION_REVISION,PUMP_LINE_RULES_REVISION,VALVE_LIMIT_SWITCHES_REVISION,"discharge-v1", settings.vibrationCompensators, flangeValveBrand(settings), settings.inletHead ?? null, e["station-dn"], e["system-input"], secondaryAllowed({ stationType: settings.stationType, jockey: settings.jockeyPump }) ? e["system-input-2"] : null, baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).discharge.configuration!)]);
 }
 
 export function dischargeHead(project: ProjectConfig, secondary = false): number | null {
@@ -103,7 +104,7 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
       continue;
     }
     const p = h.port, v = h.dn, pn = h.pn;
-    let threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "outlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), terminal: "check" });
+    let threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "outlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "check" });
     if (h.connection === "flanged") {
       const between=insert(`${prefix}-between-valves-insertion`, v, pn, count, `${title} · обратный клапан → вставка → затвор`);
       flanges(`${prefix}-between-valves-flanges`, v, pn, 2 * count, between);
@@ -115,7 +116,7 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
         ? parts.pumpFlangeReference(v, pn) : undefined;
       valveJoints(`${prefix}-check`, v, pn, count, selected(`${prefix}CheckValve`),pump ? pump.thickness : end(outward,"to"),end(between,"from"),pump?.source);
       valveJoints(`${prefix}-valve`, v, pn, count, selected(`${prefix}DischargeValve`),end(between,"to"),generic===null?null:generic/2,undefined,h.valveType==="butterfly");
-      if (!secondary && (settings.stationType === "fire" || settings.stationType === "combined") && h.valveType === "butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, selected(`${prefix}DischargeValve`));
+      if ((flangeValveBrand(settings)==="reon" ? needsLineValveControls(settings,secondary) : !secondary&&(settings.stationType==="fire"||settings.stationType==="combined")) && h.valveType==="butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, selected(`${prefix}DischargeValve`), flangeValveBrand(settings));
     } else {
       const nipple = selectStraightThreadedNipple(database.items, v, pn);
       add(`${prefix}-between-valves-nipple`, `Ниппель латунный НР/НР DN${v}`, count, `${title} · обратный клапан → шаровой кран · PN${pn}`, nipple);

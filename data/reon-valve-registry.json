@@ -1,0 +1,1714 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "key": "equipment:reon:rsv811-red-dn25",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
+      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            16,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            48,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn25",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
+      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            16,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            48,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn32",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
+      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            16,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            48,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn32",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
+      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            16,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            48,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn40",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN40.step",
+      "sourceHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            0,
+            -1,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            42,
+            0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 37 мм; по STEP 42.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn40",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN40.step",
+      "sourceHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            0,
+            -1,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            42,
+            0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 37 мм; по STEP 42.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn50",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN50.step",
+      "sourceHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            0,
+            -1,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            42,
+            0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn50",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN50.step",
+      "sourceHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            0,
+            -1,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            42,
+            0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN65.step",
+      "sourceHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -22.5,
+            22.5,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            22.5,
+            22.5,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN65.step",
+      "sourceHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -22.5,
+            22.5,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            22.5,
+            22.5,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn80",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN80.step",
+      "sourceHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -23,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            23,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn80",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN80.step",
+      "sourceHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -23,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            23,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn100",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN100.step",
+      "sourceHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            50,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 52 мм; по STEP 50.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn100",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN100.step",
+      "sourceHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            50,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 52 мм; по STEP 50.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn125",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN125.step",
+      "sourceHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -27.5,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            27.5,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn125",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN125.step",
+      "sourceHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -27.5,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            27.5,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN150.step",
+      "sourceHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -28,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            28,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN150.step",
+      "sourceHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -28,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            28,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn200",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN200.step",
+      "sourceHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -30,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            30,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 61 мм; по STEP 60.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn200",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN200.step",
+      "sourceHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -30,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            30,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 61 мм; по STEP 60.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn250",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN250.step",
+      "sourceHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -34,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            34,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 66 мм; по STEP 68.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn250",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN250.step",
+      "sourceHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -34,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            34,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 66 мм; по STEP 68.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn300",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN300.step",
+      "sourceHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            75,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn300",
+      "source": "Equipment/Valves/3D/REON/RSV811-DN300.step",
+      "sourceHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            0
+          ],
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            75,
+            0,
+            0
+          ],
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn40",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN40.step",
+      "sourceHash": "744aed09056fe55f3ac661f55407d0262050a1ae23eaf57618f0da80b3e78c83",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn50",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN50.step",
+      "sourceHash": "66f9dbd94dc3d865518b21a4e7374d60926f8b38e2200634c1ea1713846d7a23",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN65.step",
+      "sourceHash": "6208fe577ea45b166d8722f7d2236d8c58092c27e9f8be82b3e083d259c6811b",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn80",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN80.step",
+      "sourceHash": "b93d667d6179c714e1e31ac728a354977dbef778ba66f9f9f9c955c85a2fed83",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -32.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            32.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn100",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN100.step",
+      "sourceHash": "a48f5c85f4a240b6518808d0193aec1ef5181f08b4cd8982a0f0bf89206e941d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -32.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            32.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn125",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN125.step",
+      "sourceHash": "96a88c932bc6dbc31f978ae78767f3a66a39e16ae9c05ba6a15600136f54831c",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -35.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            35.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN150.step",
+      "sourceHash": "eb90d4170dc2b94f07ff944d511ecdb8bc1dcda783384f1e5f6fef3cf697a111",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -38.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            38.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv30red-t-dn200",
+      "source": "Equipment/Valves/3D/REON/RSV30RED-T-DN200.step",
+      "sourceHash": "3d8b72e1437a7fd79443f872d762ab2dac4f17df1136f340303d62483d0712b0",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -44.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            44.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn40",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN40.step",
+      "sourceHash": "744aed09056fe55f3ac661f55407d0262050a1ae23eaf57618f0da80b3e78c83",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn50",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN50.step",
+      "sourceHash": "66f9dbd94dc3d865518b21a4e7374d60926f8b38e2200634c1ea1713846d7a23",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN65.step",
+      "sourceHash": "6208fe577ea45b166d8722f7d2236d8c58092c27e9f8be82b3e083d259c6811b",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn80",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN80.step",
+      "sourceHash": "b93d667d6179c714e1e31ac728a354977dbef778ba66f9f9f9c955c85a2fed83",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -32.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            32.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn100",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN100.step",
+      "sourceHash": "a48f5c85f4a240b6518808d0193aec1ef5181f08b4cd8982a0f0bf89206e941d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -32.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            32.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn125",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN125.step",
+      "sourceHash": "96a88c932bc6dbc31f978ae78767f3a66a39e16ae9c05ba6a15600136f54831c",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -35.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            35.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN150.step",
+      "sourceHash": "eb90d4170dc2b94f07ff944d511ecdb8bc1dcda783384f1e5f6fef3cf697a111",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -38.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            38.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn200",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN200.step",
+      "sourceHash": "3d8b72e1437a7fd79443f872d762ab2dac4f17df1136f340303d62483d0712b0",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -44.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            44.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn250",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN250.step",
+      "sourceHash": "44d73aa7aea9c02ca345df3000a8867a7a4406fb7b7e7c74dde954cb75f1f8ab",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -58.734
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            58.734
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Строительная длина по каталогу 114 мм; по STEP 117.468 мм.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv32-t-dn300",
+      "source": "Equipment/Valves/3D/REON/RSV32-T-DN300.step",
+      "sourceHash": "1760b1fddbb0ef1962aafb8fe265926aec49c215669b7ade39c9b2ed5bbbcc3e",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -57.0
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": true
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            57.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": true
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Направление потока проверьте по стрелке на изделии."
+      ]
+    }
+  ]
+}

@@ -110,16 +110,16 @@ function geometryFor(row: SpecItem, data: LineCatalog, profiles: ProfileCatalog)
   if (requestedPn > 0) g.ports = g.ports.map(p => ({ ...p, pn: p.pn ?? requestedPn }));
   if (g.vibrationModels) {
     const mounting = g.vibrationModels.find(model => model.pn === requestedPn);
-    Object.assign(g, { length: mounting?.length ?? null, shape: mounting?.shape, bounds: mounting?.bounds, fidelity: mounting?.fidelity ?? "missing", source: mounting?.source ?? g.source,
+    Object.assign(g, { length: mounting?.length ?? null, shape: mounting?.shape, bounds: mounting?.bounds, fidelity: mounting?.fidelity ?? "missing", cadSource: mounting?.cadSource, source: mounting?.source ?? g.source,
       issues: mounting?.issues ?? [`Нет подтверждённых монтажных размеров виброкомпенсатора PN${requestedPn}`],
-      ports: [{ id: "left", point: [0,0,0], axis: [-1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length },
-        { id: "right", point: [mounting?.length ?? 0,0,0], axis: [1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length }] });
+      ports: [{ id: "left", point: [0,0,0], axis: [-1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length || Boolean(mounting.provisional) },
+        { id: "right", point: [mounting?.length ?? 0,0,0], axis: [1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length || Boolean(mounting.provisional) }] });
     return g;
   }
   const drive = /рукоятк/i.test(row.details) ? "handle" : /редуктор/i.test(row.details) ? "gear" : "none";
   const valve = requestedPn <= 16 && requestedPn > 0 ? g.valveModels?.find(m => m.drive === drive) : undefined;
   if (valve) {
-    g.shape = valve.shape; g.length = valve.length; g.fidelity = "cad"; g.source = valve.source;
+    g.shape = valve.shape; g.length = valve.length; g.fidelity = "cad"; g.source = valve.source; g.cadSource = valve.cadSource ?? g.cadSource;
     const flowUnreviewed = valve.series === "010C" && valve.flowDirection !== "left-to-right";
     g.ports = [{ id: "left", point: [0, 0, 0], axis: [-1, 0, 0], up: [0, 0, 1], provisional: flowUnreviewed, dn: g.dn, pn: requestedPn, connection: "flanged", source: valve.source }, { id: "right", point: [g.length, 0, 0], axis: [1, 0, 0], up: [0, 0, 1], provisional: flowUnreviewed, dn: g.dn, pn: requestedPn, connection: "flanged", source: valve.source }];
     g.issues = g.issues.filter(i => !/Нет подтверждённой геометрии|Неизвестна монтажная длина/.test(i));

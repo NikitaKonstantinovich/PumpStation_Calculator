@@ -14,14 +14,16 @@ const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-cata
 const { lineGeometry } = await loadTs(new URL("../app/line-geometry-catalog.ts", import.meta.url));
 const { suctionCatalogItems } = await loadTs(new URL("../app/suction-catalog.ts", import.meta.url));
 const pumps = await json("../public/pumps.json"), profiles = await json("../public/model-assets/manifest.json"), binding = await json("../public/binding-components.json");
-const db = { ...binding, items: [...binding.items, ...suctionCatalogItems], collectorCatalog: makeCollectorCatalog(binding) };
+const { reonValveItems } = await loadTs(new URL("../app/reon-valves.ts", import.meta.url));
+const { reonVibrationItems } = await loadTs(new URL("../app/reon-vibration.ts", import.meta.url));
+const db = { ...binding, items: [...binding.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems], collectorCatalog: makeCollectorCatalog(binding) };
 const {refreshSuctionSpecification:refresh}=await loadTs(new URL("../app/station-hydraulic-calculation.ts",import.meta.url));
 
 const empty = { version: 1, revision: "test", items: {}, issues: [] };
-function station(id = "nu-b1879e1e3807d907", dn = 40, discharge = 32, connection = "threaded") {
+function station(id = "nu-b1879e1e3807d907", dn = 40, discharge = 32, connection = "threaded", dendorValves = true) {
   const p = createProject("Обвязка", { id: "line-test", timestamp: "2026-10-26T00:00:00Z" });
   Object.assign(p.entities["system-input"], { selectedPumpId: id, calculated: true, flowRate: 21, head: 18, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1 });
-  Object.assign(p.entities["station-settings"], { inletHead: 10, stationType: "utility" });
+  Object.assign(p.entities["station-settings"], { inletHead: 10, stationType: "utility", dendorValves });
   Object.assign(p.entities["station-dn"], { suctionValveDn: dn, dischargeValveDn: discharge, connectionType: connection, suctionValveType: connection === "threaded" ? "ball" : "butterfly", dischargeValveType: connection === "threaded" ? "ball" : "butterfly", pn: 16,
     pumpSuctionPort: { pumpId: id, dn, connection, source: "Явно задано в проекте" }, pumpDischargePort: { pumpId: id, dn: discharge, connection, source: "Явно задано в проекте" } });
   return refresh(synchronizeCollectors(p), db, true);
@@ -94,7 +96,7 @@ async function realLineCatalog(p) {
   const { insertionGeometryContext } = await loadTs(new URL("../app/component-insert-3d-server.ts", import.meta.url), {
     [new URL("../app/auth-server.ts", import.meta.url).href]: "export const sha256 = async () => 'unused';",
   });
-  const context = insertionGeometryContext(source, catalog), items = new Map([...binding.items, ...source.items, ...suctionCatalogItems].map(i=>[i.id,i]));
+  const context = insertionGeometryContext(source, catalog), items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems].map(i=>[i.id,i]));
   return {...empty, items:Object.fromEntries(lineGeometryIds(p).filter(id=>items.has(id)).map(id=>[id,lineGeometry(items.get(id),catalog,context)]))};
 }
 
@@ -874,5 +876,52 @@ test("discharge butterfly rolls 90 degrees toward suction without moving either 
     const manual=structuredClone(original), changed=manual.components.find(c=>c.id===id);changed.locked=true;changed.rotation=[12,34,56];
     vecClose(model.mergeAssembly(manual,turned).components.find(c=>c.id===id).rotation,[12,34,56]);
     assert.deepEqual(turned.lineJoints,original.lineJoints);
+  }
+});
+
+test("REON PN16: selectable STEP valves and one three-piece control kit per flanged utility valve", async () => {
+  const p = station("nu-b1879e1e3807d907", 65, 65, "flanged", false);
+  const data = await realLineCatalog(p);
+  const spec = p.entities["station-spec"].items;
+  const catalogueValves = spec.filter(row => /^primary(SuctionValve|DischargeValve|CheckValve)$/.test(row.option ?? ""));
+  assert.equal(catalogueValves.length, 3);
+  assert.ok(catalogueValves.every(row => row.equipmentId.startsWith("reon:")));
+  assert.equal(spec.filter(row => row.assemblyRole === "primary-limit-switches-kit").length, 2);
+  assert.ok(!spec.some(row => row.assemblyRole === "primary-valve-gaskets"));
+  const assembly = build(p, data);
+  const parents = assembly.components.filter(c => /^(primarySuctionValve|primaryDischargeValve)$/.test(c.line?.role ?? ""));
+  assert.equal(parents.length, 6);
+  for (const parent of parents) {
+    assert.equal(parent.line.fidelity, "cad");
+    assert.match(parent.cadSource.path, /RSV811-DN65\.step$/);
+    const parts = assembly.components.filter(c => c.valveControl?.parentId === parent.id);
+    assert.deepEqual(parts.map(c => c.valveControl.role).sort(), ["bracket", "switch-1", "switch-2"]);
+    const bracket = parts.find(c => c.valveControl.role === "bracket");
+    assert.equal(bracket.line.fidelity, "cad");
+    assert.match(bracket.cadSource.path, /REON RSV811 Dn40-80\.STEP$/);
+    assert.ok(parts.filter(c => c !== bracket).every(c => c.line.fidelity === "outline"));
+  }
+  assert.ok(assembly.components.some(c => c.line?.role === "primaryCheckValve" && /RSV32-T-DN65\.step$/.test(c.cadSource?.path)));
+});
+
+test("REON vibration meshes mount from the STEP sealing datums at their native scale", async () => {
+  for (const [dn, length] of [[50, 115], [65, 115], [80, 135]]) {
+    let p = station("nu-b1879e1e3807d907", dn, dn, "flanged", false);
+    p.entities["station-settings"].vibrationCompensators = true;
+    p = refresh(synchronizeCollectors(p), db, true);
+    const data = await realLineCatalog(p), assembly = build(p, data);
+    const spec = p.entities["station-spec"].items.filter(row => row.assemblyRole === "primary-vibration-compensator");
+    assert.equal(spec.length, 2);
+    assert.ok(spec.every(row => row.equipmentId === `reon:rsv12-eu-dn${dn}`));
+    assert.ok(spec.every(row => row.details.includes(`монтажная длина ${length} мм`)));
+    const mounted = assembly.components.filter(c => c.line?.role === "primary-vibration-compensator");
+    assert.equal(mounted.length, 6);
+    for (const component of mounted) {
+      assert.equal(component.line.fidelity, "cad");
+      assert.equal(component.line.length, length);
+      assert.match(component.cadSource.path, new RegExp(`RSV12-EU-DN${dn}\\.step$`));
+      assert.ok(component.shape.modelPosition[2] < -100);
+      assert.ok(component.ports.every(port => !port.provisional));
+    }
   }
 });

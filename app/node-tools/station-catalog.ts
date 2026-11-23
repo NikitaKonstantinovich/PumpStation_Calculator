@@ -5,6 +5,9 @@ import type { ComponentsDatabase } from "../component-database-types";
 import type { CollectorCatalog } from "../collector-calculations";
 import type { ControlCabinet } from "../control-cabinet-selection";
 import type { SmartCabinet } from "../smart-cabinet-types";
+import { reonValveItems } from "../reon-valves";
+import { reonVibrationItems } from "../reon-vibration";
+import { withComponentMasses } from "../component-mass-catalog";
 import type { ToolContext, ToolProgram, Values } from "./schema";
 
 export type StationCatalogResources = {
@@ -23,11 +26,29 @@ export function stationCatalogNodeTypes(): NodeType[] {
     { ...makeField("issues", "Проверки источника", "array", "diagnostics"), direction: "output" }
   ] }];
 }
+const reonComponents = withComponentMasses([...reonValveItems, ...reonVibrationItems], false);
+
+// Projects saved before REON was introduced keep their pinned catalogue, prices,
+// and base rules. Supply the REON rows needed for the current standard selection.
+function withReonComponents(resource: StationCatalogResources): StationCatalogResources {
+  if (resource.components.items.some(item => item.id.startsWith("reon:"))) return resource;
+  const items = [...resource.components.items, ...reonComponents];
+  return {
+    ...resource,
+    components: {
+      ...resource.components,
+      items,
+      statistics: { componentRows: items.length, pricedComponentRows: items.filter(item => item.prices.length > 0).length }
+    }
+  };
+}
+
 export function executeStationCatalog(step: Step, _values: Values, context: ToolContext): Values | undefined {
   if (step.operation !== "engineering.catalog") return undefined;
   const resource = context.resources?.station_catalog;
   if (!resource) return { resources: null, components: null, catalog: null, baseSettings: null, issues: [{ key: "", node: step.id, severity: "warning", message: "Справочники комплектации не загружены. Обновите источники продукта." }] };
-  return { resources: resource, components: resource.components, catalog: resource.collectorCatalog, baseSettings: resource.baseSettings, issues: [] };
+  const resolved = withReonComponents(resource);
+  return { resources: resolved, components: resolved.components, catalog: resolved.collectorCatalog, baseSettings: resolved.baseSettings, issues: [] };
 }
 
 export async function loadStationCatalog(id?: string, base?: Record<string, string>, signal?: AbortSignal): Promise<StationCatalogResources> {

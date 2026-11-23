@@ -1,0 +1,567 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "key": "equipment:reon:rsv12-eu-dn25",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN25.step",
+      "sourceHash": "05ef91ee601305bbf06969449a48852930d6f515a61c56d9152fe4dfae8639c3",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -55.198569,
+            1.149786,
+            96.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            39.801431,
+            1.149786,
+            96.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn32",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN32.step",
+      "sourceHash": "ba9d0350e5ecb79b368cd0098c5d84f964bcf9ce3229e69d231f2ec34313d57d",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -63.571202,
+            5.040967,
+            96.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            31.428798,
+            5.040967,
+            96.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn40",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN40.step",
+      "sourceHash": "c2ee4b292d5fce71b0ffc727b60d06b465f5a366d12064040c3ee363bbd56bf2",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -62.161728,
+            7.708188,
+            96.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            32.838272,
+            7.708188,
+            96.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn50",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN50.step",
+      "sourceHash": "07392294c02d6faa4c31700303e100f98ac3f3adec5dbf430559f075c1fefe7f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -77.517465,
+            6.818449,
+            116.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            37.482535,
+            6.818449,
+            116.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены.",
+        "Монтажная длина по STEP отличается от паспорта."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn65",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN65.step",
+      "sourceHash": "e63796f354a4472fe12d6a57905c24715e698cc7b186f82479bd964ffeab27f8",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -99.904017,
+            4.815371,
+            116.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            15.095983,
+            4.815371,
+            116.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn80",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN80.step",
+      "sourceHash": "66d8a0105f0eb0a90af3f72eba90e205c9091f5ff9f45003e21337c5040d79e7",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -86.785443,
+            4.779436,
+            137.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            48.214557,
+            4.779436,
+            137.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены.",
+        "Монтажная длина по STEP отличается от паспорта."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn100",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN100.step",
+      "sourceHash": "df726c8379bfba937d536f7981161212a99a95514147b0730508a6e91fcab476",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -102.700924,
+            10.823273,
+            152.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            32.299076,
+            10.823273,
+            152.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn125",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN125.step",
+      "sourceHash": "5cffce34b1acbee78767d88aec570a54ebd0333493e629a6ef25410321f2210c",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -102.90672,
+            1.839731,
+            182.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            67.09328,
+            1.839731,
+            182.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn150",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN150.step",
+      "sourceHash": "df1ba292cb4107a03c8d89f700318354356b4a8aebf4fe659208319a712776ca",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -96.857549,
+            1.000059,
+            212.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            83.142451,
+            1.000059,
+            212.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn200",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN200.step",
+      "sourceHash": "408c82126466a96cab4d4f66a4201ddc098ff871dd221c3aa916040c70a3c4f4",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -136.30254,
+            -28.287388,
+            264.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            68.69746,
+            -28.287388,
+            264.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn250",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN250.step",
+      "sourceHash": "15dc464192820c801c3c2799d597ce1a263e908f143a45a9c01e6c4ffe48b25f",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -170.838588,
+            -27.629668,
+            328.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            69.161412,
+            -27.629668,
+            328.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn300",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN300.step",
+      "sourceHash": "28c762e21db8f2279972ed35ae7769da0e5745548a6613063faba0f459b2b352",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -221.998706,
+            0.251362,
+            373.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            38.001294,
+            0.251362,
+            373.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn350",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN350.step",
+      "sourceHash": "a888d2e5b9a919738b2a6a9f1cd9b76a013b5201f3f69a0f2adb2c53f66f7c95",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -144.330889,
+            -12.675952,
+            418.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            120.669111,
+            -12.675952,
+            418.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv12-eu-dn400",
+      "source": "Equipment/Piping/3D/REON/RSV12-EU/RSV12-EU-DN400.step",
+      "sourceHash": "7fa4b2dd02b13ead9de60c2d920b52dc9a35171f6d923c1ed04db33cd2a369a3",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "left",
+          "axis": [
+            -1,
+            0,
+            0
+          ],
+          "point": [
+            -179.037795,
+            -27.093922,
+            473.0
+          ],
+          "provisional": false
+        },
+        {
+          "id": "right",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "point": [
+            85.962205,
+            -27.093922,
+            473.0
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя, уплотнительные торцы проверены."
+      ]
+    }
+  ]
+}

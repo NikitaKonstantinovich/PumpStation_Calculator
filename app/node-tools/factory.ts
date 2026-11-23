@@ -1,4 +1,5 @@
 import { makeField, type Field, type Diagram, type NodeType } from "../engineering/schema";
+import { questionnaireDocument } from "./questionnaire";
 import { parameterType } from "./compiler";
 import { MAX_WORKING_PUMPS } from "../pump-counts";
 import { ROOT, type ToolDocument } from "./schema";
@@ -507,7 +508,7 @@ export function initialTools(manufacturers = ["cnp", "aquastrong", "onis", "vand
       "bindings.0.editable": false
     }
   }];
-  return {
+  return questionnaireDocument({
     schema: 1,
     types,
     diagrams,
@@ -518,5 +519,5 @@ export function initialTools(manufacturers = ["cnp", "aquastrong", "onis", "vand
       diagram: ROOT,
       tests
     }]
-  };
+  });
 }

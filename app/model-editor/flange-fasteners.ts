@@ -1,3 +1,4 @@
+import { reonVibrationFlangeMounts } from "../reon-vibration";
 import type { Assembly, Component, Port, PortRef, Vec3 } from "./model";
 import type { InsertionPiece, InsertionShape } from "./insertion-types";
 import type { FastenerBinding, FlangeMount, HardwareItem } from "./fastener-types";
@@ -57,6 +58,7 @@ function supports(c:Component):Support[] {
     const mesh=c.shape?.kind==="mesh"?c.shape:undefined;
     const hash=mesh?.modelHash??c.cadSource?.hash??"";
     const mounts=(cad.models as unknown as Record<string,Record<string,FlangeMount>>)[hash] ??
+      (reonVibrationFlangeMounts as unknown as Record<string,Record<string,FlangeMount>>)[hash] ??
       (horizontalCad as unknown as Record<string,Record<string,FlangeMount>>)[hash] ?? reviewedMvMounts(hash);
     for(const p of c.ports.filter(p=>p.connection==="flanged")) {
       const mount=mounts?.[p.id];
@@ -85,7 +87,7 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
   for(const c of parts) {
     // The collar lip and its seated loose flange belong to the same clamp.
     if(c.shape?.kind==="collar" && c.ports.some(p=>p.id==="flange-seat"))union(key({componentId:c.id,portId:"left"}),key({componentId:c.id,portId:"flange-seat"}));
-    const wafer=/^(primary|secondary)(SuctionValve|DischargeValve|CheckValve)$/.test(c.line?.role??"") && /017W|010[СC]/i.test(c.name+" "+c.sourceNote);
+    const wafer=/^(primary|secondary)(SuctionValve|DischargeValve|CheckValve)$/.test(c.line?.role??"") && /017W|010[СC]|RSV811|RSV30RED|RSV32/i.test(c.name+" "+c.sourceNote);
     const gasket=/gasket/.test(c.line?.role??"");
     if((wafer||gasket) && c.ports.length>=2 && c.ports.every(p=>p.connection!=="threaded"))union(key({componentId:c.id,portId:c.ports[0].id}),key({componentId:c.id,portId:c.ports[1].id}));
   }

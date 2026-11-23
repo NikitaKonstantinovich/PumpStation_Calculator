@@ -1,12 +1,21 @@
+import { isReonButterfly, reonControlKitId, type FlangeValveBrand } from "./reon-valves";
 import type { AssemblyComponent } from "./suction-catalog";
 import { field, itemDn, type lineSpecParts } from "./line-spec-parts";
 
-export const VALVE_LIMIT_SWITCHES_REVISION = "valve-limit-positions-v2-handle-through-dn150";
+export const VALVE_LIMIT_SWITCHES_REVISION = "valve-limit-positions-v3-reon-kits";
 
 /** User-confirmed replacement of the former 3000 RUB kit: one bracket and
  * two TZ-8111 PROxima switches per valve. Prices belong to separate catalogue
  * positions; neither the old kit price nor another DN bracket is a fallback. */
-export function addValveLimitSwitches(parts: ReturnType<typeof lineSpecParts>, items: AssemblyComponent[], prefix: string, count: number, dn: number, valve?: AssemblyComponent) {
+export function addValveLimitSwitches(parts: ReturnType<typeof lineSpecParts>, items: AssemblyComponent[], prefix: string, count: number, dn: number, valve?: AssemblyComponent, brand: FlangeValveBrand = isReonButterfly(valve) ? "reon" : "dendor") {
+  if (brand === "reon") {
+    const id = isReonButterfly(valve) ? reonControlKitId(dn) : undefined;
+    const kit = id && items.find(item => item.id === id);
+    parts.add(`${prefix}-limit-switches-kit`, `Комплект РЕОН для RSV811 DN${dn} — площадка и 2 концевика KZ-8111`,
+      count, `1 площадка и 2 выключателя на затвор × ${count} затв.`, kit || undefined, "компл.", undefined,
+      kit ? String(field(kit, /^Источник$/i)) : `Требуется согласовать комплект КВ для РЕОН RSV811 DN${dn}.`);
+    return;
+  }
   const range = [50, 65, 80].includes(dn) ? [50, 80] : [100, 125, 150].includes(dn) ? [100, 150] : null;
   const bracketId = range ? `кронштейны-001-r000${range[0] === 50 ? 5 : 6}` : undefined;
   const candidate = items.find(item => item.id === bracketId);

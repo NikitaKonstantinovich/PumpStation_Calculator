@@ -4,7 +4,7 @@ import { collectorRecommendation, type CollectorsEntity } from "./collector-proj
 import type { CollectorConfiguration } from "./collector-calculations";
 import { canEditAllSettings, canEditProjectOptions, canUseGeometry, type UserRole } from "./user-types";
 
-export const PROJECT_OPTION_KEYS = ["combinedCircuitsSimultaneous", "membraneTank", "membraneTankVolume", "vibrationCompensators", "collectorPlugs", "isolatingValves", "jockeyPump", "hydraulicOptions"] as const;
+export const PROJECT_OPTION_KEYS = ["combinedCircuitsSimultaneous", "membraneTank", "membraneTankVolume", "vibrationCompensators", "dendorValves", "collectorPlugs", "isolatingValves", "jockeyPump", "hydraulicOptions"] as const;
 export function canEditSetting(role: UserRole, key: keyof SettingsEntity) {
   return canEditAllSettings(role) || (canEditProjectOptions(role) && PROJECT_OPTION_KEYS.some(option => option === key));
 }

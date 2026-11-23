@@ -1,3 +1,5 @@
+import { reonValveItems } from "./reon-valves";
+import { reonVibrationItems } from "./reon-vibration";
 import { makeCollectorCatalog, type BindingCatalog } from "./collector-catalog";
 import { suctionCatalogItems } from "./suction-catalog";
 import { pressureTransducerCatalog } from "./pressure-transducers";
@@ -68,7 +70,7 @@ export function assembleComponentDatabase(binding: RawBindingDatabase, control: 
       currency: item.currency
     }] : []
   }));
-  const items = withComponentMasses(pressureTransducerCatalog([...binding.items, ...suctionCatalogItems, ...savedInsertions, ...controlItems]).map(routeNomenclature));
+  const items = withComponentMasses(pressureTransducerCatalog([...binding.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems, ...savedInsertions, ...controlItems]).map(routeNomenclature));
   return {
     collectorCatalog: makeCollectorCatalog(binding),
     catalogs: [...binding.catalogs.map(catalog => ({

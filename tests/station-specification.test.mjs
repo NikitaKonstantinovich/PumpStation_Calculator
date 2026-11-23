@@ -5,6 +5,46 @@ import ExcelJS from "exceljs";
 import { loadTs } from "./load-ts.mjs";
 import { load, createProject, parseProjectConfig, fixture, choose, sync, rows, role, resources, assessSpecification, specificationSourceFingerprint, cabinetSourceFingerprint, specificationTechnicalStatus } from "./fixtures/station-specification.mjs";
 
+test("legacy station catalogue supplies standard REON valves until Dendor is checked and after it is cleared", async () => {
+  const { executeStationCatalog } = await load("node-tools/station-catalog");
+  const pinned = { components: resources.components, collectorCatalog: resources.components.collectorCatalog };
+  assert.equal(pinned.components.items.some(item => item.id.startsWith("reon:")), false);
+  const effective = executeStationCatalog({ operation: "engineering.catalog" }, {}, { resources: { station_catalog: pinned } });
+  const data = { ...resources, components: effective.components };
+  const project = choose(createProject("DN80 PN16"));
+  Object.assign(project.entities["station-settings"], {
+    stationType: "fire", inletHead: 10, vibrationCompensators: true, isolatingValves: true,
+    hydraulicOptions: { products: { "suction:separator": "затворы-002-r0016", "discharge:separator": "reon:rsv811-red-dn80" } },
+  });
+  Object.assign(project.entities["station-dn"], {
+    connectionType: "flanged", suctionValveDn: 80, dischargeValveDn: 80, suctionCollectorDn: 80, dischargeCollectorDn: 80, pn: 16, collectorMaterial: "st20",
+  });
+
+  const reon = ["reon:rsv811-red-dn80", "reon:rsv811-red-dn80", "reon:rsv30red-t-dn80"];
+  const dendor = ["затворы-002-r0016", "затворы-002-r0016", "обратные-клапаны-002-r0068"];
+  function assertEquipment(p, valves, vibration) {
+    const selected = ["primarySuctionValve", "primaryDischargeValve", "primaryCheckValve"].map(option => role(p, option));
+    assert.deepEqual(selected.map(item => item.equipmentId), valves);
+    for (const side of ["suction", "discharge"]) {
+      const separator = rows(p).find(item => item.assemblyRole === side + ":separator");
+      assert.equal(separator?.equipmentId, valves[0], side + " separator follows the questionnaire brand");
+    }
+    assert.ok(selected.every(item => /DN80/.test(item.details) && /PN16/.test(item.details)));
+    assert.deepEqual(rows(p).filter(item => item.assemblyRole?.endsWith("-vibration-compensator")).map(item => item.equipmentId), [vibration, vibration]);
+  }
+
+  let current = sync(project, data);
+  assertEquipment(current, reon, "reon:rsv12-eu-dn65");
+  current.entities["station-settings"].dendorValves = true;
+  current = sync(current, data);
+  assertEquipment(current, dendor, "компенсаторы-001-r0118");
+  current = sync(parseProjectConfig(JSON.parse(JSON.stringify(current)), true), data);
+  assertEquipment(current, dendor, "компенсаторы-001-r0118");
+  current.entities["station-settings"].dendorValves = false;
+  assertEquipment(sync(current, data), reon, "reon:rsv12-eu-dn65");
+  assert.equal(pinned.components.items.some(item => item.id.startsWith("reon:")), false);
+});
+
 test("model and count changes update pumps, cabinet, collectors and both hydraulic lines together", () => {
   let p = sync(fixture());
   assert.equal(role(p, "primaryPump").equipmentId, "318");

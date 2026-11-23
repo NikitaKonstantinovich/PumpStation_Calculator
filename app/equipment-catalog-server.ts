@@ -1,3 +1,5 @@
+import { reonValveItems } from "./reon-valves";
+import { reonVibrationItems } from "./reon-vibration";
 import { env } from "cloudflare:workers";
 import { db } from "./auth-server";
 import { readManualPumps } from "./manual-pump-server";
@@ -86,7 +88,7 @@ async function readCatalog(): Promise<EquipmentCatalog> {
     if(!row.sources.drawing&&sketch){row.sources.drawing=sketch.src;row.values["Каталожный чертёж"]={"Описание":sketch.caption,"Источник":sketch.source};}
     return row;
   });
-  const componentRows=new Map([...suctionCatalogItems,...binding.items].map(item=>[item.id,item]));
+  const componentRows=new Map([...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems,...binding.items].map(item=>[item.id,item]));
   const massRows=withComponentMasses([...componentRows.values()] as ComponentItem[]);
   const componentMasses=new Map(massRows.map(item=>[item.id,componentMassByUnit(item)]));
   rows.push(...massRows.map(item=>genericEquipment("equipment",`binding:${item.catalogId}`,categoryNames.get(String(item.catalogId)) ?? String(item.catalogId),item)));

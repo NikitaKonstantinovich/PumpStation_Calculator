@@ -9,6 +9,8 @@ import type { Port } from "./model-editor/model";
 import { field, number, itemDn } from "./line-spec-parts";
 import valveDimensions from "./suction-fasteners.json";
 import gasketModels from "../data/line-gasket-models.json";
+import reonModels from "../data/reon-valve-models.json";
+import { isReonButterfly } from "./reon-valves";
 import valveModels from "../data/line-valve-models.json";
 import threadedLineMounts from "../data/threaded-line-mounts.json";
 import type { Bounds, Vec3 } from "./model-editor/model";
@@ -72,14 +74,21 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   if (vibrations.length) {
     result.kind = "vibration-compensator";
     result.vibrationModels = vibrations.map(execution => {
-      const confirmed = execution.status === "confirmed", length = confirmed ? execution.lengthMm! : null, cad = confirmed ? execution.cad : undefined;
-      return { pn: execution.pn, length, source: `${execution.source}${cad ? `; STEP: ${cad.source}; проверены уплотнительные торцы` : ""}`,
+      const confirmed = execution.status === "confirmed";
+      const cad = confirmed ? execution.cad : undefined;
+      const length = confirmed ? cad?.lengthMm ?? execution.lengthMm! : null;
+      const provisional = Boolean(cad && Math.abs(cad.lengthMm - execution.lengthMm!) > .01);
+      const [centerY, centerZ] = cad?.center ?? [0,0];
+      const offset: Vec3 = cad ? [-cad.planesMm[0], -centerY, -centerZ] : [0,0,0];
+      return { pn: execution.pn, length, provisional, cadSource: cad ? {path: cad.source, hash: cad.sourceHash} : undefined, source: `${execution.source}${cad ? `; STEP: ${cad.source}; проверены уплотнительные торцы` : ""}`,
         fidelity: cad ? "cad" as const : "missing" as const,
-        shape: cad ? { kind: "mesh" as const, meshUrl: `/model-assets/model-${cad.sourceHash}-v1.stl`, modelHash: cad.sourceHash, meshBounds: cad.bounds as Bounds, modelRotation: [0,0,0] as Vec3, modelPosition: [-cad.planesMm[0],0,0] as Vec3 }
+        shape: cad ? { kind: "mesh" as const, meshUrl: `/model-assets/model-${cad.sourceHash}-v1.stl`, modelHash: cad.sourceHash, meshBounds: cad.bounds as Bounds, modelRotation: [0,0,0] as Vec3, modelPosition: offset }
           : length ? { kind: "marker" as const, lengthMm: length } : undefined,
-        bounds: cad ? [0,cad.bounds[1],cad.bounds[2],length!,cad.bounds[4],cad.bounds[5]] as Bounds : length ? [0,-8,-8,length,8,8] as Bounds : undefined,
+        bounds: cad ? cad.bounds.map((value, i) => value + offset[i % 3]) as Bounds : length ? [0,-8,-8,length,8,8] as Bounds : undefined,
         issues: [...(!confirmed ? [execution.reason, "Неизвестна монтажная длина выбранного исполнения"] : !cad ? [execution.reason, "Монтажная длина подтверждена; точная геометрия корпуса отсутствует"] : []),
-          ...(execution.separateGasket === false ? ["KMS уплотняется собственным эластомером; отдельные прокладки не предусмотрены. Ответные фланцы должны соответствовать руководству производителя."] : [])] };
+          ...(provisional ? [execution.reason] : []),
+          ...(cad?.flangeClockingDiffers ? ["Отверстия двух фланцев на исходном STEP развернуты друг относительно друга. Крепёж проверяется по каждому ответному фланцу."] : []),
+          ...(execution.separateGasket === false && execution.sealingSource ? [execution.sealingSource] : [])] };
     });
     // Selection must happen later using the row's selected PN. Never publish
     // PN16 geometry as a generic body for an unresolved PN25 price execution.
@@ -112,6 +121,19 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   if (positive(outer)) result.outerDiameter = outer;
   if (positive(wall)) result.wall = wall;
   result.length = length;
+  const reonSeries = isReonButterfly(item) ? "RSV811" : item.id.startsWith("reon:rsv30red-t-") ? "RSV30RED-T"
+    : item.id.startsWith("reon:rsv32-t-") ? "RSV32-T" : null;
+  const reon = reonModels.rows.find(model => model.series === reonSeries && model.dn === result.dn);
+  if (reon) {
+    result.valveModels = [{
+      drive: reon.drive, series: reon.series, source: `${reonModels.source} • ${reon.series} DN${reon.dn}`,
+      cadSource: {path: reon.source, hash: reon.sourceHash}, length: reon.length, catalogLength: reon.catalogLength,
+      shape: {kind: "mesh", meshUrl: reon.meshUrl, modelHash: reon.sourceHash, meshBounds: reon.bounds as Bounds,
+        modelPosition: reon.position as Vec3, modelRotation: reon.rotation as Vec3},
+    }];
+  } else if (reonSeries) {
+    result.issues.push(`Не опубликован STEP для РЕОН ${reonSeries} DN${result.dn}`);
+  }
   const series = /\b017W\b(?!\.)/.test(item.family) ? "017W" : /010[СC]/i.test(item.family) ? "010C" : null;
   if (series && ["затворы", "обратные-клапаны"].includes(item.catalogId)) result.valveModels = valveModels.rows.filter(m => m.series === series && m.dn === result.dn).map(m => ({
     drive: m.drive, series: m.series, source: m.source, length: m.length, catalogLength: m.catalogLength,

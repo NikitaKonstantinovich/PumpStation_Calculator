@@ -1,3 +1,5 @@
+import reon from "../data/reon-valve-registry.json";
+import reonVibrations from "../data/reon-vibration-registry.json";
 import valves from "../data/line-valve-registry.json";
 import insertions from "../data/insertion-model-bindings.json";
 import dimensions from "../data/component-cad-dimensions.json";
@@ -28,7 +30,7 @@ function add(key:string,path:string,hash?:string,note?:string) {
   models.set(key,list);
 }
 for(const part of Object.values(projectFittings))add(`equipment:${part.componentId}`,part.source,part.sourceHash,part.basis);
-for(const model of valves.models)add(model.key,model.source,model.sourceHash,model.warnings.join(" "));
+for(const model of [...valves.models,...reon.models,...reonVibrations.models])add(model.key,model.source,model.sourceHash,model.warnings.join(" "));
 for(const model of insertions.rows)if("componentId" in model && model.componentId)add(`equipment:${model.componentId}`,model.source,model.hash);
 for(const model of dimensions.rows)add(`equipment:${model.componentId}`,model.modelPath,model.modelSha256,model.method);
 for(const model of gaskets.rows)add(`equipment:${model.componentId}`,model.source,model.sourceHash,`Исполнение ${model.execution}, DN${model.dn}, PN${model.modelPn}.`);

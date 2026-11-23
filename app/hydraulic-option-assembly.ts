@@ -18,6 +18,7 @@ import { instrumentCount, normalizeHydraulicOptions, separationEnabled } from ".
 import fastenerReference from "./suction-fasteners.json";
 import { INSTRUMENT_CONNECTION_REVISION, addInstrumentSideConnection } from "./instrument-connection";
 import { addValveLimitSwitches } from "./valve-limit-switches";
+import { flangeValveBrand, isDendorValve } from "./reon-valves";
 import { tankConnectionDn, tankValve20, TANK_VALVE_20_ID, TANK_ADAPTER_20_25_ID, TANK_LAYOUT_REVISION, TANK_PRICE_REVISION } from "./tank-connection";
 import type { Pump } from "./pump-catalog";
 import { DISCHARGE_INSTRUMENT_PRESSURE_REVISION, transducerSelectionPressure } from "./instrument-pressure";
@@ -76,11 +77,12 @@ const optionRoles = new Set<SpecOption>(["membraneTank", "pressureTransducer", "
 export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { items: AssemblyComponent[]; collectorCatalog: CollectorCatalog; pumps?: readonly Pump[] | null }): SpecItem[] {
   const settings = project.entities["station-settings"] as SettingsEntity;
   const checkPressure = settings.pressureChecksEnabled !== false;
+  const brand = flangeValveBrand(settings);
   const config = normalizeHydraulicOptions({ ...settings.hydraulicOptions, hoseLengthMm: settings.hydraulicOptions?.hoseLengthMm ?? settings.baseValues?.values.preferences.hoseLengthMm }), database = { items: hydraulicOptionCatalog(resources.items) };
   const collectors = project.entities["station-collectors"] as CollectorsEntity;
   const rows: SpecItem[] = [];
   const instrumentPressure = transducerSelectionPressure(project,resources.pumps);
-  const fingerprint = JSON.stringify(["hydraulic-flat-lines-v1",TRANSDUCER_SELECTION_REVISION,DISCHARGE_INSTRUMENT_PRESSURE_REVISION,instrumentPressure,TANK_LAYOUT_REVISION,TANK_PRICE_REVISION,INSTRUMENT_CONNECTION_REVISION,"hydraulic-options-v1", baseSettingsIdentity(settings), collectors.suction.configuration&&baseConfigurationIdentity(collectors.suction.configuration), collectors.discharge.configuration&&baseConfigurationIdentity(collectors.discharge.configuration)], (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
+  const fingerprint = JSON.stringify(["hydraulic-flat-lines-v1",TRANSDUCER_SELECTION_REVISION,DISCHARGE_INSTRUMENT_PRESSURE_REVISION,instrumentPressure,TANK_LAYOUT_REVISION,TANK_PRICE_REVISION,INSTRUMENT_CONNECTION_REVISION,"hydraulic-options-v1", baseSettingsIdentity({ ...settings, flangeValveBrand: brand }), collectors.suction.configuration&&baseConfigurationIdentity(collectors.suction.configuration), collectors.discharge.configuration&&baseConfigurationIdentity(collectors.discharge.configuration)], (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
   for (const side of ["suction", "discharge"] as const) {
     const collector = collectors[side].configuration;
     if (!collector) continue;
@@ -94,18 +96,25 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
       const preferences = settings.baseValues?.values.preferences;
       const rules = preferences?.rules.filter(r => r.side === side && r.role === role && (r.stationType === "all" || r.stationType === settings.stationType)) ?? [];
       const ordered = [...rules].sort((a,b) => Number(b.stationType !== "all")-Number(a.stationType !== "all")).flatMap(r => r.productIds);
-      const eligible = selectHydraulicProduct(database.items,requirement).candidates.filter(c => c.technicalStatus === "ready");
+      const candidates = role === "separator" ? database.items.filter(item =>
+        brand === "reon" ? item.id.startsWith("reon:rsv811-red-") : isDendorValve(item),
+      ) : database.items;
+      const eligible = selectHydraulicProduct(candidates,requirement).candidates.filter(c => c.technicalStatus === "ready");
       const preferred = ordered.find(id => eligible.some(c => c.item.id === id));
       const requestedColor = requirement.kind === "isolating-valve" && requirement.color ? (requirement.color==="red" ? /красн/i : /син/i) : undefined;
       const sameColor = requestedColor && eligible.filter(c=>requestedColor.test(c.item.family));
-      const automatic = sameColor?.length ? [prior,preferred,...sameColor.map(c=>c.item.id)].find(id=>sameColor.some(c=>c.item.id===id)) : prior ?? preferred;
+      const outsideSelectedBrand = (id?: string) => role === "separator" && !!id &&
+        database.items.some(item => item.id === id) && !candidates.some(item => item.id === id);
+      const previousChoice = outsideSelectedBrand(prior) ? undefined : prior;
+      const automatic = sameColor?.length ? [previousChoice,preferred,...sameColor.map(c=>c.item.id)].find(id=>sameColor.some(c=>c.item.id===id)) : previousChoice ?? preferred;
+      const manual = config.products[location];
       const missingPeakHead = role === "transducer" && !checkPressure && instrumentPressure.headM === null;
-      const selectedId = role==="transducer" ? missingPeakHead ? undefined : automaticTransducerId(instrumentPressure.headM) : config.products[location] ?? automatic;
+      const selectedId = role==="transducer" ? missingPeakHead ? undefined : automaticTransducerId(instrumentPressure.headM) : (outsideSelectedBrand(manual) ? undefined : manual) ?? automatic;
       const preferenceNote = role!=="transducer" && !config.products[location] && (!prior || prior === preferred || !preferred) && ordered.length && preferred !== ordered[0] ? "Предпочтительное изделие отсутствует или его совместимость не подтверждена. Использован другой совместимый вариант подбора." : "";
       const selection = missingPeakHead
         ? { selected: undefined, candidates: [], explanation: "Не определён пиковый напор выбранных насосов" }
         : role === "transducer" ? selectAutomaticTransducer(database.items, instrumentPressure.headM)
-          : selectHydraulicProduct(database.items, requirement, selectedId);
+          : selectHydraulicProduct(candidates, requirement, selectedId);
       const product = selection.selected?.item, parts: SpecItem[] = [], findings = [...(selection.selected ? [...selection.selected.incompatible, ...selection.selected.missing] : [selection.explanation])];
       if(preferenceNote) findings.push(preferenceNote);
       const builder = lineSpecParts(parts, side, fingerprint, collector, database, resources.collectorCatalog, undefined, [], false, checkPressure);
@@ -139,7 +148,7 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
       const thickness = product ? number(field(product, /^(?:Строительная длина|Толщина межфланцевого элемента|L), мм$/i)) ?? (/\b017W\b/.test(product.family) ? reference?.wafer017WLength ?? null : null) : null;
       parts.fasteners("separator-fasteners", collector.dn, collector.pn, 1, { gaskets: 0, thickness, source: reference?.source });
       if (thickness === null) findings.push("Строительная длина выбранного затвора неизвестна; длину крепежа нельзя подтвердить.");
-      addValveLimitSwitches(parts, database.items, "separator", 1, collector.dn, product);
+      addValveLimitSwitches(parts, database.items, "separator", 1, collector.dn, product, brand);
       // The two welded mating ends belong to the collector BOM, not this purchased valve.
       parts.add("collector-interface", "Два ответных фланца и сварка", 1, "Учтены в расчёте коллектора, роль section-break", undefined, "компл.", 0, "Учёт в коллекторе; повторная стоимость 0 ₽.");
     });

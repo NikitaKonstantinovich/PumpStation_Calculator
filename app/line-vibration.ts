@@ -13,8 +13,16 @@ import { adoptPumpMatingFlange, installedPumpFlange } from "./pump-mating-flange
 import { fourOfEightInsertionNote, fourOfEightVibrationNote, pumpVibrationDrilling, sameDrillingCircle, vibrationDrilling, type Drilling } from "./pump-vibration-drilling";
 import { insertionPumpDrilling } from "./insertion-pump-drilling";
 
-export function selectVibrationCompensator(items: AssemblyComponent[], dn: number, pn: number, connection: ValveConnection, pumpDrilling?: Drilling) {
-  return items.filter(item => item.catalogId === "компенсаторы" && itemDn(item) === dn &&
+import { isReonVibration, REON_VIBRATION_SERIES } from "./reon-vibration";
+import { isDendorValve, type FlangeValveBrand } from "./reon-valves";
+
+export function selectVibrationCompensator(items: AssemblyComponent[], dn: number, pn: number, connection: ValveConnection, pumpDrilling?: Drilling, brand?: FlangeValveBrand) {
+  if (connection === "flanged" && brand === "reon") {
+    const item = pn === 16 ? items.find(candidate => isReonVibration(candidate) && itemDn(candidate) === dn && vibrationExecution(candidate, pn)) : undefined;
+    return item ? { item, price: price(item), pn } : undefined;
+  }
+  return items.filter(item => !isReonVibration(item) && item.catalogId === "компенсаторы" && itemDn(item) === dn &&
+    (connection !== "flanged" || brand !== "dendor" || isDendorValve(item)) &&
     (connection === "flanged" ? /фланцев/i : /резьб|муфтов/i).test(item.family))
     .flatMap(item => {
       const pnPrices = item.prices.filter(entry => /\bPN\s*\d+/i.test(entry.label));
@@ -51,6 +59,7 @@ type Assembly = {
   count: number;
   prefix: string;
   title: string;
+  flangeValveBrand?: FlangeValveBrand;
   pumpId?: string;
   pumpSide?: "inlet" | "outlet";
 };
@@ -87,12 +96,14 @@ export function addPumpVibrationAssembly(args: Assembly): number {
   const { parts, database, catalog, collector, port: p, valveDn: v, connection, pn, count, prefix, title } = args;
   const { add, gasket, flanges, fasteners } = parts;
   const pumpDrilling = args.pumpSide && p.connection === "flanged" ? pumpVibrationDrilling(args.pumpId,args.pumpSide) : undefined;
-  const selected = selectVibrationCompensator(database.items, p.dn, pn, p.connection,pumpDrilling);
+  const selected = selectVibrationCompensator(database.items, p.dn, pn, p.connection,pumpDrilling,args.flangeValveBrand);
   const drilling = selected && vibrationDrilling(selected.item,selected.pn);
   const fourOfEight = pumpDrilling?.holes === 4 && drilling?.holes === 8 && sameDrillingCircle(pumpDrilling,drilling);
   const detail = `${title} · DN${p.dn} · PN${pn} · непосредственно на патрубке насоса · от насоса: насос → виброкомпенсатор → ${p.dn === v ? "прямая" : "переходная"} вставка → арматура`;
-  const row = add(`${prefix}-vibration-compensator`, selected?.item.family ?? `Виброкомпенсатор ${p.connection === "flanged" ? "фланцевый" : "резьбовой"} DN${p.dn}`, count,
-    detail, selected?.item, "шт.", selected?.price, selected ? `База комплектующих: ${selected.item.id}; выбрано исполнение PN${selected.pn}.` : `Нет подходящего виброкомпенсатора DN${p.dn} PN${pn} с ${p.connection === "flanged" ? "фланцевым" : "резьбовым"} присоединением к насосу. Исполнение и цену уточнить.`);
+  const reon = p.connection === "flanged" && args.flangeValveBrand === "reon";
+  const name = reon ? `Виброкомпенсатор ${REON_VIBRATION_SERIES} DN${p.dn}` : undefined;
+  const row = add(`${prefix}-vibration-compensator`, selected?.item.family ?? name ?? `Виброкомпенсатор ${p.connection === "flanged" ? "фланцевый" : "резьбовой"} DN${p.dn}`, count,
+    detail, selected?.item, "шт.", selected?.price ?? undefined, selected ? `База комплектующих: ${selected.item.id}; выбрано исполнение PN${selected.pn}.` : `Нет подходящего виброкомпенсатора DN${p.dn} PN${pn} с ${p.connection === "flanged" ? "фланцевым" : "резьбовым"} присоединением к насосу. Исполнение и цену уточнить.`);
   row.option = "vibrationCompensators";
   row.selectedPn = selected?.pn;
   if (fourOfEight) {
@@ -108,11 +119,11 @@ export function addPumpVibrationAssembly(args: Assembly): number {
   }
 
   const mountingJoints = (insertion: SpecItem) => { if (p.connection === "flanged") {
-    const gasketCount = mounting?.separateGasket === false ? 0 : 1;
+    const gasketCount = mounting?.separateGasket === false || (reon && !selected) ? 0 : 1;
     if (gasketCount) {
       gasket(`${prefix}-vibration-pump-gasket`, p.dn, pn, count);
       gasket(`${prefix}-vibration-insertion-gasket`, p.dn, pn, count);
-    } else row.description += ` ${mounting?.sealingSource}`;
+    } else if (mounting?.sealingSource) row.description += ` ${mounting.sealingSource}`;
     const pump = parts.pumpFlangeReference(p.dn, pn, insertion);
     const pumpSide = vibrationBoltSeat(selected?.item, mounting, p.dn, pn, "left");
     const insertionSide = vibrationBoltSeat(selected?.item, mounting, p.dn, pn, "right");

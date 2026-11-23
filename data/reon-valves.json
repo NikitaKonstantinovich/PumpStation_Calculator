@@ -1,0 +1,474 @@
+{
+  "RSV30RED-T": {
+    "source": "https://reon-armatura.ru/catalog/obratnye_klapany/obratnyy_klapan_dvukhstvorchatyy_mezhflantsevyy_reon_tip_rsv30red_t/obratnyy_klapan_dvukhstvorchatyy_mezhflantsevyy_reon_tip_rsv30red_t_dn_32/",
+    "items": [
+      {
+        "dn": 32,
+        "article": "032RSV30RED-T",
+        "length": 43,
+        "mass": 0.95,
+        "oid": 3548,
+        "price": 3530.6
+      },
+      {
+        "dn": 40,
+        "article": "040RSV30RED-T",
+        "length": 43,
+        "mass": 1.2,
+        "oid": 3549,
+        "price": 3594.1
+      },
+      {
+        "dn": 50,
+        "article": "050RSV30RED-T",
+        "length": 43,
+        "mass": 1.4,
+        "oid": 3550,
+        "price": 3594.1
+      },
+      {
+        "dn": 65,
+        "article": "065RSV30RED-T",
+        "length": 46,
+        "mass": 1.8,
+        "oid": 3551,
+        "price": 4737.1
+      },
+      {
+        "dn": 80,
+        "article": "080RSV30RED-T",
+        "length": 64,
+        "mass": 2.9,
+        "oid": 3552,
+        "price": 5626.1
+      },
+      {
+        "dn": 100,
+        "article": "100RSV30RED-T",
+        "length": 64,
+        "mass": 4.35,
+        "oid": 3553,
+        "price": 7607.3
+      },
+      {
+        "dn": 125,
+        "article": "125RSV30RED-T",
+        "length": 70,
+        "mass": 5.6,
+        "oid": 3554,
+        "price": 9956.8
+      },
+      {
+        "dn": 150,
+        "article": "150RSV30RED-T",
+        "length": 76,
+        "mass": 7.5,
+        "oid": 3555,
+        "price": 13030.2
+      },
+      {
+        "dn": 200,
+        "article": "200RSV30RED-T",
+        "length": 89,
+        "mass": 13.3,
+        "oid": 3556,
+        "price": 22491.7
+      },
+      {
+        "dn": 250,
+        "article": "250RSV30RED-T",
+        "length": 114,
+        "mass": 22.5,
+        "oid": 3557,
+        "price": 35712.4
+      },
+      {
+        "dn": 300,
+        "article": "300RSV30RED-T",
+        "length": 114,
+        "mass": 30.5,
+        "oid": 3558,
+        "price": 51752.5
+      },
+      {
+        "dn": 350,
+        "article": "350RSV30RED-T",
+        "length": 127,
+        "mass": 48.0,
+        "oid": 3559,
+        "price": 96380.3
+      },
+      {
+        "dn": 400,
+        "article": "400RSV30RED-T",
+        "length": 140,
+        "mass": 72.0,
+        "oid": 3560,
+        "price": 134899.4
+      },
+      {
+        "dn": 450,
+        "article": "450RSV30RED-T",
+        "length": 152,
+        "mass": 102.0,
+        "oid": 3561,
+        "price": 226136.2
+      },
+      {
+        "dn": 500,
+        "article": "500RSV30RED-T",
+        "length": 152,
+        "mass": 125.0,
+        "oid": 3562,
+        "price": 238010.7
+      },
+      {
+        "dn": 600,
+        "article": "600RSV30RED-T",
+        "length": 178,
+        "mass": 165.0,
+        "oid": 3563,
+        "price": null
+      },
+      {
+        "dn": 700,
+        "article": "700RSV30RED-T",
+        "length": 229,
+        "mass": 225.0,
+        "oid": 3564,
+        "price": null
+      },
+      {
+        "dn": 800,
+        "article": "800RSV30RED-T",
+        "length": 241,
+        "mass": 328.0,
+        "oid": 3565,
+        "price": null
+      }
+    ]
+  },
+  "RSV32-T": {
+    "source": "https://reon-armatura.ru/catalog/obratnye_klapany/obratnyy_klapan_dvukhstvorchatyy_mezhflantsevyy_reon_tip_rsv32_t/rvs32_t-dn-32-pn-16/",
+    "items": [
+      {
+        "dn": 32,
+        "article": "032RSV32-T",
+        "length": 43,
+        "mass": 0.95,
+        "oid": 3515,
+        "price": 3619.5
+      },
+      {
+        "dn": 40,
+        "article": "040RSV32-T",
+        "length": 43,
+        "mass": 1.2,
+        "oid": 3516,
+        "price": 3619.5
+      },
+      {
+        "dn": 50,
+        "article": "050RSV32-T",
+        "length": 43,
+        "mass": 1.4,
+        "oid": 3517,
+        "price": 3619.5
+      },
+      {
+        "dn": 65,
+        "article": "065RSV32-T",
+        "length": 46,
+        "mass": 1.8,
+        "oid": 3518,
+        "price": 4533.9
+      },
+      {
+        "dn": 80,
+        "article": "080RSV32-T",
+        "length": 64,
+        "mass": 2.9,
+        "oid": 3519,
+        "price": 5372.1
+      },
+      {
+        "dn": 100,
+        "article": "100RSV32-T",
+        "length": 64,
+        "mass": 4.35,
+        "oid": 3520,
+        "price": 7378.7
+      },
+      {
+        "dn": 125,
+        "article": "125RSV32-T",
+        "length": 70,
+        "mass": 5.6,
+        "oid": 3521,
+        "price": 9512.3
+      },
+      {
+        "dn": 150,
+        "article": "150RSV32-T",
+        "length": 76,
+        "mass": 7.5,
+        "oid": 3522,
+        "price": 11925.3
+      },
+      {
+        "dn": 200,
+        "article": "200RSV32-T",
+        "length": 89,
+        "mass": 13.3,
+        "oid": 3523,
+        "price": 22301.2
+      },
+      {
+        "dn": 250,
+        "article": "250RSV32-T",
+        "length": 114,
+        "mass": 22.5,
+        "oid": 3524,
+        "price": 31457.9
+      },
+      {
+        "dn": 300,
+        "article": "300RSV32-T",
+        "length": 114,
+        "mass": 30.5,
+        "oid": 3525,
+        "price": 51803.3
+      },
+      {
+        "dn": 350,
+        "article": "350RSV32-T",
+        "length": 127,
+        "mass": 48.0,
+        "oid": 3526,
+        "price": 89382.6
+      },
+      {
+        "dn": 400,
+        "article": "400RSV32-T",
+        "length": 140,
+        "mass": 72.0,
+        "oid": 3527,
+        "price": 127127.0
+      },
+      {
+        "dn": 450,
+        "article": "450RSV32-T",
+        "length": 152,
+        "mass": 102.0,
+        "oid": 3528,
+        "price": 222072.2
+      },
+      {
+        "dn": 500,
+        "article": "500RSV32-T",
+        "length": 152,
+        "mass": 125.0,
+        "oid": 3529,
+        "price": 228777.8
+      },
+      {
+        "dn": 600,
+        "article": "600RSV32-T",
+        "length": 178,
+        "mass": 165.0,
+        "oid": 3530,
+        "price": 340131.4
+      },
+      {
+        "dn": 700,
+        "article": "700RSV32-T",
+        "length": 229,
+        "mass": 225.0,
+        "oid": 3531,
+        "price": 505053.6
+      },
+      {
+        "dn": 800,
+        "article": "800RSV32-T",
+        "length": 241,
+        "mass": 328.0,
+        "oid": 3532,
+        "price": 663244.8
+      }
+    ]
+  },
+  "RSV811": {
+    "source": "https://reon-armatura.ru/catalog/zatvory/zatvory_s_diskom_iz_chuguna_epdm_krasnyy_korpus/diskovyy_povorotnyy_zatvor_s_alyuminievoy_rukoyatkoy_reon_tip_rsv811/diskovyy-povorotnyy-zatvor-s-alyuminievoy-rukoyatkoy-reon-tip-rsv811-dn-25-32/",
+    "items": [
+      {
+        "dn": 25,
+        "article": "025/032RSV811",
+        "length": 32,
+        "mass": 1.2,
+        "oid": 3861,
+        "price": 4152.9,
+        "topFlange": "F05",
+        "stemHeight": 90,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 32,
+        "article": "025/032RSV811",
+        "length": 32,
+        "mass": 1.2,
+        "oid": 3861,
+        "price": 4152.9,
+        "topFlange": "F05",
+        "stemHeight": 90,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 40,
+        "article": "040RSV811",
+        "length": 37,
+        "mass": 1.7,
+        "oid": 3862,
+        "price": 4152.9,
+        "topFlange": "F05",
+        "stemHeight": 130,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 50,
+        "article": "050RSV811",
+        "length": 42,
+        "mass": 2.0,
+        "oid": 3863,
+        "price": 4152.9,
+        "topFlange": "F05",
+        "stemHeight": 130,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 65,
+        "article": "065RSV811",
+        "length": 45,
+        "mass": 2.4,
+        "oid": 3864,
+        "price": 4762.5,
+        "topFlange": "F05",
+        "stemHeight": 143,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 80,
+        "article": "080RSV811",
+        "length": 45,
+        "mass": 3.0,
+        "oid": 3865,
+        "price": 5549.9,
+        "topFlange": "F05",
+        "stemHeight": 155,
+        "boltCircle": 50,
+        "stemSquare": 9
+      },
+      {
+        "dn": 100,
+        "article": "100RSV811",
+        "length": 52,
+        "mass": 3.9,
+        "oid": 3866,
+        "price": 6629.4,
+        "topFlange": "F07",
+        "stemHeight": 170,
+        "boltCircle": 70,
+        "stemSquare": 11
+      },
+      {
+        "dn": 125,
+        "article": "125RSV811",
+        "length": 55,
+        "mass": 5.3,
+        "oid": 3867,
+        "price": 8623.3,
+        "topFlange": "F07",
+        "stemHeight": 190,
+        "boltCircle": 70,
+        "stemSquare": 14
+      },
+      {
+        "dn": 150,
+        "article": "150RSV811",
+        "length": 56,
+        "mass": 6.6,
+        "oid": 3868,
+        "price": 10121.9,
+        "topFlange": "F07",
+        "stemHeight": 210,
+        "boltCircle": 70,
+        "stemSquare": 14
+      },
+      {
+        "dn": 200,
+        "article": "200RSV811",
+        "length": 61,
+        "mass": 12.0,
+        "oid": 3869,
+        "price": 16814.8,
+        "topFlange": "F10",
+        "stemHeight": 243,
+        "boltCircle": 102,
+        "stemSquare": 17
+      },
+      {
+        "dn": 250,
+        "article": "250RSV811",
+        "length": 66,
+        "mass": 20.0,
+        "oid": 3870,
+        "price": 24942.8,
+        "topFlange": "F10",
+        "stemHeight": 282,
+        "boltCircle": 102,
+        "stemSquare": 22
+      },
+      {
+        "dn": 300,
+        "article": "300RSV811",
+        "length": 75,
+        "mass": 32.1,
+        "oid": 3871,
+        "price": 34848.8,
+        "topFlange": "F10",
+        "stemHeight": 309,
+        "boltCircle": 102,
+        "stemSquare": 22
+      }
+    ]
+  },
+  "kits": {
+    "source": "https://reon-armatura.ru/catalog/zatvory/komplekty_dlya_zatvora_tip_rsv81red_dn40_200_krepezhnaya_plastina_i_2_kontsevykh_vyklyuchatelya_kz_8/komplekt-1-dlya-dpz-reon-rsv81red-dn-40-80-krepeznaya-plastina-i-2-kontsevykh-vyklyuchatelya-kz-811/",
+    "items": [
+      {
+        "dn": "40-80",
+        "oid": 895,
+        "price": 3670.3
+      },
+      {
+        "dn": "100-150",
+        "oid": 896,
+        "price": 3670.3
+      },
+      {
+        "dn": "200",
+        "oid": 897,
+        "price": 3670.3
+      },
+      {
+        "dn": "250-300",
+        "oid": 1412,
+        "price": 4622.8
+      }
+    ]
+  }
+}

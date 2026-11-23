@@ -24,6 +24,35 @@ test("shared contour definitions produce distinct bindings, conditional forms an
   assert.equal(evaluate(d,{...context,role:"plus"}).bindings.find(b=>b.key==="membraneTank").editable,true);
   assert(runTests(d,context).every(r=>r.passed));
 });
+test("the questionnaire offers Dendor as an option and defaults to REON", async () => {
+  const doc = initialTools();
+  const standard = evaluate(doc);
+  const controls = standard.view.children.find(section => section.label === "Комплектация").children;
+  const option = controls.find(field => field.binding?.key === "dendorValves");
+  assert.equal(option.label || option.binding.field.name, "Арматура Дендор");
+  assert.deepEqual(controls.filter(field => ["vibrationCompensators","dendorValves","collectorPlugs"].includes(field.binding?.key)).map(field => field.binding.key), ["vibrationCompensators","dendorValves","collectorPlugs"]);
+  assert.equal(option.widget, "toggle");
+  assert.equal(option.hint, "");
+  const published = structuredClone(doc);
+  const graph = published.diagrams.find(diagram => diagram.id === "tool.settings");
+  graph.nodes.find(node => node.id === "field_dendorValves").values.hint = "В стандартной комплектации применяется РЕОН";
+  const { questionnaireDocument } = await store.load("node-tools/questionnaire");
+  const restoredView = evaluate(questionnaireDocument(published)).view;
+  const equipment = restoredView.children.find(section => section.label === "Комплектация");
+  assert.equal(equipment.children.find(field => field.binding?.key === "dendorValves").hint, "");
+  assert.equal(standard.value.dendorValves, false);
+
+  const selected = { ...context, role: "plus", values: { ...values, dendorValves: true } };
+  assert.equal(evaluate(doc, selected).value.dendorValves, true);
+  assert.equal(evaluate(doc, { ...context, role: "base" }).bindings.find(binding => binding.key === "dendorValves").editable, false);
+  const program = await toolProgram(), base = await toolDefaults();
+  const project = createProject("Flanged valve option");
+  project.workspace2 = { schema: 1, tools: { settings: { version: program.version, baseVersions: base.baseVersions, values: selected.values } } };
+  const restored = parseProjectConfig(project).workspace2;
+  assert.equal(restored.tools.settings.values.dendorValves, true);
+  await verifyWorkspace(restored, undefined, "plus");
+  await assert.rejects(() => verifyWorkspace(restored, undefined, "base"), /недоступно/);
+});
 test("empty, zero and false remain distinct; integer counts and locale input are validated",()=>{
   const result=evaluate(initialTools(),{...context,values:{...values,"main.flowRate":null,"main.workingPumpCount":1.5,"main.reservePumpCount":0,membraneTank:false}});
   assert(result.issues.some(i=>i.key==="main.flowRate"));assert(result.issues.some(i=>i.key==="main.workingPumpCount"));
@@ -53,12 +82,12 @@ test("draft, publication, optimistic conflicts, pinned versions and rollback are
   const saved=await toolState(),pub=await toolCommand({action:"publish",revision:saved.revision,document:doc},"Тест");
   assert.notEqual(pub.active,prior.version);
   assert.equal(evaluatePlan((await toolProgram()).plans.settings,context).view.label,"Новое имя формы");
-  assert.equal(evaluatePlan((await toolProgram(prior.version)).plans.settings,context).view.label,"Настройки проекта");
+  assert.equal(evaluatePlan((await toolProgram(prior.version)).plans.settings,context).view.label,"Опросный лист");
   await toolCommand({action:"rollback",revision:pub.revision,version:prior.version},"Тест");
   const restored=await toolProgram();
   assert.notEqual(restored.version,prior.version);
   assert.notEqual(restored.version,pub.active);
-  assert.equal(evaluatePlan(restored.plans.settings,context).view.label,"Настройки проекта");
+  assert.equal(evaluatePlan(restored.plans.settings,context).view.label,"Опросный лист");
   assert.equal((await toolProgram(prior.version)).version,prior.version);
   assert.equal((await toolState()).versions[0].reason,"restore");
 });

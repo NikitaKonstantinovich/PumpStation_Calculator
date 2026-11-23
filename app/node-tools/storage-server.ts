@@ -2,6 +2,7 @@ import { workspaceStationName } from "./project-name";
 import { accepts } from "../engineering/schema";
 import { db } from "../auth-server";
 import { compileTools, runTests } from "./compiler";
+import { questionnaireDocument } from "./questionnaire";
 import { initialTools } from "./factory";
 import { baseSnapshot, type AppliedBaseValues } from "../base-values";
 import { currentBasePublication, resolveBaseVersions } from "../base-values-server";
@@ -45,7 +46,8 @@ export async function toolState(algorithmId = DEFAULT_ALGORITHM) {
   await initializeAlgorithms();
   const row = await algorithmRow(algorithmId), versions = await algorithmHistory(algorithmId);
   const saved = row.draft ?? await algorithmDocument(algorithmId,row.active);
-  return { revision:row.revision, active:row.active, draft:JSON.parse(saved) as ToolDocument, versions,
+  const document = JSON.parse(saved) as ToolDocument;
+  return { revision:row.revision, active:row.active, draft:algorithmId === DEFAULT_ALGORITHM ? questionnaireDocument(document) : document, versions,
     algorithmId, name:row.name, connected:!!row.connected, hasDraft:!!row.draft_dirty };
 }
 export async function toolProgram(version?: string | null, algorithmId = DEFAULT_ALGORITHM, allowDisconnected = true): Promise<ToolProgram> {
@@ -62,7 +64,9 @@ export async function toolProgram(version?: string | null, algorithmId = DEFAULT
   const key = JSON.stringify([algorithmId,id]), cached = compiledCache.get(key);
   if (cached) return cached;
   const saved = await algorithmSnapshot(algorithmId,id);
-  const program = {...JSON.parse(saved.program), algorithmId} as ToolProgram;
+  const original = algorithmId === DEFAULT_ALGORITHM ? JSON.parse(saved.document) as ToolDocument : undefined;
+  const document = original && questionnaireDocument(original);
+  const program = {...(document && document !== original ? compileTools(document,id) : JSON.parse(saved.program) as ToolProgram), algorithmId};
   if (compiledCache.size >= 20) compiledCache.delete(compiledCache.keys().next().value!);
   compiledCache.set(key, program);
   return program;

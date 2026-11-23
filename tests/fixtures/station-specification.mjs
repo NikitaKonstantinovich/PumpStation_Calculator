@@ -31,6 +31,6 @@ export function choose(p, id = "318", working = 2, reserve = 1, secondary = fals
 }
 export function fixture() {
   const p = choose(createProject("Stage 1 regression", { id: "stage-1-fixture", timestamp: "2026-10-28T00:00:00Z" }));
-  p.entities["station-settings"].inletHead = 10;
+  Object.assign(p.entities["station-settings"], { inletHead: 10, dendorValves: true });
   return p;
 }

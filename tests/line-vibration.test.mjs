@@ -19,7 +19,7 @@ const builders = { suction: buildSuctionSpec, discharge: buildDischargeSpec };
 
 function fixture({ pumpDn = 80, valveDn = pumpDn, connection = "flanged", pumpConnection = connection, pn = 16, type = "utility" } = {}) {
   const p = createProject();
-  Object.assign(p.entities["station-settings"], { vibrationCompensators: true, inletHead: 10, stationType: type });
+  Object.assign(p.entities["station-settings"], { vibrationCompensators: true, inletHead: 10, stationType: type, dendorValves: true });
   Object.assign(p.entities["system-input"], { selectedPumpId: "vibration-test", flowRate: 10, head: 40, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1, calculated: true });
   Object.assign(p.entities["station-dn"], {
     pn, collectorMaterial: "st20", connectionType: connection, suctionValveDn: valveDn, dischargeValveDn: valveDn,

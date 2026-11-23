@@ -16,7 +16,7 @@ const {refreshSuctionSpecification:refresh,buildValveSpecItems}=await loadTs(new
 
 function fixture({ pumpDn = 80, valveDn = 80, pumpConnection = "flanged", connection = "flanged", pn = 16, material = "st20", type = "utility", count = 3 } = {}) {
   const p = createProject();
-  Object.assign(p.entities["station-settings"], { stationType: type, inletHead: 10 });
+  Object.assign(p.entities["station-settings"], { stationType: type, inletHead: 10, dendorValves: true });
   Object.assign(p.entities["system-input"], { selectedPumpId: "manual-test", flowRate: 6, head: 40, staticHead: 0, workingPumpCount: count - 1, reservePumpCount: 1, calculated: true });
   Object.assign(p.entities["station-dn"], { collectorMaterial: material, suctionValveDn: 100, dischargeValveDn: valveDn, connectionType: connection, dischargeValveType: connection === "threaded" ? "ball" : "butterfly", pn,
     pumpDischargePort: { pumpId: "manual-test", dn: pumpDn, connection: pumpConnection, maxPressure: 16, source: "test" },
@@ -154,7 +154,7 @@ test("mixed connections orient RF correctly and account for actual threaded join
 });
 
 test("each wafer thickness independently controls its bolt length", () => {
-  const withLength = length => ({ ...database, items: database.items.map(item => /межфланц/i.test(item.family) ? { ...item, family: "Клапан межфланцевый тестовый PN16", fields: [...item.fields, field("Строительная длина, мм", length)] } : item) });
+  const withLength = length => ({ ...database, items: database.items.map(item => /межфланц/i.test(item.family) ? { ...item, family: "Клапан межфланцевый тестовый PN16", fields: [...item.fields, field("Производитель", "Дендор"), field("Строительная длина, мм", length)] } : item) });
   const short = build(fixture({ pumpDn: 65 }), withLength(30)), long = build(fixture({ pumpDn: 65 }), withLength(50));
   const boltLength = rows => { const row=role(rows, "primary-check-fasteners-bolts"); assert.ok(row.equipmentId, JSON.stringify(row)); return Number(row.name.match(/[хx](\d+)/)[1]); };
   assert.ok(boltLength(long) > boltLength(short));
