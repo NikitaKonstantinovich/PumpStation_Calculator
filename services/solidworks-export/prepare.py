@@ -34,7 +34,7 @@ def records(value):
 def data_file(root, name):
     """Use the service release's catalogues together with its generator code."""
     service = Path(__file__).resolve()
-    for path in (service.with_name("data") / name, root / "frontend/data" / name):
+    for path in (service.with_name("data") / name, service.parents[2] / "data" / name, root / "frontend/data" / name):
         if path.is_file():
             return path
     return root / "frontend/data" / name
@@ -48,6 +48,7 @@ def library(root):
              root / "frontend/data/line-valve-models.json", root / "frontend/data/line-gasket-models.json",
              root / "frontend/data/collar-cad-models.json", root / "frontend/data/frame-cabinet-models.json",
              service.parents[2] / "data/frame-cabinet-models.json", service.with_name("frame-cabinet-models.json"),
+             service.parents[2] / "data/square-cabinet-models.json",
              root / "Equipment/Pumps/PreparedForAssembly/export-library.json"]
     frame_directory = Path("Equipment/Frames/Generated/bent-410-v1")
     frame_manifest = root / frame_directory / "manifest.json"
@@ -63,8 +64,14 @@ def library(root):
         paths.append(Path(os.environ["CAD_EXPORT_LIBRARY"]))
     for name in ("instrument-mounts.json", "tank-models.json", "tank-channel-models.json",
                  "valve-control-mounts.json", "line-valve-models.json", "line-gasket-models.json",
-                 "collar-cad-models.json", "frame-cabinet-models.json"):
+                 "collar-cad-models.json", "frame-cabinet-models.json", "square-cabinet-models.json",
+                 "frame-support-models.json", "threaded-line-layouts.json"):
         paths.append(data_file(root, name))
+    threaded_path = data_file(root, "threaded-line-mounts.json")
+    if threaded_path.is_file():
+        for row in json.loads(threaded_path.read_text(encoding="utf-8-sig")):
+            if row.get("cadPath") and re.fullmatch(r"[a-f0-9]{64}", row.get("meshHash", "")):
+                entries.append({"source": row["cadPath"], "sourceHash": row["meshHash"], "equipmentId": row["equipmentId"]})
     for path in dict.fromkeys(paths):
         if path.is_file(): entries.extend(records(json.loads(path.read_text(encoding="utf-8-sig"))))
     return entries
@@ -405,7 +412,7 @@ def canonical_label(part, g, entry=None):
         if length is None and hardware in ("bolt","stud") and size and size[2]: length=float(size[2].replace(",","."))
         if standard and diameter:
             designation=re.sub(r"(ГОСТ|DIN|ISO)\s*",r"\1 ",standard[0].upper())
-            label={"bolt":"Болт","stud":"Шпилька","nut":"Гайка","rivet-nut":"Гайка-заклёпка","washer":"Шайба"}[hardware]
+            label={"bolt":"Болт","stud":"Шпилька","nut":"Гайка","rivet-nut":"Гайка-заклёпка","washer":"Шайба","spring-washer":"Гровер"}.get(hardware, label)
             label+=f" {designation} M{num(diameter)}"+(f"×{num(length)}" if length else "")
             extras=[t for t in characteristics(part)["designation"] if not re.match(r"ГОСТ|DIN|ISO|PN",t)]
             if extras: label+=" · "+" · ".join(extras)

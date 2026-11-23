@@ -15,7 +15,9 @@ test('approved estimates fill mass only, with sources, correct quantities and un
  assert(data.rows[1].unitMassKg>0);assert.equal(data.rows[1].totalMassKg,data.rows[1].unitMassKg*12);
  assert(data.rows.every(r=>r.source.includes('Предварительная масса')&&r.source.includes('Расчётная масса')));
  assert.match(data.rows[1].source,/фактического болта/);assert.deepEqual(rows,copy);
- assert.equal(data.totalMassKg,data.rows.reduce((n,r)=>n+r.totalMassKg,0));
+ // Two connection parts establish only the known subtotal, not the full station mass.
+ assert.equal(data.knownMassKg,data.rows.reduce((n,r)=>n+r.totalMassKg,0));
+ assert.equal(data.totalMassKg,null);assert.equal(data.mass.status,"incomplete");
 });
 
 test('estimation cannot hide missing selected items or cross sections, circuits, PN, geometry and unit boundaries',()=>{

@@ -36,8 +36,30 @@
       "headerPath": [
         "Источник цены"
       ],
-      "value": "Цена в закреплённом каталоге отсутствует"
+      "value": "Гровер-СК: Болт DIN 933 полная резьба 8.8 оц М8×40, 6.8 руб./шт.; https://grover-sk.ru/catalog/metizy/bolty/bolty_m8/bolty_m8x40/; проверено 17.11.2026"
+    },
+    {
+      "column": "FRAME_PRICE_SOURCE",
+      "headerPath": [
+        "FRAME_PRICE_SOURCE"
+      ],
+      "value": {
+        "checkedAt": "2026-11-17",
+        "currency": "RUB",
+        "unit": "шт.",
+        "vat": "как в источнике; отдельно не начислять",
+        "kind": "web",
+        "url": "https://grover-sk.ru/catalog/metizy/bolty/bolty_m8/bolty_m8x40/",
+        "article": "Bl03108040Z",
+        "amount": 6.8
+      }
     }
   ],
-  "prices": []
+  "prices": [
+    {
+      "label": "Цена, руб./шт.",
+      "amount": 6.8,
+      "currency": "RUB"
+    }
+  ]
 }

@@ -33,6 +33,9 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   };
   const base = lookup("base", cfg.base);
   if (!base || !positive(base.outerDiameter)) throw new Error("Нельзя построить основу: нет подтверждённой детали и наружного диаметра.");
+  if (row.geometry !== "straight" && (base.kind !== "reducer" || !positive(base.lengthMm) || !same(B, base.lengthMm))) {
+    throw new Error("Длина перехода в сохранённой вставке не совпадает с длиной детали в каталоге. Пересчитайте вставку.");
+  }
   const compact = cfg.construction === "compact-threaded";
   if (compact && (base.kind !== "threadEnd" || cfg.left.connection !== "threaded" || cfg.left.part !== cfg.base || al !== 0 || base.lengthMm !== B || row.dnLarge !== row.dnSmall)) throw new Error("Несогласованная компактная резьбовая сборка; пересчитайте вставку.");
   if (compact) warnings.push("Резьбовые подключения заданы на свободных торцах готовых патрубков. Глубина навинчивания ответной детали не задана; при сборке её нужно учитывать отдельно.");

@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState, useMemo, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, type RefObject } from "react";
 import { DEFAULT_ALGORITHM } from "./algorithm-schema";
 import { useAppNavigationGuard } from "../app-navigation";
+import type { AppliedBaseValues, BaseSection } from "../base-values";
 import { sameJson } from "../project-merge";
 import { ToolForm } from "./form";
 import { DataTree } from "./data-inspector";
@@ -14,6 +15,7 @@ import type { UserRole } from "../user-types";
 import type { ProjectConfig, SettingsEntity } from "../project-config";
 import { ProductIdentityContext } from "./geometry-view";
 import { ProductWindows } from "./product-windows";
+import { ProductAction, ProductActionsMenu } from "./product-actions-menu";
 import {ProductRibbon,type WindowRibbonActions} from "./product-ribbon";
 import { ParameterDraftProvider, usePendingParameterDrafts } from "./parameter-drafts-context";
 import { CalculationToggle } from "../pressure-check-toggle";
@@ -30,6 +32,7 @@ import type { Evaluation, View } from "./schema";
 import "./tools.css";
 import "./product-workspace.css";
 const hasGeometryView = (view?: View): boolean => view?.kind === "station-geometry" || !!view?.children?.some(hasGeometryView);
+const hasSpecificationView = (view?: View): boolean => view?.kind === "specification" || !!view?.children?.some(hasSpecificationView);
 function ToolResult({ value }: { value: unknown }) {
   const [open, setOpen] = useState(false);
   return <details onToggle={event => setOpen(event.currentTarget.open)}><summary>Результат инструмента</summary>{open && <DataTree value={value} label="Вычисленные данные" />}</details>;
@@ -37,7 +40,7 @@ function ToolResult({ value }: { value: unknown }) {
 type Loaded = {
   program: ToolProgram;
   algorithm: {id:string;name:string};
-  defaults: Values;
+  defaults: Values & {baseValues: AppliedBaseValues};
   baseVersions: Record<string, string>;
   role: UserRole;
   resources?: ToolContext["resources"];
@@ -45,12 +48,13 @@ type Loaded = {
   sourceErrors?: Record<string, string>;
 };
 const pendingRuntimeLoads = new Map<string, Promise<Loaded>>();
-export function loadTools(version?: string, base?: Record<string, string>, sources?: Record<string, string>, algorithmId = DEFAULT_ALGORITHM, mode?: "manifest" | "initialize") {
+export function loadTools(version?: string, base?: Record<string, string>, sources?: Record<string, string>, algorithmId = DEFAULT_ALGORITHM, mode?: "manifest" | "initialize" | "refresh-station") {
   const query = new URLSearchParams();
   query.set("partial", "1");
   query.set("algorithm",algorithmId);
-  if (mode) query.set("manifest", "1");
+  if (mode === "manifest" || mode === "initialize") query.set("manifest", "1");
   if (mode === "initialize") query.set("resolveSources", "1");
+  if (mode === "refresh-station") query.set("refreshStationCatalog", "1");
   if (version) query.set("version", version);
   if (base) query.set("base", JSON.stringify(base));
   if (sources) query.set("sources", JSON.stringify(sources));
@@ -227,8 +231,11 @@ function ProductTool({
   const [message, setMessage] = useState("");
   if (!result.value) return <p role="alert">{result.error}</p>;
   const value = result.value,
-    errors = value.issues.filter(i => i.severity === "error");
-  const feedback = <>{dirty && <small>Есть несохранённые изменения продукта</small>}{message && <p role="status">{message}</p>}{value.issues.map(i => <p key={diagnosticKey(i)} role={i.severity === "error" ? "alert" : "status"}>{i.message}</p>)}<ToolResult value={value.value} /></>;
+    errors = value.issues.filter(i => i.severity === "error"),
+    specification = hasSpecificationView(value.view);
+  // Product changes already enter autosave; specification warnings live in the
+  // table and their originating tools. Keep actual errors and write failures visible.
+  const feedback = <>{!specification && dirty && <small>Есть несохранённые изменения продукта</small>}{message && <p role="status">{message}</p>}{(specification ? errors : value.issues).map(i => <p key={diagnosticKey(i)} role={i.severity === "error" ? "alert" : "status"}>{i.message}</p>)}{!specification && <ToolResult value={value.value} />}</>;
   return <article className="nt-tool"><header><strong>{remote.program.tools.find(t => t.id === toolId)?.name}</strong><small>Единый граф · {remote.program.version}</small></header><ToolForm showTitle={false} view={value.view} issues={value.issues} change={(key, next, clearKeys = []) => {
       const old = data.tools[toolId];
       change({
@@ -252,7 +259,7 @@ function ProductTool({
         change({ ...data, tools: Object.fromEntries(Object.entries(data.tools).map(([id, tool]) => [id, next[id] === tool.values ? tool : {...tool, values:next[id]}])) });
         setMessage("");
       } catch (e) { setMessage((e as Error).message); }
-    }} save={() => {
+    }} save={specification ? undefined : () => {
       if (errors.length) {
         setMessage("Проверьте исходные данные и зависимости");
         return;
@@ -280,7 +287,7 @@ function NodeWorkspaceContent({
 }: {
   project: ProjectConfig;
   updateName?: (projectId:string,name:string)=>void;
-  update: (data: WorkspaceData) => void;
+  update: (data: WorkspaceData, baseValues?: AppliedBaseValues, sections?: BaseSection[]) => void;
   back: () => void;
   status: string;
   algorithmId?: string;
@@ -315,6 +322,8 @@ function NodeWorkspaceContent({
     [catalogUpdatePrompt, setCatalogUpdatePrompt] = useState<"pumps" | "station" | null>(null),
     [updatingCatalog, setUpdatingCatalog] = useState(false);
   const pendingInput=usePendingParameterDrafts();
+  const currentInputs = useRef({working, pendingInput, requestKey});
+  useLayoutEffect(() => { currentInputs.current = {working, pendingInput, requestKey}; }, [working, pendingInput, requestKey]);
   const dataDirty = useMemo(() => !sameJson(working, project.workspace2 ?? {schema:1,tools:{}}), [working, project.workspace2]);
   const dirty = pendingInput || dataDirty;
   useAppNavigationGuard(dirty || pendingSave,"Есть несохранённые данные продукта. Сохраните их или подтвердите переход без сохранения.");
@@ -339,21 +348,25 @@ function NodeWorkspaceContent({
       live = false;
     };
   }, [version, base, sources, requestKey, runtimeCurrent, algorithmId]);
-  function apply(next: Loaded) {
-    if(pendingInput)throw Error("Завершите ввод в поле перед применением версии или каталога. Набранный текст сохранён в окнах этого проекта.");
+  function apply(next: Loaded, stationUpdated = false) {
+    const current = currentInputs.current;
+    if(current.pendingInput)throw Error("Завершите ввод в поле перед применением версии или каталога. Набранный текст сохранён в окнах этого проекта.");
+    if(current.requestKey!==requestKey)throw Error("Состояние проекта изменилось во время загрузки. Повторите обновление.");
     if (next.sourceErrors && Object.keys(next.sourceErrors).length) throw Error("Версия не применена: " + Object.values(next.sourceErrors).join("; "));
     if (!next.program.product) {
       setRuntime({data: next, key: requestKey});
       return;
     }
     const oldSettings=project.entities["station-settings"] as SettingsEntity;
-    const migrated = migrateProduct(next.program, working, next.defaults, next.baseVersions, next.role, next.resources, next.sourceVersions ?? {}, {geometry:oldSettings?.geometryEnabled,pressure:oldSettings?.pressureChecksEnabled});
+    const migrated = migrateProduct(next.program, current.working, next.defaults, next.baseVersions, next.role, next.resources, next.sourceVersions ?? {}, {geometry:oldSettings?.geometryEnabled,pressure:oldSettings?.pressureChecksEnabled});
+    const changedSections = stationUpdated ? (["velocity", "preferences"] as const).filter(section => current.working.product?.baseVersions[section] !== next.baseVersions[section]) : [];
     setWorking(migrated.data);
-    update(migrated.data);
+    update(migrated.data, changedSections.length ? next.defaults.baseValues : undefined, changedSections);
     const pins = workspacePins(migrated.data);
     setRuntime({data: next, key: JSON.stringify([project.project.id, algorithmId, pins.version, pins.base, pins.sources])});
 
-    setMessage(migrated.messages.join(" · ") || "Применена согласованная версия продукта. Изменения переданы в сохранение проекта.");
+    const messages = stationUpdated ? ["Справочники комплектации и опубликованные настройки скоростей, рамы и комплектующих применены.", ...migrated.messages] : migrated.messages;
+    setMessage(messages.join(" · ") || "Применена согласованная версия продукта. Изменения переданы в сохранение проекта.");
     setError("");
   }
   const tools = remote?.program.tools.filter(t => t.enabled !== false) ?? [];
@@ -435,22 +448,29 @@ function NodeWorkspaceContent({
     calculation={<>
     {remote && !controlsReady && <WorkspaceCatalogGate catalogs={catalogs} sources={controlSources} versions={remote.sourceVersions}>{null}</WorkspaceCatalogGate>}
 {controls.items.map(control=><CalculationToggle key={control.kind} label={controlInfo[control.kind].label} hint={controlInfo[control.kind].hint} enabled={control.binding.value===true} disabled={!control.binding.editable||!control.binding.active} onChange={enabled=>{try{changeData(writeControl(working,control,enabled));}catch(e){setError((e as Error).message);}}}/>)}
-    <details className="nt-workspace-menu"><summary>Действия продукта</summary><div><button onClick={async () => {
+    <ProductActionsMenu version={working.product?.version} archive={!!archived.length && <details><summary>Архив инструментов · {archived.length}</summary>{archived.map(id=><p key={id}>{id} · данные сохранены</p>)}</details>}>
+      <ProductAction icon="version" description="Инструменты и логика расчёта" onClick={async () => {
         try { apply(await loadTools(undefined,base ? JSON.parse(base) : undefined,sources ? JSON.parse(sources) : undefined,algorithmId)); }
         catch (e) { setError((e as Error).message); }
-      }} disabled={updatingCatalog}>Применить актуальную версию продукта</button>{remote?.sourceVersions.pump_catalog_v2 && <button disabled={updatingCatalog} onClick={()=>setCatalogUpdatePrompt("pumps")}>Обновить каталог насосов</button>}{remote?.sourceVersions.station_catalog && <button disabled={updatingCatalog} onClick={()=>setCatalogUpdatePrompt("station")}>Обновить справочники комплектации</button>}{working.product && <small>Закреплена версия · {working.product.version}</small>}<button onClick={()=>{if(pendingInput){setError("Завершите ввод в поле перед выходом из продукта.");return;}back();}}>Мои проекты</button>
-      {!!archived.length && <details><summary>Архив инструментов · {archived.length}</summary>{archived.map(id=><p key={id}>{id} · данные сохранены</p>)}</details>}
-    </div></details>
+      }} disabled={updatingCatalog}>Применить актуальную версию продукта</ProductAction>
+      {remote?.sourceVersions.pump_catalog_v2 && <ProductAction icon="pumps" description="Модели и характеристики" disabled={updatingCatalog} onClick={()=>setCatalogUpdatePrompt("pumps")}>Обновить каталог насосов</ProductAction>}
+      {remote?.sourceVersions.station_catalog && <ProductAction icon="catalog" description="Комплектующие, цены и правила" disabled={updatingCatalog} onClick={()=>setCatalogUpdatePrompt("station")}>Обновить справочники комплектации</ProductAction>}
+      <div className="nt-workspace-menu__divider"/>
+      <ProductAction icon="projects" onClick={()=>{if(pendingInput){setError("Завершите ввод в поле перед выходом из продукта.");return;}back();}}>Мои проекты</ProductAction>
+    </ProductActionsMenu>
     {controls.items.filter(c=>c.binding.value!==true).map(c=><small role="status" key={c.kind}>{c.kind==="geometry"?"Расчёт геометрии отключён":"Проверки давления отключены"}</small>)}
     </>}/>;
   const notices=<>
   {projectError && <p role="alert">Не удалось открыть новый проект. {projectError}</p>}
   {controls.error && <p role="alert">{controls.error}</p>}
-  {catalogUpdatePrompt && <div className="nt-catalog-shade"><section className="nt-catalog-dialog" role="dialog" aria-modal="true" aria-label={catalogUpdatePrompt === "station" ? "Обновление справочников комплектации" : "Обновление каталога насосов"}><h2>{catalogUpdatePrompt === "station" ? "Обновить справочники комплектации?" : "Обновить каталог насосов?"}</h2><p>{catalogUpdatePrompt === "station" ? "В проект будут загружены актуальные комплектующие, рамы и их цены. Состав и расчёт рамы пересчитаются; 3D-компоновка может потребовать явного обновления. Настройки проекта, версия алгоритма, базовые тарифы и каталог насосов сохранятся." : "В проект будет загружен актуальный снимок с габаритами, характеристиками и ценами. Выбранные насосы потребуется повторно подтвердить. Настройки проекта, версия алгоритма и остальные справочники сохранятся."}</p><footer><button disabled={updatingCatalog} onClick={async()=>{
+  {catalogUpdatePrompt && <div className="nt-catalog-shade"><section className="nt-catalog-dialog" role="dialog" aria-modal="true" aria-label={catalogUpdatePrompt === "station" ? "Обновление справочников комплектации" : "Обновление каталога насосов"}><h2>{catalogUpdatePrompt === "station" ? "Обновить справочники комплектации?" : "Обновить каталог насосов?"}</h2><p>{catalogUpdatePrompt === "station" ? "В проект будут загружены актуальные комплектующие, рамы, цены и опубликованные настройки скоростей, зазора и ширины рамы, предпочтительных комплектующих и коллекторов. Автоподбор DN, состав и расчёт рамы пересчитаются. В 3D-компоновке может потребоваться обновить состав." : "В проект будет загружен актуальный снимок с габаритами, характеристиками и ценами. Выбранные насосы потребуется повторно подтвердить. Настройки проекта, версия алгоритма и остальные справочники сохранятся."}</p><footer><button disabled={updatingCatalog} onClick={async()=>{
+    setError("");
     setUpdatingCatalog(true);
     try {
-      const nextSources=sources ? JSON.parse(sources) as Record<string, string> : {};delete nextSources[catalogUpdatePrompt === "station" ? "station_catalog" : "pump_catalog_v2"];
-      apply(await loadTools(version,base ? JSON.parse(base) : undefined,nextSources,algorithmId));
+      const station = catalogUpdatePrompt === "station";
+      const nextSources = sources ? JSON.parse(sources) as Record<string, string> : {};
+      if (!station) delete nextSources.pump_catalog_v2;
+      apply(await loadTools(version, base ? JSON.parse(base) : undefined, nextSources, algorithmId, station ? "refresh-station" : undefined), station);
       setCatalogUpdatePrompt(null);
     } catch(e){setError((e as Error).message);} finally{setUpdatingCatalog(false);}
   }}>{updatingCatalog ? "Загрузка…" : catalogUpdatePrompt === "station" ? "Обновить справочники" : "Обновить каталог"}</button><button disabled={updatingCatalog} onClick={()=>setCatalogUpdatePrompt(null)}>Отмена</button></footer>{error && <p role="alert">{error}</p>}</section></div>}

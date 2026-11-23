@@ -13,7 +13,16 @@
   "plates": {
     "A": {
       "includedAsStandard": false,
-      "thicknessMm": 35,
+      "heightMm": 35,
+      "anchorFasteners": {
+        "boltDiameterMm": 12,
+        "clampHeightMm": 10,
+        "source": "4×Ø14 по каталогу CNP. Зажим 10 мм проверен по сквозным отверстиям и опорным поверхностям локальной детали SOLIDWORKS с той же сеткой.",
+        "localCad": {
+          "path": "Equipment/Pumps/3D/_source_library/CNP/TD/Плита основания насос TD Тип А.SLDPRT",
+          "sha256": "96fe54c5183ebf3b642503f56f1dfd0bc4618dc0897f194c4f10ed1815265eef"
+        }
+      },
       "widthMm": 235,
       "lengthMm": 235,
       "anchorHoles": {
@@ -42,7 +51,13 @@
     },
     "B": {
       "includedAsStandard": false,
-      "thicknessMm": 35,
+      "heightMm": 35,
+      "anchorFasteners": {
+        "boltDiameterMm": 18,
+        "clampHeightMm": null,
+        "source": "4×Ø19 по каталогу CNP. М18 по точному ряду ISO 273. Высота зажима заводской плиты неизвестна.",
+        "missing": "Нужен размер от опоры до площадки шайбы заводской плиты B. Локальная деталь имеет 4×Ø14 вместо каталожных 4×Ø19."
+      },
       "widthMm": 340,
       "lengthMm": 340,
       "anchorHoles": {
@@ -59,6 +74,9 @@
         }
       ]
     }
+  },
+  "fitConflicts": {
+    "TD32-40G/2": "Стр. 21 задаёт B5 = 44 мм. На STEP центры креплений разнесены на 144 мм. Стр. 70 указывает плиту A с парой 144 мм. Требуется подтверждение изготовителя."
   },
   "models": {
     "TD100-15/2": "A",

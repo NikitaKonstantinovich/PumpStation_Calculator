@@ -1,0 +1,65 @@
+{
+  "id": "frame-standard-bolt-m10-40",
+  "catalogId": "метизы",
+  "family": "Болт М10×40 DIN933",
+  "fields": [
+    {
+      "column": "Наименование",
+      "headerPath": [
+        "Наименование"
+      ],
+      "value": "Болт М10×40 DIN933 Ц 8,8"
+    },
+    {
+      "column": "Диаметр резьбы, мм",
+      "headerPath": [
+        "Диаметр резьбы, мм"
+      ],
+      "value": 10
+    },
+    {
+      "column": "Длина болта, мм",
+      "headerPath": [
+        "Длина болта, мм"
+      ],
+      "value": 40
+    },
+    {
+      "column": "Источник",
+      "headerPath": [
+        "Источник"
+      ],
+      "value": "Würth 005710 40; https://eshop.wuerth.de/Hexagon-bolt-with-thread-up-to-the-head-DIN-933-steel-88-zinc-plated-blue-passivated-A2K-SCR-HEX-DIN933-88-WS17-A2K-M10X40/005710%2040.sku/en/US/EUR/"
+    },
+    {
+      "column": "Источник цены",
+      "headerPath": [
+        "Источник цены"
+      ],
+      "value": "Гровер-СК: Болт DIN 933 полная резьба 8.8 оц М10×40, 11.3 руб./шт.; https://grover-sk.ru/catalog/metizy/bolty/bolty_m10/bolty_m10x40/; проверено 17.11.2026"
+    },
+    {
+      "column": "FRAME_PRICE_SOURCE",
+      "headerPath": [
+        "FRAME_PRICE_SOURCE"
+      ],
+      "value": {
+        "checkedAt": "2026-11-17",
+        "currency": "RUB",
+        "unit": "шт.",
+        "vat": "как в источнике; отдельно не начислять",
+        "kind": "web",
+        "url": "https://grover-sk.ru/catalog/metizy/bolty/bolty_m10/bolty_m10x40/",
+        "article": "Bl03110040Z",
+        "amount": 11.3
+      }
+    }
+  ],
+  "prices": [
+    {
+      "label": "Цена, руб./шт.",
+      "amount": 11.3,
+      "currency": "RUB"
+    }
+  ]
+}

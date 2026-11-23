@@ -68,5 +68,13 @@ test("CSV row model and XLSX contain one priced line per item with the same tota
   const lines=exported.filter(r=>r.kind==="item");assert.equal(lines.length,4);assert.deepEqual(lines.map(r=>r.cells[2]),items.map(r=>r.quantity));
   assert.ok(lines.every(r=>!r.cells[6].includes("Состав на 1 узел")));close(exported.find(r=>r.kind==="total").cells[5],7178.92);
   const blob=await specificationExportBlob(exported,"xlsx"),book=new ExcelJS.Workbook();await book.xlsx.load(Buffer.from(await blob.arrayBuffer()));
-  const sheet=book.worksheets[0];for(const line of lines){const actual=sheet.findRow(exported.indexOf(line)+1);assert.equal(actual.getCell(2).value,line.cells[1]);assert.equal(actual.getCell(3).value,line.cells[2]);assert.equal(actual.getCell(5).value,line.cells[4]);assert.equal(actual.getCell(6).value,line.cells[5]);}
+  const sheet=book.worksheets[0];
+  for(const line of lines){
+    const actual=sheet.findRow(exported.indexOf(line)+1);
+    assert.equal(actual.getCell(2).value,line.cells[1]);
+    assert.equal(actual.getCell(3).value,line.cells[2]);
+    assert.equal(actual.getCell(5).value,line.cells[4]);
+    assert.equal(actual.getCell(6).formula,line.xlsx.sumFormula);
+    assert.equal(actual.getCell(6).result,line.cells[5]);
+  }
 });

@@ -1,10 +1,11 @@
 import { reonVibrationFlangeMounts } from "../reon-vibration";
+import { crvFlangeMount } from "./crv-mounting";
 import type { Assembly, Component, Port, PortRef, Vec3 } from "./model";
 import type { InsertionPiece, InsertionShape } from "./insertion-types";
 import type { FastenerBinding, FlangeMount, HardwareItem } from "./fastener-types";
 import { composeValvePose } from "./valve-controls";
 import { mountingRotation } from "./line-assembly";
-import { jointFastenerLength } from "../joint-fastener-length";
+import { jointFastenerLength, minimumStandardBoltLength } from "../joint-fastener-length";
 import reference from "../suction-fasteners.json";
 import shapes from "../../data/fastener-shapes.json";
 import cad from "../../data/flange-cad-mounts.json";
@@ -38,7 +39,8 @@ function procedural(s: InsertionShape, source:string, equipmentId?:string): Flan
   return s.kind==="flange" && holes.length && positive(s.lengthMm) ? {source,holes,holeDiameter:s.boltHoleMm!,thickness:s.lengthMm,previousStampGrip:previousStampGrip(equipmentId,s),face:zero,axis:[-1,0,0],holeKind:"through",bearingInner:s.innerMm,bearingOuter:s.outerMm} : undefined;
 }
 function transformed(m:FlangeMount, pose:{position:Vec3;rotation:Vec3}):FlangeMount {
-  return {...m,face:world(pose,m.face),axis:rotate(m.axis,pose.rotation),holes:m.holes.map(p=>world(pose,p))};
+  return {...m,face:world(pose,m.face),axis:rotate(m.axis,pose.rotation),holes:m.holes.map(p=>world(pose,p)),
+    openings:m.openings?.map(o=>({...o,start:world(pose,o.start),end:world(pose,o.end)}))};
 }
 function supports(c:Component):Support[] {
   if (c.fastener || c.valveControl || c.orphaned) return [];
@@ -61,11 +63,31 @@ function supports(c:Component):Support[] {
       (reonVibrationFlangeMounts as unknown as Record<string,Record<string,FlangeMount>>)[hash] ??
       (horizontalCad as unknown as Record<string,Record<string,FlangeMount>>)[hash] ?? reviewedMvMounts(hash);
     for(const p of c.ports.filter(p=>p.connection==="flanged")) {
-      const mount=mounts?.[p.id];
+      const mount=crvFlangeMount(hash,p)??mounts?.[p.id];
       append(p,mount&&mesh?transformed(mount,{position:mesh.modelPosition??zero,rotation:mesh.modelRotation??zero}):mount);
     }
   }
   return result;
+}
+/** The counterpart fixes the bolt axes. Each shaft must fit a distinct measured
+ * opening, including the round ends of any radial slot. */
+function fitOpenings(measured:FlangeMount, counterpart:FlangeMount, boltDiameter:number):FlangeMount | undefined {
+  if (!measured.openings || counterpart.openings) return;
+  const occupied = new Set<number>();
+  const holes:Vec3[] = [];
+  const diameters:number[] = [];
+  for (const target of counterpart.holes) {
+    const point=add(target,mul(measured.axis,dot(sub(measured.face,target),measured.axis)));
+    const i=measured.openings.findIndex(({start,end,diameter},i)=>{
+      if (occupied.has(i)) return false;
+      const travel=sub(end,start), lengthSquared=dot(travel,travel);
+      const t=lengthSquared>0 ? Math.max(0,Math.min(1,dot(sub(point,start),travel)/lengthSquared)) : 0;
+      return dist(point,add(start,mul(travel,t)))+.05 <= (diameter-boltDiameter)/2;
+    });
+    if(i<0)return;
+    occupied.add(i); holes.push(point); diameters.push(measured.openings[i].diameter);
+  }
+  return {...measured,holes,holeDiameter:Math.min(...diameters)};
 }
 const hash = (s:string) => { let a=2166136261,b=5381; for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return `${(a>>>0).toString(16)}${(b>>>0).toString(16)}`; };
 
@@ -127,7 +149,8 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       if(pa.axis&&pb.axis&&dot(rotate(pa.axis,ca.rotation),rotate(pb.axis,cb.rotation))>-.999)issues.push(`Оси стыка ${j.id} не согласованы.`);
     }
     if(a?.mount && b?.mount && ends.length===2){
-      const am=a.mount,bm=b.mount,axis=am.axis;
+      let am=a.mount,bm=b.mount;
+      const axis=am.axis;
       binding.sources=[am.source,bm.source,...shapes.sources];
       if(am.holeKind!=="through"||bm.holeKind!=="through")issues.push("Резьбовые или неподтверждённые отверстия: длина зацепления и исполнение винта не заданы.");
       if(dot(axis,bm.axis)>-.999)issues.push("Фланцы не обращены друг к другу или их оси не параллельны.");
@@ -136,6 +159,12 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       const dn=a.port.dn??b.port.dn,pn=a.port.pn??b.port.pn;
       if(!dn||!pn||a.port.dn&&b.port.dn&&a.port.dn!==b.port.dn||a.port.pn&&b.port.pn&&a.port.pn!==b.port.pn)issues.push("DN/PN сопрягаемых исполнений не подтверждены или различаются.");
       const ref=reference.find(r=>r.dn===dn&&r.pn===pn);
+      if(ref && Boolean(am.openings)!==Boolean(bm.openings)){
+        const fitted=am.openings?fitOpenings(am,bm,ref.boltDiameter):fitOpenings(bm,am,ref.boltDiameter);
+        if(!fitted)issues.push("Оси болтов ответного фланца выходят за пределы измеренных отверстий CRV.");
+        else if(am.openings)am=fitted;
+        else bm=fitted;
+      }
       const exception=fourOfEightPair(ends,objects);
       const fourOfEight=!!exception && matchingHoles(exception.pump.mount!,exception.mate.mount!).length===4;
       const installedHoles=fourOfEight ? matchingHoles(am,bm) : am.holes;
@@ -174,7 +203,9 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
           const radius=dist(h,m.face);
           return positive(m.bearingInner)&&radius-bearingRadius<m.bearingInner/2-.01 || positive(m.bearingOuter)&&radius+bearingRadius>m.bearingOuter/2+.01;
         }))issues.push("Головка, гайка или шайба не помещается на опорном кольце фланца; проверьте исполнение и посадочный диаметр.");
-        binding.minimumLength=jointFastenerLength(binding.grip,nut.length,washer.length,endsCount);
+        const calculatedLength=jointFastenerLength(binding.grip,nut.length,washer.length,endsCount);
+        binding.minimumLength=kind==="bolt"?minimumStandardBoltLength(calculatedLength):calculatedLength;
+        if(kind==="bolt")binding.sources.push(`Единое правило спецификации: расчётная длина ${calculatedLength.toFixed(2)} мм, допуск стандартного болта 2 мм; минимум ${binding.minimumLength.toFixed(2)} мм.`);
         const suitable=hardware.filter(h=>h.kind===kind&&h.diameter===ref.boltDiameter&&h.length+.01>=binding.minimumLength).sort((x,y)=>x.length-y.length);
         let rod=selected??suitable[0];
         // Only a change of flange execution can justify replacing a formerly sufficient stock length.

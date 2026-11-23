@@ -1,13 +1,20 @@
 import { engineeringOperation, registerOperation } from "../engineering/runtime";
+import { addFrameSupports, parseSupportFittings, type SupportFittings } from "./frame-supports";
+import { FRAME_SUPPORT_REVISION } from "../frame-calculation/supports";
 import { applyChannelFrame, parseChannelGeometry, addChannelCabinet } from "./channel-frame";
 import type { ChannelGeometry } from "../frame-calculation/channel-types";
 import { parseChannelFrameAssembly,type ChannelFrameAssembly } from "./channel-frame-assembly";
 import { MAX_TOTAL_PUMPS } from "../pump-counts";
+import { pumpSpacingGap } from "../pump-spacing";
 import { FIRE_INSERTION_INSTRUMENTS_REVISION } from "../fire-insertion-instruments";
 import { TANK_LAYOUT_REVISION } from "../tank-connection";
-import { addFrameStands, followFrameMounts, parseFrameMount, retainedFrameMount, legacyFrameStand, FRAME_STAND_REVISION, type FrameMount } from "./frame-assemblies";
+import { addFrameStands, followFrameMounts, parseFrameMount, retainedFrameMount, legacyFrameStand, pumpFrameFastenerPreview, FRAME_STAND_REVISION, type FrameMount } from "./frame-assemblies";
 import { parseFrameDrilling, type FrameDrilling } from "./frame-drilling";
 import { readPumpMountingCad } from "../frame-calculation/types";
+import { cabinetBodyForWidth } from "../frame-calculation/cabinet-mountings";
+import { pumpFrameOrientation } from "../frame-calculation/channel-mountings";
+import { verticalFramePump } from "../frame-calculation/vertical-channel";
+import { readCabinetDimensions } from "../control-cabinet-dimensions";
 import { parseFrameHardware, parseFrameProfile, type FrameHardware, type FrameProfile } from "./frame-hardware";
 import { addTankConnections, followTankConnections, parseTankMount, retainedTankMount, type TankMount } from "./tank-assemblies";
 import type { ProjectConfig, InputEntity, SettingsEntity, DnEntity, SpecEntity, ModelEntity } from "../project-config";
@@ -17,7 +24,7 @@ import { catalogPumpPort, resolvePumpPortData } from "../pump-ports";
 import { defaultSnaps, normalizeSnaps, type SnapSettings } from "./snap-settings";
 import { specificationModels } from "./specification-models";
 import { parseInsertionTemplate, parseConnectionPoint, type InsertionTemplate, type InsertionShape, type ConnectionPoint } from "./insertion-types";
-import { addLineAssemblies, mountingRotation } from "./line-assembly";
+import { addLineAssemblies, mountingRotation, INLINE_DISCHARGE_UPRIGHT_REVISION, INLINE_DISCHARGE_UPRIGHT_NOTE, DISCHARGE_QUARTER_TURN_NOTE } from "./line-assembly";
 import { parseLineBinding, parseLineJoints, parseLineShape, pipeThreadConflict, type LineBinding, type LineCatalog, type LineJoint } from "./line-types";
 import { COLLECTOR_INSTRUMENT_RULES_REVISION, parseCollectorBinding, type CollectorBinding } from "./collector-types";
 import { applyCollectorTemplate, buildCollectorTemplate, collectorTankX, finishCollectorTemplate } from "./collector-template";
@@ -29,13 +36,14 @@ import { addValveControls, composeValvePose, followValveControls, parseValveCont
 import { hasLegacyDrillingBlock, isHardwareRow, rebuildFasteners } from "./flange-fasteners";
 import { upgradeStampedFlanges } from "./stamped-flanges";
 import { FASTENER_REVISION, parseFastenerBinding, parseFastenerCatalog, type FastenerBinding, type FastenerCatalog } from "./fastener-types";
+import { crvMounting, crvMountingNotes, crvPorts, crvPumpMounting, crvPreparedProfile, isCrvInlet, type CrvFlowConfirmations, type CrvInlet } from "./crv-mounting";
 import { resolvePumpLayout, resolveStationPumpLayout, parsePumpGeometry, type PumpGeometryInfo } from "./pump-spatial";
 import { END_SUCTION_PORTS_REVISION } from "./end-suction-ports";
 import { horizontalPumpDrawing } from "./horizontal-pump-drawings";
 import { onisMvCadProfile, onisMvCadSource } from "./onis-mv-cad";
 import { cdm15_6CadProfile, CDM15_6_ARTICLE_ID } from "./cdm15-6-cad";
-import { preparedPumpCadIsNonRoundVariant, preparedPumpCadModel, preparedPumpCadNote, preparedPumpCadRevision } from "./prepared-pump-cad";
-import { addInstrumentAssemblies, followInstrumentAssemblies, parseInstrumentMount, INSTRUMENT_MOUNT_REVISION, type InstrumentMount } from "./instrument-assemblies";
+import { preparedPumpCadIsNonRoundVariant, preparedPumpCadModel, preparedPumpCadNote, preparedPumpCadRevision, requiresInlineConnectionReview } from "./prepared-pump-cad";
+import { addInstrumentAssemblies, followInstrumentAssemblies, parseInstrumentMount, retainedInstrumentMount, INSTRUMENT_MOUNT_REVISION, type InstrumentMount } from "./instrument-assemblies";
 
 /** All positions, source CAD coordinates and dimensions use mm; Euler angles use degrees, XYZ. */
 export type Vec3 = [number, number, number];
@@ -45,6 +53,7 @@ export type PortRef = { componentId: string; portId: string };
 export type PumpProfile = {
   pumpId?: string; key?: string; bounds: Bounds; ports: Port[]; source: string; sourceHash: string;
   meshUrl?: string; mapping: string; warnings: string[];
+  inlineLayoutDimensions?: readonly number[];
   flowReview?: { status: string; previousNormalizedHash: string; flowNormalized?: Vec3 };
 };
 export type ProfileCatalog = { version: 1; profiles: Record<string, PumpProfile>; equipment?: Record<string, PumpProfile> };
@@ -52,6 +61,7 @@ export type Component = {
   id: string; name: string; kind: "pump" | "collector" | "pipe" | "frame" | "equipment";
   equipmentId?: string; sourceKey?: string; sourceNote: string;
   cadSource?: { path: string; hash: string };
+  inlineConnectionStatus?: "reviewed" | "pending";
   frameColor?: "blue" | "red";
   position: Vec3; rotation: Vec3; hidden: boolean; opacity: number; locked: boolean;
   parameters: { length: number; width: number; height: number; diameter: number; routeOffset: number; wallThickness?: number };
@@ -66,6 +76,7 @@ export type Component = {
   frameMount?: FrameMount;
   frameDrilling?: FrameDrilling;
   frameHardware?: FrameHardware;
+  supportFittings?: SupportFittings;
   frameProfile?: FrameProfile;
   channelFrame?: ChannelGeometry;
   channelFrameAssembly?: ChannelFrameAssembly;
@@ -74,7 +85,7 @@ export type Component = {
   routing?: { from: PortRef; to: PortRef; automatic: boolean; points: Vec3[] };
   orphaned?: boolean;
 };
-export type Assembly = { version: 1; sourceFingerprint: string; components: Component[]; lineJoints?: LineJoint[]; lineDataRevision?: string; fastenerCatalog?: FastenerCatalog };
+export type Assembly = { version: 1; sourceFingerprint: string; components: Component[]; lineJoints?: LineJoint[]; lineDataRevision?: string; fastenerCatalog?: FastenerCatalog; crvFlow?: CrvFlowConfirmations };
 export type CameraView = { position: Vec3; target: Vec3 };
 export type EditorState = {
   version: 1; assembly: Assembly | null; selectedId: string | null;
@@ -155,6 +166,7 @@ export function normalizeEditor(raw: unknown, rebuildGeometry = true): EditorSta
       ports, meshUrl: safeMesh(c.meshUrl) ? c.meshUrl : undefined, orphaned: c.orphaned === true,
     };
     if(c.frameColor === "blue" || c.frameColor === "red") component.frameColor = c.frameColor;
+    if(c.kind==="pump"&&(c.inlineConnectionStatus==="reviewed"||c.inlineConnectionStatus==="pending"))component.inlineConnectionStatus=c.inlineConnectionStatus;
     const cadSource = object(c.cadSource);
     if (component.kind === "pump") component.pumpGeometry = parsePumpGeometry(c.pumpGeometry);
     const line = parseLineBinding(c.line), shape = parseLineShape(c.shape);
@@ -169,6 +181,7 @@ export function normalizeEditor(raw: unknown, rebuildGeometry = true): EditorSta
     const frameDrilling = parseFrameDrilling(c.frameDrilling);
     if (frameDrilling && component.kind === "frame") component.frameDrilling = frameDrilling;
     component.frameHardware = parseFrameHardware(c.frameHardware);
+    component.supportFittings = parseSupportFittings(c.supportFittings);
     component.frameProfile = parseFrameProfile(c.frameProfile);
     if(component.kind==="frame")component.channelFrame=parseChannelGeometry(c.channelFrame);
     component.channelFrameAssembly=parseChannelFrameAssembly(c.channelFrameAssembly,component.channelFrame);
@@ -212,6 +225,16 @@ export function normalizeEditor(raw: unknown, rebuildGeometry = true): EditorSta
   if (Array.isArray(assembly.lineJoints)) result.assembly.lineJoints = parseLineJoints(assembly.lineJoints);
   if (typeof assembly.lineDataRevision === "string") result.assembly.lineDataRevision = assembly.lineDataRevision.slice(0, 1000);
   result.assembly.fastenerCatalog = parseFastenerCatalog(assembly.fastenerCatalog);
+  const savedFlow = object(assembly.crvFlow);
+  const crvFlow: CrvFlowConfirmations = {};
+  for (const component of components) {
+    if (component.kind !== "pump" || !component.cadSource) continue;
+    const choice = object(savedFlow[component.id]);
+    if (isCrvInlet(choice.inlet) && choice.sourceHash === component.cadSource.hash) {
+      crvFlow[component.id] = { sourceHash: component.cadSource.hash, inlet: choice.inlet };
+    }
+  }
+  if (Object.keys(crvFlow).length) result.assembly.crvFlow = crvFlow;
   const upgraded=upgradeStampedFlanges(result.assembly);
   if (rebuildGeometry) result.assembly = rebuildFasteners(followFrameMounts(followTankConnections(followInstrumentAssemblies(upgraded))));
   else if(upgraded!==result.assembly || upgraded.components.some(hasLegacyDrillingBlock)) result.assembly=rebuildFasteners(upgraded);
@@ -416,15 +439,17 @@ function base(id: string, name: string, kind: Component["kind"]): Component {
 const outsideDiameter = (dn: number) => ({ 15: 21.3, 20: 26.9, 25: 33.7, 32: 42.4, 40: 48.3, 50: 60.3, 65: 76.1, 80: 88.9, 100: 114.3, 125: 139.7, 150: 168.3, 200: 219.1, 250: 273, 300: 323.9 }[dn] ?? dn * 1.1);
 export function sourceFingerprint(project: ProjectConfig): string {
   const entities = project.entities;
+  const frameCalculation = (entities["station-spec"] as SpecEntity)?.frameCalculation;
+  const cabinetLayoutRevision = frameCalculation?.layout?.stands?.length ? "bent-cabinet-orientation-v1" : undefined;
   const selected = [(entities["system-input"] as InputEntity | undefined)?.selectedPumpId ?? project.station.selectedPumpId,
     (entities["system-input-2"] as InputEntity | undefined)?.selectedPumpId ?? project.station.secondaryPumpId];
   const pumpIds = new Set([...selected, ...specificationModels(project).filter(item => item.key.startsWith("pump:")).map(item => item.equipmentId)]);
   const prepared = [...pumpIds].flatMap(id => {
     const revision = preparedPumpCadRevision(id ?? undefined);
     const drawing = horizontalPumpDrawing(id ?? undefined);
-    return [revision, drawing].filter(value => value !== undefined);
+    return [revision, drawing, pumpFrameFastenerPreview(id ?? undefined)].filter(value => value !== undefined);
   });
-  return JSON.stringify([(entities["station-spec"] as SpecEntity)?.frameCalculation, FRAME_STAND_REVISION, TANK_LAYOUT_REVISION, FIRE_INSERTION_INSTRUMENTS_REVISION, FASTENER_REVISION, INSTRUMENT_MOUNT_REVISION, "collector-assembly-v13-tank-midpoint-flange-seating-5mm-insert-sgon60-v4", "pump-spatial-onis-v3-mbl2026-workbook", END_SUCTION_PORTS_REVISION, VALVE_CONTROL_REVISION, COLLECTOR_INSTRUMENT_RULES_REVISION, "check-valve-flow-v1", "discharge-butterfly-roll90-v1", PUMP_LINE_RULES_REVISION, VIBRATION_DIMENSIONS_REVISION, FRAME_RULE_REVISION, project.station, entities["system-input"], entities["system-input-2"], entities["station-dn"], entities["station-settings"], ...["suction", "discharge"].map(side => { const c = (entities["station-collectors"] as CollectorsEntity)?.[side as "suction" | "discharge"]; return [c?.configuration, c?.calculation && [c.calculation.fingerprint, c.calculation.lengthMm, c.calculation.branchLengthsMm, c.calculation.bom.map(r => [r.role, r.componentId, r.quantity])], c?.status]; }), (entities["station-spec"] as SpecEntity)?.items.map(i => [i.equipmentId, i.option, i.quantity, i.name, i.position, i.assemblyRole, i.details, i.description, i.status, i.hydraulicAssembly?.parts.map(p => [p.assemblyRole, p.equipmentId, p.quantity])]), ...(selected.some(id => onisMvCadSource(id ?? undefined)) ? ["onis-mv-exact-cad-v1"] : []), ...(selected.includes(CDM15_6_ARTICLE_ID) ? ["cdm15-6-reviewed-mounting-v1"] : []), ...prepared]);
+  return JSON.stringify([frameCalculation, ...(frameCalculation?.estimate ? ["bent-frame-blank-preview-v1"] : []), FRAME_STAND_REVISION, ...(cabinetLayoutRevision ? [cabinetLayoutRevision] : []), FRAME_SUPPORT_REVISION, TANK_LAYOUT_REVISION, FIRE_INSERTION_INSTRUMENTS_REVISION, FASTENER_REVISION, INSTRUMENT_MOUNT_REVISION, "collector-assembly-v13-tank-midpoint-flange-seating-5mm-insert-sgon60-v4", "pump-spatial-onis-v3-mbl2026-workbook", "frame-pump-placement-v3-crv-step", END_SUCTION_PORTS_REVISION, VALVE_CONTROL_REVISION, COLLECTOR_INSTRUMENT_RULES_REVISION, "check-valve-flow-v1", "discharge-butterfly-roll90-v1", PUMP_LINE_RULES_REVISION, VIBRATION_DIMENSIONS_REVISION, FRAME_RULE_REVISION, project.station, entities["system-input"], entities["system-input-2"], entities["station-dn"], entities["station-settings"], ...["suction", "discharge"].map(side => { const c = (entities["station-collectors"] as CollectorsEntity)?.[side as "suction" | "discharge"]; return [c?.configuration, c?.calculation && [c.calculation.fingerprint, c.calculation.lengthMm, c.calculation.branchLengthsMm, c.calculation.bom.map(r => [r.role, r.componentId, r.quantity])], c?.status]; }), (entities["station-spec"] as SpecEntity)?.items.map(i => [i.equipmentId, i.option, i.quantity, i.name, i.position, i.assemblyRole, i.details, i.description, i.status, i.hydraulicAssembly?.parts.map(p => [p.assemblyRole, p.equipmentId, p.quantity])]), ...(selected.some(id => onisMvCadSource(id ?? undefined)) ? ["onis-mv-exact-cad-v1"] : []), ...(selected.includes(CDM15_6_ARTICLE_ID) ? ["cdm15-6-reviewed-mounting-v1"] : []), ...prepared]);
 }
 export function coreBuildAssembly(project: ProjectConfig, pumps: Pump[], profiles: ProfileCatalog, lines?: LineCatalog): Assembly {
   return assembleWithInputs(project,pumps,profiles,lines,projectFrameSelection(project,pumps));
@@ -432,6 +457,8 @@ export function coreBuildAssembly(project: ProjectConfig, pumps: Pump[], profile
 type PortValue = ReturnType<typeof resolvePumpPortData>;
 type PortInputs = { primaryId?:string; secondaryId?:string; primaryIn:PortValue; primaryOut:PortValue; secondaryIn:PortValue; secondaryOut:PortValue };
 function pumpCadProfile(pump: Pump, prepared?: PumpProfile, mountingSource?: string) {
+  const crv = crvPreparedProfile(pump);
+  if (crv) return { profile: crv };
   const cdm = cdm15_6CadProfile(pump), onis = onisMvCadProfile(pump);
   const registered = cdm || onis ? undefined : preparedPumpCadModel(pump);
   const reviewed = cdm ?? registered?.profile;
@@ -446,6 +473,8 @@ export function coreAssembleWithInputs(project:ProjectConfig,pumps:Pump[],profil
 export function corePlaceStationPumps(project:ProjectConfig,pumps:Pump[],profiles:ProfileCatalog,lines:LineCatalog|undefined,frameSelection:ReturnType<typeof projectFrameSelection>,ports?:PortInputs){
   const settings = project.entities["station-settings"] as SettingsEntity, dn = project.entities["station-dn"] as DnEntity, collectors = project.entities["station-collectors"] as CollectorsEntity;
   const pumpComponents: Component[] = [];
+  const crvFlow: CrvFlowConfirmations = {};
+  const confirmedFlow = (project.entities["station-model"] as ModelEntity | undefined)?.editor?.assembly?.crvFlow;
   // Unknown mass retains only the explicitly labelled legacy layout placeholder.
   const savedFrameCalculation = (project.entities["station-spec"] as SpecEntity)?.frameCalculation;
   const frameCalculation = savedFrameCalculation?.issues.some(i=>i.code==="manual-frame") ? undefined : savedFrameCalculation;
@@ -461,37 +490,105 @@ export function corePlaceStationPumps(project:ProjectConfig,pumps:Pump[],profile
     const placements = frameCalculation?.layout?.pumps ?? [];
     const firstPlacement = placements.find(p=>p.id===`pump-${circuit}-0`&&p.equipmentId===pump.id);
     const { profile, scope } = pumpCadProfile(pump, profiles.profiles[pump.id], readPumpMountingCad(firstPlacement?.cad)?.sourceHash);
-    const spatial = lines ? resolveStationPumpLayout(pump, profile) : resolvePumpLayout(pump, profile, !scope);
-    const bounds = spatial.bounds, p = pump.dimensions;
-    const pitch = lines ? positive(collectors.suction.configuration?.[circuit === 1 ? "primary" : "secondary"]?.spacing, 500) : Math.max(positive(collectors.suction.configuration?.[circuit === 1 ? "primary" : "secondary"]?.spacing, 500), bounds[4] - bounds[1] + 150);
+    const crv = crvPumpMounting(pump);
+    const resolveLayout = (inlet?: CrvInlet) => lines ? resolveStationPumpLayout(pump, profile, inlet) : resolvePumpLayout(pump, profile, !scope, inlet);
+    const layout = resolveLayout();
+    const inlineReview=requiresInlineConnectionReview(pump);
+    const bounds = layout.bounds, p = pump.dimensions;
+    const collectorPitch = positive(collectors.suction.configuration?.[circuit === 1 ? "primary" : "secondary"]?.spacing, 500);
+    const pitch = lines ? collectorPitch : Math.max(collectorPitch, bounds[4] - bounds[1] + pumpSpacingGap(pump.type));
     for (let index = 0; index < count; index++) {
       const c = base(`pump-${circuit}-${pump.id}-${index}`, `${pump.manufacturer} ${pump.model} · ${circuit}.${index + 1}`, "pump");
+      const choice = confirmedFlow?.[c.id];
+      const confirmed = choice && crv && profile?.meshUrl && choice.sourceHash === crv.hash && choice.sourceHash === profile.sourceHash && isCrvInlet(choice.inlet) ? choice : undefined;
+      if (confirmed) crvFlow[c.id] = confirmed;
+      const spatial = confirmed ? resolveLayout(confirmed.inlet) : layout;
       c.equipmentId = pump.id; c.sourceKey = pump.id; c.bounds = bounds; c.meshUrl = spatial.info.envelope === "cad" ? profile?.meshUrl : undefined;
       if (profile && spatial.info.envelope === "cad") c.cadSource = { path: profile.source, hash: profile.sourceHash };
-      const mounting = placements.find(p=>p.id===`pump-${circuit}-${index}`);
+      const mounting = placements.find(p=>p.id===`pump-${circuit}-${index}`&&(!p.equipmentId||p.equipmentId===pump.id));
       const fastening=frameCalculation?.channel?.hardwareGroups?.find(g=>g.owner===`pump-${circuit}-${index}`)?.hardware??frameCalculation?.parts.find(p=>p.id===`frame/pump-${circuit}-bolts`)?.fastening;
       const supportLift=fastening?.supportLift??fastening?.head??0;
       const cadMount = mounting?.equipmentId === pump.id ? readPumpMountingCad(mounting.cad) : undefined;
       const mountMatches = cadMount && c.cadSource?.hash === cadMount.sourceHash;
+      const plate=mounting?.equipmentId===pump.id?mounting?.foundationPlate:undefined;
+      const plateLift=plate&&(plate.type==="A"||plate.type==="B")&&plate.heightMm===35?plate.heightMm:0;
       // Face midpoint is geometric; PORT_A/B need no guessed flow direction.
       const inlet=spatial.ports.find(p=>p.id==="inlet"||p.id==="port-a"),outlet=spatial.ports.find(p=>p.id==="outlet"||p.id==="port-b");
       const flowDatum=inlet&&outlet?(inlet.point[0]+outlet.point[0])/2:(bounds[0]+bounds[3])/2;
+      const inlineFaceDatum = c.cadSource && (profile?.mapping === "inline_drawing_matched_faces"||profile?.mapping==="inline_drawing_reference") && inlet && outlet
+        ? (inlet.point[1]+outlet.point[1])/2 : undefined;
       c.position = mounting && mountMatches
         ? [mounting.y - cadMount.anchorMm[0], mounting.x - cadMount.anchorMm[1], frameHeight + supportLift - cadMount.anchorMm[2]]
-        : mounting && !mounting.cad ? [frameCalculation?.channel?.geometry?.arrangement==="vertical" ? mounting.y-flowDatum : frameCalculation?.channel ? mounting.y : -(bounds[0]+bounds[3])/2, mounting.x, frameHeight + supportLift - bounds[2]]
+        : mounting && mounting.datumFromInletMm !== undefined && inlet
+        ? [mounting.y - mounting.datumFromInletMm - inlet.point[0], mounting.x - inlet.point[1], frameHeight + supportLift - bounds[2]]
+        : mounting && inlineFaceDatum !== undefined
+        ? [(mounting.y ?? 0) - flowDatum, mounting.x - inlineFaceDatum, frameHeight + supportLift - bounds[2]]
+        // A catalog outline has its own datum, even when the frame was drilled
+        // from CAD. Missing flow review must not send that outline to row zero.
+        // Legacy saved rows may only contain x; retain their centered flow pose.
+        : mounting && (!mounting.cad || !c.cadSource) ? [(pump.type==="vertical_multistage"||frameCalculation?.channel?.geometry?.arrangement==="vertical")&&Number.isFinite(mounting.y) ? mounting.y-flowDatum : frameCalculation?.channel ? mounting.y??0 : (mounting.y??0)-(bounds[0]+bounds[3])/2, mounting.x, frameHeight + supportLift - bounds[2]]
         : [0, y, frameHeight - bounds[2]];
-      c.autoPose = { position: [...c.position], rotation: [...c.rotation] };
+      if (crv && inlet && outlet) {
+        const anchorY = inlet.point[1];
+        if (!mountMatches && !mounting) c.position[1] -= anchorY;
+        if (confirmed?.inlet === "port-b") {
+          c.position[0] += 2 * flowDatum;
+          c.position[1] += 2 * anchorY;
+          c.rotation = [0, 0, 180];
+        }
+      }
+      c.position[2]+=plateLift;
+      const reviewedFaces=inlineReview&&profile?.mapping==="inline_drawing_matched_faces"&&inlineFaceDatum!==undefined&&inlet?.id==="inlet"&&outlet?.id==="outlet";
+      // Normalize the station direction while keeping the face midpoint fixed.
+      // A direct audited foot grid keeps its original CAD pose.
+      if(reviewedFaces&&inlet.axis?.[0]===1&&!mountMatches){
+        c.position[0]+=2*flowDatum;
+        c.position[1]+=2*inlineFaceDatum;
+        c.rotation=[0,0,180];
+      } else if(pump.manufacturer==="ONIS"&&pump.series==="INL"&&inlet?.id==="inlet"&&
+        inlet.axis&&inlet.axis[0]>.99999&&!mountMatches){
+        if(mounting&&frameCalculation?.channel?.geometry?.arrangement==="vertical"){
+          c.position[0]+=2*flowDatum;
+          c.position[1]+=2*(inlineFaceDatum??inlet.point[1]);
+        }else{
+          c.position[0]=inlet.point[0];
+          c.position[1]=y+inlet.point[1];
+        }
+        c.rotation=[0,0,180];
+      }
       c.parameters = { ...c.parameters, length: bounds[3] - bounds[0], width: bounds[4] - bounds[1], height: bounds[5] - bounds[2] };
       c.pumpGeometry = structuredClone(spatial.info);
       c.ports = structuredClone(spatial.ports);
-      if (mountMatches) c.ports.push(...cadMount.pointsMm.map((point, i) => ({
+      if (mountMatches) c.ports.push(...(confirmed?.inlet === "port-b" ? [...cadMount.pointsMm].reverse() : cadMount.pointsMm).map((point, i) => ({
         id: `frame-foot-${i}`, point, axis: [0, 0, -1] as Vec3
       })));
       if (lines) c.ports = c.ports.map(port => {
         if (port.id !== "inlet" && port.id !== "outlet") return port;
         const channel=circuit===2?"secondary":"primary";
         const metadata = ports && ports[channel==="primary"?"primaryId":"secondaryId"]===pump.id ? ports[(channel+(port.id==="inlet"?"In":"Out")) as "primaryIn"|"primaryOut"|"secondaryIn"|"secondaryOut"] : resolvePumpPortData(dn, { ...input, selectedPumpId: pump.id }, circuit === 2, port.id, pump);
+        if (crv) {
+          const dnLabel = pump.mounting?.[port.id === "inlet" ? "Размер всасывающего патрубка" : "Размер напорного патрубка"];
+          const allowedDn = Array.from(String(dnLabel ?? "").matchAll(/DN\s*(\d+)/gi), m => Number(m[1]));
+          const ratedPn = Number(String(pump.mounting?.["Допустимое давление фланцев"] ?? "").match(/PN\s*(\d+)/i)?.[1]);
+          const branchPn = circuit === 2 ? dn.secondaryPn : dn.pn;
+          if (ratedPn > 0 && branchPn && branchPn > ratedPn) {
+            c.pumpGeometry!.issues.push(`Давление обвязки PN ${branchPn} превышает допустимое для фланцев насоса PN ${ratedPn}.`);
+            return { ...port, pn: ratedPn, provisional: true };
+          }
+          if (metadata?.dn && port.dn && metadata.dn !== port.dn && !allowedDn.includes(metadata.dn)) {
+            c.pumpGeometry!.issues.push(`DN патрубка по заводскому BIM ${port.dn}, по проекту ${metadata.dn}. Проверьте выбор присоединения.`);
+            return { ...port, provisional: true };
+          }
+          if (metadata?.connection && metadata.connection !== "flanged") {
+            c.pumpGeometry!.issues.push("Заводская модель CRV имеет фланцевое присоединение. Проверьте выбранный тип соединения.");
+            return { ...port, provisional: true };
+          }
+          return { ...port, dn: metadata?.dn ?? port.dn };
+        }
         if (!metadata) return port;
+        if(inlineReview&&reviewedFaces&&
+          (metadata.dn!=null&&metadata.dn!==port.dn||metadata.connection!=null&&metadata.connection!==port.connection))
+          return {...port,provisional:true,source:`${port.source} Настройки DN или типа подключения расходятся с обмером STEP.`};
         const resolved = { ...port, dn: metadata.dn ?? port.dn, connection: metadata.connection ?? port.connection,
           ...(metadata.connection === "threaded" && metadata.thread ? { thread: metadata.thread } : {}),
           source: [metadata.source, port.source].filter(Boolean).join("; ") };
@@ -504,6 +601,13 @@ export function corePlaceStationPumps(project:ProjectConfig,pumps:Pump[],profile
         return resolved;
       });
       c.sourceNote = scope ? `${preparedPumpCadNote(scope)} ${spatial.note}` : spatial.note;
+      if(inlineReview){
+        const confirmed=reviewedFaces&&c.ports.filter(p=>p.id==="inlet"||p.id==="outlet").every(p=>p.provisional===false);
+        c.inlineConnectionStatus=confirmed&&(!mountMatches||inlet.axis?.[0]===-1)?"reviewed":"pending";
+        if(c.inlineConnectionStatus==="pending")c.sourceNote+=" Автоматическая обвязка требует подтверждённых ролей, PN, сверловки и совместимой ориентации в сборке.";
+      }
+      if(plateLift)c.sourceNote+=` Компоновка с отдельно заказываемой плитой ${plate!.type}, высота ${plateLift} мм. Требуется подтвердить поставку и крепёж.`;
+      c.autoPose = { position: [...c.position], rotation: [...c.rotation] };
       if (mounting?.cad && !mountMatches) c.sourceNote += " Для этой CAD-модели нет подтверждённой привязки к монтажным отверстиям рамы.";
       if (profile) {
         const mismatches = (["length", "width", "height"] as const).flatMap((key, index) => {
@@ -515,15 +619,15 @@ export function corePlaceStationPumps(project:ProjectConfig,pumps:Pump[],profile
       pumpComponents.push(c); y += pitch;
     }
   }
-  return {project,pumps,profiles,lines,frameSelection,frameHeight,pumpComponents,y};
+  return {project,pumps,profiles,lines,frameSelection,frameHeight,pumpComponents,y,crvFlow};
 }
 export function coreBuildStationLayout(batch:ReturnType<typeof corePlaceStationPumps>):Assembly {
-  const {project,pumps,profiles,lines,frameSelection,frameHeight,pumpComponents,y}=batch;
+  const {project,pumps,profiles,lines,frameSelection,frameHeight,pumpComponents,y,crvFlow}=batch;
   const dn=project.entities["station-dn"] as DnEntity,collectors=project.entities["station-collectors"] as CollectorsEntity;
   const components=[...pumpComponents];
   if (!pumpComponents.length) return addValveControls(withSpecificationModels({ version: 1, sourceFingerprint: sourceFingerprint(project), components: [] }, project, pumps, profiles, lines), project);
   const midY = (pumpComponents[0].position[1] + pumpComponents[pumpComponents.length - 1].position[1]) / 2, spanY = y;
-  const maxX = Math.max(...pumpComponents.map(c => c.position[0] + c.bounds![3]));
+  const maxX = Math.max(...pumpComponents.map(c => c.position[0] + (c.rotation[2]===180 ? -c.bounds![0] : c.bounds![3])));
   const frame = base("frame", frameSelection.construction?.label ?? "Рама установки — уточнить массу насоса", "frame");
   frame.parameters = { ...frame.parameters, length: maxX + 1100, width: spanY + 150, height: frameHeight };
   frame.position = [maxX / 2, midY, frameHeight / 2];
@@ -533,17 +637,27 @@ export function coreBuildStationLayout(batch:ReturnType<typeof corePlaceStationP
     : `${frameSelection.reasons.join(" ")} Условная высота 80 мм сохранена только для компоновки; конструкция рамы не выбрана.`;
   const calculatedFrame = (project.entities["station-spec"] as SpecEntity)?.frameCalculation;
   const variant = calculatedFrame?.variant;
-  if(calculatedFrame?.channel?.geometry&&!calculatedFrame.issues.some(i=>i.code==="manual-frame")){
+  const automaticFrame = calculatedFrame && !calculatedFrame.issues.some(i=>i.code==="manual-frame");
+  const layoutLength = calculatedFrame?.layout?.lengthMm;
+  const estimate = calculatedFrame?.estimate;
+  const estimatedBlank = !layoutLength && estimate && estimate.lengthMm === variant?.lengthMm;
+  if(calculatedFrame?.channel?.geometry&&automaticFrame){
     const color=(project.entities["station-settings"] as SettingsEntity).stationType==="utility"?"blue":"red";
     applyChannelFrame(frame,calculatedFrame.channel.geometry,color,calculatedFrame.issues.map(i=>i.message).join("; "));
-  } else if(variant?.cad && variant.hash && variant.stl && variant.boundsMm?.length === 6 && calculatedFrame?.layout?.lengthMm && !calculatedFrame.issues.some(i=>i.code==="manual-frame")){
+  } else if(variant?.cad && variant.hash && variant.stl && variant.boundsMm?.length === 6 && automaticFrame && (layoutLength || estimatedBlank)){
     frame.name = `Рама гнутая 410×${variant.lengthMm}×${variant.thicknessMm}`;
     frame.equipmentId = variant.id; frame.sourceKey = variant.id;
     frame.cadSource = {path:variant.cad,hash:variant.hash}; frame.meshUrl = variant.stl;
     frame.bounds = variant.boundsMm as Bounds; frame.frameColor = variant.color;
     frame.rotation = [90,0,0]; frame.position = [0,variant.lengthMm/2,50-variant.boundsMm[4]];
+    if (estimatedBlank) {
+      const minX = Math.min(...pumpComponents.map(c => c.position[0] + (c.rotation[2]===180 ? -c.bounds![3] : c.bounds![0])));
+      frame.position = [(minX + maxX) / 2, midY, frame.position[2]];
+    }
     frame.parameters = {...frame.parameters,length:variant.boundsMm[3]-variant.boundsMm[0],width:variant.lengthMm,height:50};
-    frame.sourceNote = "Каталожная заготовка SOLIDWORKS. Отверстия конкретной компоновки хранятся в расчёте рамы отдельно. " + calculatedFrame.issues.map(i=>i.message).join("; ");
+    frame.sourceNote = [estimatedBlank ? "Каталожная заготовка SOLIDWORKS для предварительной компоновки. " + estimate.note
+      : "Каталожная заготовка SOLIDWORKS. Отверстия конкретной компоновки хранятся в расчёте рамы отдельно.",
+      ...calculatedFrame.issues.map(i=>i.message)].join(" ");
     frame.autoPose = {position:[...frame.position],rotation:[...frame.rotation],parametersKey:JSON.stringify(frame.parameters)};
   } else if(calculatedFrame) {
     frame.sourceNote = "Рама по новому алгоритму не определена. Показан только условный габарит. " + calculatedFrame.issues.map(i=>i.message).join("; ");
@@ -587,11 +701,47 @@ export function coreBuildStationLayout(batch:ReturnType<typeof corePlaceStationP
       components.push(pipe);
     }
   }
-  const assembly: Assembly = { version: 1, sourceFingerprint: sourceFingerprint(project), components };
+  const assembly: Assembly = { version: 1, sourceFingerprint: sourceFingerprint(project), components, ...(Object.keys(crvFlow).length ? {crvFlow} : {}) };
   for (const c of components) if (c.routing) c.routing.points = pipePoints(assembly, c);
   const complete = withSpecificationModels(assembly, project, pumps, profiles, lines);
-  const withLines = lines ? addLineAssemblies(complete, project, profiles, lines, new Set(pumps.filter(p => p.type === "vertical_multistage").map(p => p.id))) : complete;
-  return rebuildFasteners(addChannelCabinet(addFrameStands({ ...addTankConnections(addInstrumentAssemblies(addValveControls(withLines, project), project), project), fastenerCatalog: lines?.fasteners },project),project));
+  const uprightButterfly = new Map(pumps.filter(p =>
+    verticalFramePump({ type: p.type, orientation: pumpFrameOrientation(p) })
+  ).map(p => [p.id, p.type === "vertical_multistage" ? "both" : "discharge"] as const));
+  const withLines = lines ? addLineAssemblies(complete, project, profiles, lines, uprightButterfly) : complete;
+  const primaryId = pumpComponents.find(c => c.id.startsWith("pump-1-"))?.equipmentId;
+  const primary = pumps.find(p => p.id === primaryId);
+  const primaryType = primary?.type;
+  const turnCabinet = primaryType === "horizontal_multistage" || primaryType === "end_suction";
+  const verticalDischarge = verticalFramePump({type:primaryType,orientation:pumpFrameOrientation(primary)});
+  const instruments = addInstrumentAssemblies(addValveControls(withLines, project), project, verticalDischarge);
+  const attached = addFrameSupports(addChannelCabinet(addFrameStands({ ...addTankConnections(instruments, project), fastenerCatalog: lines?.fasteners },project,turnCabinet),project),project);
+  return rebuildFasteners(addUnplacedCabinet(attached, project));
+}
+
+function addUnplacedCabinet(assembly: Assembly, project: ProjectConfig): Assembly {
+  const row = (project.entities["station-spec"] as SpecEntity).items.find(item => item.option === "controlCabinet" && item.quantity > 0);
+  const size = readCabinetDimensions(row?.cabinetDimensions);
+  if (!row || !size || assembly.components.some(c => c.frameMount?.role === "cabinet")) return assembly;
+  const { native, bounds, heightMm, depthMm } = cabinetBodyForWidth(size.widthMm, size.heightMm);
+  const extents = assemblyBounds(assembly);
+  if (!extents) return assembly;
+  const c = base("frame-cabinet", row.name, "equipment");
+  c.equipmentId = row.equipmentId;
+  c.bounds = bounds;
+  c.parameters = { ...c.parameters, length: size.widthMm, width: heightMm, height: depthMm };
+  c.rotation = [90, 90, 0];
+  c.position = [extents[3] + 300, (extents[1] + extents[4]) / 2, heightMm / 2];
+  c.autoPose = { position: [...c.position], rotation: [...c.rotation], parametersKey: JSON.stringify(c.parameters) };
+  c.sourceNote = `Корпус ШУ ${heightMm}×${size.widthMm} мм (В×Ш). Требуется размещение в проекте.`;
+  if (native) {
+    c.meshUrl = native.meshUrl;
+    c.cadSource = { path: native.source, hash: native.sourceHash };
+  } else {
+    c.sourceKey = "cabinet-envelope";
+    c.opacity = .55;
+    c.sourceNote += " Глубина принята по шкафу той же ширины.";
+  }
+  return { ...assembly, components: [...assembly.components, c] };
 }
 
 /** Additional purchased equipment waits beside the installation for manual placement.
@@ -608,6 +758,7 @@ function withSpecificationModels(assembly: Assembly, project: ProjectConfig, pum
     const pumpCad = pump ? pumpCadProfile(pump, profile) : undefined;
     if (pumpCad) profile = pumpCad.profile;
     const row = (project.entities["station-spec"] as SpecEntity).items.find(r => r.position === item.position && r.equipmentId === item.equipmentId);
+    if (row?.option === "controlCabinet" && readCabinetDimensions(row.cabinetDimensions)) continue;
     if ((project.entities["station-spec"] as SpecEntity).frameCalculation && /^frame\/stand-(left|right)$/.test(row?.assemblyRole ?? "")) continue;
     // Nested separating assemblies still have one physical valve per unit.
     // Resolve the selected drive, including DN150, before generic profile staging.
@@ -655,7 +806,13 @@ export function combineProfiles(current: ProfileCatalog, next: ProfileCatalog): 
 export function refreshModelAssets(current: Assembly, project: ProjectConfig, pumps: Pump[], prepared: ProfileCatalog, lines?: LineCatalog): Assembly {
   const generated = buildAssembly(project, pumps, prepared, lines);
   const controlled = new Set(generated.components.flatMap(c => c.valveControl ? [c.valveControl.parentId] : []));
-  const supported = generated.components.filter(c => c.channelFrame || c.frameMount || c.frameDrilling || c.ports.some(p=>p.id.startsWith("frame-foot-")) ||
+  const frame = (project.entities["station-spec"] as SpecEntity)?.frameCalculation;
+  const mountedPumpIds = new Set(frame?.issues.some(i=>i.code==="manual-frame") ? [] : frame?.layout?.pumps.flatMap(p=>{
+    const match = /^pump-([12])-(\d+)$/.exec(p.id);
+    return match ? [`pump-${match[1]}-${p.equipmentId}-${match[2]}`] : [];
+  }));
+  const framePump = (c: Component) => c.kind === "pump" && (mountedPumpIds.has(c.id) || c.ports.some(p=>p.id.startsWith("frame-foot-")));
+  const supported = generated.components.filter(c => c.channelFrame || c.frameMount || c.frameDrilling || framePump(c) ||
     (c.meshUrl || c.shape?.kind === "mesh" || c.tankMount) && (c.tankMount || c.instrumentMount || c.valveControl || controlled.has(c.id) || (c.kind === "pump" ? prepared.profiles[c.equipmentId ?? ""] : prepared.equipment?.[c.sourceKey ?? ""])));
   const next = current.components.map(c => {
     const fresh = supported.find(candidate => candidate.id === c.id);
@@ -664,13 +821,13 @@ export function refreshModelAssets(current: Assembly, project: ProjectConfig, pu
       const automatic=c.autoPose&&!c.locked&&JSON.stringify([c.position,c.rotation])===JSON.stringify([c.autoPose.position,c.autoPose.rotation])&&automaticParametersMatch(c);
       return automatic?{...fresh,hidden:c.hidden,locked:c.locked,opacity:c.opacity,...(fresh.channelFrame?{channelFrameAssembly:parseChannelFrameAssembly(c.channelFrameAssembly,fresh.channelFrame)}:{})}:c;
     }
-    if(c.kind==="pump"&&fresh.ports.some(port=>port.id.startsWith("frame-foot-"))){
+    if(framePump(fresh)){
       const automatic=c.autoPose&&!c.locked&&distance(c.position,c.autoPose.position)<1e-6&&distance(c.rotation,c.autoPose.rotation)<1e-6;
       return {...fresh,...(!automatic?{position:c.position,rotation:c.rotation}:{}),hidden:c.hidden,locked:c.locked,opacity:c.opacity};
     }
     if (fresh.frameMount) return {...fresh,hidden:c.hidden,locked:c.locked,opacity:c.opacity,frameMount:retainedFrameMount(c,fresh)};
     if (fresh.valveControl) return { ...fresh, hidden: c.hidden, locked: c.locked, opacity: c.opacity, valveControl: c.valveControl?.manual && c.valveControl.revision === fresh.valveControl.revision ? c.valveControl : fresh.valveControl };
-    if (fresh.instrumentMount) return { ...fresh, hidden: c.hidden, locked: c.locked, opacity: c.opacity, instrumentMount: c.instrumentMount?.manual && c.instrumentMount.revision === fresh.instrumentMount.revision ? c.instrumentMount : fresh.instrumentMount };
+    if (fresh.instrumentMount) return { ...fresh, hidden: c.hidden, locked: c.locked, opacity: c.opacity, instrumentMount: retainedInstrumentMount(c.instrumentMount, fresh.instrumentMount) };
     if (fresh.tankMount) return {...fresh,hidden:c.hidden,locked:c.locked,opacity:c.opacity,tankMount:retainedTankMount(c.tankMount,fresh.tankMount)};
     return { ...c, bounds: fresh.bounds, meshUrl: fresh.meshUrl, ports: fresh.ports, cadSource: fresh.cadSource,...(c.frameDrilling||fresh.frameDrilling?{frameDrilling:fresh.frameDrilling}:{}),
       ...(c.pumpGeometry||fresh.pumpGeometry?{pumpGeometry:fresh.pumpGeometry}:{}),
@@ -807,6 +964,37 @@ export function recoverLostInsertions(saved: Assembly, generated: Assembly, rows
   return repaired ? rebuildFasteners({...saved,components}) : saved;
 }
 
+/** Reorient saved automatic valves in their existing flange coordinate system. */
+export function recoverInlineDischargeValvePose(saved: Assembly, generated: Assembly): Assembly {
+  const eligible = new Map(generated.components.filter(c =>
+    c.line?.geometryRevision.endsWith(INLINE_DISCHARGE_UPRIGHT_REVISION)).map(c => [c.id, c]));
+  if (!eligible.size) return saved;
+  let changed = false;
+  const components = saved.components.map(c => {
+    const fresh = eligible.get(c.id), line = c.line;
+    if (!fresh || fresh.equipmentId !== c.equipmentId || !line?.ports || c.orphaned || c.locked || line.manualGeometry
+        || line.geometryRevision.endsWith(INLINE_DISCHARGE_UPRIGHT_REVISION)
+        || distance(c.position, line.baseline.position) > 1e-6 || distance(c.rotation, line.baseline.rotation) > 1e-6) return c;
+    const [firstId, secondId] = line.ports;
+    const a = c.ports.find(p => p.id === firstId), b = c.ports.find(p => p.id === secondId);
+    if (!a || !b) return c;
+    const axis = a.axis ? a.axis.map(v => -v) as Vec3 : subtract(b.point, a.point);
+    const worldAxis = rotate(axis, c.rotation);
+    if (Math.hypot(worldAxis[0], worldAxis[1]) < 1e-6) return c;
+    const rotation = mountingRotation(axis, worldAxis, a.up);
+    const position = subtract(worldPoint(c, a.point), rotate(a.point, rotation));
+    const posed = { ...c, position, rotation };
+    if (distance(worldPoint(c, b.point), worldPoint(posed, b.point)) > 1e-6) return c;
+    changed = true;
+    const sourceNote = c.sourceNote.includes(DISCHARGE_QUARTER_TURN_NOTE)
+      ? c.sourceNote.replace(DISCHARGE_QUARTER_TURN_NOTE, INLINE_DISCHARGE_UPRIGHT_NOTE)
+      : `${c.sourceNote}. ${INLINE_DISCHARGE_UPRIGHT_NOTE}`;
+    return { ...posed, sourceNote, line: { ...line, baseline: { position, rotation },
+      geometryRevision: line.geometryRevision + INLINE_DISCHARGE_UPRIGHT_REVISION } };
+  });
+  return changed ? rebuildFasteners(followValveControls({ ...saved, components })) : saved;
+}
+
 /** A saved automatic placeholder can claim an exact model that became available
  * for the same selected part. Changes to the project composition remain explicit. */
 export function recoverThreadedLineGeometry(saved: Assembly, generated: Assembly): Assembly {
@@ -830,6 +1018,25 @@ export function pumpConnectionsRecovered(saved: Component, fresh: Component): bo
   return saved.kind === "pump" && fresh.kind === "pump" && saved.id === fresh.id &&
     saved.equipmentId === fresh.equipmentId && ["inlet", "outlet"].some(role => !connected(saved, role)) &&
     ["inlet", "outlet"].every(role => connected(fresh, role));
+}
+
+/** Recover a saved catalogue placeholder when a mesh for that same execution
+ * becomes available. Existing ports and manually edited poses stay in place. */
+export function recoverInlinePumpModels(saved:Assembly, generated:Assembly):Assembly {
+  const freshById=new Map(generated.components.filter(c=>c.kind==="pump"&&c.meshUrl&&c.inlineConnectionStatus).map(c=>[c.id,c]));
+  let repaired=false;
+  const components=saved.components.map(old=>{
+    const fresh=freshById.get(old.id);
+    if(old.kind!=="pump"||old.sourceKey==="manual"||old.orphaned||old.meshUrl||old.ports.length||
+      !old.equipmentId||fresh?.equipmentId!==old.equipmentId||fresh.pumpGeometry?.envelope!=="cad")return old;
+    const automatic=!old.locked&&old.autoPose&&distance(old.position,old.autoPose.position)<1e-6&&distance(old.rotation,old.autoPose.rotation)<1e-6;
+    const {length,width,height}=fresh.parameters;
+    repaired=true;
+    return {...old, ...(automatic?{position:fresh.position,rotation:fresh.rotation,autoPose:fresh.autoPose}:{}),
+      parameters:{...old.parameters,length,width,height},bounds:fresh.bounds,meshUrl:fresh.meshUrl,cadSource:fresh.cadSource,
+      pumpGeometry:fresh.pumpGeometry,ports:fresh.ports,sourceNote:fresh.sourceNote,inlineConnectionStatus:fresh.inlineConnectionStatus};
+  });
+  return repaired?{...saved,components}:saved;
 }
 
 /** Only reattach branches automatically when their pump uses the same STEP. */
@@ -875,9 +1082,15 @@ export function mergeAssembly(current: Assembly, generated: Assembly): Assembly 
     }
     if (c.fastener) return { ...c, hidden: previous.hidden, opacity: previous.opacity };
     if (c.frameMount) return {...c,hidden:previous.hidden,locked:previous.locked,opacity:previous.opacity,frameMount:retainedFrameMount(previous,c)};
+    if (c.id === "frame-cabinet") {
+      const placed = !previous.frameMount && previous.autoPose &&
+        (previous.locked || distance(previous.position, previous.autoPose.position) > 1e-6 || distance(previous.rotation, previous.autoPose.rotation) > 1e-6);
+      return { ...c, hidden: previous.hidden, locked: previous.locked, opacity: previous.opacity,
+        ...(placed ? { position: previous.position, rotation: previous.rotation } : {}) };
+    }
     if (c.valveControl) return { ...c, hidden: previous.hidden, locked: previous.locked, opacity: previous.opacity, valveControl: previous.valveControl?.manual && previous.valveControl.revision === c.valveControl.revision ? previous.valveControl : c.valveControl };
     if (c.instrumentMount) return { ...c, hidden: previous.hidden, locked: previous.locked, opacity: previous.opacity,
-      instrumentMount: previous.instrumentMount?.manual && previous.instrumentMount.revision === c.instrumentMount.revision ? previous.instrumentMount : c.instrumentMount };
+      instrumentMount: retainedInstrumentMount(previous.instrumentMount, c.instrumentMount) };
     if (c.tankMount) return {...c,hidden:previous.hidden,locked:previous.locked,opacity:previous.opacity,tankMount:retainedTankMount(previous.tankMount,c.tankMount)};
     if (c.kind === "frame" || c.kind === "pump") {
       const automatic = previous.autoPose && !previous.locked &&
@@ -929,13 +1142,62 @@ export function mergeAssembly(current: Assembly, generated: Assembly): Assembly 
     const addedPorts = c.kind === "collector" ? c.ports.filter(port => !previous.ports.some(old => old.id === port.id)).map(port => ({ ...port, point: [port.point[0], Math.sign(port.point[1]) * previous.parameters.diameter / 2, port.point[2]] as Vec3 })) : [];
     return { ...previous, orphaned: false, name: c.name, ...(c.kind === "collector" ? { ports: [...previous.ports, ...addedPorts] } : {}), ...(c.kind === "pump" || c.kind === "equipment" ? { bounds: c.bounds, meshUrl: c.meshUrl, ports: c.ports, sourceNote: c.sourceNote, cadSource: c.cadSource, pumpGeometry: c.pumpGeometry } : {}) };
   }), ...current.components.filter(c => !ids.has(c.id) && !c.fastener && !c.valveControl && !c.instrumentMount && !c.tankMount && !c.frameMount && !legacyFrameStand(c) && !supersededPumpPart(c)
-    && !(c.id.startsWith("spec-") && generated.components.some(n=>n.frameMount&&n.equipmentId&&n.equipmentId===c.equipmentId))
+    && !(c.id.startsWith("spec-") && generated.components.some(n=>(n.frameMount||n.id==="frame-cabinet")&&n.equipmentId&&n.equipmentId===c.equipmentId))
+    && c.id !== "frame-cabinet"
     && !generated.components.some(n => n.tankMount && n.equipmentId === c.equipmentId && c.id.startsWith(`spec-${n.tankMount.specPosition}-equipment:`))
     && !generated.components.some(n => n.instrumentMount && n.equipmentId === c.equipmentId && c.id.startsWith(`spec-${n.instrumentMount.specPosition}-equipment:`))
     && !(/limit-switches-(bracket|switch)$/.test(c.line?.role ?? "") && generated.components.some(n => n.valveControl && n.line?.pumpId === c.line?.pumpId && n.line?.side === c.line?.side && n.line?.role === c.line?.role))
     && !generated.components.some(n => n.line && n.equipmentId === c.equipmentId && c.id.startsWith(`spec-${n.line.specPosition}-equipment:${n.equipmentId}-`))
     && !(generated.lineJoints && c.routing?.automatic && !c.locked) && !(c.line && !c.line.manualGeometry && !c.locked && JSON.stringify([c.position, c.rotation]) === JSON.stringify([c.line.baseline.position, c.line.baseline.rotation]))).map(c => c.sourceKey === "manual" ? c : { ...c, orphaned: true })] });
   return rebuildFasteners(followFrameMounts(followTankConnections(followInstrumentAssemblies(merged))));
+}
+/** Refresh an older automatic vertical frame in the viewport on open. */
+export function refreshSavedVerticalFrame(saved: Assembly, generated: Assembly): Assembly {
+  const frame = saved.components.find(c => c.id === "frame" && c.kind === "frame");
+  const next = generated.components.find(c => c.id === "frame" && c.kind === "frame");
+  const channelUpdated = next?.channelFrame?.verticalClearances && frame?.channelFrame?.revision !== next.channelFrame.revision;
+  const bentReplacement = frame?.channelFrame?.verticalClearances && next?.meshUrl && next.cadSource && !next.channelFrame;
+  if (!(channelUpdated || bentReplacement) || !frame?.autoPose || frame.locked || !automaticParametersMatch(frame) ||
+      distance(frame.position,frame.autoPose.position)>1e-6 || distance(frame.rotation,frame.autoPose.rotation)>1e-6)
+    return saved;
+  return mergeAssembly(saved,generated);
+}
+
+export function canSetCrvInlet(component: Component) {
+  return !component.locked && (component.sourceKey === "manual" || component.kind === "pump" && component.autoPose
+    && distance(component.position, component.autoPose.position) < .00001
+    && distance(component.rotation, component.autoPose.rotation) < .00001);
+}
+
+export function setCrvInlet(current: Assembly, component: Component, inlet: CrvInlet, project: ProjectConfig, pumps: Pump[], profiles: ProfileCatalog, lines: LineCatalog): Assembly {
+  const mounting = crvMounting(component.cadSource?.hash);
+  if (!mounting || !component.meshUrl || !canSetCrvInlet(component)) return current;
+  if (component.kind === "pump") {
+    const pump = pumps.find(p => p.id === component.equipmentId);
+    const profile = pump && pumpCadProfile(pump, profiles.profiles[pump.id]).profile;
+    if (!profile?.meshUrl || profile.sourceHash !== mounting.hash) return current;
+    const confirmed = { ...current.crvFlow, [component.id]: { inlet, sourceHash: mounting.hash } };
+    const model = project.entities["station-model"] as ModelEntity;
+    const withFlow = { ...project, entities: { ...project.entities,
+      "station-model": { ...model, editor: { ...emptyEditor(), ...model.editor, assembly: { ...current, crvFlow: confirmed } } },
+    } };
+    return mergeAssembly(current, buildAssembly(withFlow, pumps, profiles, lines));
+  }
+  const ports = crvPorts(mounting, inlet);
+  const updateRef = (ref: PortRef) => {
+    if (ref.componentId !== component.id) return ref;
+    const port = component.ports.find(p => p.id === ref.portId);
+    const next = port && ports.find(p => distance(p.point, port.point) < .01);
+    return next ? { ...ref, portId: next.id } : ref;
+  };
+  return rebuildFasteners({
+    ...current,
+    components: current.components.map(c => {
+      if (c.id === component.id) return { ...c, ports, sourceNote: crvMountingNotes(mounting, inlet).join(" ") };
+      return c.routing ? { ...c, routing: { ...c.routing, from: updateRef(c.routing.from), to: updateRef(c.routing.to) } } : c;
+    }),
+    lineJoints: current.lineJoints?.map(j => ({ ...j, a: updateRef(j.a), b: updateRef(j.b) })),
+  });
 }
 export function addManualPipe(assembly: Assembly, id: string): Assembly {
   const c = base(id, "Труба (ручная)", "pipe"); c.sourceKey = "manual"; c.position = [0, 0, 500];

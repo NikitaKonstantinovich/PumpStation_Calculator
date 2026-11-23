@@ -1289,6 +1289,102 @@
     },
     {
       "execution": 2,
+      "page": 9,
+      "outerDiameter": 108,
+      "outerDiameterSmall": 57,
+      "lengthMm": 80,
+      "wallPairs": [[4, 3], [6, 4], [8, 5], [9, 6]]
+    },
+    {
+      "execution": 2,
+      "page": 9,
+      "outerDiameter": 108,
+      "outerDiameterSmall": 76,
+      "lengthMm": 80,
+      "wallPairs": [[4, 3.5], [6, 5], [8, 6], [9, 7]]
+    },
+    {
+      "execution": 2,
+      "page": 9,
+      "outerDiameter": 108,
+      "outerDiameterSmall": 89,
+      "lengthMm": 80,
+      "wallPairs": [[4, 3.5], [6, 6], [8, 8], [9, 8]]
+    },
+    {
+      "execution": 2,
+      "page": 9,
+      "outerDiameter": 133,
+      "outerDiameterSmall": 76,
+      "lengthMm": 100,
+      "wallPairs": [[5, 3.5], [8, 5], [10, 6]]
+    },
+    {
+      "execution": 2,
+      "page": 9,
+      "outerDiameter": 133,
+      "outerDiameterSmall": 108,
+      "lengthMm": 100,
+      "wallPairs": [[5, 4], [8, 6], [8, 8], [10, 9]]
+    },
+    {
+      "execution": 2,
+      "page": 10,
+      "outerDiameter": 159,
+      "outerDiameterSmall": 108,
+      "lengthMm": 130,
+      "wallPairs": [[4.5, 4], [8, 6], [10, 8], [12, 9]]
+    },
+    {
+      "execution": 2,
+      "page": 11,
+      "outerDiameter": 219,
+      "outerDiameterSmall": 108,
+      "lengthMm": 95,
+      "wallPairs": [[6, 4], [10, 6], [12, 8], [14, 8], [16, 9]]
+    },
+    {
+      "execution": 2,
+      "page": 11,
+      "outerDiameter": 219,
+      "outerDiameterSmall": 133,
+      "lengthMm": 140,
+      "wallPairs": [[6, 4], [10, 8], [12, 8], [14, 10], [16, 10]]
+    },
+    {
+      "execution": 2,
+      "page": 12,
+      "outerDiameter": 219,
+      "outerDiameterSmall": 159,
+      "lengthMm": 140,
+      "wallPairs": [[6, 4.5], [10, 8], [12, 10], [14, 12], [16, 12]]
+    },
+    {
+      "execution": 2,
+      "page": 8,
+      "outerDiameter": 89,
+      "outerDiameterSmall": 45,
+      "lengthMm": 75,
+      "wallPairs": [[3.5, 2.5], [6, 4], [8, 5]]
+    },
+    {
+      "execution": 2,
+      "page": 8,
+      "outerDiameter": 89,
+      "outerDiameterSmall": 57,
+      "lengthMm": 75,
+      "wallPairs": [[3.5, 3], [6, 4], [8, 5]]
+    },
+    {
+      "execution": 2,
+      "page": 9,
+      "outerDiameter": 133,
+      "outerDiameterSmall": 108,
+      "lengthMm": 80,
+      "wallPairs": [[5, 4], [6, 5], [8, 7], [10, 9]]
+    },
+    {
+      "execution": 2,
       "page": 8,
       "outerDiameter": 89,
       "outerDiameterSmall": 76,

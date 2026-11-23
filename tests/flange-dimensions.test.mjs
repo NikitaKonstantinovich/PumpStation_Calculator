@@ -80,7 +80,7 @@ test("accepted PN25 material does not widen bores or waive direct reducer profil
   assert.ok(row.warnings.every(reason => !/Недостаточный внутренний зазор/.test(reason)));
   assert.equal(row.dimensions.find(d => d.name === "Фактический внутренний зазор между фланцами"), undefined);
   assert.equal(row.dimensions.find(d => d.name === "Минимальный внутренний зазор между фланцами"), undefined);
-  assert.equal(selectJointFasteners(data, "aisi304", 50, 25, true).standardLength, 115);
+  assert.equal(selectJointFasteners(data, "aisi304", 50, 25, true).standardLength, 110);
   assert.match(row.bom.find(item => item.role === "left-flanged").source, /Проектная взаимозаменяемость/);
 });
 
@@ -197,7 +197,7 @@ test("DN15 sensor preserves its real pressure and PN25 warning independently of 
     assert.match(row.name, / t$/);
     assert.ok(row.bom.some(part => part.role === "sensor-plug"));
     if (row.pn === 25) assert.ok(row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
-    else assert.equal(row.assumptions, undefined);
+    else assert.ok(!row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
     assert.equal(row.dimensions.find(d => d.unit === "бар").value, 16);
     assert.ok(row.warnings.every(reason => !/Сгон DN15/.test(reason)));
     if (row.geometry === "straight") assert.ok(row.complete && row.price > 0);

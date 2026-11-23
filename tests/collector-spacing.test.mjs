@@ -12,7 +12,7 @@ const catalog = JSON.parse(await readFile(new URL("../public/collector-catalog.j
 const applied = () => base.baseSnapshot("initial-v1",base.initialBaseValues());
 const configuration = (snapshot = applied(), pumpId = "pump-without-spacing-rule") => {
   const c = { type:"discharge",dn:100,pn:16,material:"aisi304",connection:"flanged",eccentric:false,stationType:"utility",simultaneous:false,jockey:false,
-    baseVersions:snapshot.versions,velocityRules:snapshot.values.velocity,
+    baseVersions:snapshot.versions,velocityRules:base.velocityRulesFor(snapshot.values,"collectors"),
     primary:{flow:30,working:2,reserve:1,dn:80,connection:"flanged",spacing:650,pn:16,pumpId,spacingManual:true},secondary:null };
   spacing.applyCollectorSpacingRules(c,snapshot.values);
   return c;

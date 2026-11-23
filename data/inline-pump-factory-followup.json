@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "eppPressureEvidence": {
+    "source": {
+      "title": "Aquastrong Vertical In-line Pump",
+      "url": "https://tumbo.ge/wp-content/uploads/2022/03/10-EPP-Vertical-In-line-Pump.pdf",
+      "path": "outputs/inline-factory-review-2026-11-18/aquastrong-epp-en.pdf",
+      "sha256": "2f9b75d94fb45b8e5aad26ab7a4dfd3869f66ec1026bcdbf92ca8f16dd836996",
+      "page": 1,
+      "pdfPage": 3
+    },
+    "flangeStandards": [
+      "EN 1092",
+      "DIN 2576"
+    ],
+    "status": "working_pressure_only_for_models"
+  },
+  "rows": {
+    "AQUASTRONG:EPP:selector:359": {
+      "sourceHash": "ee85f89997465e28eac88b5d4f637bb0a47927a781c130636aeb212ee2cdd1c7",
+      "stepReferenceDrawing": {
+        "dn": 80,
+        "outerDiameterMm": 200,
+        "boltCircleMm": 160,
+        "boltHoles": 8,
+        "boltHoleMm": 18,
+        "title": "Aquastrong Vertical In-line Pump",
+        "url": "https://tumbo.ge/wp-content/uploads/2022/03/10-EPP-Vertical-In-line-Pump.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/aquastrong-epp-en.pdf",
+        "sha256": "2f9b75d94fb45b8e5aad26ab7a4dfd3869f66ec1026bcdbf92ca8f16dd836996",
+        "page": 21,
+        "pdfPage": 13
+      }
+    },
+    "AQUASTRONG:EPP:selector:360": {
+      "sourceHash": "bf8968c0d408d9e9447e26e352b5d1f3dd379fb26030b84b92d7615a00b21463",
+      "stepReferenceDrawing": {
+        "dn": 80,
+        "outerDiameterMm": 200,
+        "boltCircleMm": 160,
+        "boltHoles": 8,
+        "boltHoleMm": 18,
+        "title": "Aquastrong Vertical In-line Pump",
+        "url": "https://tumbo.ge/wp-content/uploads/2022/03/10-EPP-Vertical-In-line-Pump.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/aquastrong-epp-en.pdf",
+        "sha256": "2f9b75d94fb45b8e5aad26ab7a4dfd3869f66ec1026bcdbf92ca8f16dd836996",
+        "page": 21,
+        "pdfPage": 13
+      }
+    },
+    "AQUASTRONG:EPP:selector:361": {
+      "sourceHash": "7fc6bffc58b6aae34d49e24b16eeb960f6882739d1c831ca98e6088a582e2b1c",
+      "stepReferenceDrawing": {
+        "dn": 80,
+        "outerDiameterMm": 200,
+        "boltCircleMm": 160,
+        "boltHoles": 8,
+        "boltHoleMm": 18,
+        "title": "Aquastrong Vertical In-line Pump",
+        "url": "https://tumbo.ge/wp-content/uploads/2022/03/10-EPP-Vertical-In-line-Pump.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/aquastrong-epp-en.pdf",
+        "sha256": "2f9b75d94fb45b8e5aad26ab7a4dfd3869f66ec1026bcdbf92ca8f16dd836996",
+        "page": 21,
+        "pdfPage": 13
+      }
+    },
+    "CNP:TD:part:11207": {
+      "sourceHash": "fd624d44bce538d074dd28aab93dc39b0dafdce691c0548054bc77d6be3a5226",
+      "pumpMountingPitch": {
+        "symbol": "B5",
+        "valueMm": 144,
+        "reportedValueMm": 44,
+        "stepCentersMm": [
+          [
+            180.0,
+            -72.0,
+            -100.0
+          ],
+          [
+            180.0,
+            72.0,
+            -100.0
+          ]
+        ],
+        "source": {
+          "title": "CNP TD Series, 50 Hz",
+          "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+          "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+          "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+          "page": 17,
+          "pdfPage": 21
+        }
+      }
+    },
+    "CNP:TD:part:11209": {
+      "sourceHash": "eb93e8009e219fbc97c074fd7c40718cd988216367146d7855467aab5037912b",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11210": {
+      "sourceHash": "0e1dd34bfc5d5fd6ec2934289fe48e908179ad430aed2faa7ea3d5d86d95c821",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11211": {
+      "sourceHash": "0289d8dd18aaae3b8b160b594b422b0d3d4ce6ba8dcc342295dfe700465de408",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11212": {
+      "sourceHash": "6a5ee5975166bd9bf5713d072e9a18fad93b12339263d474bdf56b3ef308c8ff",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11213": {
+      "sourceHash": "28c48b28c0c31526ea19ed6220ddbb88c4a721d76077804f8f3fc170f151dbb0",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11214": {
+      "sourceHash": "b04d4f7fb72586d90bdd714057c9e25001c9468a9af231bca5acebb3a71d53bb",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:11215": {
+      "sourceHash": "6eaa5c838e0c2697867f5919df45cefa576a7a9460cced218b52bb3b2135eef1",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:13449": {
+      "sourceHash": "07addb9c122792aa482db996ab7f62707d5312fe75df19f3d08513cd9441caab",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23820": {
+      "sourceHash": "07addb9c122792aa482db996ab7f62707d5312fe75df19f3d08513cd9441caab",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23822": {
+      "sourceHash": "eb93e8009e219fbc97c074fd7c40718cd988216367146d7855467aab5037912b",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23824": {
+      "sourceHash": "0e1dd34bfc5d5fd6ec2934289fe48e908179ad430aed2faa7ea3d5d86d95c821",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23829": {
+      "sourceHash": "fd624d44bce538d074dd28aab93dc39b0dafdce691c0548054bc77d6be3a5226",
+      "pumpMountingPitch": {
+        "symbol": "B5",
+        "valueMm": 144,
+        "reportedValueMm": 44,
+        "stepCentersMm": [
+          [
+            180.0,
+            -72.0,
+            -100.0
+          ],
+          [
+            180.0,
+            72.0,
+            -100.0
+          ]
+        ],
+        "source": {
+          "title": "CNP TD Series, 50 Hz",
+          "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+          "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+          "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+          "page": 17,
+          "pdfPage": 21
+        }
+      }
+    },
+    "CNP:TD:part:23836": {
+      "sourceHash": "0289d8dd18aaae3b8b160b594b422b0d3d4ce6ba8dcc342295dfe700465de408",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23837": {
+      "sourceHash": "6a5ee5975166bd9bf5713d072e9a18fad93b12339263d474bdf56b3ef308c8ff",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23840": {
+      "sourceHash": "28c48b28c0c31526ea19ed6220ddbb88c4a721d76077804f8f3fc170f151dbb0",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23841": {
+      "sourceHash": "b04d4f7fb72586d90bdd714057c9e25001c9468a9af231bca5acebb3a71d53bb",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    },
+    "CNP:TD:part:23843": {
+      "sourceHash": "6eaa5c838e0c2697867f5919df45cefa576a7a9460cced218b52bb3b2135eef1",
+      "replacementDrawing": {
+        "dn": 40,
+        "outerDiameterMm": 150,
+        "boltCircleMm": 110,
+        "boltHoles": 4,
+        "boltHoleMm": 18,
+        "title": "CNP TD Series, 50 Hz",
+        "url": "https://www.hkcnppump.com/database/s01/hk/model/pdf/cnphk_td_pi_en_hk.pdf",
+        "path": "outputs/inline-factory-review-2026-11-18/cnp-td-hk.pdf",
+        "sha256": "929052559920067b748fb408777bafe8b61cf9a6a7f6b4385894068b0bb04899",
+        "page": 19,
+        "pdfPage": 23
+      }
+    }
+  }
+}

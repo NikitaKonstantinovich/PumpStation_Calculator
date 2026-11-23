@@ -9,6 +9,7 @@ import {buildDischargeSpec,coreBuildDischargeSpec,replaceDischargeSpec,checkDisc
 import {normalizeSpecificationItems,specificationOption} from "./specification-items";
 import type {CollectorsEntity} from "./collector-project";
 import {bindProjectComponents} from "./base-values-components";
+import { velocityRulesFor } from "./base-values";
 import { flangeValveBrand, isDendorValve, reonValveColor, reonValveFamily, reonValveId, type FlangeValveBrand } from "./reon-valves";
 const isSecondaryEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || (settings.stationType === "fire" && settings.jockeyPump);
 
@@ -28,7 +29,10 @@ const isJockeyCircuit=(settings:SettingsEntity,secondary:boolean)=>secondary&&se
 
 export const coreGetCircuitDnConfig=(entity:DnEntity,input:InputEntity,settings:SettingsEntity,secondary=false,pump?:Pump):CircuitDnConfig|null=>{
   if(!isCalculated(input))return null;
-  const stationFlow=input.flowRate,pumpFlow=stationFlow/Math.max(1,input.workingPumpCount),collectorDn=recommendedDn(stationFlow,settings.baseValues?.values.velocity),pumpDn=recommendedDn(pumpFlow,settings.baseValues?.values.velocity);
+  const stationFlow = input.flowRate, pumpFlow = stationFlow / Math.max(1, input.workingPumpCount);
+  const base = settings.baseValues?.values;
+  const collectorDn = recommendedDn(stationFlow, velocityRulesFor(base, "collectors"));
+  const pumpDn = recommendedDn(pumpFlow, velocityRulesFor(base, "valves"));
   const values:Record<DnField,number>={
     suctionCollectorDn:entity.suctionCollectorDn??collectorDn,dischargeCollectorDn:entity.dischargeCollectorDn??collectorDn,suctionValveDn:entity.suctionValveDn??pumpDn,dischargeValveDn:entity.dischargeValveDn??pumpDn,
     secondarySuctionCollectorDn:entity.secondarySuctionCollectorDn??collectorDn,secondaryDischargeCollectorDn:entity.secondaryDischargeCollectorDn??collectorDn,secondarySuctionValveDn:entity.secondarySuctionValveDn??pumpDn,secondaryDischargeValveDn:entity.secondaryDischargeValveDn??pumpDn,

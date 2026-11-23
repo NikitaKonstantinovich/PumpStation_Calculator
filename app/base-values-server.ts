@@ -1,6 +1,6 @@
 import { db } from "./auth-server";
 import { isPipeBasePaintingRate } from "./base-values";
-import { BASE_SECTIONS, baseEqual, baseSnapshot, catalogManufacturers, initialBaseValues, legacyBaseValues, validateBaseValues, type AppliedBaseValues, type BasePublication, type BaseValues, type BaseVersions } from "./base-values";
+import { BASE_SECTIONS, baseEqual, baseSnapshot, catalogManufacturers, initialBaseValues, legacyBaseValues, splitBaseVelocity, validateBaseValues, type AppliedBaseValues, type BasePublication, type BaseValues, type BaseVersions } from "./base-values";
 
 export class BaseValuesError extends Error { constructor(message:string, public status=400) { super(message); } }
 export async function ensureBaseValues() {
@@ -41,13 +41,14 @@ export async function baseAdminState() {
   const state=await db().prepare("SELECT active_id AS activeId,revision,draft_json AS json,draft_author AS draftAuthor,updated_at AS updatedAt FROM base_value_state WHERE id=1").first<{activeId:string;revision:number;json:string;draftAuthor:string;updatedAt:string}>();
   if(!state)throw new Error("Справочник недоступен");
   const history=await db().prepare("SELECT id,author,created_at AS createdAt FROM base_value_versions ORDER BY created_at DESC,id DESC").all<{id:string;author:string;createdAt:string}>();
-  return {revision:state.revision,draft:JSON.parse(state.json) as BaseValues,manufacturers:catalogManufacturers(),draftAuthor:state.draftAuthor,updatedAt:state.updatedAt,active:await readBasePublication(state.activeId),history:history.results??[]};
+  const active = await readBasePublication(state.activeId);
+  return {revision:state.revision,draft:splitBaseVelocity(JSON.parse(state.json) as BaseValues),manufacturers:catalogManufacturers(),draftAuthor:state.draftAuthor,updatedAt:state.updatedAt,active:{...active,values:splitBaseVelocity(active.values)},history:history.results??[]};
 }
 export async function writeBaseValues(actor:{id:string;name:string}, body:{action?:string;revision?:number;values?:unknown}) {
   await ensureBaseValues();
   if(!["save","publish"].includes(body.action??"")||!Number.isInteger(body.revision))throw new BaseValuesError("Укажите действие и ревизию черновика.");
   const errors=validateBaseValues(body.values);if(errors.length)throw new BaseValuesError(errors.join("\n"));
-  const values=body.values as BaseValues;
+  const values=splitBaseVelocity(body.values as BaseValues);
   for(const manufacturer of catalogManufacturers())if(!Object.hasOwn(values.financial.discounts,manufacturer))throw new BaseValuesError(`Задайте скидку для производителя ${manufacturer} из действующего каталога.`);
   if(values.spacing.legacy)throw new BaseValuesError("Режим прежних расстояний предназначен только для миграции старых проектов.");
   // Painting edits retain the catalogue's source row identities.

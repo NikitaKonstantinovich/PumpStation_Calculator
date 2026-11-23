@@ -28,4 +28,11 @@ export function framePrice(length:number,thickness:number,anchors:PriceAnchor[],
 export function frameVariants(anchors:PriceAnchor[],approved:boolean):FrameVariant[] {
  return FRAME_LENGTHS.flatMap(lengthMm=>([3,4,5] as const).flatMap(thicknessMm=>(["blue","red"] as const).map(color=>({id:`bent-frame-410-${lengthMm}-${thicknessMm}-${color}`,lengthMm,thicknessMm,widthMm:410,color,price:framePrice(lengthMm,thicknessMm,anchors,approved),massKg:null}))));
 }
-export const supportCount=(length:number):number=>!FRAME_LENGTHS.includes(length)?0:length<=800?4:length<=1300?6:8;
+/** The next support pair applies as soon as the preceding length band ends. */
+export const supportCount=(length:number):number=>!positive(length)?0:length<=800?4:length<=1300?6:length<=2000?8:8+2*Math.ceil((length-2000)/600);
+export const validSupportCount=(count:number):boolean=>Number.isInteger(count)&&count>=4&&count%2===0&&count<=1000;
+export function supportRows(length:number,end=50):number[]{
+ const count=supportCount(length);
+ if(!validSupportCount(count)||!positive(end)||length<=2*end)return [];
+ return Array.from({length:count/2},(_,i)=>end+i*(length-2*end)/(count/2-1));
+}

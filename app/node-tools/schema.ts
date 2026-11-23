@@ -7,7 +7,7 @@ export type Diagnostic = {
   node: string;
   message: string;
   severity: "error" | "warning";
-  code?: "calculation-input";
+  code?: "calculation-input" | "velocity-exceeded";
 };
 export const diagnosticKey = (issue: Diagnostic) => JSON.stringify([issue.node, issue.key, issue.severity, issue.message]);
 export type ParameterBinding = {
@@ -25,7 +25,7 @@ export type ParameterBinding = {
 };
 export type ParameterWrite = { binding: ParameterBinding; value: unknown };
 export type View = {
-  kind: "form" | "section" | "grid" | "field" | "condition" | "message" | "table" | "select" | "pump-card" | "hydraulic-chart" | "pump-detail" | "dn-calculator" | "collector-constructor" | "specification" | "component-masses" | "station-geometry";
+  kind: "form" | "section" | "grid" | "field" | "condition" | "message" | "table" | "select" | "pump-card" | "hydraulic-chart" | "pump-detail" | "dn-calculator" | "collector-constructor" | "specification" | "component-masses" | "station-geometry" | "cabinet-configurator";
   node: string;
   label: string;
   rows?:Record<string,unknown>[];
@@ -42,6 +42,7 @@ export type View = {
   detail?: import("./pump-detail-data").PumpDetailData;
   cardPresentation?: import("./pump-card-presentation").CardPresentation;
   dn?: import("./dn-nodes").DnResult;
+  cabinet?: import("./cabinet-nodes").CabinetResult;
   collector?: import("./collector-nodes").CollectorViewData;
   specification?: import("./specification-nodes").SpecificationData;
   componentMasses?: import("./component-masses").ComponentMassData;

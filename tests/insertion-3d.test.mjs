@@ -54,6 +54,17 @@ test("real DN125–65 PN25 uses 127 mm reducer, 137 mm finished length and 5 mm 
   assert.equal(g.pieces.find(p => p.id === "left").shape.lengthMm - 5, 21);
 });
 
+test("reducer 3D preparation and reopening reject an axial length inconsistent with the base", async () => {
+  const changed = structuredClone(fixture.rows[0]);
+  changed.baseLengthMm = changed.configuration.baseLengthMm = 1;
+  changed.totalLengthMm = 1 + changed.configuration.axialLeftMm + changed.configuration.axialRightMm;
+  await assert.rejects(server.insertion3d(changed, fixture.source, fixture.catalog, null, 0), /Длина перехода.*не совпадает/);
+
+  const saved = await build(0);
+  saved.geometry.pieces.find(piece => piece.id === "base").shape.lengthMm = 1;
+  assert.equal(validation.parseInsertionTemplate(saved), null);
+});
+
 test("legacy collar assembly retains auxiliary loose flanges without changing its saved price/length", async () => {
   const t = await build(1), g = t.geometry;
   assert.equal(g.baseLengthMm, 130); assert.equal(g.totalLengthMm, 186);

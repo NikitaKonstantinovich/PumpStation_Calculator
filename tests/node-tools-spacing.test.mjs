@@ -26,16 +26,18 @@ test("standard width rule rounds upward to 50 mm without a historical minimum or
 });
 
 test("width node reads each contour's own pump and ignores conflicting old rules",()=>{
- const context={settings:{stationType:"combined",baseValues:applied()},input:{selectedPumpId:"p1",workingPumpCount:2,reservePumpCount:1},secondaryInput:{selectedPumpId:"p2",workingPumpCount:1,reservePumpCount:1},pumps:[{id:"p1",dimensions:{overall_width:300}},{id:"p2",dimensions:{overall_width:470}}]};
- for(const [secondary,expected] of [[false,450],[true,650]]){
+ const context={settings:{stationType:"combined",baseValues:applied()},input:{selectedPumpId:"p1",workingPumpCount:2,reservePumpCount:1},secondaryInput:{selectedPumpId:"p2",workingPumpCount:1,reservePumpCount:1},pumps:[{id:"p1",type:"horizontal_multistage",dimensions:{overall_width:300}},{id:"p2",type:"end_suction",dimensions:{overall_width:300}}]};
+ for(const [secondary,expected,gap] of [[false,400,100],[true,450,150]]){
   const w=nodes.executeSpacingOperation({operation:"spacing.layout"},{context,secondary}).value;
   w.result={status:"conflict",spacing:1500};
   const r=nodes.executeSpacingOperation({operation:"spacing.standardWidth"},{work:w}).value.result;
-  assert.equal(r.spacing,expected);assert.equal(r.layout.contour,secondary?"secondary":"primary");
+  assert.equal(r.spacing,expected);assert.equal(r.requiredGap,gap);assert.equal(r.layout.contour,secondary?"secondary":"primary");
+  assert.equal(core.manualSpacing(r,expected,true).clearanceViolation,false);
+  assert.equal(core.manualSpacing(r,expected-1,true).clearanceViolation,true);
  }
  const p=context.pumps[0];p.dimensions.overall_width=301;
  const w=nodes.executeSpacingOperation({operation:"spacing.layout"},{context,secondary:false}).value;
- assert.equal(nodes.executeSpacingOperation({operation:"spacing.standardWidth"},{work:w}).value.result.spacing,500);
+ assert.equal(nodes.executeSpacingOperation({operation:"spacing.standardWidth"},{work:w}).value.result.spacing,450);
 });
 
 test("width fallback uses a linked transverse reference and rejects a different execution",()=>{
@@ -46,15 +48,25 @@ test("width fallback uses a linked transverse reference and rejects a different 
 });
 
 test("server recomputes the width rule from pinned pump data instead of client dimensions",async()=>{
- const l=layout(),a=base.legacyBaseSnapshot(),pump={id:l.pumpId,power:l.powerKw,dimensions:{overall_width:300},spacingEvidence:{modelId:l.modelId,motorKey:l.motorKey,links:[],issues:[]}};
+ const l=layout(),a=base.legacyBaseSnapshot(),pump={id:l.pumpId,type:"horizontal_multistage",power:l.powerKw,dimensions:{overall_width:200},spacingEvidence:{modelId:l.modelId,motorKey:l.motorKey,links:[],issues:[]}};
  globalThis.__standardSpacingSnapshot={id:l.snapshotId,items:[{variantId:l.pumpId,pump}]};
  const server=await loadTs(new URL("../app/node-tools/spacing-server.ts",import.meta.url),{[new URL("../app/node-tools/catalog-server.ts",import.meta.url).href]:'export class CatalogError extends Error{};export async function catalogSnapshot(id){if(id!==globalThis.__standardSpacingSnapshot.id)throw Error("Pinned snapshot unavailable");return globalThis.__standardSpacingSnapshot;}'});
  try{
   const canonical=nodes.pumpLayout({...pump,spacingSnapshotId:l.snapshotId},"primary",3),r=core.standardPumpSpacing(canonical);
-  const c={type:"suction",baseVersions:a.versions,primary:{pumpId:l.pumpId,working:2,reserve:1,spacing:450,spacingResult:structuredClone(r)},secondary:null};
-  c.primary.spacingResult.layout.width.mm=1;c.primary.spacingResult.spacing=1;
+  const c={type:"suction",baseVersions:a.versions,primary:{pumpId:l.pumpId,working:2,reserve:1,spacing:300,spacingResult:structuredClone(r)},secondary:null};
+  c.primary.spacingResult.layout.width.mm=1;c.primary.spacingResult.spacing=1;delete c.primary.spacingResult.layout.pumpType;
   await server.applyVerifiedCollectorSpacing(c,a);
-  assert.deepEqual(c.primary.spacingResult,r);assert.equal(c.primary.spacingBase,450);assert.equal(c.primary.spacingManual,undefined);
+  assert.deepEqual(c.primary.spacingResult,r);assert.equal(c.primary.spacingBase,300);assert.equal(c.primary.spacingManual,undefined);
+
+  const old=core.standardPumpSpacing({...canonical,pumpType:undefined});
+  assert.equal(old.spacing,350);
+  c.primary.spacing=old.spacing;c.primary.spacingResult=old;
+  await server.applyVerifiedCollectorSpacing(c,a);
+  assert.deepEqual(c.primary.spacingResult,r);assert.equal(c.primary.spacing,300);assert.equal(c.primary.spacingManual,undefined);
+
+  c.primary.spacing=old.spacing;c.primary.spacingResult=old;c.primary.spacingManual=true;
+  await server.applyVerifiedCollectorSpacing(c,a);
+  assert.equal(c.primary.spacingBase,300);assert.equal(c.primary.spacing,350);assert.equal(c.primary.spacingManual,true);
  }finally{delete globalThis.__standardSpacingSnapshot;}
 });
 
@@ -93,6 +105,8 @@ test("fallback uses facing extents, complete envelope, orientation and pinned po
  assert.equal(core.resolvePumpSpacing({...l,dimensions:{D1:100,base_width:200}},a).spacing,null);
  l.geometry=geometry(l);a.values.spacing={...a.values.spacing,minimum:450,increment:25,gap:180};
  const r=core.resolvePumpSpacing(l,a);assert.equal(r.spacing,725);assert.equal(r.gap,185);assert.equal(r.source,"calculation");assert.equal(r.geometryCalculated,true);
+ const horizontal=core.resolvePumpSpacing({...l,pumpType:"horizontal_multistage"},a);
+ assert.equal(horizontal.spacing,650);assert.equal(horizontal.requiredGap,100);
  for(const g of [{orientation:"along_flow"},{variantId:"other"},{motorKey:"IE4"},{covers:["body"]},{status:"reference"}])assert.equal(core.resolvePumpSpacing({...l,geometry:{...l.geometry,...g}},a).spacing,null);
  assert.equal(core.resolvePumpSpacing(l,base.legacyBaseSnapshot()).spacing,null,"legacy pins are not replaced by seed");
  assert.equal(core.resolvePumpSpacing(l,undefined).spacing,null);

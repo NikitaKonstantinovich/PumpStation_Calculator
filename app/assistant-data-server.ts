@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import {storageOperation} from "./project-storage-server";
 import { db } from "./auth-server";
-import { BASE_SECTIONS, BASE_LABELS, baseSnapshot, spacingForPump, type AppliedBaseValues, type BaseSection } from "./base-values";
+import { BASE_SECTIONS, BASE_LABELS, baseSnapshot, spacingForPump, splitBaseVelocity, type AppliedBaseValues, type BaseSection } from "./base-values";
 import { currentBasePublication, resolveBaseVersions } from "./base-values-server";
 import { cataloguePurchasePriceRub, type Pump } from "./pump-catalog";
 import { readManualPumps } from "./manual-pump-server";
@@ -115,7 +115,8 @@ export function createAssistantDataTools(access: AssistantDataAccess) {
     const matches = (row: unknown) => !query || normalize(JSON.stringify(row)).includes(query);
     if (section === "spacing") {
       data = { ...values.spacing, rules: page(values.spacing.rules.filter(matches).map(({ modelIds, ...rule }) => ({ ...rule, modelCount: modelIds.length })), Number(args.offset), 20) };
-    } else if (section === "painting") data = page(values.painting.filter(matches), Number(args.offset), 20);
+    } else if (section === "velocity") data = splitBaseVelocity(values).velocity;
+    else if (section === "painting") data = page(values.painting.filter(matches), Number(args.offset), 20);
     else if (section === "preferences") data = { ...values.preferences, rules: page(values.preferences.rules.filter(matches), Number(args.offset), 20) };
     else if (section === "welding") data = { ...values.welding, threadCutting: page((values.welding.threadCutting ?? []).filter(matches), Number(args.offset), 20) };
     return { title: `Базовые значения: ${BASE_LABELS[section]}`, data: { origin: result.origin, version: result.applied.versions[section], publishedAt: result.publishedAt, section, values: data } };

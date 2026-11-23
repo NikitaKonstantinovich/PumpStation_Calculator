@@ -21,6 +21,16 @@
 .cad-export--compact .cad-export__menu{position:static}
 .cad-export--compact .cad-export__options{left:6px;right:auto;width:290px;max-width:calc(100% - 12px);max-height:300px;overflow:auto}
 .cad-export button:disabled{opacity:.55;cursor:default}
+.cad-components{flex:1;min-height:0;min-width:0;overflow:auto}
+.cad-components>p{margin:12px}
+.cad-components table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.cad-components thead{position:sticky;top:0;z-index:1;background:var(--theme-surface-raised,#edf2f5)}
+.cad-components td,.cad-components th{padding:10px 12px;border-bottom:1px solid var(--theme-border,#cbd5e1);vertical-align:top}
+.cad-components td:nth-last-child(-n+2){white-space:nowrap}
+.cad-components__state{width:28%;min-width:130px;overflow-wrap:anywhere}
+.cad-components button:disabled{opacity:.55;cursor:default}
+.cad-components small{display:block;margin-top:3px;font-weight:400;color:var(--theme-text-muted,#586976)}
+.cad-components .cad-export__options{position:static;width:220px;margin-top:4px;white-space:normal;box-shadow:none}
 .cad-warnings{min-height:0;overflow:auto;padding:12px;overflow-wrap:anywhere}
 .cad-warnings p{margin:6px 0}
 .cad-warnings li{border-top:1px solid var(--theme-border,#cbd5e1);padding:8px 0}

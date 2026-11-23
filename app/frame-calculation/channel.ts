@@ -2,7 +2,9 @@ import { coreFrameConstructionForPumpMass } from "../frame-selection";
 import { CHANNEL_PROFILES } from "./channel-profiles";
 import { CHANNEL_REVISION, type ChannelGeometry, type ChannelHole, type ChannelInputs, type ChannelMember, type ChannelPump, type ChannelResult, type ChannelRules } from "./channel-types";
 import { positive, type Bounds, type Placement } from "./types";
-import { calculateVerticalChannelFrame } from "./vertical-channel";
+import { calculateVerticalChannelFrame, verticalFramePump } from "./vertical-channel";
+import { inlineNeedsThroughBolts, reviewedMonoblocFeet } from "./channel-mountings";
+import { channelFastenerRadius } from "./channel-fasteners";
 
 import { finite, channelBounds, channelMounting, channelCabinet, resolveChannelRules, memberBounds, channelAnchorPositions } from "./channel-common";
 export { channelBounds, channelMounting, channelCabinet, resolveChannelRules, memberBounds, channelAnchorPositions } from "./channel-common";
@@ -12,16 +14,30 @@ const overlaps=(a:Bounds,b:Bounds)=>a.minX<b.maxX-1e-6&&b.minX<a.maxX-1e-6&&a.mi
 const unique=(values:number[])=>[...new Set(values.map(v=>Math.round(v*1e6)/1e6))].sort((a,b)=>a-b);
 
 export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={},saved:Partial<ChannelRules>={}):ChannelResult {
- if(pumps.length&&pumps.every(p=>p.type==="vertical_multistage"))return calculateVerticalChannelFrame(pumps,inputs,saved);
+ if(pumps.length&&pumps.every(verticalFramePump))return calculateVerticalChannelFrame(pumps,inputs,saved);
  const rules=resolveChannelRules(saved);
  const result:ChannelResult={geometry:null,profile:null,issues:[],geometryStatus:"incomplete",dataStatus:"confirmed",strengthStatus:"not-checked",fastenersStatus:"incomplete",stockLengthMm:0,stockMassKg:null,drilledMassKg:null,massNote:"Теоретическая масса заготовок; сварные швы и дополнительный металл требуют данных."};
  const issue=(code:string,message:string,blocking=true)=>{result.issues.push({code:`channel-${code}`,message,blocking});};
  if(!pumps.length||pumps.some(p=>!positive(p.massKg))){issue("mass","Нет корректной массы каждого учитываемого насоса");result.dataStatus="missing";return result;}
- const construction=coreFrameConstructionForPumpMass(Math.max(...pumps.map(p=>p.massKg!)));
- const profile=construction&&CHANNEL_PROFILES[construction.code];
- if(!profile){issue("type","По действующей массовой таблице требуется гнутая рама");return result;}
+ const channelRequired=pumps.some(p=>{
+  const data=inputs.pumpMountings?.[p.id]??p.mounting;
+  return !!data&&(reviewedMonoblocFeet(p.id,data)||p.type==="inline"&&inlineNeedsThroughBolts(data.mounting));
+ });
+ const construction=coreFrameConstructionForPumpMass(Math.max(channelRequired?100:0,...pumps.map(p=>p.massKg!)));
+ const minimumProfile=construction&&CHANNEL_PROFILES[construction.code];
+ if(!minimumProfile){issue("type","По действующей массовой таблице требуется гнутая рама");return result;}
+ const inlineHardwareWidth=Math.max(0,...pumps.flatMap(p=>{
+  const mounting=(inputs.pumpMountings?.[p.id]??p.mounting)?.mounting;
+  return p.type==="inline"&&mounting?.verified&&positive(mounting.clampHeightMm??mounting.footThicknessMm)
+   ? [2*(channelFastenerRadius(mounting.boltDiameterMm??undefined)??0)] : [];
+ }));
+ const fittingProfile=Object.values(CHANNEL_PROFILES).find(p=>p.height>=minimumProfile.height&&
+  p.width-p.web-p.rootRadius-p.toeRadius>=inlineHardwareWidth);
+ const profile=fittingProfile??minimumProfile;
+ if(profile!==minimumProfile)
+  issue("inline-fastener-width",`Для крепежа насосов выбран швеллер ${profile.name}. Плоская часть полки ${minimumProfile.name} слишком узкая для шайбы.`,false);
  result.profile={...profile};
- const supported=pumps.filter(p=>["end_suction","horizontal_multistage"].includes(p.type));
+ const supported=pumps.filter(p=>["end_suction","horizontal_multistage","inline"].includes(p.type));
  if(supported.length!==pumps.length)issue("scope","Есть насосы вне области применения: их опоры не рассчитаны");
  if(!supported.length){result.dataStatus="missing";return result;}
  const {width:b,web:s,rootRadius:R,toeRadius:r,height:h}=profile,flat=(s+R+b-r)/2;
@@ -30,10 +46,12 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
  for(const pump of supported){
   if(!Number.isInteger(pump.count)||pump.count<1||pump.count>32){issue("count",`${pump.name}: некорректное количество`);missing=true;continue;}
   const data=inputs.pumpMountings?.[pump.id]??pump.mounting;
+  const monobloc=!!data&&reviewedMonoblocFeet(pump.id,data);
   if(!data||data.verified!==true||!data.source||!channelMounting(data.mounting)||!finite(data.axisX)||!finite(data.flowOffsetMm)||
-    !["factory-base","feet"].includes(data.target)||pump.type==="end_suction"&&data.target!=="factory-base"){
+    !["factory-base","feet"].includes(data.target)||pump.type==="end_suction"&&data.target!=="factory-base"&&!monobloc){
    issue("mounting",`${pump.name}: нужны подтверждённые крепления ${pump.type==="end_suction"?"заводского основания":"основания или лап"}, привязка к оси и положение по глубине`);missing=true;continue;
   }
+  if(monobloc){issue("mounting-reference",`${pump.name}: монтажная сетка по чертежу; толщина лап 12 мм принята пользователем для расчёта крепежа, не является заводским размером`);if(result.dataStatus!=="missing")result.dataStatus="conditional";}
   if(!channelBounds(data.bodyBounds)){issue("body",`${pump.name}: полный габарит для проверки пересечений не подтверждён`);result.dataStatus="missing";}
   for(let index=0;index<pump.count;index++,ordinal++){
    if(ordinal){
@@ -47,7 +65,8 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
    const x=axis-data.axisX,y=data.flowOffsetMm,id=`pump-${pump.circuit}-${index}`;
    const bounds=shift(data.mounting.bounds,x,y);footprints.push(bounds);
    if(channelBounds(data.bodyBounds))bodies.push(shift(data.bodyBounds,x,y));
-   placements.push({id,kind:"pump",equipmentId:pump.id,x,axisXMm:axis,y,bounds,...(data.mounting.cad?{cad:structuredClone(data.mounting.cad)}:{})});
+   placements.push({id,kind:"pump",equipmentId:pump.id,x,axisXMm:axis,y,bounds,...(data.mounting.cad?{cad:structuredClone(data.mounting.cad)}:{}),
+    ...(data.mounting.foundationPlate?{foundationPlate:data.mounting.foundationPlate}:{})});
    for(const [i,hole] of data.mounting.holes.entries())holes.push({...hole,id:`${id}-hole-${i}`,owner:id,x:x+hole.x,y:y+hole.y,face:"top",valid:false});
   }
  }

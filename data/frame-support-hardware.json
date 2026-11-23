@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "note": "DIN 125 flat washers and DIN 934 nuts use the existing fastener catalogue. DIN 127 B is shown compressed, with a schematic split; thread is nominal.",
+  "rows": [
+    {"diameter":8,"nut":6.5,"washer":1.6,"spring":2,"springInner":8.1,"springOuter":14.8,"source":"https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D81/04408.sku/en/US/EUR/"},
+    {"diameter":10,"nut":8,"washer":2,"spring":2.2,"springInner":10.2,"springOuter":18.1,"source":"https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D102/044010.sku/en/US/EUR/"},
+    {"diameter":16,"nut":13,"washer":3,"spring":3.5,"springInner":16.2,"springOuter":27.4,"source":"https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D162/044016.sku/en/US/EUR/"}
+  ]
+}

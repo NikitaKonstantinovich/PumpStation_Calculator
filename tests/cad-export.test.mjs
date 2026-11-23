@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import * as THREE from "three";
 import { loadTs } from "./load-ts.mjs";
 
-const { cadTransform, createCadManifest, cadReady, snapshotKey } = await loadTs(new URL("../app/cad-export.ts", import.meta.url));
+const { cadComponentRows, cadTransform, createCadManifest, cadReady, snapshotKey } = await loadTs(new URL("../app/cad-export.ts", import.meta.url));
 const pose = (position = [0,0,0], rotation = [0,0,0]) => ({position,rotation});
 const component = (extra = {}) => ({ id:"a",name:"Pump",kind:"pump",...pose([2100,-75,300],[10,20,35]),hidden:false,opacity:1,locked:false,
   cadSource:{path:"Equipment/fixture.step",hash:"a".repeat(64)},parameters:{length:100,width:50,height:80,diameter:40,routeOffset:0},ports:[],...extra });
@@ -46,6 +47,24 @@ test("nested insertion uses component, piece and original mesh bases exactly onc
   assert.deepEqual(m.instances[0].geometry,{kind:"native",hash:"b".repeat(64)});
   close(m.instances[0].transform,cadTransform(c,c.insertion.template.geometry.pieces[0],pose([5,2,3],[30,0,0])));
 });
+test("component rows aggregate equal local CAD and omit unrelated station equipment", async () => {
+  const c = component({id:"insertion-1",name:"Вставка DN50",kind:"equipment",cadSource:undefined,
+    insertion:{hiddenPieceIds:[],template:{issues:[],geometry:{pieces:[{
+      id:"tube",name:"Труба DN50",componentId:"tube-dn50",...pose([80,12,5],[15,35,8]),
+      fidelity:"parametric",shape:{kind:"tube",lengthMm:120,outerMm:60,innerMm:54}
+    }]}}}});
+  const moved = {...c,id:"insertion-2",...pose([-555,1400,600],[-25,65,90])};
+  const [row] = cadComponentRows(createCadManifest(project([c,moved,component()])).instances);
+  assert.equal(row.kind,"insertion");
+  assert.equal(row.quantity,2);
+  assert.equal(row.instances.length,1);
+  assert.equal(row.instances[0].subassembly,undefined);
+  close(row.instances[0].transform,cadTransform(c.insertion.template.geometry.pieces[0]));
+  assert.equal(await snapshotKey(row.instances),await snapshotKey(cadComponentRows(createCadManifest(project([moved])).instances)[0].instances));
+  const different=structuredClone(moved);
+  different.insertion.template.geometry.pieces[0].shape.lengthMm=130;
+  assert.equal(cadComponentRows(createCadManifest(project([c,different])).instances).length,2);
+});
 test("symbolic instances carry an actionable diagnosis and leave usable geometry in the manifest", () => {
   const partial=createCadManifest(project([component(),component({id:"missing",name:"Клапан",cadSource:undefined,shape:{kind:"marker"}})]));
   assert.equal(partial.instances.length,2);
@@ -69,6 +88,16 @@ test("threaded fitting exports a reviewed STEP but omits a dimension-only mesh",
 test("BOM hardware rows do not duplicate physical fasteners", () => {
   const m=createCadManifest(project([component(),component({id:"bom",line:{role:"fasteners-bolts"}})]));
   assert.equal(m.instances.length,1);
+});
+test("registered nipple layout exports its STEP with a qualification and exact pose; unknown outlines stay excluded", async () => {
+  const [layout] = JSON.parse(await readFile(new URL('../data/threaded-line-layouts.json',import.meta.url),'utf8'));
+  const local=pose([5,2,3],[0,0,-90]);
+  const c=component({id:'nipple',kind:'equipment',name:'Ниппель',equipmentId:layout.equipmentId,cadSource:undefined,
+    line:{fidelity:'outline',role:'primary-between-valves-nipple'},shape:{kind:'mesh',modelHash:layout.sourceHash,modelPosition:local.position,modelRotation:local.rotation}});
+  const before=structuredClone(c),m=createCadManifest(project([c]));
+  assert.deepEqual(c,before);assert.equal(m.instances[0].geometry.kind,'native');assert.equal(m.instances[0].geometry.hash,layout.sourceHash);
+  assert(m.warnings.some(w=>w.includes('Размерная STEP-оболочка')));close(m.instances[0].transform,cadTransform(c,local));
+  assert.equal(createCadManifest(project([{...c,equipmentId:'unregistered'}])).instances[0].geometry.kind,'unavailable');
 });
 test("collector subassemblies contain fabrication parts while KIP and caps keep their world poses at station level", async () => {
   const c=component({id:"collector-suction",name:"Всасывающий коллектор",kind:"equipment",cadSource:undefined});

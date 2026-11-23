@@ -4,7 +4,6 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,resolve,join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {loadRuntimeModelAssets,runtimeModelAssets,syncRuntimeModelAssets} from '../scripts/local-runtime-models.mjs';
 import {localModelAssets} from '../scripts/local-model-assets.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -39,7 +38,7 @@ test('checksum failures reject startup without overwriting existing published ge
   assert.equal(await readFile(join(f.library,name),'utf8'),'existing geometry');
 });
 
-test('threaded mounting models are checksum-pinned in the selected release and stream unchanged',async t=>{
+test('threaded mounts and all stamped flanges are checksum-pinned and stream unchanged',async t=>{
   const mounts=JSON.parse(await readFile(new URL('../data/threaded-line-mounts.json',import.meta.url),'utf8'));
   const mounted=mounts.filter(row=>row.meshHash);
   const names=new Set(mounted.map(row=>`model-${row.meshHash}-v1.stl`));
@@ -53,15 +52,23 @@ test('threaded mounting models are checksum-pinned in the selected release and s
     assert.equal(assets.find(asset=>asset.name===name)?.meshHash,row.stlSha256);
     assert.notEqual(row.stlSha256,row.meshHash);
   }
-  const {library}=await fixture(t),source=fileURLToPath(new URL('../public/model-assets',import.meta.url));
-  assert.deepEqual(await syncRuntimeModelAssets({library,source,assets}),{checked:assets.length,copied:assets.length});
+  const {library}=await fixture(t);
+  assert.deepEqual(await syncRuntimeModelAssets({library,assets}),{checked:assets.length,copied:assets.length});
   const serve=localModelAssets(library,()=>new Response('fallback'));
   for(const row of mounted){
     const response=await serve(new Request(`http://local/model-assets/model-${row.meshHash}-v1.stl`));
     assert.equal(response.status,200);
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),row.stlSha256);
   }
-  assert.deepEqual(await syncRuntimeModelAssets({library,source,assets}),{checked:assets.length,copied:0});
+  const stamped=JSON.parse(await readFile(new URL('../data/stamped-loose-flanges.json',import.meta.url),'utf8'));
+  for(const part of Object.values(stamped.parts)){
+    const name=`stamped-${part.sourceHash}.stl`;
+    assert.equal(assets.find(asset=>asset.name===name)?.meshHash,part.meshHash);
+    const response=await serve(new Request('http://local'+part.meshUrl));
+    assert.equal(response.status,200);
+    assert.equal(hash(Buffer.from(await response.arrayBuffer())),part.meshHash);
+  }
+  assert.deepEqual(await syncRuntimeModelAssets({library,assets}),{checked:assets.length,copied:0});
 });
 
 test('threaded mounting models require STL checksums and build manifests cannot publish arbitrary paths',async t=>{

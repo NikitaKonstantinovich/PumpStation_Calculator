@@ -1,0 +1,42 @@
+[
+  {
+    "equipmentId": "frame-support-1",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 100х75 А М16.SLDPRT",
+    "sourceHash": "61402362e1b7f7c753f61433761b89e2ad61cb34809ac3d783cca24e73adb111"
+  },
+  {
+    "equipmentId": "frame-support-2",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 30х20 А М8.SLDPRT",
+    "sourceHash": "db4dd1ff89fe4d0471467d09fec7aae9881cb2dfb78db63264b94d97d5c58618"
+  },
+  {
+    "equipmentId": "frame-support-3",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 40х30 А М8.SLDPRT",
+    "sourceHash": "27a187a7071210aba381c9091ed0f6153562a4c8858f2d9fefc6fddcc385d20a"
+  },
+  {
+    "equipmentId": "frame-support-4",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 50х20 А М10.SLDPRT",
+    "sourceHash": "26d3efaaafc96606d5f9fa5fa57b75ad50fb95833e688f9083aa65b33f8a67ba"
+  },
+  {
+    "equipmentId": "frame-support-5",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 50х25 B М10.SLDPRT",
+    "sourceHash": "4a095d2c819eaa310f750603c4df70d502a4c7b15ceb6d26a33e31580a772e4f"
+  },
+  {
+    "equipmentId": "frame-support-6",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 70х60 А М10.SLDPRT",
+    "sourceHash": "4efdf95056ac0a34f55afa59f0bd55f382950cb759dae27fb67b143ac71e2d8b"
+  },
+  {
+    "equipmentId": "frame-support-7",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора RF-V120P.SLDPRT",
+    "sourceHash": "0a824273aca1c6cd95d0113888dab6f290623cca82bc6bff5efad6b918ec9435"
+  },
+  {
+    "equipmentId": "frame-support-8",
+    "source": "Equipment/Fasteners/3D/Виброопоры/Виброопора КИВ4.SLDPRT",
+    "sourceHash": "b03923d6e0319732266d4958a94738760d82f7cdf9a1483f11595d17e27f4d17"
+  }
+]

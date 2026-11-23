@@ -8,6 +8,21 @@ const profiles = { version: 1, profiles: {} };
 const catalogWithMass = (mass, secondary = 25) => resources.pumps.map(p => p.id === "318" ? { ...p, weightKg: mass } : p.id === "217" ? { ...p, weightKg: secondary } : p);
 const rowFrame = p => role(p, "frame");
 
+test("manual 3 mm applies only when the mass rule allows a bent frame", () => {
+  const p = fixture();
+  p.entities["station-settings"].bentFrameThickness = "3";
+  for (const mass of [20, 50, 99.99]) {
+    assert.equal(projectFrameSelection(p, catalogWithMass(mass)).construction.code, "bent-3");
+    const row = rowFrame(sync(p, { ...resources, pumps: catalogWithMass(mass) }));
+    assert.match(row.name, /лист 3 мм/);
+    assert.match(row.technicalNotes.join(" "), /проверка несущей способности/);
+  }
+  assert.equal(projectFrameSelection(p, catalogWithMass(100)).construction.code, "channel-8p");
+  assert.equal(projectFrameSelection(p, catalogWithMass(null)).construction, null);
+  delete p.entities["station-settings"].bentFrameThickness;
+  assert.equal(projectFrameSelection(p, catalogWithMass(50)).construction.code, "bent-5");
+});
+
 test("owner mass bands include sub-30 kg pumps and use the next construction at every threshold", () => {
   for (const [mass, code, height] of [
     [.01, "bent-4", 50], [29.999, "bent-4", 50], [30, "bent-4", 50], [49.999, "bent-4", 50],

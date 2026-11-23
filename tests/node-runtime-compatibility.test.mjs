@@ -35,7 +35,12 @@ test("workspace API stops incompatible execution before loading sources and pres
    [new URL("node-tools/storage-server.ts",app).href]:`
      export class ToolError extends Error { status=400; }
      export const toolProgram=async()=>globalThis.__compatProgram;
-     export const toolDefaults=async versions=>({defaults:{},baseVersions:versions});
+     export const toolDefaults=async versions=>({defaults:versions?.velocity?{baseValues:{versions}}:{},baseVersions:versions});
+     export const refreshToolStationCatalog=async(program,current,sources)=>{
+       const baseVersions={...current.versions,velocity:"published"};
+       return {baseVersions,defaults:{baseValues:{versions:baseVersions}},
+         sourceVersions:{...sources,station_catalog:"refreshed-station"},resources:{station_catalog:{id:"refreshed-station"}}};
+     };
      export const toolResources=async(program,sources,base)=>{
        globalThis.__compatResources.push({sources,base});
        return {sourceVersions:sources,resources:{pump_catalog_v2:{items:[]}}};
@@ -72,6 +77,16 @@ test("workspace API stops incompatible execution before loading sources and pres
   assert.equal(Object.hasOwn(pins,"resources"),false);
   assert.equal(globalThis.__compatResources.length,1);
   assert.deepEqual(globalThis.__compatSourcePins,[{sources:{pump_catalog_v2:"pinned-catalog"},base:{spacing:"pinned-base"}}]);
+  const refreshUrl=new URL(url);
+  refreshUrl.searchParams.set("base",JSON.stringify({spacing:"pinned-base",velocity:"pinned-velocity"}));
+  refreshUrl.searchParams.set("refreshStationCatalog","1");
+  const refresh=await route.GET(new Request(refreshUrl,{headers}));
+  assert.equal(refresh.status,200);
+  const refreshed=await refresh.json();
+  assert.deepEqual(refreshed.sourceVersions,{pump_catalog_v2:"pinned-catalog",station_catalog:"refreshed-station"});
+  assert.deepEqual(refreshed.baseVersions,{spacing:"pinned-base",velocity:"published"});
+  assert.deepEqual(refreshed.defaults.baseValues.versions,refreshed.baseVersions);
+  assert.equal((await route.GET(new Request(manifestUrl+"&refreshVelocity=1",{headers}))).status,409);
   delete globalThis.__compatProgram;
   const defaultsUrl=url+"&editor=1&defaults=1";
   const defaults=await route.GET(new Request(defaultsUrl));

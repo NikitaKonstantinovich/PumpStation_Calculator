@@ -3,7 +3,7 @@ import { memberBounds } from "./channel";
 
 /** One section perimeter per contacting member end, per the project costing rule.
  * This is seam quantity/cost, not a strength or weld-size calculation. */
-export function channelWelding(g:ChannelGeometry,rateRubM:number|null,source:string):ChannelWelding {
+export function channelWelding(g:Pick<ChannelGeometry,"profile"|"members">,rateRubM:number|null,source:string):ChannelWelding {
  const p=g.profile;
  const perJointMm=2*p.height+4*p.width-2*p.web-(4-Math.PI)*(p.rootRadius+p.toeRadius);
  const joints:ChannelWelding["joints"]=[],seen=new Set<string>();

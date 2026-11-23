@@ -1,0 +1,21 @@
+{
+  "rows": [
+    {
+      "id": "frame-support-7",
+      "family": "Виброопора RF-V120P",
+      "kitCount": 4,
+      "kitMaxKg": 120,
+      "sourceTitle": "Rexfaber, технические характеристики RF-V120P",
+      "source": "https://rexfaber.ru/product/item/rf-v120p",
+      "kitCountSource": "https://refo24.ru/catalog/products/vibroopory-rexfaber-rf-v120p-do-120kg-komplekt-4-sht"
+    },
+    {
+      "id": "frame-support-8",
+      "family": "Виброопора КИВ4",
+      "kitCount": 4,
+      "kitMaxKg": 270,
+      "sourceTitle": "ВЕЗА, каталог вентиляторов, КИВ, стр. 64, строка КИВ-4",
+      "source": "https://www.c-o-k.ru/library/catalogs/veza/21687/73025.pdf"
+    }
+  ]
+}

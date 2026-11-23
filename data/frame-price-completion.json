@@ -1,0 +1,634 @@
+{
+  "schema": 1,
+  "prepared": "2026-11-18",
+  "updates": [
+    {
+      "id": "frame-support-2",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 30х20 А М8",
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 724,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Калькулятор расчета цены станций вер 1.1.xlsx · Виброопоры!G3; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "workbook",
+            "path": "E:\\WENARD\\Yandex.Disk\\кулькулятор насосков\\Калькулятор расчета цены станций вер 1.1.xlsx",
+            "sha256": "c36e4faf3e124584db48f669dbf6f498feabe03342b8d91a9312cfe268ac9ec6",
+            "sheet": "Виброопоры",
+            "cell": "G3",
+            "sourceName": "Виброопора тип EC 30*20 (A)М8 нагрузка до 45кг на опору",
+            "amount": 724
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-4",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 50х20 А М10",
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 335,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Калькулятор расчета цены станций вер 1.1.xlsx · Виброопоры!G4; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "workbook",
+            "path": "E:\\WENARD\\Yandex.Disk\\кулькулятор насосков\\Калькулятор расчета цены станций вер 1.1.xlsx",
+            "sha256": "c36e4faf3e124584db48f669dbf6f498feabe03342b8d91a9312cfe268ac9ec6",
+            "sheet": "Виброопоры",
+            "cell": "G4",
+            "sourceName": "Виброопора тип EC 50*20 (A)М10 нагрузка до 200кг на опору",
+            "amount": 335
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-7",
+      "catalogId": "метизы",
+      "family": "Виброопора RF-V120P",
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 724,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Калькулятор расчета цены станций вер 1.1.xlsx · Виброопоры!G2; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "workbook",
+            "path": "E:\\WENARD\\Yandex.Disk\\кулькулятор насосков\\Калькулятор расчета цены станций вер 1.1.xlsx",
+            "sha256": "c36e4faf3e124584db48f669dbf6f498feabe03342b8d91a9312cfe268ac9ec6",
+            "sheet": "Виброопоры",
+            "cell": "G2",
+            "sourceName": "Виброопора RF-V120P",
+            "amount": 724
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-6",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 70х60 А М10",
+      "prices": [
+        {
+          "label": "Ориентировочная цена аналога, руб./шт.",
+          "amount": 1091,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Ориентировочная цена аналога Vibstar: ЕС(A) 70×60 М10×37 60SH; цена аналога по диаметру, высоте и типу A. Шпилька 37 мм вместо 27,5 мм; нагрузка выбранной опоры подтверждается отдельно паспортом РОВЕН. https://vibstar.ru/category/vibroopory-tip-ec/vibroopora-yes-a/?page=3; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://vibstar.ru/category/vibroopory-tip-ec/vibroopora-yes-a/?page=3",
+            "match": "ЕС(A) 70×60 М10×37 60SH; цена аналога по диаметру, высоте и типу A. Шпилька 37 мм вместо 27,5 мм; нагрузка выбранной опоры подтверждается отдельно паспортом РОВЕН",
+            "estimated": true,
+            "amount": 1091
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-1",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 100х75 А М16",
+      "prices": [
+        {
+          "label": "Ориентировочная цена аналога, руб./шт.",
+          "amount": 2393,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Ориентировочная цена аналога Vibstar: ЕС(A) 100×75 М16×42 60SH; цена аналога по габаритам и типу A. Нагрузка выбранной опоры подтверждается отдельно паспортом РОВЕН. https://vibstar.ru/category/vibroopory-tip-ec/vibroopora-yes-a/?page=4; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://vibstar.ru/category/vibroopory-tip-ec/vibroopora-yes-a/?page=4",
+            "match": "ЕС(A) 100×75 М16×42 60SH; цена аналога по габаритам и типу A. Нагрузка выбранной опоры подтверждается отдельно паспортом РОВЕН",
+            "estimated": true,
+            "amount": 2393
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-3",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 40х30 А М8",
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 655,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Т-Климат: виброопора ЕС 40х30 А М8, производитель РОВЕН; 655 руб./шт. https://t-climat.ru/catalog/ventilyacionnoe-oborudovanie/dopolnitelnye-prinadlezhnosti/vibroopora-es-40kh30-a-m8/; проверено 18.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-18",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "включён в цену источника; отдельно не начислять",
+            "kind": "web",
+            "url": "https://t-climat.ru/catalog/ventilyacionnoe-oborudovanie/dopolnitelnye-prinadlezhnosti/vibroopora-es-40kh30-a-m8/",
+            "sourceName": "Виброопора ЕС 40х30 А М8 РОВЕН",
+            "match": "Совпадают обозначение, размер 40×30, исполнение A и резьба М8; цена не подтверждает нагрузочную характеристику.",
+            "estimated": false,
+            "amount": 655
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-5",
+      "catalogId": "метизы",
+      "family": "Виброопора EC 50х25 B М10",
+      "prices": [
+        {
+          "label": "Ориентировочная цена аналога, руб./шт.",
+          "amount": 390,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Ориентировочная цена аналога Vibstar: ЕС(B) 50×25 М10×28 60SH; 390 руб./шт. Совпадают диаметр, высота, исполнение B (шпилька и резьбовое отверстие) и резьба. Шпилька 28 мм вместо 27 мм в модели; нагрузка и взаимозаменяемость не подтверждены. https://vibstar.ru/464/; проверено 18.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-18",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://vibstar.ru/464/",
+            "sourceName": "Виброопора ЕС(В) 50x25 М10x28 60SH",
+            "match": "Аналог по размеру 50×25, исполнению B и резьбе М10; шпилька 28 мм вместо 27 мм. Цена не подтверждает нагрузку и взаимозаменяемость.",
+            "estimated": true,
+            "amount": 390
+          }
+        }
+      ]
+    },
+    {
+      "id": "frame-support-8",
+      "catalogId": "метизы",
+      "family": "Виброопора КИВ4",
+      "prices": [
+        {
+          "label": "Предварительная цена, руб./шт. — уточнить у поставщика",
+          "amount": 1097,
+          "currency": "RUB"
+        }
+      ],
+      "fields": [
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Предварительно 1 097 руб./шт. — уточнить у поставщика. Климат-Смарт, карточка КИВ-4 ВЕЗА: 1 097 руб., единица цены не уточнена; в описании упомянут комплект из 4 шт. и есть противоречивые характеристики. По указанию пользователя 18.11.2026 для расчёта принято 1 097 руб. за одну опору без деления на 4. https://klimat-smart.ru/index.php?route=product/product&path=173_189&product_id=1338; проверено 18.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-18",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://klimat-smart.ru/index.php?route=product/product&path=173_189&product_id=1338",
+            "sourceName": "Виброизолятор для вентилятора КИВ-4 ВЕЗА",
+            "match": "Предварительная расчётная цена. Единица продажи и противоречивые характеристики карточки требуют уточнения у поставщика.",
+            "estimated": true,
+            "requiresSupplierConfirmation": true,
+            "sourceAmount": 1097,
+            "sourceUnit": "не уточнена; в описании упомянут комплект из 4 шт.",
+            "unitBasis": "Пользователь 18.11.2026 выбрал предварительно 1 097 руб./шт. с пометкой «уточнить у поставщика»; деление на 4 не применяется.",
+            "amount": 1097
+          }
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "frame-hardware-spring-m8-din127b",
+      "catalogId": "метизы",
+      "family": "Гровер М8 DIN 127 B, оцинкованный",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гровер М8 DIN 127 B, оцинкованный"
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 8
+        },
+        {
+          "column": "Артикул поставщика",
+          "headerPath": [
+            "Артикул поставщика"
+          ],
+          "value": "WN00018270"
+        },
+        {
+          "column": "Масса, кг",
+          "headerPath": [
+            "Масса, кг"
+          ],
+          "value": 0.0018919071512981066
+        },
+        {
+          "column": "Тип массы",
+          "headerPath": [
+            "Тип массы"
+          ],
+          "value": "расчётная"
+        },
+        {
+          "column": "Источник массы",
+          "headerPath": [
+            "Источник массы"
+          ],
+          "value": "DIN 127 B; расчётная масса кольца по номинальным размерам, без вычета разреза, плотность стали 7850 кг/м³. https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D81/04408.sku/en/US/EUR/"
+        },
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Крепком: WN00018270, 3 руб./шт.; https://krepcom.ru/catalog/shayby/grover/m8/; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://krepcom.ru/catalog/shayby/grover/m8/",
+            "article": "WN00018270",
+            "amount": 3
+          }
+        }
+      ],
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 3,
+          "currency": "RUB"
+        }
+      ]
+    },
+    {
+      "id": "frame-hardware-spring-m10-din127b",
+      "catalogId": "метизы",
+      "family": "Гровер М10 DIN 127 B, оцинкованный",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гровер М10 DIN 127 B, оцинкованный"
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 10
+        },
+        {
+          "column": "Артикул поставщика",
+          "headerPath": [
+            "Артикул поставщика"
+          ],
+          "value": "WN00018271"
+        },
+        {
+          "column": "Масса, кг",
+          "headerPath": [
+            "Масса, кг"
+          ],
+          "value": 0.0030324646418385557
+        },
+        {
+          "column": "Тип массы",
+          "headerPath": [
+            "Тип массы"
+          ],
+          "value": "расчётная"
+        },
+        {
+          "column": "Источник массы",
+          "headerPath": [
+            "Источник массы"
+          ],
+          "value": "DIN 127 B; расчётная масса кольца по номинальным размерам, без вычета разреза, плотность стали 7850 кг/м³. https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D102/044010.sku/en/US/EUR/"
+        },
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Крепком: WN00018271, 3 руб./шт.; https://krepcom.ru/catalog/shayby/shayba_grovernaya_m_10_DIN127.htm; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://krepcom.ru/catalog/shayby/shayba_grovernaya_m_10_DIN127.htm",
+            "article": "WN00018271",
+            "amount": 3
+          }
+        }
+      ],
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 3,
+          "currency": "RUB"
+        }
+      ]
+    },
+    {
+      "id": "frame-hardware-spring-m16-din127b",
+      "catalogId": "метизы",
+      "family": "Гровер М16 DIN 127 B, оцинкованный",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гровер М16 DIN 127 B, оцинкованный"
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 16
+        },
+        {
+          "column": "Артикул поставщика",
+          "headerPath": [
+            "Артикул поставщика"
+          ],
+          "value": "WN00018274"
+        },
+        {
+          "column": "Масса, кг",
+          "headerPath": [
+            "Масса, кг"
+          ],
+          "value": 0.010537366715852895
+        },
+        {
+          "column": "Тип массы",
+          "headerPath": [
+            "Тип массы"
+          ],
+          "value": "расчётная"
+        },
+        {
+          "column": "Источник массы",
+          "headerPath": [
+            "Источник массы"
+          ],
+          "value": "DIN 127 B; расчётная масса кольца по номинальным размерам, без вычета разреза, плотность стали 7850 кг/м³. https://eshop.wuerth.de/Lock-washer-with-right-angle-cross-section-shape-B-DIN-127-steel-plain-RG-SPG-DIN127-B-D162/044016.sku/en/US/EUR/"
+        },
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Крепком: WN00018274, 8 руб./шт.; https://krepcom.ru/catalog/shayby/shayba_grovernaya_m_16_ots.htm; проверено 17.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-17",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "kind": "web",
+            "url": "https://krepcom.ru/catalog/shayby/shayba_grovernaya_m_16_ots.htm",
+            "article": "WN00018274",
+            "amount": 8
+          }
+        }
+      ],
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 8,
+          "currency": "RUB"
+        }
+      ]
+    },
+    {
+      "id": "frame-hardware-bolt-m12-45-din933",
+      "catalogId": "метизы",
+      "family": "Болт М12×45 DIN933 Ц 8,8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М12×45 DIN933 Ц 8,8"
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 12
+        },
+        {
+          "column": "Длина болта, мм",
+          "headerPath": [
+            "Длина болта, мм"
+          ],
+          "value": 45
+        },
+        {
+          "column": "Артикул",
+          "headerPath": [
+            "Артикул"
+          ],
+          "value": "WN00220716"
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Крепком, DIN 933, М12×45, прочность 8.8, жёлтый цинк; https://krepcom.ru/catalog/bolty-razdel/bolt-sh-gr-golovka-m-12-kh-45-din-933-8-8-zhts_1.htm"
+        },
+        {
+          "column": "Источник цены",
+          "headerPath": [
+            "Источник цены"
+          ],
+          "value": "Крепком WN00220716, 38 руб./шт.; https://krepcom.ru/catalog/bolty-razdel/m12x45/; проверено 18.11.2026"
+        },
+        {
+          "column": "FRAME_PRICE_SOURCE",
+          "headerPath": [
+            "FRAME_PRICE_SOURCE"
+          ],
+          "value": {
+            "checkedAt": "2026-11-18",
+            "kind": "web",
+            "url": "https://krepcom.ru/catalog/bolty-razdel/m12x45/",
+            "article": "WN00220716",
+            "currency": "RUB",
+            "unit": "шт.",
+            "vat": "как в источнике; отдельно не начислять",
+            "amount": 38
+          }
+        }
+      ],
+      "prices": [
+        {
+          "label": "Цена, руб./шт.",
+          "amount": 38,
+          "currency": "RUB"
+        }
+      ]
+    }
+  ]
+}

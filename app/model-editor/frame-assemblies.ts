@@ -1,13 +1,29 @@
 import { readPumpMountingCad } from "../frame-calculation/types";
+import { bentFrameFootSeat } from "../frame-calculation/bent-foot-seats";
+import { bentFrameTopHalfWidth } from "../frame-calculation/layout";
 import models from "../../data/frame-stand-models.json";
-import cabinets from "../../data/frame-cabinet-models.json";
+import fastenerPreviews from "../../data/pump-frame-fastener-previews.json";
+import horizontalDrawingModels from "../../data/horizontal-pump-drawing-models.json";
+import { CABINET_MOUNT_REVISION, bentCabinetProfileBoltLength, cabinetBodyForWidth, cabinetStandPair } from "../frame-calculation/cabinet-mountings";
+import { readCabinetDimensions } from "../control-cabinet-dimensions";
 import type { ProjectConfig, SpecEntity, SpecItem } from "../project-config";
 import type { Assembly, Bounds, Component, Vec3 } from "./model";
 import { frameBoltSeat, type FrameHardware } from "./frame-hardware";
 import { composeValvePose, relativePose } from "./valve-controls";
 
-export const FRAME_STAND_REVISION=models.revision+"-shared-hardware-v2";
-const roles=["stand-left","stand-right","cabinet","profile-upper","profile-lower","hardware"] as const;
+export const FRAME_STAND_REVISION=models.revision+"-shared-hardware-v2-"+CABINET_MOUNT_REVISION;
+type PumpFastenerPreview={sourceHash:string;boltDiameterMm:number;clampHeightMm:number;pointsMm:Vec3[]};
+const reviewedPreviews=fastenerPreviews as unknown as Readonly<Record<string,PumpFastenerPreview>>;
+const drawingPreviews=horizontalDrawingModels.models as unknown as Readonly<Record<string,{
+ profile:{sourceHash:string};fastenerPreview?:Omit<PumpFastenerPreview,"sourceHash">;
+}>>;
+export function pumpFrameFastenerPreview(equipmentId?:string){
+ if(!equipmentId)return undefined;
+ if(Object.hasOwn(reviewedPreviews,equipmentId))return reviewedPreviews[equipmentId];
+ const drawing=Object.hasOwn(drawingPreviews,equipmentId)?drawingPreviews[equipmentId]:undefined;
+ if(drawing?.fastenerPreview)return {...drawing.fastenerPreview,sourceHash:drawing.profile.sourceHash};
+}
+const roles=["stand-left","stand-right","cabinet","profile-upper","profile-lower","hardware","support"] as const;
 export type FrameMount={version:1;parentId:string;role:typeof roles[number];revision:string;position:Vec3;rotation:Vec3;manual?:boolean};
 const vec=(v:unknown):v is Vec3=>Array.isArray(v)&&v.length===3&&v.every(n=>typeof n==="number"&&Number.isFinite(n)&&Math.abs(n)<1e7);
 export function parseFrameMount(value:unknown):FrameMount|undefined {
@@ -42,14 +58,22 @@ export const legacyFrameStand=(c:Component)=>!c.frameMount&&c.id.startsWith("spe
 
 /** All frame attachments share the calculated mounting rows and selected BOM.
  * Native models retain their own axes, mounting holes and full-size geometry. */
-export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly {
+export function addFrameStands(assembly:Assembly,project:ProjectConfig,turnCabinet:boolean):Assembly {
  const spec=project.entities["station-spec"] as SpecEntity,calculation=spec.frameCalculation;
  const frame=assembly.components.find(c=>c.id==="frame"&&c.kind==="frame"&&c.meshUrl),layout=calculation?.layout;
  if(!frame?.bounds||!calculation?.variant||!layout?.lengthMm||!Array.isArray(layout.holes)||!Array.isArray(layout.stands)||!Array.isArray(calculation.parts))return assembly;
  const top=frame.bounds[4],length=layout.lengthMm,sheet=calculation.variant.thicknessMm;
+ const [firstStand,secondStand]=layout.stands;
+ // Turn the cabinet and its mounts around the midpoint of the two base rows.
+ // The symmetric drilling stays under the feet of the swapped stands.
+ const cabinetTurn=turnCabinet&&firstStand&&secondStand?{
+  position:[firstStand.y+secondStand.y,0,length-firstStand.x-secondStand.x] as Vec3,
+  rotation:[0,180,0] as Vec3,
+ }:undefined;
  const children:Component[]=[],row=(role:string)=>spec.items.find(r=>r.assemblyRole===`frame/${role}`);
  function component(id:string,name:string,role:FrameMount["role"],parent:Component,position:Vec3,rotation:Vec3,bounds:Bounds,source?:SpecItem):Component {
-  const frameMount:FrameMount={version:1,parentId:parent.id,role,revision:FRAME_STAND_REVISION,position,rotation};
+  const pose=parent===frame&&cabinetTurn?composeValvePose(cabinetTurn,{position,rotation}):{position,rotation};
+  const frameMount:FrameMount={version:1,parentId:parent.id,role,revision:FRAME_STAND_REVISION,...pose};
   const c:Component={id,name,kind:"equipment",sourceKey:id,equipmentId:source?.equipmentId,...composeValvePose(parent,frameMount),hidden:false,locked:false,opacity:1,frameMount,bounds,parameters:dimensions(bounds),ports:[],sourceNote:"Монтаж по расчёту рамы."};
   children.push(c);return c;
  }
@@ -61,7 +85,9 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly
   const ref=(key:string)=>{const p=calculation!.parts.find(p=>p.id===`frame/${key}`);return p?{id:p.componentId,name:p.name}:undefined;};
   const parts=Object.fromEntries(Object.entries({bolt:ref(circuit?`pump-${circuit}-bolts`:`bolt-m${data.diameter}-${data.length}`),
    washer:data.washer?ref(`washer-m${data.diameter}`):undefined,rivet:ref(circuit?`pump-${circuit}-rivets`:`rivet-m${data.diameter}`)}).filter((entry):entry is [string,{id:string|undefined;name:string}]=>!!entry[1]));
-  c.frameHardware={version:1,...data,centers,parts};c.sourceNote="Болт, шайба (если предусмотрена) и гайка-заклёпка по выбранной комплектации. Резьба показана номинальным цилиндром; деформация заклёпки условная.";
+  c.frameHardware={version:1,...data,centers,parts};
+  c.sourceNote=data.previewOnly?"Компоновочные положения крепежа по пазам STEP. Привязка сверления рамы требует подтверждения."
+   :"Болт, шайба (если предусмотрена) и гайка-заклёпка по выбранной комплектации. Резьба показана номинальным цилиндром; деформация заклёпки условная.";
   return c;
  }
  const standard={diameter:8,length:25,clamp:3,sheet,washer:2,hole:11,head:1.5,headDiameter:16,tail:11};
@@ -73,23 +99,24 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly
   const cad = readPumpMountingCad(placement.cad);
   return [[placement.id, !!cad && !!ports && pump?.cadSource?.hash===cad.sourceHash && ports.length===cad.pointsMm.length]] as const;
  }));
- const flatHalf=calculation.variant.widthMm/2-sheet-2;
- const outsideSheet=(h:typeof layout.holes[number])=>{
+ const flatHalf=bentFrameTopHalfWidth(calculation.variant.widthMm,sheet),foot=bentFrameFootSeat(calculation.variant);
+ const outsideSheet=(h:Pick<typeof layout.holes[number],"x"|"y"|"face"|"diameterMm">)=>{
   const radius=(h.diameterMm??0)/2;
+  if(h.face==="foot")return !foot||Math.abs(h.y)-radius<foot.inner||Math.abs(h.y)+radius>foot.outer||h.x<radius||h.x+radius>length;
   return Math.abs(h.y)+radius>flatHalf||h.x<radius||h.x+radius>length;
  };
  const incompatibleOwners=new Set(layout.holes.filter(h=>partByOwner.has(h.owner)&&outsideSheet(h)).map(h=>h.owner));
- const pointFor = (x:number,y:number):Vec3 => [y,top,length/2-x];
+ const pointFor = (h:typeof layout.holes[number]):Vec3 => [h.y,h.face==="foot"&&foot?foot.top:top,length/2-h.x];
  // Axes of the calculated mounting grid are also available before a rivet nut is selected.
  frame.ports = layout.holes.flatMap(h=>partByOwner.get(h.owner)?[
-  {id:h.id,point:pointFor(h.x,h.y),axis:[0,1,0] as Vec3}
+  {id:h.id,point:pointFor(h),axis:[0,1,0] as Vec3}
  ]:[]);
  frame.frameDrilling={version:1,top,thickness:sheet,holes:layout.holes.flatMap(h=>{
   const circuit=/^pump-(\d+)-/.exec(h.owner)?.[1];
   if(partByOwner.get(h.owner)===false||incompatibleOwners.has(h.owner))return [];
   if(circuit&&!calculation.parts.find(p=>p.id===`frame/pump-${circuit}-bolts`)?.fastening)return [];
   if(outsideSheet(h))return [];
-  return h.diameterMm?[{id:h.id,owner:h.owner,point:pointFor(h.x,h.y),diameter:h.diameterMm}]:[];
+  return h.diameterMm?[{id:h.id,owner:h.owner,point:pointFor(h),diameter:h.diameterMm}]:[];
  })};
  frame.sourceNote="Каталожная гнутая рама со сквозными монтажными отверстиями по расчёту. Диаметры под гайки-заклёпки отличаются от отверстий в лапах. "+calculation.issues.map(i=>i.message).join("; ");
  if([...partByOwner.values()].some(ok=>!ok))frame.sourceNote+=" Есть насос без совпадающей CAD-модели. Его отверстия в раме требуют пересчёта.";
@@ -99,14 +126,34 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly
   const f=calculation.parts.find(p=>p.id===`frame/pump-${circuit}-bolts`)?.fastening;
   if(!pump||!f)continue;
   const points=frame.frameDrilling.holes.filter(h=>h.owner===placement.id).map(h=>h.point);
-  if(!points.length)continue;
+  const id=`frame-hardware-${placement.id}`,name=`Крепление насоса · ${pump.name}`;
+  if(!points.length){
+   const preview=pumpFrameFastenerPreview(placement.equipmentId);
+   if(!preview||pump.cadSource?.hash!==preview.sourceHash||f.diameter!==preview.boltDiameterMm||f.clamp!==preview.clampHeightMm)continue;
+   const pending=layout.holes.filter(h=>h.owner===placement.id);
+   if(pending.length!==preview.pointsMm.length||pending.some(h=>h.diameterMm!==null))continue;
+   const seats=preview.pointsMm.map(([x,y,z]):Vec3=>[x,y,z-(f.supportLift??f.head)]);
+   const fits=seats.every(position=>{
+    const [x,y,z]=relativePose(frame,composeValvePose(pump,{position,rotation:[0,0,0]})).position;
+    return Math.abs(y-top)<.05&&!outsideSheet({x:length/2-z,y:x,diameterMm:f.headDiameter});
+   });
+   if(fits){
+    const first=seats[0];
+    const centers=seats.map(([x,y]):Vec3=>[0,y-first[1],first[0]-x]);
+    hardware(id,name+" (компоновка)",pump,first,[0,-90,0],{...f,sheet,washer:0,previewOnly:true},centers);
+   }
+   continue;
+  }
   const pose=relativePose(pump,composeValvePose(frame,{position:points[0],rotation:[0,0,90]}));
   const centers=points.map(p=>[0,-(p[0]-points[0][0]),p[2]-points[0][2]] as Vec3);
-  hardware(`frame-hardware-${placement.id}`,`Крепление насоса · ${pump.name}`,pump,pose.position,pose.rotation,{...f,sheet,washer:0},centers);
+  hardware(id,name,pump,pose.position,pose.rotation,{...f,sheet,washer:0},centers);
  }
+ const cabinetRow=spec.items.find(r=>r.option==="controlCabinet"&&r.quantity>0);
  if(layout.stands.length===2&&Math.abs(calculation.rules.standPitchMm-350)<.001){
   const tall=row("stand-left")?.equipmentId===models.assets.left1800.componentId;
-  const pair=tall?[models.assets.left1800,models.assets.right1800]:[models.assets.left,models.assets.right];
+  const width=tall?800:600,planned=readCabinetDimensions(cabinetRow?.cabinetDimensions);
+  const body=cabinetBodyForWidth(width,planned?.heightMm),asset=body.native;
+  const pair=cabinetStandPair(width,body.heightMm);
   const placed:Component[]=[],mounts:Vec3[][]=[];
   for(const [index,side] of (["left","right"] as const).entries()){
    const role=`stand-${side}` as const,asset=pair[index],source=row(role);
@@ -121,16 +168,20 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly
    const base=asset.mountingPoints[0] as Vec3;
    hardware(`frame-hardware-${role}`,`Крепление ${source.name}`,c,[base[0],base[1]-standard.head,base[2]],[0,0,90],standard,asset.mountingPoints.map(p=>[0,-(p[0]-base[0]),p[2]-base[2]] as Vec3));
   }
-  const cabinetRow=spec.items.find(r=>r.option==="controlCabinet"&&r.quantity>0);
   if(placed.length===2&&cabinetRow){
-   const asset=tall?cabinets.assets[800]:cabinets.assets[600],width=asset.widthMm;
    const centerZ=(mounts[0][0][2]+mounts[1][0][2])/2,centerY=(mounts[0][0][1]+mounts[0][1][1])/2;
-   const standFace=mounts[0][0][0],cabinetFace=standFace-standard.head-(layout.profiles?20:0);
-   const cab=component("frame-cabinet",cabinetRow.name,"cabinet",frame,[cabinetFace,centerY,centerZ],[0,-90,0],asset.bounds as Bounds,cabinetRow);
-   cab.meshUrl=asset.meshUrl;cab.cadSource={path:asset.source,hash:asset.sourceHash};
-   cab.ports=asset.mountingPoints.map((p,i)=>({id:`mount-${i}`,point:p as Vec3,axis:[0,0,-1] as Vec3,provisional:false}));
-   cab.sourceNote=`Корпус ШУ ${asset.widthMm}×${asset.heightMm} из выбранной CAD-модели, без масштабирования. Внутреннее электрическое наполнение условное.`;
-   if(layout.profiles){
+   const standFace=mounts[0][0][0],cabinetFace=standFace-standard.head-(asset&&layout.profiles?20:0);
+   const cab=component("frame-cabinet",cabinetRow.name,"cabinet",frame,[cabinetFace,centerY,centerZ],[0,-90,0],body.bounds,cabinetRow);
+   const label=`Корпус ШУ ${body.heightMm}×${width} мм (В×Ш).`;
+   if(asset){
+    cab.meshUrl=asset.meshUrl;cab.cadSource={path:asset.source,hash:asset.sourceHash};
+    cab.ports=asset.mountingPoints.map((p,i)=>({id:`mount-${i}`,point:p as Vec3,axis:[0,0,-1] as Vec3,provisional:false}));
+    cab.sourceNote=label+" Геометрия по CAD корпуса.";
+   }else{
+    cab.sourceKey="cabinet-envelope";cab.opacity=.55;
+    cab.sourceNote=label+" Глубина принята по шкафу той же ширины. Крепление к стойкам требует монтажной схемы.";
+   }
+   if(asset&&layout.profiles){
     const start=centerZ-width/2,source=row("profile");
     for(const [i,role] of (["profile-lower","profile-upper"] as const).entries()){
      const y=mounts[0][i][1],profile=component(`frame-${role}`,`${source?.name??"С-профиль"} · ${i?"верхний":"нижний"}`,role,frame,[standFace-standard.head,y,start],[0,0,180],[0,-20,0,20,20,width],source);
@@ -141,12 +192,13 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig):Assembly
       const stand=placed[side],p=pair[side].cabinetPoints[i] as Vec3;
       hardware(`frame-hardware-${role}-${side}`,"Крепление профиля к стойке",stand,p,[0,0,180],{...standard,sheet:3,clamp:2});
      }
-     hardware(`frame-hardware-cabinet-${i}`,"Крепление ШУ к профилю",profile,[2,0,0],[0,0,0],{...standard,length:35,sheet:2,clamp:17.5},cabZ.map(z=>[0,0,z-start] as Vec3));
+     const stack=asset.mountingStackMm??1;
+     hardware(`frame-hardware-cabinet-${i}`,"Крепление ШУ к профилю",profile,[2,0,0],[0,0,0],{...standard,length:bentCabinetProfileBoltLength(stack),sheet:2,clamp:16.5+stack},cabZ.map(z=>[0,0,z-start] as Vec3));
     }
-   }else{
+   }else if(asset){
     for(let side=0;side<2;side++){
      const stand=placed[side],points=pair[side].cabinetPoints;
-     hardware(`frame-hardware-cabinet-${side}`,"Крепление ШУ к стойке",stand,points[0] as Vec3,[0,0,180],{...standard,sheet:3,clamp:1},points.map(p=>[0,-(p[1]-points[0][1]),p[2]-points[0][2]] as Vec3));
+     hardware(`frame-hardware-cabinet-${side}`,"Крепление ШУ к стойке",stand,points[0] as Vec3,[0,0,180],{...standard,sheet:3,clamp:asset.mountingStackMm??1},points.map(p=>[0,-(p[1]-points[0][1]),p[2]-points[0][2]] as Vec3));
     }
    }
   }

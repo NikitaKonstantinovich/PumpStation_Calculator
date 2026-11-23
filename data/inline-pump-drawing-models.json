@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "evidence": {
+    "drawing": "database/cnp_catalog_sources/TD_LLT_TDi_10082026.pdf",
+    "page": 37,
+    "drawingSha256": "4474dbd6fb707879d16cdea9a41c5b7f2be7e7abb6a4eb70da49ddb5e3444469",
+    "donors": {
+      "TD100-40G/2": "5359a02b6b2f27410214226f63cf3ae3ced7a2516fc34f5e68feaf85cabdae0c",
+      "TD100-33/2": "5a0e7176a9956f6262bf48c8a9c30b3a3ed7eaabd38ea035c0df3cf8a3e4fa0b"
+    }
+  },
+  "models": {
+    "CNP:TD:part:21615": {
+      "manufacturer": "CNP",
+      "series": "TD",
+      "model": "TD100-35G/2",
+      "article": "1100320002",
+      "execution": "TD100-35G/2SWHCJ",
+      "powerKw": 15,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "CNP:TD:part:21615",
+        "key": "pump:CNP:TD:part:21615",
+        "source": "Equipment/Pumps/PreparedForAssembly/step/CNP-TD100-35G-2SWHCJ--drawing-reference.step",
+        "sourceHash": "75e8b9d5591c91ff1b968093dd9eabbb5447e5f8eb3ccb4ccc736c2fa003bd3b",
+        "units": "mm",
+        "bounds": [
+          -275.0,
+          -181.01626,
+          -0.0,
+          275.0,
+          175.0,
+          897.0
+        ],
+        "meshUrl": "/model-assets/model-75e8b9d5591c91ff1b968093dd9eabbb5447e5f8eb3ccb4ccc736c2fa003bd3b-v1.stl",
+        "meshHash": "0d0004a0ddc21a6dd47682b0acee0cd443400081deec9f733782f4726a0695a3",
+        "mapping": "inline_drawing_reference",
+        "inlineLayoutDimensions": [
+          550,
+          140,
+          897
+        ],
+        "ports": [
+          {
+            "id": "port-a",
+            "point": [
+              -275,
+              0,
+              140
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "connection": "flanged",
+            "dn": 100,
+            "plane": "mating-face",
+            "provisional": true,
+            "source": "Присоединительная плоскость по размерному листу CNP TD, стр. 37"
+          },
+          {
+            "id": "port-b",
+            "point": [
+              275,
+              0,
+              140
+            ],
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "connection": "flanged",
+            "dn": 100,
+            "plane": "mating-face",
+            "provisional": true,
+            "source": "Присоединительная плоскость по размерному листу CNP TD, стр. 37"
+          }
+        ],
+        "warnings": [
+          "Компоновочная модель сверена по L1, H1 и H3 на стр. 37 каталога CNP TD.",
+          "Корпус взят из STEP TD100-40G/2. Двигатель 15 кВт взят из STEP TD100-33/2. Для автоматической обвязки и изготовления нужен STEP исполнения 1100320002."
+        ]
+      }
+    }
+  }
+}

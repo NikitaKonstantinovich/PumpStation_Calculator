@@ -55,7 +55,7 @@ async function run(){
  assert(!Object.hasOwn(saved.workspace2.tools.settings.values,"main.medium"),"Постоянная среда осталась пользовательским переопределением");
  const forged=structuredClone(saved.workspace2);forged.tools.pumpFixture.values.selectedPump={...proof,variantId:"forged"};
  const response=await fetch("/fixture-save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(forged)});assert(response.status===403,"Сервер принял поддельный выбор исполнения");
- await click("Опросный лист",nav());await until(()=>document.querySelector('[data-parameter="main.flowRate"] input'));await fill(document.querySelector('[data-parameter="main.flowRate"] input'),"10.5");
+ await click("Настройки проекта",nav());await until(()=>document.querySelector('[data-parameter="main.flowRate"] input'));await fill(document.querySelector('[data-parameter="main.flowRate"] input'),"10.5");
  await click("Учебный подбор насосов",nav());await until(()=>document.querySelector(".nt-selection-stale"));
  assert(document.querySelector(".nt-selection-stale").textContent.includes("a"),"Устаревший выбор был подменён другим насосом");
  await click("Сбросить выбор");(await until(()=>{const input=firstRadio();return input&&!input.checked?input:null;})).click();await until(()=>firstRadio()?.checked&&!document.querySelector(".nt-selection-stale"));

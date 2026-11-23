@@ -14,7 +14,8 @@ const compiled=resolve(root,'services/solidworks-export/runner/bin/Release/net9.
 await access(resolve(compiled,'SolidWorksExport.exe'));
 const catalogs=['stamped-loose-flanges.json','solidworks-parts.json','solidworks-gaskets.json','flange-dimensions.json',
   'instrument-mounts.json','tank-models.json','tank-channel-models.json','valve-control-mounts.json','line-valve-models.json',
-  'line-gasket-models.json','collar-cad-models.json','frame-cabinet-models.json'];
+  'line-gasket-models.json','collar-cad-models.json','frame-cabinet-models.json','square-cabinet-models.json','frame-support-models.json',
+  'threaded-line-mounts.json','threaded-line-layouts.json'];
 for(const name of catalogs)await access(resolve(root,'data',name));
 await mkdir(resolve(service,'data'),{recursive:true});
 for(const name of ['server.py','prepare.py'])await cp(resolve(root,'services/solidworks-export',name),resolve(service,name));

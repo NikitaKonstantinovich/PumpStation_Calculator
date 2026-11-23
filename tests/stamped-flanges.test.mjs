@@ -3,10 +3,16 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
+import {Mesh, MeshBasicMaterial, DoubleSide, Raycaster, Vector3} from "three";
+import {STLLoader} from "three/addons/loaders/STLLoader.js";
 import {loadTs} from "./load-ts.mjs";
 const data=JSON.parse(await readFile(new URL("../data/stamped-loose-flanges.json",import.meta.url)));
 const {stampedShape,upgradeStampedFlanges}=await loadTs(new URL("../app/model-editor/stamped-flanges.ts",import.meta.url));
 const {cadContents}=await loadTs(new URL("../app/cad-export.ts",import.meta.url));
+const renderer=new URL("../app/model-editor/insertion-renderer.ts",import.meta.url);
+const rendererSource=(await readFile(renderer,"utf8")).replace('from "three"',`from "${import.meta.resolve("three")}"`);
+const {pieceObject, disposeInsertionObject}=await loadTs(renderer,{[renderer.href]:rendererSource});
+const {flangeHoleCenters}=await loadTs(new URL("../app/model-editor/flange-hole-pattern.ts",import.meta.url));
 const id="фланцы-006-r0118",stock=data.parts["100"],old={kind:"flange",...data.catalog[id].previous};
 
 test("saved flange switches to the measured profile in place, once, even on a hidden rotated collector",()=>{
@@ -65,14 +71,36 @@ test("restore six matching DN65 collars and rings in their original poses and cl
   wrong.components[0].insertion.template.geometry.pieces[0].shape.innerMm=72.1;
   assert.equal(upgradeStampedFlanges(wrong).components[0].insertion.template.geometry.pieces[0].shape.kind,"collar");
 });
-test("each named original has one browser triangulation with the same axial extent",async()=>{
+test("stamped STL and loading geometry match the verified axial size and fastener axes",async()=>{
   for(const v of Object.values(data.parts)){
     const bytes=await readLocalCad(v.source);
     assert.equal(createHash("sha256").update(bytes).digest("hex"),v.sourceHash);
     const stl=await readLocalCad("public/model-assets/stamped-"+v.sourceHash+".stl");
+    assert.equal(createHash("sha256").update(stl).digest("hex"),v.meshHash);
     const n=stl.readUInt32LE(80);assert.equal(stl.length,84+50*n);
     let lo=Infinity,hi=-Infinity;
     for(let i=0;i<n;i++) for(let j=0;j<3;j++){const x=stl.readFloatLE(84+50*i+12+12*j);lo=Math.min(lo,x);hi=Math.max(hi,x);}
     assert.ok(Math.abs(lo)<.01 && Math.abs(hi-v.dimensions.lengthMm)<.01);
+    const s={kind:"flange",...v.dimensions,stampedHash:v.sourceHash};
+    const fallback=pieceObject({id:"body",position:[0,0,0],rotation:[0,0,0],fidelity:"cad",shape:s});
+    assert.equal(fallback.children.length,1);
+    assert.ok(fallback.children[0].isMesh);
+    assert.ok(fallback.children[0].material.transparent);
+    const geometry=new STLLoader().parse(stl.buffer.slice(stl.byteOffset,stl.byteOffset+stl.byteLength));
+    const mesh=new Mesh(geometry,new MeshBasicMaterial({side:DoubleSide}));
+    const through=(object,y,z)=>new Raycaster(new Vector3(-1,y,z),new Vector3(1,0,0)).intersectObject(object,true);
+    for(const object of [fallback,mesh]){
+      for(const [,y,z] of flangeHoleCenters(s))assert.equal(through(object,y,z).length,0,v.name);
+      const radius=s.boltCircleMm/2;
+      assert.ok(through(object,0,-radius).length,v.name);
+    }
+    disposeInsertionObject(fallback);
+    geometry.dispose();
+    mesh.material.dispose();
   }
+});
+test("an unverified stamped execution remains a marker while its shape is unknown",()=>{
+  const p=pieceObject({id:"body",position:[0,0,0],rotation:[0,0,0],fidelity:"missing",shape:{...old,stampedHash:"missing"}});
+  assert.equal(p.children.some(child=>child.isMesh),false);
+  disposeInsertionObject(p);
 });

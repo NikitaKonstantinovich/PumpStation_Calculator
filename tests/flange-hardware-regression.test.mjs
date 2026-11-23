@@ -33,7 +33,7 @@ test("DN125 valve hardware matches CAD body and stamped seats in specification a
  for(const row of valveRows){assert.match(row.name,/М16х140/);assert.equal(row.price,76.7);assert.equal(row.quantity,8);assert.match(row.details,/133 мм/);}
  const sets=assembly.components.filter(c=>c.fastener&&c.fastener.members.some(id=>assembly.components.find(m=>m.id===id)?.line?.role.match(/primary(?:Suction|Discharge)Valve/)));
  assert.equal(sets.length,2);
- for(const c of sets){assert.equal(c.fastener.status,"ready",c.fastener.issues.join("; "));assert.equal(c.fastener.dimensions.length,140);assert.ok(Math.abs(c.fastener.minimumLength-133)<1e-6);assert.equal(c.fastener.hardware.rod.id,"hardware-grover-bl03116140z");}
+ for(const c of sets){assert.equal(c.fastener.status,"ready",c.fastener.issues.join("; "));assert.equal(c.fastener.dimensions.length,140);assert.ok(Math.abs(c.fastener.minimumLength-131)<1e-6);assert.equal(c.fastener.hardware.rod.id,"hardware-grover-bl03116140z");}
  const studs=rows.find(r=>r.assemblyRole==="primary-check-fasteners-studs");assert.match(studs.name,/М16х175/);
 });
 

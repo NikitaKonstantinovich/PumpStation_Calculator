@@ -5,8 +5,8 @@
 .issue-notice--warning { color:var(--theme-text-warning,#79530c); background:var(--theme-surface-warning,#fff8df); border-left:3px solid #d69a18; }
 .issue-notice--error { color:var(--theme-text-danger,#a42e2e); background:var(--theme-surface-danger,#fff0ee); border-left:3px solid #d34942; }
 .issue-navigation-message { grid-column:1 / -1; max-width:100cqi; margin:0; border-bottom:1px solid var(--line); }
-.spec-table__warning--warning { background:#d69a18!important; }
-.spec-table__warning--error { background:#d34942!important; }
+.spec-table .spec-table__warning--warning { color:var(--theme-text-warning,#a16b2e); }
+.spec-table .spec-table__warning--error { color:var(--theme-text-danger,#a42e2e); }
 .spec-warning-dialog--error header small { color:var(--theme-text-danger,#a42e2e); }
 .cabinet-configurator__state--error > span { color:#fff!important; background:#d34942!important; }
 .cabinet-configurator__state--error b { color:var(--theme-text-danger,#a42e2e); }

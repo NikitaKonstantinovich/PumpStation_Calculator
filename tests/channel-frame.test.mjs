@@ -108,7 +108,7 @@ test('missing and conflicting data cannot silently produce a verified layout',()
  const provisional=calc([{...pump,spacing:{...pump.spacing,status:'conditional'}}],inputs);assert.equal(provisional.dataStatus,'conditional');
  assert.equal(calc([pump],{...inputs,cabinet:null}).dataStatus,'missing');
  assert.equal(calc([pump],{...inputs,foundationHoleMm:null}).drilledMassKg,null);
- assert.equal(calc([{...pump,type:'vertical_multistage'}],inputs).geometry,null);
+ assert.equal(calc([{...pump,type:'vertical_multistage'}],inputs).geometry.arrangement,'vertical');
  const mixed=calc([pump,{...pump,id:'v',type:'vertical_multistage',circuit:2}],inputs);assert(mixed.issues.some(i=>i.code==='channel-scope'));assert.equal(mixed.geometry.pumps.length,3);
 });
 test('different bases require their own beam rows and explicit spacing at a circuit boundary',()=>{

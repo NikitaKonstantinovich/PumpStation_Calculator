@@ -1,3 +1,4 @@
+import { CABINET_SIZES, cabinetSizeLabel, type CabinetSize } from "../control-cabinet-dimensions";
 import { makeField, type Field } from "../engineering/schema";
 import { parameterType } from "./compiler";
 import { deriveTools } from "./product";
@@ -5,6 +6,17 @@ import type { ToolDocument } from "./schema";
 
 export const QUESTIONNAIRE_TITLE = "Опросный лист";
 const previousTitle = "Настройки проекта";
+const sizes = Object.keys(CABINET_SIZES) as CabinetSize[];
+
+export function cabinetSizeField() {
+  return {
+    ...makeField("cabinetSize", "Габариты ШУ (В × Ш, мм)", "enum", "cabinetSize"),
+    initial: "standard",
+    options: ["standard", ...sizes],
+    optionNames: { standard: "Стандарт", ...Object.fromEntries(sizes.map(size => [size, cabinetSizeLabel(size)])) },
+  };
+}
+
 // Adapt the built-in settings graph in memory, including pinned publications.
 export function questionnaireDocument(original: ToolDocument): ToolDocument {
   const tool = deriveTools(original).find(candidate => candidate.id === "settings" &&
@@ -59,6 +71,7 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
   if (instance) instance.name = QUESTIONNAIRE_TITLE;
   const legacy = doc.tools.find(item => item.id === tool.id);
   if (legacy) legacy.name = QUESTIONNAIRE_TITLE;
+  const sizeAdded = addField(cabinetSizeField(), "stationType", "all", {widget:"select"});
   const dendorAdded = addField({ ...makeField("dendorValves", "Арматура Дендор", "boolean", "flag"), initial: false },
     parameter("vibrationCompensators") ? "vibrationCompensators" : "membraneTank", "options",
     {widget:"toggle"});
@@ -69,5 +82,5 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
     delete dendorControl.values.hint;
     return doc;
   }
-  return dendorAdded || tool.name === previousTitle ? doc : original;
+  return sizeAdded || dendorAdded || tool.name === previousTitle ? doc : original;
 }

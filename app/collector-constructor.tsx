@@ -1,22 +1,18 @@
 "use client";
 
+import { collectorCalculationDate, collectorCatalogCurrent, matchesCollectorPricingConfiguration } from "./collector-validity";
 import { useCallback, useEffect, useId, useState, type Dispatch, type SetStateAction } from "react";
 import type { ProjectConfig } from "./project-config";
 import type { Pump } from "./pump-catalog";
-import { calculateCollector, collectorFlow, collectorLength, collectorVelocityWarning, collectorPressureChecks, configurationFingerprint, matchesCollectorConfiguration, configurationWarnings, collectorBranchDiameterErrors, pumpCount, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
+import { calculateCollector, collectorFlow, collectorLength, collectorVelocityWarning, collectorPressureChecks, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, pumpCount, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
 import { pressureCheckWarning } from "./dn-defaults";
 import { synchronizeCollectors, type CollectorCardState, type CollectorOverrides, type CollectorsEntity, type SavedCollector } from "./collector-project";
 import { useRuntimeDiagnostic, useStoredDiagnostic } from "./diagnostics-ui";
 import { collectorBaseSpacing, collectorSpacingConfirmation, collectorSpacingConfirmed, collectorSpacingIsManual } from "./collector-spacing";
+import { collectorRequest as api, lookupCollector } from "./collector-api";
 
 const money = (v: number | null | undefined) => v == null ? "—" : `${v.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
 const measure = (v: number | null | undefined, unit: string) => v == null ? "—" : `${v.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} ${unit}`;
-async function api(url: string, body?: unknown) {
-  const response = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "Ошибка запроса");
-  return data;
-}
 export function useCollectorDatabase(project: ProjectConfig, setProject: Dispatch<SetStateAction<ProjectConfig>>, enabled: boolean, pumps?: readonly Pump[]) {
   const settings=project.entities["station-settings"] as import("./project-config").SettingsEntity;
   const versionsKey=JSON.stringify(settings.baseValues?.versions??null);
@@ -31,7 +27,7 @@ export function useCollectorDatabase(project: ProjectConfig, setProject: Dispatc
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    api(`/api/collectors?catalog=1${versionsKey!=="null"?`&versions=${encodeURIComponent(versionsKey)}`:""}`).then(data => { if (active) acceptCatalog(data.catalog); }).catch(error => { if (active) setCatalogError(error.message); });
+    api<{ catalog: CollectorCatalog }>(`/api/collectors?catalog=1${versionsKey!=="null"?`&versions=${encodeURIComponent(versionsKey)}`:""}`).then(data => { if (active) acceptCatalog(data.catalog); }).catch(error => { if (active) setCatalogError(error.message); });
     return () => { active = false; };
   }, [enabled, acceptCatalog, versionsKey]);
   const entity = project.entities["station-collectors"] as CollectorsEntity;
@@ -41,13 +37,13 @@ export function useCollectorDatabase(project: ProjectConfig, setProject: Dispatc
     let active = true;
     const [, ...entries] = JSON.parse(key) as [string, ...Array<[CollectorType, string | null, string | null, string | undefined, CollectorConfiguration | null]>];
     for (const [type, code, fingerprint, , configuration] of entries) {
-      if (!code) continue;
+      if (!code || !configuration) continue;
       const apply = (patch: Partial<CollectorCardState>) => { if (active) setProject(current => {
         const collectors = current.entities["station-collectors"] as CollectorsEntity, state = collectors[type];
         if (current.project.id !== JSON.parse(key)[0] || state.code !== code || !state.configuration || configurationFingerprint(state.configuration) !== fingerprint) return current;
         return synchronizeCollectors({ ...current, entities: { ...current.entities, "station-collectors": { ...collectors, [type]: { ...state, ...(catalog ? { currentCatalogVersion: catalog.version } : {}), ...patch } } } }, catalog ?? undefined, pumps);
       }); };
-      api(`/api/collectors?code=${encodeURIComponent(code)}&configuration=${encodeURIComponent(JSON.stringify(configuration))}`).then(data => apply({ database: data.collector, databaseStatus: data.collector ? "found" : "missing", databaseError: undefined })).catch(error => apply({ database: null, databaseStatus: "error", databaseError: error.message }));
+      lookupCollector(code, configuration).then(data => apply({ database: data.collector, databaseStatus: data.collector ? "found" : "missing", databaseError: undefined })).catch(error => apply({ database: null, databaseStatus: "error", databaseError: error.message }));
     }
     return () => { active = false; };
   }, [key, enabled, setProject, catalog, pumps]);
@@ -68,8 +64,8 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
   if (!c || !recommended) return <article className="collector-card">Подготовка параметров…</article>;
   const fingerprint = configurationFingerprint(c), preview = previewByType ? previewByType[type] : catalog ? calculateCollector(c, catalog) : null;
   const diameterErrors = collectorBranchDiameterErrors(c, catalog), configurationErrors = [...new Set([...configurationWarnings(c), ...diameterErrors])];
-  const stale = state.status === "stale" || Boolean(state.calculation && catalog && state.calculation.catalogVersion !== catalog.version);
-  const calculation = !stale && !configurationErrors.length && matchesCollectorConfiguration(state.calculation?.fingerprint,c) ? previewByType ? preview : state.calculation : null;
+  const stale = state.status === "stale" || Boolean(state.calculation && catalog && !collectorCatalogCurrent(state.calculation.catalogVersion, catalog.version, collectorCalculationDate(state)));
+  const calculation = !stale && !configurationErrors.length && matchesCollectorPricingConfiguration(state.calculation?.fingerprint,c) ? previewByType ? preview : state.calculation : null;
   const saved = !configurationErrors.length && state.databaseStatus === "found" && state.database?.code === state.code ? state.database : null;
   const values = preview ?? calculation;
   const velocityWarning = collectorVelocityWarning(c.dn, values?.velocities.collector,c.velocityRules);
@@ -126,15 +122,15 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
       if (action === "calculate" && onCalculate) {
         onCalculate(type, state, fingerprint);
       } else if (action === "lookup") {
-        const data = await api(`/api/collectors?code=${encodeURIComponent(state.code!)}&configuration=${encodeURIComponent(JSON.stringify(c))}`);
+        const data = await lookupCollector(state.code!, c);
         onChange(type, { database: data.collector, databaseStatus: data.collector ? "found" : "missing", databaseError: undefined }, fingerprint);
       } else {
-        const data = await api("/api/collectors", { action, configuration: c, code: state.code });
+        const data = await api<{ catalog: CollectorCatalog; calculation: NonNullable<CollectorCardState["calculation"]>; collector: SavedCollector }>("/api/collectors", { action, configuration: c, code: state.code });
         if (data.catalog) onCatalog(data.catalog);
-        if (action === "calculate") onChange(type, { calculation: data.calculation, calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: data.calculation.catalogVersion, status: data.calculation.complete ? "complete" : "incomplete" }, fingerprint);
+        if (action === "calculate") onChange(type, { calculation: data.calculation, calculationConfirmedAt: new Date().toISOString(), calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: data.calculation.catalogVersion, status: data.calculation.complete ? "complete" : "incomplete" }, fingerprint);
         else {
           const collector = data.collector as SavedCollector;
-          onChange(type, { database: collector, databaseStatus: "found", databaseError: undefined, calculation: collector.calculation, calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: collector.calculation.catalogVersion, status: "complete" }, fingerprint);
+          onChange(type, { database: collector, databaseStatus: "found", databaseError: undefined, calculation: collector.calculation, calculationConfirmedAt: collector.priceUpdatedAt, calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: collector.calculation.catalogVersion, status: "complete" }, fingerprint);
           setMessage(action === "create" ? "Коллектор сохранён в базе" : "Цена и состав обновлены");
         }
       }
@@ -167,6 +163,7 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
     <p className="collector-note">Длина патрубка = 0,5 × наружный Ø коллектора + 1,1 × полная длина выбранного стандартного болта затвора 017W. Подбор по DN и PN патрубка и материалу коллектора. Крепёж учитывается отдельно в общей спецификации.</p>
     {c.material === "st20" && <p className="collector-note">Включена окраска трубы коллектора и всех патрубков, в том числе резервных насосов. Для каждой группы: суммарная длина в метрах × тариф её DN. Стоимость и источник тарифа показаны в составе. Сохранённая цена обновляется кнопкой «Обновить цену в базе».</p>}
     {catalogError && <p data-issue-id="collectors/catalog" className="issue-notice issue-notice--error">{catalogError}</p>}
+    <p className="collector-note">Расчёт и сохранённая цена действуют 30 дней при неизменных параметрах коллектора.</p>
     {stale && <p data-issue-id={`collectors/${type}/stale`} className="collector-warning">Расчёт устарел — выполните повторный расчёт</p>}
     {!!values?.warnings.length && <div className="collector-warning"><b>Расчёт неполный</b><ul>{values.warnings.map((warning,index) => <li data-issue-id={`collectors/${type}/calculation/${index}`} key={warning}>{warning}</li>)}</ul></div>}
     <details open><summary>Текущий состав</summary>{values && <BomTable items={values.bom}/>}</details>

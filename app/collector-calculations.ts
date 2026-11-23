@@ -110,9 +110,37 @@ export function collectorVelocityWarning(dn: number | null, velocity: number | n
 }
 export const coreBranchLength = (outer: number | null, bolt: number | null) => positive(outer) && positive(bolt) ? 0.5 * outer + 1.1 * bolt : null;
 export const coreFlangeKinds = (material: CollectorMaterial, dn: number, pn: number): ComponentKind[] => material === "aisi304" && dn <= 200 && pn < 25 ? ["collar", "looseFlange"] : ["weldFlange"];
+const withoutCollectorProvenance = (value: object, keys: readonly string[]): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+/** A collector belongs to its hydraulic and mounting inputs, not a pump article.
+ * Keep geometry, motor, status and manual confirmation; remove reference labels. */
+function collectorCircuitIdentity(circuit: CollectorCircuit) {
+  if (!circuit) return circuit;
+  const identity = withoutCollectorProvenance(circuit, ["pumpId", "pumpModel", "spacingNote"]);
+  const result = circuit.spacingResult;
+  if (!result) return identity;
+  const spacingResult = withoutCollectorProvenance(result, ["fingerprint", "message", "ruleIds", "ruleVersion"]);
+  if (result.dimensions) spacingResult.dimensions = withoutCollectorProvenance(result.dimensions, ["source"]);
+  if (result.layout) {
+    const layout = withoutCollectorProvenance(result.layout, ["pumpId", "modelId", "snapshotId", "links"]);
+    for (const key of ["reference", "geometry"] as const) if (result.layout[key]) {
+      layout[key] = withoutCollectorProvenance(result.layout[key], ["variantId", "modelId", "source", "basis", "version"]);
+    }
+    if (result.layout.width) layout.width = withoutCollectorProvenance(result.layout.width, ["source"]);
+    spacingResult.layout = layout;
+  }
+  return { ...identity, spacingResult };
+}
+/** Publication IDs are provenance, not collector dimensions or calculation inputs.
+ * Actual spacing, ports and velocity rules remain in the identity. */
+export function collectorConfigurationIdentity(c: CollectorConfiguration) {
+  const identity = { ...baseConfigurationIdentity(c) };
+  delete identity.baseVersions;
+  return { ...identity, primary: collectorCircuitIdentity(identity.primary), secondary: identity.secondary ? collectorCircuitIdentity(identity.secondary) : identity.secondary };
+}
 // JSONB preserves values and array order, but not object key order.
 export const configurationFingerprint = (c: CollectorConfiguration) => JSON.stringify(
-  baseConfigurationIdentity(c),
+  collectorConfigurationIdentity(c),
   (_key, value) => value && typeof value === "object" && !Array.isArray(value)
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
     : value,

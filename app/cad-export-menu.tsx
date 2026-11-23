@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { artifactUrl, useCadBuild } from "./cad-build-state";
-import type { CadFormat } from "./cad-export";
+import { artifactUrl, useCadBuild, useCadComponentBuild } from "./cad-build-state";
+import { cadJobActive, digestSnapshot, type CadComponentRow, type CadFormat, type CadJob } from "./cad-export";
 import "./cad-export.css";
 
-export function CadExportMenu({ compact = false }: { compact?: boolean }) {
-  const cad = useCadBuild();
+function CadFormats({ job, canSave, save, label }: {
+  job?: CadJob | null; canSave: boolean; save: (format: CadFormat) => Promise<void>; label: string;
+}) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if(!open)return;
@@ -13,32 +14,80 @@ export function CadExportMenu({ compact = false }: { compact?: boolean }) {
     window.addEventListener("keydown",close);
     return () => window.removeEventListener("keydown",close);
   },[open]);
-  const job = cad.job;
-  const building = job?.status === "building" || job?.status === "queued";
-  const canSave = cad.ready && !cad.busy;
   const saveHint = canSave ? "Скачать готовую сборку" : "Сначала соберите модель в SOLIDWORKS";
   const fileOption = (format: CadFormat, name: string, detail: string) => {
-    const label = <>{name} <small>{detail}</small></>;
-    return job?.artifacts?.[format] === "ready"
+    const status = job?.artifacts?.[format];
+    const label = <>{name} <small>{status === "expired" ? "Сформировать заново" : detail}</small></>;
+    return status === "ready" && job
       ? <a className="cad-export__file" href={artifactUrl(job, format)} download>{label}</a>
-      : <button type="button" className="cad-export__file" onClick={() => { setOpen(false); void cad.save(format); }}>{label}</button>;
+      : <button type="button" className="cad-export__file" onClick={() => { setOpen(false); void save(format); }}>{label}</button>;
   };
+  return <div className="cad-export__menu" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
+    <button className="cad-export__action" type="button" disabled={!canSave} aria-expanded={canSave && open} title={saveHint}
+      onClick={() => setOpen(!open)}>{label} ⌄</button>
+    {canSave && open && <div className="cad-export__options" role="group" aria-label="Форматы экспорта сборки">
+      {fileOption("solidworks", "Проект SOLIDWORKS", "ZIP · сборка и детали")}
+      {fileOption("edrawings", "Сборка eDrawings", "EASM")}
+      {fileOption("edrawings-exe", "Автономный eDrawings", "EXE · Windows x64, со встроенным просмотрщиком")}
+      {job && <a href={artifactUrl(job, "report")} download>Скачать отчёт о составе</a>}
+    </div>}
+  </div>;
+}
+
+const componentLabels = { collector: "Коллектор", insertion: "Вставка", "channel-frame": "Швеллерная рама" };
+
+function ComponentLine({ row }: { row: CadComponentRow }) {
+  const cad = useCadComponentBuild(row);
+  const active = cadJobActive(cad.job);
+  const assembled = !!(cad.job?.completed || cad.job?.previousAssembly);
+  return <tr>
+    <th scope="row">{row.name}<small>{componentLabels[row.kind]}</small></th>
+    <td>{row.quantity}</td>
+    <td className="cad-components__state"><div role="status">{cad.error || cad.job?.error || cad.exportJob?.exportError || cad.stage || "Ожидает сборки"}
+      {cad.job?.status === "partial" && <small>Пропущено деталей: {cad.job.omissions?.length}</small>}</div></td>
+    <td><button type="button" className="cad-export__action" disabled={!cad.canBuild} aria-busy={active}
+      onClick={() => void cad.build()}>{active ? "Идёт сборка…" : assembled ? "Пересобрать" : "Собрать в SOLIDWORKS"}</button></td>
+    <td><CadFormats job={cad.exportJob} canSave={cad.ready && !cad.busy} save={cad.save} label="Экспорт"/></td>
+  </tr>;
+}
+
+export function CadComponents() {
+  const { components } = useCadBuild();
+  const [keys, setKeys] = useState<{ rows: CadComponentRow[]; hashes: string[] }>();
+  useEffect(() => {
+    let current = true;
+    void Promise.all(components.map(row => digestSnapshot(row.canonical))).then(hashes => {
+      if (current) setKeys({ rows: components, hashes });
+    }).catch(() => {
+      if (current) setKeys({ rows: components, hashes: [] });
+    });
+    return () => { current = false; };
+  }, [components]);
+  return <div className="cad-components">
+    {!components.length ? <p>В текущей 3D-модели нет коллекторов, вставок или швеллерных рам.</p> :
+      keys?.rows !== components ? <p role="status">Подготовка списка…</p> :
+      !keys.hashes.length ? <p role="alert">Не удалось проверить идентификаторы комплектующих.</p> :
+      <table>
+        <thead><tr><th scope="col">Комплектующее</th><th scope="col">Кол-во</th><th scope="col">Состояние</th><th scope="col">SOLIDWORKS</th><th scope="col">Файлы</th></tr></thead>
+        <tbody>{components.map((row, index) => <ComponentLine key={row.kind + keys.hashes[index]} row={row}/>)}</tbody>
+      </table>}
+  </div>;
+}
+
+export function CadExportMenu({ compact = false }: { compact?: boolean }) {
+  const cad = useCadBuild();
+  const job = cad.job;
+  const building = cadJobActive(job);
+  const expired = Object.values(job?.artifacts ?? {}).includes("expired");
+  const canSave = cad.ready && !cad.busy;
   return <div className={`cad-export${compact ? " cad-export--compact" : ""}`} role="group" aria-label="Сборка и экспорт SOLIDWORKS">
     <button className="cad-export__action" type="button" disabled={!cad.canBuild} aria-busy={building}
       title={building ? "Сервер уже собирает этот проект" : "Собрать текущую компоновку"}
-      onClick={() => { setOpen(false); void cad.build(); }}>{building ? "Идёт сборка в SOLIDWORKS…" : "Собрать в SOLIDWORKS"}</button>
-    <div className="cad-export__menu" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
-      <button className="cad-export__action" type="button" disabled={!canSave} aria-expanded={canSave && open} title={saveHint}
-        onClick={() => setOpen(!open)}>{compact ? "Экспорт сборки" : "Сохранить 3D"} ⌄</button>
-      {canSave && open && <div className="cad-export__options" role="group" aria-label="Форматы экспорта сборки">
-        {fileOption("solidworks", "Проект SOLIDWORKS", "ZIP · сборка и детали")}
-        {fileOption("edrawings", "Сборка eDrawings", "EASM")}
-        {fileOption("edrawings-exe", "Автономный eDrawings", "EXE · Windows x64, со встроенным просмотрщиком")}
-        {job && <a href={artifactUrl(job, "report")} download>Скачать отчёт о составе</a>}
-      </div>}
-    </div>
+      onClick={() => void cad.build()}>{building ? "Идёт сборка в SOLIDWORKS…" : "Собрать в SOLIDWORKS"}</button>
+    <CadFormats job={cad.exportJob} canSave={canSave} save={cad.save} label={compact ? "Экспорт сборки" : "Сохранить 3D"}/>
     <div className="cad-export__status" role="status" title={cad.error || job?.error || job?.exportError || cad.stage}>{cad.error || job?.error || job?.exportError || cad.stage}
       {building && <small>Повторный запуск заблокирован. Сохранение откроется после сборки.</small>}
+      {canSave && expired && <small>Срок хранения файлов выгрузки истёк. Выберите нужный формат повторно.</small>}
       {job?.status === "failed" && !cad.error && <small>Исправьте причину ошибки и нажмите «Собрать в SOLIDWORKS» повторно.</small>}
       {job?.status === "partial" && !cad.stale && <p>Сборка неполная. Не включено элементов: {job.omissions?.length}. Подробнее — в предупреждениях SOLIDWORKS</p>}
     </div>

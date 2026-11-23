@@ -89,6 +89,7 @@ export function parseInsertionTemplate(raw: unknown): InsertionTemplate | null {
     for (const k of ["offset", "modelRotation", "modelPosition"]) if (shape[k] !== undefined && !vec(shape[k])) return null;
     if (shape.kind === "mesh" && (!text(shape.modelHash, 64) || !/^[a-f0-9]{64}$/.test(shape.modelHash) || shape.meshUrl !== `/model-assets/model-${shape.modelHash}-v1.stl` || !Array.isArray(shape.meshBounds) || shape.meshBounds.length !== 6 || !shape.meshBounds.every(finite))) return null;
     if (["tube", "flange", "collar", "reducer-outline", "hex-cap"].includes(String(shape.kind)) && (!(Number(shape.lengthMm) > 0) || !(Number(shape.outerMm) > 0))) return null;
+    if (p.id === "base" && shape.kind === "reducer-outline" && Math.abs(Number(shape.lengthMm) - g.baseLengthMm) >= .001) return null;
   }
   if (g.ports.some(v => !parseConnectionPoint(v))) return null;
   for (const rawJoint of g.joints) {

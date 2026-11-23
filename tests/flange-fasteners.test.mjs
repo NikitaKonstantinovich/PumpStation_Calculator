@@ -54,8 +54,8 @@ function pair(){
 }
 test("one actual-size set spans two flanges and actual gasket; renderer instances each hole",()=>{
   const a=pair(),c=a.components.find(c=>c.fastener),b=c.fastener;
-  assert.equal(b.status,"ready",b.issues.join(";"));assert.equal(b.count,8);assert.equal(b.grip,42);assert.equal(b.minimumLength,63);
-  assert.ok(b.dimensions.length>=63);assert.equal(b.dimensions.ends,1);
+  assert.equal(b.status,"ready",b.issues.join(";"));assert.equal(b.count,8);assert.equal(b.grip,42);assert.equal(b.minimumLength,61);
+  assert.ok(b.dimensions.length>=61);assert.equal(b.dimensions.ends,1);
   const object=fastenerObject(c);assert.equal(object.children.length,4);
   assert.ok(object.children.every(m=>m.isInstancedMesh&&m.count===8));
   let disposed=0;for(const mesh of object.children)mesh.addEventListener("dispose",()=>disposed++);
@@ -92,6 +92,22 @@ test("saved DN65 PN16 joint adopts the eight rods in its specification and still
   assert.equal(standard.status,"ready");
   assert.equal(standard.count,4);
   assert.match(standard.issues.join(" "),/Количество крепежа в спецификации отличается/);
+});
+
+test('3D accepts the specified M16x65 at the shared 67 minus 2 mm bolt limit, but blocks shorter stock',()=>{
+ const assembly=pair();
+ for(const c of assembly.components.filter(c=>c.shape?.kind==='flange'))c.shape.lengthMm=22;
+ const stock=assembly.fastenerCatalog.items.find(h=>h.kind==='bolt'&&h.diameter===16&&h.length===65);assert(stock);
+ const row=structuredClone(assembly.components.find(c=>c.id==='gasket'));
+ row.id='specified-bolt';row.equipmentId=stock.id;row.shape=undefined;row.ports=[];
+ Object.assign(row.line,{role:'primary-pump-fasteners-bolts',quantity:8});assembly.components.push(row);
+ const ready=rebuildFasteners(assembly).components.find(c=>c.fastener);
+ assert.equal(ready.fastener.grip,46);assert.equal(ready.fastener.minimumLength,65);
+ assert.equal(ready.fastener.status,'ready',ready.fastener.issues.join('; '));assert.equal(ready.fastener.dimensions.length,65);
+ assert.equal(model.normalizeEditor({...model.emptyEditor(),assembly:rebuildFasteners(assembly)},false).assembly.components.find(c=>c.fastener).fastener.status,'ready');
+ const object=fastenerObject(ready);assert(object.children.every(m=>m.count===8));disposeObject(object);
+ assembly.fastenerCatalog=structuredClone(assembly.fastenerCatalog);assembly.fastenerCatalog.items.find(h=>h.id===stock.id).length=64;
+ assert.equal(rebuildFasteners(assembly).components.find(c=>c.fastener).fastener.status,'blocked');
 });
 test("movement diagnoses gap, arbitrary common transform follows, undo/reopen preserve visibility and no duplicates",()=>{
   const a=pair(),group=a.components.find(c=>c.fastener),h=model.createHistory(a);

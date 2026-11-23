@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
+import {Mesh,MeshBasicMaterial,DoubleSide,Raycaster,Vector3} from 'three';
 import {pump,inputs} from './fixtures/channel-frame.mjs';
 const bundled=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.meta.url)),contents:`
  export * from './app/model-editor/channel-frame-assembly';
@@ -11,6 +12,7 @@ const bundled=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.
  export {componentObject,componentRenderState,sameComponentGeometry,updateComponentAppearance,disposeObject} from './app/model-editor/geometry';
  export {snapGeometry} from './app/model-editor/snap-geometry';
  export {cadContents} from './app/cad-export';
+ export {channelMemberGeometry} from './app/model-editor/channel-frame-renderer';
  `},bundle:true,platform:'node',format:'esm',write:false});
 const api=await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString('base64')}`);
 function fixture(){
@@ -18,6 +20,31 @@ function fixture(){
  api.applyChannelFrame(c,api.calculateChannelFrame([pump],inputs).geometry,'blue','test');return c;
 }
 const assembly=c=>({version:1,sourceFingerprint:'test',components:[c]});
+
+test('vertical support pairs open away from every pump in both circuits, including rendered meshes and CAD',()=>{
+ const vertical={...pump,type:'vertical_multistage',count:2,spacing:{...pump.spacing,mm:800},mounting:{...pump.mounting,flangeFaceToFaceMm:600,flangeSource:'verified fixture'}};
+ const result=api.calculateChannelFrame([vertical,{...vertical,id:'second',circuit:2,count:1}],{...inputs,cabinetSeparate:true,spacings:[vertical.spacing,vertical.spacing]});
+ assert.equal(result.geometryStatus,'ready',JSON.stringify(result.issues));const g=result.geometry,c=fixture();api.applyChannelFrame(c,g,'blue','test');
+ const material=new MeshBasicMaterial({side:DoubleSide});
+ for(const p of g.pumps){
+  const pair=g.members.filter(m=>m.id.startsWith(p.id+'-support-'));assert.deepEqual(pair.map(m=>m.opening),[-1,1]);
+  for(const m of pair){
+   const geometry=api.channelMemberGeometry(g,m),mesh=new Mesh(geometry,material),b=g.profile.width;
+   // A horizontal approach from outside reaches the inner web only after
+   // passing through the open profile, rather than meeting a wall immediately.
+   const origin=new Vector3((m.start+m.end)/2,g.heightMm/2,-(m.cross+(m.opening===1?b+5:-5)));
+   const hit=new Raycaster(origin,new Vector3(0,0,m.opening)).intersectObject(mesh)[0];
+   assert(hit&&Math.abs(hit.distance-(5+b-g.profile.web))<.001,m.id);
+   geometry.dispose();
+  }
+ }
+ material.dispose();
+ const old=structuredClone(c);old.channelFrame.revision='legacy';old.channelFrame.members.forEach(m=>{if(m.id.includes('-support-'))m.opening=1;});
+ const saved=api.normalizeEditor({version:1,assembly:api.mergeAssembly(assembly(old),assembly(c))}).assembly;
+ assert.deepEqual(saved.components[0].channelFrame.members,g.members);
+ const exported=api.cadContents(saved).instances;
+ for(const m of g.members)assert.deepEqual(exported.find(i=>i.pieceId===m.id).geometry.member,m);
+});
 
 test('frame pieces retain their selection, visibility and opacity through storage, undo and composition refresh',()=>{
  const initial=fixture(),geometry=structuredClone(initial.channelFrame);

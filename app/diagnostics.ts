@@ -14,9 +14,10 @@ import { pressureChecksEnabled } from "./pressure-check-policy";
 import { specificationItemPresentation, specificationIssueId, visibleSpecificationItems } from "./specification-presentation";
 import { ENTITY_BY_TOOL, PANEL_INFO } from "./tool-registry";
 import { assessSpecification } from "./specification-readiness";
+import { velocityRulesFor } from "./base-values";
 
 export type IssueSeverity = "error" | "warning";
-export type ToolIssue = { id: string; tool: PanelKind; severity: IssueSeverity; message: string; subject?: string };
+export type ToolIssue = { id: string; tool: PanelKind; severity: IssueSeverity; message: string; subject?: string; code?: "velocity-exceeded" };
 export type IssueFilters = { errors: boolean; warnings: boolean; tool: PanelKind | "all" };
 export const secondaryToolsEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || settings.stationType === "fire" && settings.jockeyPump;
 export const issueToolEnabled = (tool: PanelKind, settings: SettingsEntity) => !["input2", "chart2", "sketch2"].includes(tool) || secondaryToolsEnabled(settings);
@@ -82,7 +83,7 @@ export function coreCollectProjectIssues(project: ProjectConfig, catalogue: Pump
   const result: ToolIssue[] = [];
   const settings = project.entities["station-settings"] as SettingsEntity;
   const dn = project.entities["station-dn"] as DnEntity;
-  const add = (tool: PanelKind, suffix: string, severity: IssueSeverity, message: string, subject?: string) => result.push({ id: `${tool}/${suffix}`, tool, severity, message, subject });
+  const add = (tool: PanelKind, suffix: string, severity: IssueSeverity, message: string, subject?: string, code?: ToolIssue["code"]) => result.push({ id: `${tool}/${suffix}`, tool, severity, message, subject, ...(code ? { code } : {}) });
   const primaryInput = project.entities["system-input"] as InputEntity;
   const inputs = [{ input: primaryInput, secondary: false }, ...(secondaryToolsEnabled(settings) ? [{ input: project.entities["system-input-2"] as InputEntity, secondary: true }] : [])];
   for (const { input, secondary } of inputs) {
@@ -98,10 +99,11 @@ export function coreCollectProjectIssues(project: ProjectConfig, catalogue: Pump
     const rows = secondary ? [["secondarySuctionCollectorDn", flow], ["secondaryDischargeCollectorDn", flow], ["secondarySuctionValveDn", perPump], ["secondaryDischargeValveDn", perPump]] as const :
       [["suctionCollectorDn", flow], ["dischargeCollectorDn", flow], ["suctionValveDn", perPump], ["dischargeValveDn", perPump]] as const;
     for (const [field, rowFlow] of rows) {
-      const size = field.endsWith("SuctionValveDn") || field === "suctionValveDn" ? suction.dn : field.endsWith("DischargeValveDn") || field === "dischargeValveDn" ? discharge.dn : dn[field] ?? recommendedDn(rowFlow,settings.baseValues?.values.velocity);
-      const velocity = flowVelocity(rowFlow, size), limit = dnVelocityLimit(size,settings.baseValues?.values.velocity);
+      const rules = velocityRulesFor(settings.baseValues?.values, field.endsWith("CollectorDn") ? "collectors" : "valves");
+      const size = field.endsWith("SuctionValveDn") || field === "suctionValveDn" ? suction.dn : field.endsWith("DischargeValveDn") || field === "dischargeValveDn" ? discharge.dn : dn[field] ?? recommendedDn(rowFlow, rules);
+      const velocity = flowVelocity(rowFlow, size), limit = dnVelocityLimit(size, rules);
       const rowLabel = field.toLowerCase().includes("suction") ? "Всасывающая линия" : "Напорная линия";
-      if (velocity > limit + 1e-9) add("dn", `${circuit}/${field}`, "warning", `DN${size}: скорость ${velocity.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} м/с превышает предел ${limit} м/с. Увеличьте диаметр.`, `${subject} · ${rowLabel}`);
+      if (velocity > limit + 1e-9) add("dn", `${circuit}/${field}`, "warning", `DN${size}: скорость ${velocity.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} м/с превышает предел ${limit} м/с. Увеличьте диаметр.`, `${subject} · ${rowLabel}`, "velocity-exceeded");
     }
   }
   if (pressureChecksEnabled(settings) && (settings.inletHead === null || settings.inletHead === undefined)) add("settings", "inlet-head", "warning", "Напор на входе не указан; проверка допустимого давления не выполнена.");
@@ -122,7 +124,7 @@ export function coreCollectProjectIssues(project: ProjectConfig, catalogue: Pump
     else if (state.databaseStatus === "missing") add("collectors", `${type}/database`, "warning", "Коллектор отсутствует в базе — выполните расчёт в конструкторе.", subject);
     if (stale) add("collectors", `${type}/stale`, "warning", "Расчёт устарел — выполните повторный расчёт.", subject);
     const velocity = collectorVelocityWarning(c.dn, preview?.velocities.collector,c.velocityRules);
-    if (velocity) add("collectors", `${type}/velocity`, "warning", velocity, subject);
+    if (velocity) add("collectors", `${type}/velocity`, "warning", velocity, subject, "velocity-exceeded");
     const invalidConfiguration = new Set([...configurationWarnings(c), ...collectorBranchDiameterErrors(c, catalog)]);
     [...invalidConfiguration].forEach((message,index) => add("collectors", `${type}/configuration/${index}`, "error", message, subject));
     preview?.warnings.forEach((message, index) => { if (!invalidConfiguration.has(message)) add("collectors", `${type}/calculation/${index}`, "warning", message, subject); });

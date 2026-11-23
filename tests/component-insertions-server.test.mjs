@@ -858,7 +858,7 @@ test("ST20 concentric reducers are always visible; eccentric adds rows without c
     const transitions = withReducers.rows.filter(row => row.geometry === "eccentric");
     assert.ok(transitions.some(row => row.dnLarge === 50 && row.dnSmall === 32 && row.pn === 25));
     assert.ok(transitions.some(row => row.exportable));
-    assert.ok(transitions.some(row => !row.exportable && row.warnings.length > 0));
+    assert.ok(transitions.some(row => row.exportable && row.assumptions?.some(item => item.code === "standard-reducer-length")));
     assert.equal(new Set(withReducers.rows.map(row => row.selection.slot)).size, withReducers.rows.length);
     const availability = withReducers.meta.reducerAvailability;
     assert.ok(availability.some(part => part.material === "st20" && part.dn === 50 && part.geometry === "eccentric"));

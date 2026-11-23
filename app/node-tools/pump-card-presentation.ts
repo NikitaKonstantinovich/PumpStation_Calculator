@@ -33,7 +33,16 @@ export function engineeringSections(item: CatalogItem): PumpDetailSection[] {
   const ratings = Array.isArray(e.ratings) ? e.ratings.map(object) : [];
   const voltage = ratings.length ? ratings.map(r => pumpDetailValue(r.voltageV, 0)).join(" / ") : e.voltageV ?? p.voltage;
   section("electric", [row("power", "Мощность двигателя", p.power, "кВт"), row("voltage", "Напряжение", voltage, "В"), row("frequency", "Частота питания", p.frequencyHz, "Гц"), row("rpm", "Частота вращения", p.speedRpm, "об/мин", source, 0), ...(!ratings.length && present(e.phaseCount) ? [row("phases", "Число фаз", e.phaseCount, "", source, 0)] : [])], ratings.length ? { table: { headings: ["Напряжение, В", "Ток, А", "Фазы", "Схема подключения"], rows: ratings.map(r => [pumpDetailValue(r.voltageV, 0), pumpDetailValue(r.currentA), pumpDetailValue(r.phaseCount, 0), pumpDetailValue(r.connectionScheme)]) } } : {});
-  section("connections", [], { note:pumpConnectionNotes(p as unknown as Values), table: { headings: ["Патрубок", "Присоединение", "PN фланца", "Рабочее давление", "Тип", "Стандарт", "Высота оси"], rows: [pumpConnectionRow(p as unknown as Values,"inlet"),pumpConnectionRow(p as unknown as Values,"outlet")] } });
+  const spatial = p.type === "horizontal_multistage" ? p.spatialData : undefined;
+  const outlet = spatial?.ports.find(port => port.id === "outlet");
+  const baseZ = spatial?.boundsMm[2];
+  const portRows = spatial && outlet && finite(baseZ) ? [
+    row("inletHeight", "Высота оси всасывания от основания", -baseZ, "мм", spatial.source),
+    row("outletOffset", "Расстояние от входного торца до оси напора", outlet.point[0], "мм", outlet.source),
+    row("outletElevation", "Высота напорного торца от основания", outlet.point[2] - baseZ, "мм", outlet.source),
+  ] : [];
+  const connectionNote = [pumpConnectionNotes(p as unknown as Values), ...(spatial?.issues ?? [])].filter(Boolean).join(" ");
+  section("connections", portRows, { note:connectionNote, table: { headings: ["Патрубок", "Присоединение", "PN фланца", "Рабочее давление", "Тип", "Стандарт", "Высота оси"], rows: [pumpConnectionRow(p as unknown as Values,"inlet"),pumpConnectionRow(p as unknown as Values,"outlet")] } });
   const dimensionRows = Object.entries(DIMENSIONS).flatMap(([key, label]) => present(d[key]) ? [row(key, label, d[key], "мм", pumpDetailValue(d.scope), 1)] : present(base[key]) ? [row(key, label, base[key], "мм", pumpDetailValue(base.scope), 1)] : []);
   section("dimensions", [row("mass", "Масса", p.weightKg, "кг", p.weightSource??source, 1), ...dimensionRows], { note: [typeof d.note === "string" && d.note ? d.note : present(d.scope) ? pumpDetailValue(d.scope) : "", present(base.scope) ? pumpDetailValue(base.scope) : "", p.physicalNote ?? ""].filter(Boolean).join(". ") });
   const mountingSection=pumpMountingSection(p);

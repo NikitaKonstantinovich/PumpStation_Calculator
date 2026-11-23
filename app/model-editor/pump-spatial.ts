@@ -1,11 +1,13 @@
 import type { Pump, PumpSpatialData } from "../pump-catalog";
 import type { Bounds, Port, PumpProfile, Vec3 } from "./model";
+import { crvMountingNotes, crvPorts, crvMounting, isCrv, type CrvInlet } from "./crv-mounting";
 import { applyMvFlowReview } from "./onis-flow";
 import echMounts from "../../data/ech-threaded-mounts.json";
 import { horizontalPumpDrawing } from "./horizontal-pump-drawings";
 import { applyHorizontalPumpCadPorts } from "./horizontal-pump-cad";
 import { applyEndSuctionCadPorts, endSuctionDrawing } from "./end-suction-ports";
 import { applyCdmCadPorts } from "./cdm-cad-ports";
+import { requiresInlineConnectionReview } from "./prepared-pump-cad";
 
 export type PumpGeometryInfo = {
   version: 1;
@@ -31,7 +33,8 @@ export function parseCatalogPumpSpatial(raw: unknown): PumpSpatialData | undefin
     || !Array.isArray(v.issues) || v.issues.length > 20 || !v.issues.every(s => typeof s === "string" && s.length < 2000)
     || !Array.isArray(v.ports) || v.ports.length !== 2 || new Set(v.ports.map(p => p?.id)).size !== 2
     || !v.ports.every(p => p && ["inlet", "outlet"].includes(p.id) && vector(p.point) && vector(p.axis)
-      && Math.abs(Math.hypot(...p.axis) - 1) < 1e-6 && typeof p.source === "string" && p.source.length > 0)
+      && Math.abs(Math.hypot(...p.axis) - 1) < 1e-6 && typeof p.source === "string" && p.source.length > 0
+      && (p.provisional === undefined || typeof p.provisional === "boolean"))
     || !v.ports.find(p => p.id === "inlet")!.point.every(n => n === 0)) return;
   return structuredClone(v);
 }
@@ -48,15 +51,19 @@ export function parsePumpGeometry(raw: unknown): PumpGeometryInfo | undefined {
 
 /** A missing CAD mesh does not discard its measured envelope or port frame.
  * DN, packing dimensions and extra instrument connections are not coordinates. */
-export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile): { bounds: Bounds; ports: Port[]; info: PumpGeometryInfo; note: string } {
+export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?: CrvInlet): { bounds: Bounds; ports: Port[]; info: PumpGeometryInfo; note: string } {
   profile = applyMvFlowReview(pump.id, profile);
   if (profile && pump.manufacturer === "CNP" && pump.series === "CDM") profile = applyCdmCadPorts(profile);
   if (profile && pump.type === "horizontal_multistage") profile = applyHorizontalPumpCadPorts(profile);
   if (profile && pump.type === "end_suction") profile = applyEndSuctionCadPorts(pump, profile);
   const dimensions = pump.dimensions ?? {}, issues: string[] = [];
   const sizes = ["length", "width", "height"].map(key => positive(dimensions[`overall_${key}`]) ? dimensions[`overall_${key}`] : null) as PumpGeometryInfo["dimensionsMm"];
-  const measured = validBounds(profile?.bounds);
   const catalogSpatial = parseCatalogPumpSpatial(pump.spatialData);
+  // A horizontal catalogue drawing supplies a complete pair of faces in its
+  // own frame. Do not attach those coordinates to an unreviewed STEP origin.
+  const useHorizontalDrawing = pump.type === "horizontal_multistage" && catalogSpatial &&
+    !requiredPorts(pump).every(id => usablePort(profile?.ports ?? [], id));
+  const measured = !useHorizontalDrawing && validBounds(profile?.bounds);
   const drawing = !catalogSpatial ? pump.type === "end_suction" ? endSuctionDrawing(pump) : pump.type === "horizontal_multistage" ? horizontalPumpDrawing(pump.id) : undefined : undefined;
   const catalog = catalogSpatial ?? parseCatalogPumpSpatial(drawing) ?? verticalInstallationDrawing(pump, sizes);
   const info: PumpGeometryInfo = { version: 1, envelope: measured ? "cad" : sizes.every(positive) ? "catalog" : "incomplete", dimensionsMm: sizes, coordinateSystem: measured ? "cad" : "envelope-base", issues };
@@ -73,10 +80,14 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile): { bounds:
       info.coordinateSystem = "inlet";
       info.dimensionsMm = [0, 1, 2].map(i => catalog.boundsMm[i] === null || catalog.boundsMm[i + 3] === null ? null : catalog.boundsMm[i + 3]! - catalog.boundsMm[i]!) as PumpGeometryInfo["dimensionsMm"];
       info.envelope = info.dimensionsMm.every(positive) ? "catalog" : "incomplete";
+      const footprint = pump.mounting?.frameV1 as { scope?: string; bounds?: { minX?: number; maxX?: number } } | undefined;
+      const width = footprint?.scope === "catalogue_layout" && finite(footprint.bounds?.minX) && finite(footprint.bounds?.maxX)
+        ? footprint.bounds.maxX - footprint.bounds.minX : w;
+      const halfWidth = (positive(width) ? width : w) / 2;
       bounds = catalog.boundsMm.map((value, index, all) => {
         if (value !== null) return value;
         const opposite = all[(index + 3) % 6];
-        const fallback = opposite !== null ? opposite + (index < 3 ? -100 : 100) : [0, -50, 0, 100, 50, 100][index];
+        const fallback = opposite !== null ? opposite + (index < 3 ? -100 : 100) : [0, -halfWidth, 0, 100, halfWidth, 100][index];
         const portPositions = catalog.ports.map(port => port.point[index % 3]);
         return index < 3 ? Math.min(fallback, ...portPositions) : Math.max(fallback, ...portPositions);
       }) as Bounds;
@@ -95,6 +106,18 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile): { bounds:
         { id: "outlet", point: [face, 0, 0], axis: [1, 0, 0], provisional: true, source }];
     }
     if (info.envelope === "incomplete") issues.push(`Нет габаритов насоса: ${["длина L", "ширина W", "высота H"].filter((_, i) => info.dimensionsMm[i] === null).join(", ")}. Показан условный контур; неизвестные размеры не являются габаритами насоса.`);
+  }
+  if (isCrv(pump)) {
+    const mounting = measured && profile?.meshUrl ? crvMounting(profile.sourceHash) : undefined;
+    if (!mounting || mounting.pumpId !== pump.id) {
+      issues.push("Для артикула CRV нет проверенной STEP-модели с монтажными отверстиями и патрубками. Автоматическая обвязка недоступна.");
+      return { bounds, ports: [], info, note: issues.join(" ") };
+    }
+    ports = crvPorts(mounting, crvInlet);
+    const notes = crvMountingNotes(mounting, crvInlet);
+    if (!crvInlet) issues.push(notes[0]);
+    if (mounting.catalogueSpanMm !== undefined) issues.push(notes[2]);
+    return { bounds, ports, info, note: notes.join(" ") };
   }
   const horizontal = pump.type === "horizontal_multistage" || pump.type === "end_suction";
   ports = ports.map(p => p.id === "outlet" && !p.axis && horizontal ? { ...p, axis: [0, 0, 1], source: [p.source, "Решение пользователя 30.10.2026: напор горизонтального насоса вверх (+Z)"].filter(Boolean).join("; ") } : p);
@@ -152,17 +175,25 @@ function verticalInstallationDrawing(pump: Pump, sizes: PumpGeometryInfo["dimens
 
 /** Display-only convention approved 31.10.2026. Never enrich catalog dimensions
  * or audited nozzle coordinates with these schematic mounting points. */
-export function resolvePumpLayout(pump: Pump, profile?: PumpProfile, allowSchematicPorts = true): ReturnType<typeof resolvePumpSpatial> {
-  const r = resolvePumpSpatial(pump, profile);
+export function resolvePumpLayout(pump: Pump, profile?: PumpProfile, allowSchematicPorts = true, crvInlet?: CrvInlet): ReturnType<typeof resolvePumpSpatial> {
+  const r = resolvePumpSpatial(pump, profile, crvInlet);
+  if (isCrv(pump)) return r;
   return completePumpLayout(pump, r, allowSchematicPorts);
 }
 
 /** A schematic nozzle must be drawn on its own envelope, never guessed onto
  * a real mesh in an unverified coordinate system. */
-export function resolveStationPumpLayout(pump: Pump, profile?: PumpProfile): ReturnType<typeof resolvePumpSpatial> {
-  const measured = resolvePumpSpatial(pump, profile);
+export function resolveStationPumpLayout(pump: Pump, profile?: PumpProfile, crvInlet?: CrvInlet): ReturnType<typeof resolvePumpSpatial> {
+  const measured = resolvePumpSpatial(pump, profile, crvInlet);
+  if (isCrv(pump)) return measured;
   if (requiredPorts(pump).every(id => usablePort(measured.ports, id))) return measured;
+  if (requiresInlineConnectionReview(pump) && measured.info.envelope === "cad" && profile?.meshUrl) return measured;
+  const frame = pump.mounting?.frameV1 as {cad?: {sourceHash?: string}} | undefined;
+  if (pump.type === "inline" && (profile?.mapping === "inline_drawing_matched_faces" ||
+    profile?.mapping === "inline_measured_faces" && frame?.cad?.sourceHash === profile.sourceHash) &&
+    ["port-a", "port-b"].every(id => usablePort(measured.ports, id))) return measured;
   const outline = profile ? resolvePumpSpatial(pump) : measured;
+  if (requiresInlineConnectionReview(pump)) return outline;
   if (requiredPorts(pump).every(id => usablePort(outline.ports, id))) return outline;
   return completePumpLayout(pump, outline, true);
 }

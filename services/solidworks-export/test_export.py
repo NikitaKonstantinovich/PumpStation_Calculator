@@ -1,5 +1,6 @@
 import json
 import hashlib
+import os
 import zipfile
 import importlib.util
 from pathlib import Path
@@ -33,7 +34,114 @@ def payload():
         instances=[dict(id="part", name="Fixture", hidden=False, transform=[1,0,0,0,1,0,0,0,1,1,.2,.3,1,0,0,0], geometry={"kind":"tube","outerMm":60,"innerMm":54,"lengthMm":100})]))
 
 
+class ComponentReuseTests(unittest.TestCase):
+    def test_catalogue_reuses_only_matching_complete_models_for_same_account(self):
+        pose = [0,1,0,-1,0,0,0,0,1,2,.4,1,1,0,0,0]
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            jobs = server.Jobs(state, state, state/"runner.exe", state/"template")
+            try:
+                model = state / "saved"
+                (model/"snapshot").mkdir(parents=True)
+                (model/"snapshot/PumpStation.SLDASM").write_bytes(b"CAD")
+                original = dict(id="piece-1", detailName="Труба", documentKey="geometry", transform=prepare.IDENTITY)
+                (model/"resolved.json").write_text(json.dumps(dict(instances=[original])), encoding="utf8")
+                (model/"sources.json").write_text("{}", encoding="utf8")
+                (model/"verification.json").write_text(json.dumps(dict(instances=[{"id":"piece-1"}])), encoding="utf8")
+                signature = server.component_layout("insertion", [original])[0]
+                jobs.db.execute("INSERT INTO component_models VALUES(?,?,?)", ("alice", signature, "saved"))
+                node = dict(id="insert", name="Вставка", kind="insertion", transform=pose)
+                placed = dict(original, id="next-project-piece", transform=pose, subassembly=node, hidden=True)
+                reuse, = jobs.reusable_components("alice", [placed], [placed])
+                self.assertEqual(reuse["references"], {"piece-1":"next-project-piece"})
+                self.assertEqual(jobs.reusable_components("bob", [placed], [placed]), [])
+                changed = dict(placed, documentKey="different")
+                self.assertEqual(jobs.reusable_components("alice", [changed], [changed]), [])
+                missing = dict(placed, id="omitted")
+                self.assertEqual(jobs.reusable_components("alice", [placed, missing], [placed]), [])
+                (model/"verification.json").write_text('{"instances":[]}', encoding="utf8")
+                self.assertEqual(jobs.reusable_components("alice", [placed], [placed]), [])
+            finally:
+                jobs.close()
+
+
 class FrameRegistryTests(unittest.TestCase):
+    def test_threaded_valve_registry_uses_cad_path_hash_and_preserves_world_pose(self):
+        assets = Mock(load_library=Mock(return_value={}), file_hash=lambda path: hashlib.sha256(path.read_bytes()).hexdigest())
+        with tempfile.TemporaryDirectory() as temp, patch.object(prepare, "model_assets", return_value=assets):
+            root = Path(temp)
+            service = root / "release/cad-service/prepare.py"
+            registry = service.with_name("data") / "threaded-line-mounts.json"
+            registry.parent.mkdir(parents=True)
+            native = root / "Equipment/Valves/LD-DN50.step"
+            native.parent.mkdir(parents=True)
+            native.write_bytes(b"verified supplier STEP")
+            row = dict(equipmentId="valve-50", source="Catalogue provenance, not a filename", cadPath=native.relative_to(root).as_posix(), meshHash=assets.file_hash(native), position=[57,0,0], rotation=[0,0,-90])
+            registry.write_text(json.dumps([row]), encoding="utf8")
+            part = payload()["manifest"]["instances"][0]
+            part = dict(part, equipmentId=row["equipmentId"], geometry=dict(kind="native", hash=row["meshHash"], source=row["cadPath"]))
+            job = root / "job"; job.mkdir()
+            (job / "request.json").write_text(json.dumps(dict(manifest=dict(instances=[part]))), encoding="utf8")
+            with patch.object(prepare, "__file__", str(service)):
+                prepare.prepare(root, job)
+                result = json.loads((job / "resolved.json").read_bytes())
+                self.assertEqual(result["omissions"], [])
+                self.assertEqual(result["instances"][0]["sourceFile"], row["cadPath"])
+                self.assertEqual(result["instances"][0]["transform"], part["transform"])
+                native.write_bytes(b"changed source")
+                prepare.prepare(root, job)
+                self.assertEqual(json.loads((job / "resolved.json").read_bytes())["omissions"][0]["code"], "source_changed")
+
+    def test_spring_washer_label_keeps_its_standard_without_rejecting_geometry(self):
+        g = dict(kind="tube", lengthMm=2.2, outerMm=18.1, innerMm=10.2, hardware="spring-washer", nominalMm=10)
+        self.assertEqual(prepare.canonical_label(dict(name="Гровер М10 DIN 127 B", parameters={}), g), "Гровер DIN 127 M10")
+
+    def test_support_native_models_resolve_all_instances_and_recheck_the_source(self):
+        assets = Mock(load_library=Mock(return_value={}), file_hash=lambda path: hashlib.sha256(path.read_bytes()).hexdigest())
+        with tempfile.TemporaryDirectory() as temp, patch.object(prepare, "model_assets", return_value=assets):
+            root = Path(temp)
+            service = root / "release/cad-service/prepare.py"
+            registry = service.with_name("data") / "frame-support-models.json"
+            registry.parent.mkdir(parents=True)
+            native = root / "Equipment/Fasteners/3D/Виброопоры/Виброопора EC 70х60 А М10.SLDPRT"
+            native.parent.mkdir(parents=True)
+            native.write_bytes(b"verified native vibration support")
+            row = dict(equipmentId="frame-support-6", source=native.relative_to(root).as_posix(), sourceHash=assets.file_hash(native))
+            registry.write_text(json.dumps([row]), encoding="utf8")
+            part = payload()["manifest"]["instances"][0]
+            instances = [dict(part, id=f"support-{i}", geometry=dict(kind="native", hash=row["sourceHash"]),
+                              transform=part["transform"][:9]+[i/10,.2,.3]+part["transform"][12:]) for i in range(8)]
+            instances.append(dict(part, id="unregistered", geometry=dict(kind="native", hash="f"*64, source=str(native))))
+            job = root / "job"
+            job.mkdir()
+            (job / "request.json").write_text(json.dumps(dict(manifest=dict(instances=instances))), encoding="utf8")
+            with patch.object(prepare, "__file__", str(service)):
+                prepare.prepare(root, job)
+                result = json.loads((job / "resolved.json").read_bytes())
+                self.assertEqual(len(result["instances"]), 8)
+                for actual, expected in zip(result["instances"], instances):
+                    self.assertEqual(actual["sourceFile"], row["source"])
+                    self.assertEqual(actual["sourceHash"], row["sourceHash"])
+                    self.assertEqual(actual["transform"], expected["transform"])
+                self.assertEqual(result["omissions"][0]["code"], "source_missing")
+                self.assertEqual(len({p["documentKey"] for p in result["instances"]}), 1)
+                native.write_bytes(b"changed CAD revision")
+                prepare.prepare(root, job)
+                changed = json.loads((job / "resolved.json").read_bytes())
+                self.assertEqual(changed["instances"], [])
+                self.assertEqual([p["code"] for p in changed["omissions"][:8]], ["source_changed"]*8)
+
+    def test_catalogue_lookup_prefers_packaged_then_matching_checkout_then_installation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            service = root / "frontend/work/release/services/solidworks-export/prepare.py"
+            locations = [service.with_name("data"), service.parents[2]/"data", root/"frontend/data"]
+            with patch.object(prepare, "__file__", str(service)):
+                for folder in reversed(locations):
+                    folder.mkdir(parents=True, exist_ok=True)
+                    (folder/"frame-support-models.json").write_text("[]", encoding="utf8")
+                    self.assertEqual(prepare.data_file(root, "frame-support-models.json"), folder/"frame-support-models.json")
+
     def test_native_frame_uses_verified_registry_and_rechecks_source_hash(self):
         assets = Mock(load_library=Mock(return_value={}), file_hash=lambda path: hashlib.sha256(path.read_bytes()).hexdigest())
         with tempfile.TemporaryDirectory() as temp, patch.object(prepare, "model_assets", return_value=assets):
@@ -63,6 +171,88 @@ class FrameRegistryTests(unittest.TestCase):
 
 
 class ContractTests(unittest.TestCase):
+    def test_export_retention_uses_per_file_ready_time_and_keeps_report_and_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jobs = server.Jobs(temp, HERE, "runner", "template")
+            job_id = "00000000-0000-0000-0000-000000000001"
+            try:
+                folder = Path(temp) / job_id
+                snapshot = folder / "snapshot" / "PumpStation.SLDASM"
+                snapshot.parent.mkdir(parents=True)
+                snapshot.write_bytes(b"assembly")
+                for name in ("report.json", "request.json", "verification.json", "sources.json"):
+                    (folder / name).write_text("{}", encoding="utf8")
+                for filename in server.FORMATS.values():
+                    (folder / filename).write_bytes(b"download")
+                now = server.time.time()
+                cutoff = now - server.EXPORT_RETENTION_SECONDS
+                os.utime(folder / "assembly.easm", (cutoff - 1, cutoff - 1))
+                job = dict(id=job_id, projectId="p", status="completed", snapshotKey="a"*64,
+                           artifacts=dict.fromkeys(server.FORMATS, "ready"),
+                           artifactReadyAt={"solidworks": cutoff, "edrawings-exe": cutoff + 1})
+                jobs.db.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?)", (job_id, "owner", "p", "req", "digest", json.dumps(job)))
+                jobs.db.commit()
+                with patch.object(server.time, "time", return_value=now):
+                    with server.CadExportServer(("127.0.0.1", 0), jobs, "token") as http:
+                        http.service_actions()
+                        self.assertFalse((folder / "project.zip").exists())
+                        self.assertFalse((folder / "assembly.easm").exists())
+                        self.assertTrue((folder / "assembly.exe").is_file())
+                        self.assertTrue(snapshot.is_file())
+                        self.assertTrue((folder / "request.json").is_file())
+                        ready = jobs.latest("owner", "p")
+                        self.assertEqual(ready["status"], "completed")
+                        self.assertEqual(ready["artifacts"], {"solidworks": "expired", "edrawings": "expired", "edrawings-exe": "ready"})
+                        thread = threading.Thread(target=http.serve_forever, daemon=True)
+                        thread.start()
+                        try:
+                            def request(fmt):
+                                url = f"http://127.0.0.1:{http.server_port}/v1/jobs/{job_id}/download?format={fmt}&snapshotKey=" + job["snapshotKey"]
+                                return urlopen(Request(url, headers={"Authorization": "Bearer token", "X-Cad-Owner": "owner"}), timeout=5)
+
+                            with self.assertRaises(HTTPError) as error:
+                                request("solidworks")
+                            self.assertEqual(error.exception.code, 410)
+                            error.exception.close()
+                            with request("report") as response:
+                                self.assertEqual(json.load(response), {})
+                            jobs.export("owner", job_id, "solidworks", job["snapshotKey"])
+                            jobs.executor.submit(lambda: None).result(timeout=5)
+                            renewed = jobs.get(job_id, "owner")
+                            self.assertEqual(renewed["artifactReadyAt"]["solidworks"], now)
+                            with request("solidworks") as response:
+                                self.assertTrue(response.read().startswith(b"PK"))
+                        finally:
+                            http.shutdown()
+                            thread.join()
+            finally:
+                jobs.close()
+
+    def test_expired_easm_is_kept_during_pending_export_and_retried_on_unlink_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jobs = server.Jobs(temp, HERE, "runner", "template")
+            try:
+                folder = Path(temp) / "job"
+                folder.mkdir()
+                easm = folder / "assembly.easm"
+                easm.write_bytes(b"viewer input")
+                now = server.time.time()
+                job = dict(id="job", status="partial", artifacts={"edrawings": "ready", "edrawings-exe": "queued"},
+                           artifactReadyAt={"edrawings": now - server.EXPORT_RETENTION_SECONDS - 1})
+                jobs.db.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?)", ("job", "owner", "p", "req", "digest", json.dumps(job)))
+                jobs.db.commit()
+                jobs.expire_exports()
+                self.assertEqual(jobs.get("job", "owner")["artifacts"]["edrawings"], "expired")
+                self.assertTrue(easm.is_file())
+                jobs.artifact_state("owner", "job", "edrawings-exe", "failed")
+                with patch.object(Path, "unlink", side_effect=PermissionError), self.assertLogs(level="WARNING"):
+                    jobs.expire_exports()
+                self.assertTrue(easm.is_file())
+                jobs.expire_exports()
+                self.assertFalse(easm.exists())
+            finally:
+                jobs.close()
+
     def test_release_catalogue_resolves_new_four_hole_pump_flange(self):
         with tempfile.TemporaryDirectory() as temp:
             work=Path(temp); script=work/"release/prepare.py";script.parent.mkdir()

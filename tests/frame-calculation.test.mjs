@@ -5,6 +5,21 @@ import {loadTs} from './load-ts.mjs';
 const base=new URL('../app/frame-calculation/',import.meta.url);
 const {framePrice,frameAnchors,frameVariants,supportCount}=await loadTs(new URL('catalog.ts',base));
 const {layoutFrame,eyeletHoles,holesOverlap}=await loadTs(new URL('layout.ts',base));
+
+test('vertical pumps shift exactly 50 mm toward suction with their bent-frame drilling',async()=>{
+ const {DEFAULT_FRAME_RULES}=await loadTs(new URL('types.ts',base));
+ const mounting={verified:true,source:'fixture',bounds:{minX:-70,maxX:70,minY:-80,maxY:80},holes:[-50,50].flatMap(x=>[-60,60].map(y=>({id:`${x}/${y}`,owner:'pump',x,y,diameterMm:10}))),footThicknessMm:10,boltDiameterMm:8};
+ const input={id:'vertical',name:'vertical',type:'vertical_multistage',count:2,massKg:50,spacingMm:400,mounting,circuit:1};
+ const rules={...DEFAULT_FRAME_RULES};
+ const shifted=layoutFrame([input],600,null,rules,true),centered=layoutFrame([{...input,type:'end_suction'}],600,null,rules,true);
+ assert.equal(shifted.lengthMm,centered.lengthMm);
+ for(const [i,p]of shifted.pumps.entries()){
+  assert.equal(p.x,centered.pumps[i].x);assert.equal(p.y,-50);
+  assert.equal(p.bounds.minY,centered.pumps[i].bounds.minY-50);
+ }
+ for(const [i,h]of shifted.holes.entries()){assert.equal(h.x,centered.holes[i].x);assert.equal(h.y,centered.holes[i].y-50);}
+ assert(!shifted.issues.some(i=>i.code==='pump-width'));
+});
 const {stationMass}=await loadTs(new URL('mass.ts',base));
 const {standHardware,chooseLoadHardware}=await loadTs(new URL('hardware.ts',base));
 const {componentPrice,pumpFasteners,bindFramePart}=await loadTs(new URL('components.ts',base));
@@ -28,7 +43,7 @@ test('all frame sizes preserve source prices, use length and thickness interpola
  assert.equal(framePrice(2000,5,anchors,true).value,9000);assert.equal(framePrice(2000,3,anchors,true).value,6566.67);
  assert.equal(framePrice(2000,4,anchors,true).value,7783.33);assert.match(framePrice(1900,5,anchors,true).method,/extrapolation/);
  assert.equal(framePrice(600,4,anchors,false).transferApproved,false);assert.equal(JSON.stringify(anchors),before);
- assert.throws(()=>framePrice(2100,5,anchors,true));assert.deepEqual([600,800,900,1300,1400,2000,2100].map(supportCount),[4,4,6,6,8,8,0]);
+ assert.throws(()=>framePrice(2100,5,anchors,true));assert.deepEqual([600,800,900,1300,1400,2000,2100].map(supportCount),[4,4,6,6,8,8,10]);
 });
 test('layout retains the minimum frame and shifts the whole station to fit the direct cabinet mounting span',()=>{
  const l=layoutFrame([pump],600,null,r);assert.deepEqual(l.issues,[]);assert.equal(l.lengthMm,600);assert.equal(l.standDistanceMm,560);assert.equal(l.profiles,false);
@@ -89,22 +104,68 @@ test('direct and profile stand fittings have exact quantities',()=>{
   assert.equal(qty('bolt-m8-25'),8);assert.equal(qty('washer-m8'),profiles?12:8);assert.equal(qty('rivet-m8'),profiles?12:8);assert.equal(qty('bolt-m8-35'),profiles?4:0);assert.equal(qty('profile'),profiles?2:0);
  }
 });
-test('mass expands exactly one assembly level and counts filled tank, reserves and unknowns',()=>{
+test('dry mass expands exactly one assembly level and counts the tank, reserves and unknowns',()=>{
  const p={...part('assembly',100),massAccounting:'children',children:[part('pump',20,2),part('tank',10),part('frame',10)]};
- assert.equal(stationMass([p],100).operatingKg,160);
- assert.equal(stationMass([{...p,massAccounting:'self'}],100).operatingKg,200);
- assert.equal(stationMass([part('unknown',null)],0).operatingKg,null);
- assert.throws(()=>stationMass([part('same',1),part('same',2)],0),/Повторный/);
+ assert.equal(stationMass([p]).dryKg,60);
+ assert.equal(stationMass([{...p,massAccounting:'self'}]).dryKg,100);
+ assert.equal(stationMass([part('unknown',null)]).loadKg,null);
+ assert.throws(()=>stationMass([part('same',1),part('same',2)]),/Повторный/);
+});
+test('station mass requires both collectors, all active pumps, fitted inserts and the frame',()=>{
+ const required=['primaryPump','suctionCollector','dischargeCollector','frame'];
+ const base=[
+  {...part('pump',30,3),massRole:'primaryPump'},
+  {...part('suction',12),massRole:'suctionCollector'},
+  {...part('discharge',18),massRole:'dischargeCollector'},
+  {...part('insert',null,2),massRole:'insertion',massAccounting:'children',children:[{...part('reducer',5),massRole:'insertion'},part('flanges',2,2)]},
+  part('frame',12),
+ ];
+ const complete=stationMass(base,required);
+ assert.equal(complete.status,'complete');
+ assert.equal(complete.dryKg,150);
+ assert.equal(complete.loadKg,157.5);
+ const assumed=stationMass([...base,part('cabinet',40),part('valve',10),part('fasteners',null)],required,25);
+ assert.equal(assumed.status,'assumed');
+ assert.equal(assumed.knownDryKg,200);
+ assert.equal(assumed.estimatedDryKg,195);
+ assert.equal(assumed.operatingKg,220);
+ assert.equal(assumed.loadKg,220);
+ const withoutInsertMass=base.map(p=>p.id==='insert'?{...p,children:[part('tube',5),part('flanges',null,2)]}:p);
+ const incomplete=stationMass(withoutInsertMass,required);
+ assert.equal(incomplete.status,'incomplete');
+ assert.equal(incomplete.knownDryKg,142);
+ assert.deepEqual(incomplete.requiredMissing,['insert']);
+ assert.equal(incomplete.loadKg,null);
+ assert.equal(stationMass(base.filter(p=>p.id!=='suction'),required).loadKg,null);
+ assert.equal(stationMass(base,[...required,'secondaryPump']).loadKg,null);
+ assert.equal(stationMass(base.filter(p=>p.id!=='insert'),required).status,'complete');
 });
 test('load selection includes its own mass, capacity equality and excludes unconfirmed or incompatible supports',()=>{
- const support={id:'s',name:'S',threadMm:8,capacityKg:24,massKg:1,priceRub:5,mounting:'two-studs',verified:true,source:'fixture'};
- const eye={id:'e',name:'E',threadMm:8,capacity45Kg:80,massKg:.5,priceRub:2,verified:true,source:'fixture',baseDiameterMm:25};
+ const support={id:'s',name:'S',threadMm:8,capacityKg:25.2,massKg:1,priceRub:5,mounting:'two-studs',verified:true,source:'fixture'};
+ const eye={id:'e',name:'E',threadMm:8,capacity45Kg:33.6,massKg:.5,priceRub:2,verified:true,source:'fixture',baseDiameterMm:25};
  const rules={...r,liftingEffectiveLegs:3,liftingAttachmentVerified:true},fasteners=(d,q,kind)=>[part(kind+'-hardware',0,q)];
- const chosen=chooseLoadHardware([part('station',90)],0,4,[support],[eye],rules,fasteners);
- assert.equal(chosen.mass.operatingKg,96);assert.equal(chosen.support.id,'s');assert.equal(chosen.liftingApproved,true);
- assert.equal(chooseLoadHardware([part('station',90.01)],0,4,[support],[eye],rules,fasteners).support,null);
- for(const invalid of [{...support,verified:false},{...support,mounting:'other'}])assert.equal(chooseLoadHardware([part('station',80)],0,4,[invalid],[eye],rules,fasteners).support,null);
- assert.equal(chooseLoadHardware([part('station',80)],0,4,[support],[eye],r,fasteners).liftingApproved,false);
+ const chosen=chooseLoadHardware([part('station',80)],4,[support],[eye],rules,fasteners,[],10);
+ assert.equal(chosen.mass.dryKg,86);assert.equal(chosen.mass.operatingKg,96);
+ assert.equal(chosen.support.id,'s');assert.equal(chosen.liftingApproved,true);
+ assert(Math.abs(chosen.mass.loadKg-100.8)<1e-9);
+ assert.equal(chooseLoadHardware([part('station',92.01)],4,[support],[eye],rules,fasteners).support,null);
+ assert.equal(chooseLoadHardware([part('station',80)],4,[support],[eye],rules,fasteners,[],30).support,null);
+ const undersizedEye=chooseLoadHardware([part('station',90)],4,[support],[{...eye,capacity45Kg:33.59}],rules,fasteners);
+ assert.equal(undersizedEye.support.id,'s');assert.equal(undersizedEye.eyelet,null);
+ for(const invalid of [{...support,verified:false},{...support,mounting:'other'}])assert.equal(chooseLoadHardware([part('station',80)],4,[invalid],[eye],rules,fasteners).support,null);
+ assert.equal(chooseLoadHardware([part('station',80)],4,[support],[eye],r,fasteners).liftingApproved,false);
+});
+test('load hardware uses only required parts and collector water in the estimate',()=>{
+ const support={id:'s',name:'S',threadMm:8,capacityKg:35,massKg:1,priceRub:5,mounting:'two-studs',verified:true,source:'fixture'};
+ const eye={id:'e',name:'E',threadMm:8,capacity45Kg:47,massKg:.5,priceRub:2,verified:true,source:'fixture',baseDiameterMm:25};
+ const rules={...r,liftingEffectiveLegs:3,liftingAttachmentVerified:true},fasteners=(d,q,kind)=>[part(kind+'-hardware',0,q)];
+ const base=[{...part('pump',100),massRole:'primaryPump'},part('cabinet',null)];
+ const assumed=chooseLoadHardware(base,4,[support],[eye],rules,fasteners,['primaryPump'],10);
+ assert.equal(assumed.mass.status,'assumed');
+ assert.equal(assumed.mass.knownDryKg,106);
+ assert.equal(assumed.mass.loadKg,140);
+ assert.equal(assumed.support.id,'s');assert.equal(assumed.eyelet.id,'e');
+ assert.equal(chooseLoadHardware(base,4,[support],[eye],rules,fasteners,['primaryPump','frame']).support,null);
 });
 test('bolt length is selected from exact rivet grip and engagement; bulk prices become unit prices',()=>{
  const f=(column,value)=>({column,headerPath:[column],value}),component=(id,n,extra=[])=>({id,catalogId:'метизы',family:n,fields:[f('Наименование',n),f('Масса, кг',.01),...extra],prices:[{label:'Цена, ₽/100шт',amount:100,currency:'RUB'}]});

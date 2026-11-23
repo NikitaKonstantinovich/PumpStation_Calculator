@@ -1,5 +1,7 @@
 "use client";
 import { addFrameCalculation } from "./frame-upgrade";
+import { addBentFrameProjectSetting } from "./bent-frame-setting";
+import { addLaborCalculation } from "./labor-upgrade";
 import { useAppNavigationGuard } from "../app-navigation";
 import { stableBaseJson } from "../base-values";
 
@@ -250,6 +252,9 @@ export function ToolEditor({
   const graph = doc?.diagrams.find(g => g.id === at.graph),
     node = graph?.nodes.find(n => n.id === at.node),
     type = doc?.types.find(t => t.id === node?.type);
+  const parameterKeys = at.graph === root && type?.instrument
+    ? doc?.diagrams.find(g => g.id === type.instrument)?.nodes.map(n => doc.types.find(t => t.id === n.type)?.parameter?.key)
+    : undefined;
   const dirty = !!doc && doc !== remote?.draft;
   useAppNavigationGuard(dirty,undefined,saveDraft);
   const [algorithms,setAlgorithms] = useState<Algorithm[]>([]), [createAlgorithm,setCreateAlgorithm] = useState(false);
@@ -909,7 +914,14 @@ export function ToolEditor({
           graph: type.instrument!,
           path: [...at.path, node.id],
           node: ""
-        })}>Раскрыть Instrument</button>}{type.instrument && <button onClick={() => setEditing(type)}>Входы и выходы инструмента</button>}{at.graph === root && type.instrument && <ToolProperties node={node} update={updateNode} />}{at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addFrameCalculation(doc,node.id);change(added.document);setMessage("Расчёт рамы подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить или обновить скрытый расчёт рамы</button>}{type.parameter ? <ParameterProperties key={type.id + at.path.join("/")} doc={doc} root={root} at={at} type={type} result={viewed} values={dataset === "test" ? lastTest?.dataset.values ?? {} : dataset === "saved" ? stored?.values ?? {} : values} defaults={dataset === "test" ? (lastTest?.result.trace.source?.outputs.context as {
+        })}>Раскрыть Instrument</button>}{type.instrument && <button onClick={() => setEditing(type)}>Входы и выходы инструмента</button>}{at.graph === root && type.instrument && <ToolProperties node={node} update={updateNode} />}
+        {parameterKeys?.includes("membraneTank") && !parameterKeys.includes("bentFrameThickness") && <button onClick={() => {
+          try {
+            change(addBentFrameProjectSetting(doc, node.id));
+            setMessage("Выбор толщины гнутой рамы добавлен. Сохраните версию алгоритма.");
+          } catch (e) { setError((e as Error).message); }
+        }}>Добавить выбор толщины гнутой рамы</button>}
+        {at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addFrameCalculation(doc,node.id);change(added.document);setMessage("Расчёт рамы подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить или обновить скрытый расчёт рамы</button>}{at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addLaborCalculation(doc,node.id);change(added.document);setMessage("Расчёт трудозатрат подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить скрытый расчёт трудозатрат</button>}{type.parameter ? <ParameterProperties key={type.id + at.path.join("/")} doc={doc} root={root} at={at} type={type} result={viewed} values={dataset === "test" ? lastTest?.dataset.values ?? {} : dataset === "saved" ? stored?.values ?? {} : values} defaults={dataset === "test" ? (lastTest?.result.trace.source?.outputs.context as {
           defaults?: Values;
         })?.defaults ?? defaults : dataset === "saved" ? savedDefaults ?? defaults : defaults} change={change} go={(address, base) => {
           if (base && base !== root) {
@@ -1032,15 +1044,15 @@ export function ToolEditor({
         }}>Создать параметр</button>{error && <p role="alert">{error}</p>}</section></div>}
     {publishPrompt && <div className="gn-shade"><section className="gn-dialog" role="dialog" aria-modal="true" aria-label="Публикация инструментов"><header><h2>Сохранить версию алгоритма</h2><button onClick={() => setPublishPrompt(false)}>Отмена</button></header><p>Проверить и сохранить новую версию алгоритма?</p><p>Сохранённые проекты продолжат использовать закреплённые версии. Новая версия применяется в проекте отдельной командой.</p><button disabled={busy} onClick={() => { setPublishPrompt(false); void action("publish"); }}>Сохранить версию</button></section></div>}
     {template && <div className="gn-shade"><section className="gn-dialog" role="dialog" aria-label="Готовый инструмент"><header><h2>Готовый инструмент</h2><button onClick={() => setTemplate(null)}>Закрыть</button></header>
-      <label>Инструмент<select value={template.kind} onChange={e => setTemplate({...template,kind:e.target.value as NonNullable<typeof template>["kind"]})}><option value="hydraulic">Гидравлическая кривая</option><option value="card">Карточка насоса</option><option value="dn">Расчёт DN</option><option value="collectors">Конструктор коллекторов</option><option value="specification">Спецификация</option><option value="secondary">Добавить инструменты второго контура</option></select></label>
+      <label>Инструмент<select value={template.kind} onChange={e => setTemplate({...template,kind:e.target.value as NonNullable<typeof template>["kind"]})}><option value="hydraulic">Гидравлическая кривая</option><option value="card">Карточка насоса</option><option value="dn">Расчёт DN</option><option value="collectors">Конструктор коллекторов</option><option value="cabinet">Конфигуратор ШУ</option><option value="specification">Спецификация</option><option value="secondary">Добавить инструменты второго контура</option></select></label>
       {["hydraulic", "card", "dn"].includes(template.kind) && <label>Источник выбранного насоса<select value={template.selectionId} onChange={e => setTemplate({...template,selectionId:e.target.value})}><option value="">Выберите инструмент подбора…</option>{visualizationSources(doc).selections.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       {["hydraulic", "dn", "secondary"].includes(template.kind) && <label>Источник настроек проекта<select value={template.settingsId} onChange={e => setTemplate({...template,settingsId:e.target.value})}><option value="">{template.kind !== "hydraulic" ? "Выберите настройки проекта…" : "Без изменения рабочей точки на графике"}</option>{visualizationSources(doc).settings.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       {template.kind === "dn" && <label>Подбор насоса второго контура<select value={template.secondarySelectionId ?? ""} onChange={e => setTemplate({...template,secondarySelectionId:e.target.value})}><option value="">Не подключён</option>{visualizationSources(doc).selections.filter(s => s.id !== template.selectionId).map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
-      {template.kind === "collectors" && <label>Источник расчёта DN<select value={template.dnId ?? ""} onChange={e => setTemplate({...template,dnId:e.target.value})}><option value="">Выберите расчёт DN…</option>{stationToolSources(doc).dn.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
+      {["collectors", "cabinet"].includes(template.kind) && <label>Источник расчёта DN<select value={template.dnId ?? ""} onChange={e => setTemplate({...template,dnId:e.target.value})}><option value="">Выберите расчёт DN…</option>{stationToolSources(doc).dn.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       {template.kind === "specification" && <label>Источник коллекторов и параметров установки<select value={template.collectorsId ?? ""} onChange={e => setTemplate({...template,collectorsId:e.target.value})}><option value="">Выберите конструктор коллекторов…</option>{stationToolSources(doc).collectors.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       <p>Создаётся отдельный инструмент на общем полотне с редактируемыми внутренними нодами и связями с выбранными источниками.</p>
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy || (template.kind === "secondary" ? !template.settingsId : template.kind === "collectors" ? !template.dnId : template.kind === "specification" ? !template.collectorsId : !template.selectionId || template.kind === "dn" && !template.settingsId)} onClick={() => {
+      <button disabled={busy || (template.kind === "secondary" ? !template.settingsId : ["collectors", "cabinet"].includes(template.kind) ? !template.dnId : template.kind === "specification" ? !template.collectorsId : !template.selectionId || template.kind === "dn" && !template.settingsId)} onClick={() => {
         try {
           const added=template.kind === "secondary" ? addSecondaryTools(doc, template.settingsId) : template.kind === "hydraulic" || template.kind === "card" ? addVisualizationTool(doc,template.kind,{selectionId:template.selectionId,settingsId:template.settingsId||undefined}) : addStationTool(doc,template.kind,template);
           change(added.document);

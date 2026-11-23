@@ -30,6 +30,6 @@ export function applySt20ReducerProvenance(item: BindingCatalog["items"][number]
   }
   if (matches) {
     part.source += part.price === row.price.amount ? `; ${row.price.source}` : "; цена изменена в базе после проверки прайса 28.10.2026";
-    if (row.lengthMm === null && part.lengthMm === null) part.warnings.push(row.lengthSource);
+    if (row.lengthMm === null && part.lengthMm === null) return row.lengthSource;
   }
 }

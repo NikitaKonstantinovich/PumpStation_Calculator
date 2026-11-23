@@ -11,8 +11,9 @@ import collarDimensions from "../data/collar-dimensions.json";
 import { COLLAR_COLUMNS, COLLAR_LABELS, reviewCollarDimensions, collarLipThickness } from "./component-collar-dimensions";
 import flangeDimensions from "../data/flange-dimensions.json";
 import { readFlangeDimensions, acceptedFlangeMaterials } from "./flange-dimensions";
-import { selectStandardFlatFlangeDimensions } from "./component-insert-standards";
+import { adoptStandardSteelReducerLength, selectStandardFlatFlangeDimensions } from "./component-insert-standards";
 import { selectJointFasteners } from "./line-spec-parts";
+import { minimumStandardBoltLength } from "./joint-fastener-length";
 import fastenerReference from "./suction-fasteners.json";
 import sensorNipples from "../data/sensor-nipple-reference.json";
 import sensorNipplePn25Policy from "../data/sensor-nipple-pn25-policy.json";
@@ -63,6 +64,7 @@ export const CONFIRMED_INSERT_ENGINEERING: InsertEngineering = {
 /** Converts source cells only. Missing reducer length, axial dimensions and PN remain null. */
 export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngineering = CONFIRMED_INSERT_ENGINEERING): InsertCatalog {
   const parts: InsertPart[] = [];
+  const unresolvedLengths = new Map<InsertPart, string>();
   const tablePressure = new Map<string, { value: number; source: string }>();
   const rows = [...data.items].sort((a, b) => a.tableId.localeCompare(b.tableId) || a.sourceRow - b.sourceRow);
   for (const item of rows) {
@@ -220,7 +222,8 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
         warnings.push(...measured.warnings);
       } else if (part.thicknessMm === null) warnings.push(...measured.warnings);
     }
-    applySt20ReducerProvenance(item, data.source.sha256, part);
+    const missingLength = applySt20ReducerProvenance(item, data.source.sha256, part);
+    if (missingLength) unresolvedLengths.set(part, missingLength);
     const syntheticLength = findField(item, /^(?:Строительная )?Длина(?: перехода| детали)?, мм$/i)?.column === "CALC_INSERT_LENGTH_MM";
     if (syntheticLength) {
       const reference = data.source.sha256 === standards.sourceSha256 && standards.reducerLengths.find(ref => ref.componentId === part.id && ref.material === material && ref.geometry === part.geometry && ref.outerDiameter === part.outerDiameter && ref.outerDiameterSmall === part.outerDiameterSmall && ref.wallThickness === part.wallThickness && ref.wallThicknessSmall === part.wallThicknessSmall && ref.lengthMm === part.lengthMm
@@ -247,7 +250,9 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
     }
     const lengthReview = data.source.sha256 === standards.sourceSha256 && standards.reducerLengthReviews.find(ref => ref.componentId === part.id && ref.material === material && ref.geometry === part.geometry && ref.outerDiameter === part.outerDiameter && ref.outerDiameterSmall === part.outerDiameterSmall && ref.wallThickness === part.wallThickness && ref.wallThicknessSmall === part.wallThicknessSmall);
     if (part.kind === "reducer" && part.lengthMm === null && lengthReview && lengthReview.status !== "confirmed") {
-      part.warnings.push(`Проверка длины: ${lengthReview.reason}${lengthReview.candidateLengthsMm.length ? ` Варианты по источнику: ${lengthReview.candidateLengthsMm.join(" / ")} мм.` : ""} Источник: ${lengthReview.source}`);
+      const reason = `Проверка длины: ${lengthReview.reason}${lengthReview.candidateLengthsMm.length ? ` Варианты по источнику: ${lengthReview.candidateLengthsMm.join(" / ")} мм.` : ""} Источник: ${lengthReview.source}`;
+      if (lengthReview.status === "invalid") part.warnings.push(reason);
+      else unresolvedLengths.set(part, reason);
     } else {
       const lengthConflict = standards.conflicts.find(ref => ref.material === material && ref.outerDiameter === part.outerDiameter && ref.outerDiameterSmall === part.outerDiameterSmall && ref.wallThickness === part.wallThickness && ref.wallThicknessSmall === part.wallThicknessSmall);
       if (part.kind === "reducer" && part.lengthMm === null && lengthConflict) part.warnings.push(`${lengthConflict.reason}: ${lengthConflict.lengthsMm.join(" / ")} мм; ${lengthConflict.source}`);
@@ -262,6 +267,11 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
     else part.warnings.push(`Меньший наружный Ø ${part.outerDiameterSmall ?? "?"} мм не имеет однозначного DN в каталоге труб ${part.material === "aisi304" ? "AISI304" : "СТ20"}`);
   }
   applyInsertAnalogLengths(parts, data, analogDimensions);
+  for (const part of parts) {
+    if (!part.warnings.length && data.source.sha256 === standards.sourceSha256) adoptStandardSteelReducerLength(part);
+    const reason = unresolvedLengths.get(part);
+    if (part.lengthMm === null && reason) part.warnings.push(reason);
+  }
   const usable = deduplicateInsertParts(parts);
   const nominalDns = [...new Set(parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.dn))].sort((a, b) => a - b);
   const sensorPlugs: InsertSensorPlug[] = data.items.filter(item => item.catalogId === "заглушки" && /резьб/i.test(item.family)).flatMap(item => {
@@ -318,7 +328,7 @@ export function selectStandardInsertBolt(data: BindingCatalog, threadDiameterMm:
   if (!positive(threadDiameterMm) || !positive(minimumLengthMm)) return null;
   const matches = data.items.filter(item => item.catalogId === "метизы" && /^Болт\s/i.test(String(findField(item, /^Наименование$/i)?.value ?? "")) && fieldValue(item, /^Диаметр резьбы, мм$/i) === threadDiameterMm)
     .map(item => ({ id: item.id, lengthMm: fieldValue(item, /^Длина болта, мм$/i), source: source(item, findField(item, /^Длина болта, мм$/i)) }))
-    .filter((item): item is { id: string; lengthMm: number; source: string } => positive(item.lengthMm) && item.lengthMm >= minimumLengthMm)
+    .filter((item): item is { id: string; lengthMm: number; source: string } => positive(item.lengthMm) && item.lengthMm >= minimumStandardBoltLength(minimumLengthMm))
     .sort((a, b) => a.lengthMm - b.lengthMm || a.id.localeCompare(b.id));
   return matches[0] ?? null;
 }

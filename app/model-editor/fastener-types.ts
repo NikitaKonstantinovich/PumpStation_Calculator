@@ -1,12 +1,13 @@
 import type { Vec3 } from "./model";
 
-export const FASTENER_REVISION = "flange-fasteners-v6-insertion-four-of-eight";
+export const FASTENER_REVISION = "flange-fasteners-v7-standard-bolt-tolerance";
 export type HardwareItem = { id: string; name: string; kind: "bolt" | "stud" | "nut" | "washer"; diameter: number; length: number; source: string };
 export type FastenerCatalog = { version: 1; items: HardwareItem[] };
 /** CAD mounting metadata is keyed by source hash. Points are in native model mm. */
 export type FlangeMount = {
   source: string; holes: Vec3[]; holeDiameter: number; thickness: number;
   axis: Vec3; face: Vec3; holeKind: "through" | "threaded" | "unknown";
+  openings?: { start: Vec3; end: Vec3; diameter: number }[];
   bearingInner?: number; bearingOuter?: number; previousStampGrip?: number;
 };
 export type FastenerBinding = {

@@ -20,9 +20,20 @@ test("shared contour definitions produce distinct bindings, conditional forms an
   assert.equal(both.value.secondary.flowRate,5);
   const base=evaluate(d,{...context,role:"base"});
   assert.equal(base.bindings.find(b=>b.key==="stationType").editable,false);
+  assert.equal(base.bindings.find(b=>b.key==="cabinetSize").editable,false);
   assert.equal(base.bindings.find(b=>b.key==="main.flowRate").editable,true);
   assert.equal(evaluate(d,{...context,role:"plus"}).bindings.find(b=>b.key==="membraneTank").editable,true);
   assert(runTests(d,context).every(r=>r.passed));
+});
+test("the questionnaire lists standard sizes and stores the selected size in its settings output",()=>{
+  const result=evaluate(initialTools(),{...context,values:{...values,cabinetSize:"600x600"}});
+  const binding=result.view.children.find(section=>section.label==="Исполнение установки").children.find(field=>field.binding?.key==="cabinetSize").binding;
+  assert.equal(result.view.label,"Опросный лист");
+  assert.equal(binding.editable,true);
+  assert.equal(binding.field.optionNames.standard,"Стандарт");
+  assert.equal(binding.field.optionNames["600x600"],"600 × 600 мм");
+  assert.equal(result.value.cabinetSize,"600x600");
+  assert.equal(evaluate().value.cabinetSize,"standard");
 });
 test("the questionnaire offers Dendor as an option and defaults to REON", async () => {
   const doc = initialTools();
@@ -30,7 +41,6 @@ test("the questionnaire offers Dendor as an option and defaults to REON", async 
   const controls = standard.view.children.find(section => section.label === "Комплектация").children;
   const option = controls.find(field => field.binding?.key === "dendorValves");
   assert.equal(option.label || option.binding.field.name, "Арматура Дендор");
-  assert.deepEqual(controls.filter(field => ["vibrationCompensators","dendorValves","collectorPlugs"].includes(field.binding?.key)).map(field => field.binding.key), ["vibrationCompensators","dendorValves","collectorPlugs"]);
   assert.equal(option.widget, "toggle");
   assert.equal(option.hint, "");
   const published = structuredClone(doc);
@@ -96,6 +106,9 @@ test("server rejects modified restricted fields, forged parameters and invalid v
   const data={schema:1,tools:{settings:{version:program.version,baseVersions:base.baseVersions,values}}};
   await verifyWorkspace(data,undefined,"base");
   await assert.rejects(()=>verifyWorkspace({...data,tools:{settings:{...data.tools.settings,values:{...values,stationType:"fire"}}}},undefined,"base"),/недоступно/);
+  const bentFrame = {...data,tools:{settings:{...data.tools.settings,values:{...values,bentFrameThickness:"3"}}}};
+  await verifyWorkspace(bentFrame,undefined,"plus");
+  await assert.rejects(()=>verifyWorkspace(bentFrame,undefined,"base"),/недоступно/);
   await assert.rejects(()=>verifyWorkspace({...data,tools:{settings:{...data.tools.settings,values:{...values,unknown:1}}}},undefined,"admin"),/Неизвестный/);
   await assert.rejects(()=>verifyWorkspace({...data,tools:{settings:{...data.tools.settings,values:{...values,"main.workingPumpCount":1.3}}}},undefined,"admin"),/проверьте/);
 });

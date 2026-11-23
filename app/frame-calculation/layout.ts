@@ -1,20 +1,33 @@
 import { FRAME_LENGTHS } from "./catalog";
+import { frameBaseValues } from "../frame-base-values";
+import { bentFrameFootSeat } from "./bent-foot-seats";
+import type { FrameVariant } from "./types";
 import { positive, STAND_HALF_LENGTH_MM, type Bounds, type Hole, type Layout, type PumpInput, type Rules, type TankInput, type Placement } from "./types";
 const moveBounds=(b:Bounds,x:number,y=0):Bounds=>({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y});
-const translated=(holes:Hole[],id:string,x:number):Hole[]=>holes.map((h,i)=>({...h,id:`${id}/hole-${i}`,owner:id,x:h.x+x}));
+const translated=(holes:Hole[],id:string,x:number,y=0):Hole[]=>holes.map((h,i)=>({...h,id:`${id}/hole-${i}`,owner:id,x:h.x+x,y:h.y+y}));
 const distance=(a:Hole,b:Hole)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function holesOverlap(a:Hole,b:Hole,webMm=3){return distance(a,b)<(a.clearanceMm??a.diameterMm??0)/2+(b.clearanceMm??b.diameterMm??0)/2+webMm;}
-function standFits(x:number,l:Layout,r:Rules,offset=0,second=true):boolean {
+export const bentFrameTopHalfWidth=(widthMm:number,thicknessMm:number)=>widthMm/2-thicknessMm-2;
+export function holesOverlap(a:Hole,b:Hole,webMm=3){return (a.face??"top")===(b.face??"top")&&distance(a,b)<(a.clearanceMm??a.diameterMm??0)/2+(b.clearanceMm??b.diameterMm??0)/2+webMm;}
+function standFits(x:number,l:Layout,r:Rules,offset=0):boolean {
  const holes=l.holes.filter(h=>h.owner.startsWith("pump-"));
- const after=l.pumps.filter(p=>x>Math.max(...holes.filter(h=>h.owner===p.id).map(h=>h.x+offset))).length;
- return (!second||after>=1&&after<=2)&&holes.every(h=>Math.abs(x-h.x-offset)+1e-6>=r.minStandGap)
+ return holes.every(h=>Math.abs(x-h.x-offset)+1e-6>=r.minStandGap)
   &&[...l.pumps,...(l.tank?[l.tank]:[])].every(p=>!p.bounds||x+STAND_HALF_LENGTH_MM<=p.bounds.minX+offset+1e-6||x-STAND_HALF_LENGTH_MM>=p.bounds.maxX+offset-1e-6);
 }
-function secondStand(l:Layout,r:Rules,target:number):number|undefined {
+function secondStandFits(x:number,l:Layout,r:Rules,betweenSecondAndThird:boolean,offset=0):boolean {
+ if(!standFits(x,l,r,offset))return false;
+ if(betweenSecondAndThird){
+  const second=l.pumps[1].bounds!,third=l.pumps[2].bounds!;
+  return x-STAND_HALF_LENGTH_MM>=second.maxX+offset-1e-6&&x+STAND_HALF_LENGTH_MM<=third.minX+offset+1e-6;
+ }
+ const holes=l.holes.filter(h=>h.owner.startsWith("pump-"));
+ const after=l.pumps.filter(p=>x>Math.max(...holes.filter(h=>h.owner===p.id).map(h=>h.x+offset))).length;
+ return after>=1&&after<=2;
+}
+function secondStand(l:Layout,r:Rules,target:number,betweenSecondAndThird:boolean):number|undefined {
  const holes=l.holes.filter(h=>h.owner.startsWith("pump-")),bodies=[...l.pumps,...(l.tank?[l.tank]:[])].flatMap(p=>p.bounds?[p.bounds]:[]);
  const candidates=[target,...holes.flatMap(h=>[h.x-r.minStandGap,h.x+r.minStandGap]),...bodies.flatMap(b=>[b.minX-STAND_HALF_LENGTH_MM,b.maxX+STAND_HALF_LENGTH_MM])]
   .filter(x=>x>r.firstStandX+2*STAND_HALF_LENGTH_MM&&x<=target).sort((a,b)=>b-a);
- return candidates.find(x=>standFits(x,l,r));
+ return candidates.find(x=>secondStandFits(x,l,r,betweenSecondAndThird));
 }
 function shiftStation(l:Layout,offset:number){
  for(const p of [...l.pumps,...(l.tank?[l.tank]:[])]){p.x+=offset;if(p.bounds)p.bounds=moveBounds(p.bounds,offset);}
@@ -31,13 +44,21 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  }
  if(result.issues.length)return result;
  for(const p of pumps)if(!p.mounting!.verified)fail("mounting-unverified",`${p.name}: компоновка предварительная — привязка монтажной сетки и корпуса не подтверждена`);
+ for(const p of pumps){
+  const m=p.mounting!;
+  if(m.layoutNote||m.drillingRequiresReview)
+   fail("mounting-reference",`${p.name}: ${m.layoutNote??"Перед сверлением требуется подтвердить привязку монтажной сетки."}`);
+ }
  let previous:Placement|undefined,previousStep=0;
  for(const p of pumps)for(let i=0;i<p.count;i++){
   const m=p.mounting!,id=`pump-${p.circuit}-${i}`;
   const x=previous?previous.x+Math.max(previousStep,p.spacingMm??0):r.firstStandX+r.firstPumpGap-Math.min(...m.holes.map(h=>h.x));
-  const placed:Placement={id,kind:"pump",x,y:0,bounds:moveBounds(m.bounds,x),...(m.cad?{cad:m.cad,equipmentId:p.id}:{})};
+  const y=p.type==="vertical_multistage"?-frameBaseValues(r.channel).verticalPumpSuctionOffsetMm:0;
+  const placed:Placement={id,kind:"pump",x,y,bounds:moveBounds(m.bounds,x,y),...(m.cad?{cad:m.cad,equipmentId:p.id}:{}),
+   ...(m.datumFromInletMm!==undefined?{datumFromInletMm:m.datumFromInletMm,equipmentId:p.id}:{}),
+   ...(m.foundationPlate?{foundationPlate:m.foundationPlate,equipmentId:p.id}:{})};
   if(previous?.bounds&&placed.bounds!.minX<previous.bounds.maxX)fail("pump-collision",`Пересечение насосов ${previous.id} и ${id}; проверьте межосевой шаг`);
-  const holes=translated(m.holes,id,x);
+  const holes=translated(m.holes,id,x,y);
   if(holes.some(h=>Math.abs(h.y)+(h.diameterMm??0)/2>=r.widthMm/2))fail("pump-width",`${p.name}: крепёж выходит за основание 410 мм`);
   result.pumps.push(placed);result.holes.push(...holes);previous=placed;previousStep=p.spacingMm??0;
  }
@@ -70,6 +91,7 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  // Native 1800 mm stands offset each cabinet hole by 4 mm from its base row.
  // A 758 mm cabinet pitch therefore requires 766 mm between the base rows.
  const optimal=cabinetWidth===800?766:560,target=r.firstStandX+optimal;
+ const betweenSecondAndThird=pumps[0].type==="horizontal_multistage"&&result.pumps.length>=3;
  // Choose the blank for the station first. Cabinet mounting then uses its
  // spare length; it must not silently select a larger frame to fit the cabinet.
  const bodies=[...result.pumps.map(p=>p.bounds!),...(result.tank?.bounds?[result.tank.bounds]:[])];
@@ -79,23 +101,25 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  result.lengthMm=FRAME_LENGTHS.find(length=>length>=needed)??null;
  if(!result.lengthMm){fail("frame-length","Требуется другой тип рамы: компоновка длиннее 2000 мм");return result;}
  const available=result.lengthMm-stationNeeded;
+ const minOffset=betweenSecondAndThird?r.endMarginMm-min:Math.max(0,-min);
  const mountRows=result.holes.filter(h=>h.owner.startsWith("pump-"));
  // Feasibility changes only at body edges or mounting clearances. Evaluate
  // those exact boundaries rather than scanning mm by mm on each graph update.
- const offsets=[0,available,...[r.firstStandX,target].flatMap(x=>[
+ const offsets=[minOffset,0,available,...[r.firstStandX,target].flatMap(x=>[
   ...bodies.flatMap(b=>[x+STAND_HALF_LENGTH_MM-b.minX,x-STAND_HALF_LENGTH_MM-b.maxX]),
   ...mountRows.flatMap(h=>[x-h.x-r.minStandGap,x-h.x+r.minStandGap])])]
-  .filter(d=>d>=Math.max(0,-min)&&d<=available+1e-6).sort((a,b)=>a-b);
+  .filter(d=>d>=minOffset&&d<=available+1e-6).sort((a,b)=>Math.abs(a)-Math.abs(b)||b-a);
  const offset=target+STAND_HALF_LENGTH_MM<=result.lengthMm
-  ?offsets.find(d=>standFits(r.firstStandX,result,r,d,false)&&standFits(target,result,r,d)):undefined;
+  ?offsets.find(d=>standFits(r.firstStandX,result,r,d)&&secondStandFits(target,result,r,betweenSecondAndThird,d)):undefined;
  let stand2:number|undefined;
  if(offset!==undefined){shiftStation(result,offset);stand2=target;result.stationAlignment="cabinet";}
  else {
   // Center the complete pump/tank envelope, keeping every inter-part distance.
   shiftStation(result,(result.lengthMm-min-max)/2);result.stationAlignment="centered";
-  stand2=secondStand(result,r,Math.min(target,result.lengthMm-STAND_HALF_LENGTH_MM));
+  stand2=secondStand(result,r,Math.min(target,result.lengthMm-STAND_HALF_LENGTH_MM),betweenSecondAndThird);
  }
- if(r.firstStandX<STAND_HALF_LENGTH_MM||!standFits(r.firstStandX,result,r,0,false)||stand2===undefined){fail("stand-placement",`На выбранной раме нет места для стоек с опорной лапой ${STAND_HALF_LENGTH_MM*2} мм и зазором между осями креплений ≥${r.minStandGap} мм. Насосная установка центрирована; требуется согласовать размещение шкафа.`);return result;}
+ if(betweenSecondAndThird&&stand2===undefined){fail("stand-placement",`На выбранной раме вторую стойку ШУ не удаётся разместить между вторым и третьим насосами при опорной лапе ${STAND_HALF_LENGTH_MM*2} мм, зазоре между осями креплений ≥${r.minStandGap} мм и шаге стоек до ${optimal} мм.`);return result;}
+ if(r.firstStandX<STAND_HALF_LENGTH_MM||!standFits(r.firstStandX,result,r)||stand2===undefined){fail("stand-placement",`На выбранной раме нет места для стоек с опорной лапой ${STAND_HALF_LENGTH_MM*2} мм и зазором между осями креплений ≥${r.minStandGap} мм. Насосная установка центрирована; требуется согласовать размещение шкафа.`);return result;}
  if(Math.abs(r.standPitchMm-350)>.001){fail("stand-pitch","Поперечный шаг выбранных стоек 1500 мм составляет 350 мм; монтажные отверстия рамы не совпадают с CAD стоек.");return result;}
  result.standDistanceMm=stand2-r.firstStandX;result.profiles=Math.abs(result.standDistanceMm-optimal)>0.1;
  result.stands=[r.firstStandX,stand2].map((x,i)=>({id:`stand-${i+1}`,kind:"stand",x,y:0}));
@@ -117,14 +141,16 @@ export function eyeletHoles(layout:Layout,r:Rules,diameterMm:number,baseDiameter
  }
  return found;
 }
-export function supportHoles(layout:Layout,r:Rules,count:number,diameterMm:number):Hole[]|null {
- if(!layout.lengthMm||![4,6,8].includes(count)||!positive(diameterMm))return null;
+export function supportHoles(layout:Layout,count:number,diameterMm:number,variant:FrameVariant):Hole[]|null {
+ if(!layout.lengthMm||!Number.isInteger(count)||count<4||count%2||count>1000||!positive(diameterMm))return null;
+ const seat=bentFrameFootSeat(variant);
+ if(!seat||seat.outer-seat.inner<diameterMm)return null;
  const found:Hole[]=[],rows=count/2;
  for(let i=0;i<rows;i++)for(const side of [-1,1]){
   const target=30+i*(layout.lengthMm-60)/(rows-1);
   let selected:Hole|undefined;
   for(const delta of [0,10,-10,20,-20,30,-30,40,-40,50,-50]){
-   const h:Hole={id:`support-${i}-${side}`,owner:"supports",x:target+delta,y:side*(r.widthMm/2-30),diameterMm,clearanceMm:diameterMm*2.5};
+   const h:Hole={id:`support-${i}-${side}`,owner:"supports",x:target+delta,y:side*seat.center,diameterMm,clearanceMm:diameterMm*2.5,face:"foot"};
    if(h.x<30||h.x>layout.lengthMm-30)continue;
    if([...layout.holes,...found].every(other=>!holesOverlap(h,other))){selected=h;break;}
   }

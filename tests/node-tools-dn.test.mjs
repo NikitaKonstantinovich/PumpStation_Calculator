@@ -19,6 +19,13 @@ const types = new Map(dnNodeTypes().map(type => [type.operation,type]));
 function run(operation, input) { const type = types.get(operation); return runtime.executeDnOperation({ id: operation, operation, fields: type.fields, expressions: {}, links: [], values: {} }, { ...Object.fromEntries(type.fields.map(field => [field.key,field.initial])), ...input }, context); }
 function result(extra = {}, ctx = context) { const c = runtime.buildDnContext({ ...values,...extra },ctx); return runtime.buildDnResult(c,runtime.calculateDnCircuit(c),runtime.calculateDnCircuit(c,true)); }
 
+test("node DN passes the project frame choice to the specification inputs", () => {
+  const explicit = result({settings:{...settings,bentFrameThickness:"3"}});
+  assert.equal(explicit.project.entities["station-settings"].bentFrameThickness,"3");
+  assert.equal(result({settings:{...settings,bentFrameThickness:"auto"}}).project.entities["station-settings"].bentFrameThickness,undefined);
+  assert.deepEqual(explicit.primary,result().primary);
+});
+
 test("node DN preserves first-workspace circuit calculation, independent collector sizing, PN and velocities", () => {
   const before = JSON.stringify(values), data = result();
   assert.equal(data.context.status,"ready"); assert.equal(data.primary.stationFlow,20); assert.equal(data.primary.pumpFlow,10); assert.equal(data.primary.totalPumpCount,3);
@@ -32,6 +39,15 @@ test("node DN preserves first-workspace circuit calculation, independent collect
   assert.deepEqual(JSON.parse(JSON.stringify(data)),data);
 });
 
+test("exceeded collector and valve speeds remain warnings with a distinct advisory code", () => {
+  const data = result({overrides:{suctionCollectorDn:20,dischargeCollectorDn:20,suctionValveDn:20,dischargeValveDn:20}});
+  const exceeded = data.issues.filter(issue => issue.code === "velocity-exceeded");
+  assert.equal(exceeded.length,4);
+  assert(exceeded.every(issue => issue.severity === "warning" && issue.message.includes("скорость выше допустимой")));
+  assert(Object.values(data.primary.speeds).every(speed => !speed.valid));
+  assert(data.issues.filter(issue => !issue.message.includes("скорость выше допустимой")).every(issue => issue.code !== "velocity-exceeded"));
+});
+
 test("both circuits retain separate pump, nozzle, flow and pressure rules", () => {
   const secondItem = structuredClone(item); secondItem.variantId = secondItem.pump.id = "fixture:second"; secondItem.modelId = "model2"; secondItem.pump.inlet = { dn: 25,type: "thread",pressure_class:"PN16" }; secondItem.pump.outlet = { dn:20,type:"thread",pressure_class:"PN16" };
   const secondary = { flowRate:3,head:20,workingPumpCount:1,reservePumpCount:0,medium:"water" };
@@ -39,6 +55,56 @@ test("both circuits retain separate pump, nozzle, flow and pressure rules", () =
   const data = result({ settings:{...settings,stationType:"combined",secondary}, secondaryItem:secondItem,secondarySelection:{...selection,variantId:secondItem.variantId,modelId:secondItem.modelId},secondaryRequest:{...secondary,staticHead:0}},ctx);
   assert.equal(data.primary.forcedFlanged,true); assert.equal(data.secondary.stationFlow,3); assert.equal(data.secondary.suction.locked,true); assert.equal(data.secondary.values.secondarySuctionValveDn,25); assert.equal(data.secondary.values.secondaryDischargeValveDn,20);
   assert.equal(data.project.station.secondaryPumpId,secondItem.variantId); assert.equal(data.project.entities["system-input-2"].selectedPumpId,secondItem.variantId); assert.equal(data.pumps.length,2);
+});
+
+test("collector and valve limits affect only their DN recommendations and warnings", () => {
+  const limit = value => [{fromDn: 1, toDn: null, limit: value}];
+  const withRules = (collectors, valves) => {
+    const applied = legacyBaseSnapshot();
+    applied.values.velocity = {collectors: limit(collectors), valves: limit(valves)};
+    return applied;
+  };
+  const baseline = result({item:undefined,baseSettings:withRules(2,2)}).primary;
+  const strictCollectors = result({item:undefined,baseSettings:withRules(1,2)});
+  const strictValves = result({item:undefined,baseSettings:withRules(2,1)});
+  assert.ok(strictCollectors.primary.values.suctionCollectorDn > baseline.values.suctionCollectorDn);
+  assert.equal(strictCollectors.primary.values.suctionValveDn, baseline.values.suctionValveDn);
+  assert.equal(strictValves.primary.values.suctionCollectorDn, baseline.values.suctionCollectorDn);
+  assert.ok(strictValves.primary.values.suctionValveDn > baseline.values.suctionValveDn);
+  assert.equal(strictCollectors.resetOverrides.suctionCollectorDn, strictCollectors.primary.values.suctionCollectorDn);
+
+  const manual = result({baseSettings:withRules(1,4),overrides:{suctionCollectorDn:65,suctionValveDn:40}}).primary;
+  assert.equal(manual.values.suctionCollectorDn,65);
+  assert.equal(manual.values.suctionValveDn,40);
+  assert.equal(manual.speeds.suctionCollectorDn.limit,1);
+  assert.equal(manual.speeds.suctionCollectorDn.valid,false);
+  assert.equal(manual.speeds.suctionValveDn.limit,4);
+  assert.equal(manual.speeds.suctionValveDn.valid,true);
+});
+
+test("at 150 cubic metres per hour published valve speeds recalculate automatic DN and keep manual DN", () => {
+  const baseSettings = legacyBaseSnapshot();
+  const collectors = baseSettings.values.velocity;
+  baseSettings.values.velocity = {
+    collectors,
+    valves: collectors.map((rule, index) => ({ ...rule, limit: index ? 3.2 : 2.6 })),
+  };
+  const flow = {...main, flowRate:150, workingPumpCount:1};
+  const endSuction = {...item, pump:{...item.pump, type:"end_suction"}};
+  const ctx = {...context, resources:{pump_catalog_v2:{...snapshot, items:[endSuction]}}};
+  const inputs = {settings:{...settings, main:flow}, request:{...flow, staticHead:0}, item:endSuction, overrides:{connectionType:"flanged"}};
+  const old = result(inputs, ctx).primary;
+  const fresh = result({...inputs, baseSettings}, ctx).primary;
+  assert.equal(old.values.suctionValveDn, 200);
+  assert.equal(fresh.values.suctionValveDn, 150);
+  assert.equal(fresh.values.dischargeValveDn, 150);
+  assert.equal(fresh.values.suctionCollectorDn, 200);
+  assert.equal(fresh.speeds.suctionCollectorDn.limit, 2);
+  assert.equal(fresh.speeds.suctionValveDn.limit, 2.6);
+  assert.equal(fresh.speeds.suctionValveDn.valid, true);
+  const manual = result({...inputs, baseSettings, overrides:{...inputs.overrides, suctionValveDn:200}}, ctx).primary;
+  assert.equal(manual.values.suctionValveDn, 200);
+  assert.equal(manual.speeds.suctionValveDn.limit, 2.6);
 });
 
 test("source nozzle data stays incomplete without a legacy fallback and manual overrides follow exact pump identity", () => {

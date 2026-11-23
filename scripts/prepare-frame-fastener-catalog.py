@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 app=Path(__file__).resolve().parents[1]
-pdf=Path('E:/PumpStation_Calculator/outputs/pump-fasteners-2026-11-10/rivkle.pdf')
+reference=Path('outputs/pump-fasteners-2026-11-10/rivkle.pdf')
+pdf=next(parent/reference for parent in app.parents if (parent/reference).is_file())
 source='https://media.boellhoff.com/files/pdf13/rivkle-blind-rivet-nuts-and-studs-en-2307.pdf'
 items=[]
 def item(ident,name,fields=None):
@@ -24,6 +25,7 @@ for d,lo,hi,head,tail,code in [(6,3,5.5,1.5,9.3,'23301060055'),(8,3,5.5,1.5,11,'
 # Standard sizes, not an assertion that these are already priced/stocked.
 for length in [45,50,55,60,65,70,75,80]:
     item(f'frame-hardware-bolt-m12-{length}',f'Болт М12×{length} DIN933 Ц 8,8',{'FRAME_PUMP_FASTENER':True,'Диаметр резьбы, мм':12,'Длина, мм':length,'Источник':'Размерный ряд DIN 933; полная резьба. Цена и масса поставщика не заданы.','Справочный каталог':'https://www.fabory.com/en_NL/hexagon-head-screw-din-933-steel-zinc-plated-8-8-m12x60-s%3D19/p/01210120060'})
+items.extend(json.loads((app/'data/frame-pump-standard-bolts.json').read_text(encoding='utf-8')))
 # Preserve reviewed prices, source notes, CAD and technical edits. Regeneration
 # supplements the seed; it must never reset an already reviewed catalogue.
 target=app/'data/frame-fasteners-import.json'

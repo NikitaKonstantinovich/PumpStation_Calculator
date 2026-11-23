@@ -30,7 +30,7 @@ async function fixture() {
     [new URL("component-insert-store-server.ts", app).href]: `export const readSavedInsertions=async()=>{${global}.calls.saved++;if(${global}.failSource)throw Error("Источник вставок недоступен");if(${global}.changingSaved)${global}.saved[0].prices[0].amount++;return structuredClone(${global}.saved);};export const savedInsertionComponent=(row,version)=>({...row,sourceVersion:version});`,
     [new URL("component-insert-catalog-server.ts", app).href]: `export const currentInsertCatalog=async (_source,base)=>{${global}.calls.insert++;return {version:${global}.insertVersion+":"+base.versions.welding};};`,
     [new URL("collector-catalog-server.ts", app).href]: `export const currentCollectorCatalog=async()=>{${global}.calls.collector++;return structuredClone(${global}.collector);};`,
-    [new URL("node-tools/catalog-server.ts", app).href]: "export class CatalogError extends Error {constructor(message,status=503){super(message);this.status=status;}}export const catalogSnapshot=async()=>{throw Error('Pump catalogue must not be read by station resources');};",
+    [new URL("node-tools/catalog-server.ts", app).href]: "export class CatalogError extends Error {constructor(message,status=503){super(message);this.status=status;}}export const catalogSnapshot=async()=>{throw Error('Pump catalogue must not be read by station resources');};export const catalogVersion=catalogSnapshot;",
     [new URL("release-policy.ts", app).href]: "export const IS_BETA=false;",
     [new URL("../public/binding-components.json", app).href]: JSON.stringify({ source: { sha256: "static-binding" }, items: [], catalogs: [], statistics: { componentRows: 0, pricedComponentRows: 0 } }),
     [new URL("../public/control-cabinet-database.json", app).href]: JSON.stringify({ components: [], cabinets: [{ id: "smart-a", model: "SMART" }], statistics: { components: 0, pricedComponents: 0 } }),
@@ -110,6 +110,66 @@ test("base mismatches are rejected and explicit base versions create an independ
     assert.equal(f.state.calls.base, 1); assert.equal(f.state.calls.resolve, 1);
     assert.equal((await f.server.stationCatalogSnapshot(first.id, Object.fromEntries(Object.entries(first.baseSettings.versions).reverse()))).id, first.id, "Version map order is immaterial");
     assert.equal((await f.server.stationCatalogSnapshot(second.id, versions)).collectorCatalog.weldRates.aisi304, f.state.baseValues.welding.aisi304);
+  } finally { f.close(); }
+});
+
+test("catalogue refresh applies published frame settings, preferences, velocities and live components while retaining other base pins", async () => {
+  const f = await fixture(); try {
+    const old = await f.server.stationCatalogSnapshot();
+    const storage = await f.load("node-tools/storage-server");
+    const program = { plans: { dn: { steps: [{ operation: "engineering.catalog" }] } } };
+    const sources = { station_catalog: old.id, pump_catalog_v2: "a".repeat(64) };
+    const collectors = old.baseSettings.values.velocity;
+    f.state.baseId = "base-b";
+    f.state.baseValues.velocity = { collectors, valves: structuredClone(collectors) };
+    f.state.baseValues.financial.usdRate = 123;
+    f.state.baseValues.preferences.frame = {verticalMinClearGapMm:50,verticalWidthFactor:1.8,verticalPumpSuctionOffsetMm:50};
+    const resolve = f.state.resolveBase;
+    f.state.resolveBase = async versions => {
+      const result = await resolve(versions);
+      result.values = structuredClone(old.baseSettings.values);
+      if (versions.velocity === "base-b") result.values.velocity = structuredClone(f.state.baseValues.velocity);
+      if (versions.preferences === "base-b") result.values.preferences = structuredClone(f.state.baseValues.preferences);
+      return result;
+    };
+    f.state.saved[0].prices[0].amount = 300;
+    const unchanged = await storage.refreshToolStationCatalog(program, old.baseSettings, sources);
+    assert.deepEqual(unchanged.baseVersions, old.baseSettings.versions);
+    assert.notEqual(unchanged.sourceVersions.station_catalog, old.id);
+    assert.equal(unchanged.resources.station_catalog.components.items.find(item => item.id === "saved-1").prices[0].amount, 300);
+
+    f.state.baseValues.preferences.frame = {verticalMinClearGapMm:120,verticalWidthFactor:2.1};
+    const frameUpdated = await storage.refreshToolStationCatalog(program, old.baseSettings, sources);
+    assert.deepEqual(frameUpdated.baseVersions, {...old.baseSettings.versions, preferences:"base-b"});
+    assert.equal(frameUpdated.defaults.baseValues.values.preferences.frame.verticalMinClearGapMm,120);
+    assert.equal(frameUpdated.resources.station_catalog.baseSettings.values.preferences.frame.verticalMinClearGapMm,120);
+    assert.equal(frameUpdated.defaults.baseValues.values.preferences.frame.verticalWidthFactor,2.1);
+    assert.equal(frameUpdated.resources.station_catalog.baseSettings.values.preferences.frame.verticalWidthFactor,2.1);
+    assert.equal(old.baseSettings.values.preferences.frame,undefined);
+
+    f.state.baseValues.preferences.frame.verticalPumpSuctionOffsetMm = 0;
+    const offsetUpdated = await storage.refreshToolStationCatalog(program, old.baseSettings, sources);
+    assert.equal(offsetUpdated.defaults.baseValues.values.preferences.frame.verticalPumpSuctionOffsetMm,0);
+    assert.equal(offsetUpdated.resources.station_catalog.baseSettings.values.preferences.frame.verticalPumpSuctionOffsetMm,0);
+    assert.equal(offsetUpdated.baseVersions.preferences,'base-b');
+
+    f.state.baseValues.velocity.valves[0].limit = 2.6;
+    f.state.baseValues.velocity.valves[1].limit = 3.2;
+    f.state.saved[0].prices[0].amount = 400;
+    const refreshed = await storage.refreshToolStationCatalog(program, old.baseSettings, sources);
+    assert.equal(refreshed.sourceVersions.pump_catalog_v2, sources.pump_catalog_v2);
+    assert.deepEqual(refreshed.baseVersions, { ...old.baseSettings.versions, velocity: "base-b", preferences:"base-b" });
+    assert.equal(refreshed.defaults.usdRate, old.baseSettings.values.financial.usdRate);
+    const fresh = await f.server.stationCatalogSnapshot(refreshed.sourceVersions.station_catalog, refreshed.baseVersions);
+    assert.deepEqual(fresh.baseSettings, refreshed.defaults.baseValues);
+    assert.equal(fresh.components.items.find(item => item.id === "saved-1").prices[0].amount, 400);
+    assert.deepEqual(fresh.collectorCatalog, old.collectorCatalog);
+    assert.deepEqual(fresh.baseSettings.values.velocity.valves.map(rule => rule.limit), [2.6, 3.2]);
+    assert.deepEqual(old.baseSettings.values.velocity.map(rule => rule.limit), [2, 3]);
+    assert.equal((await storage.refreshToolStationCatalog(program, old.baseSettings, {...sources, station_catalog: "0".repeat(64)})).sourceVersions.station_catalog, fresh.id);
+    f.state.failSource = true;
+    await assert.rejects(() => storage.refreshToolStationCatalog(program, old.baseSettings, sources), /Источник вставок недоступен/);
+    assert.equal((await f.server.stationCatalogSnapshot(old.id)).components.items.find(item => item.id === "saved-1").prices[0].amount, 200);
   } finally { f.close(); }
 });
 

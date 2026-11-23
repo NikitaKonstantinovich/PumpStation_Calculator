@@ -11,6 +11,58 @@ const initial=()=>base.baseSnapshot("initial-v1",base.initialBaseValues());
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} ≠ ${b}`);
 const spacing=await load("base-values-spacing");
 
+test("frame minimum gap is versioned, validated and reported without changing legacy defaults",()=>{
+ const old=initial();assert.equal(old.values.preferences.frame,undefined);
+ delete old.values.preferences.frame;assert.deepEqual(base.validateBaseValues(old.values),[]);
+ const project=projects.createProject('Frame settings',{baseValues:old});
+ const next=initial();next.versions.preferences='frame-update';next.values.preferences.frame={verticalMinClearGapMm:120};
+ const changes=updates.projectBaseChanges(project,next).filter(c=>c.label.startsWith('Рама:'));
+ assert.equal(changes.length,1);assert.equal(changes[0].before,'50');assert.equal(changes[0].after,'120');assert.equal(changes[0].unit,'мм');
+ const updated=updates.applyProjectBaseUpdate(project,next,['preferences']);
+ assert.deepEqual(updated.entities['station-collectors'],project.entities['station-collectors']);
+ assert.equal(updated.entities['station-settings'].baseValues.values.preferences.frame.verticalMinClearGapMm,120);
+ assert.equal(project.entities['station-settings'].baseValues.values.preferences.frame,undefined);
+ for(const gap of [0,-1,null,'50',Infinity,NaN,10001]){const values=base.initialBaseValues();values.preferences.frame={verticalMinClearGapMm:gap};assert(base.validateBaseValues(values).some(e=>e.startsWith('Рама:')));}
+});
+
+test("frame width factor has an effective 1.8 default, validates and compares published values",async()=>{
+ const {frameBaseValues}=await load('frame-base-values');
+ assert.equal(frameBaseValues().verticalWidthFactor,1.8);assert.equal(frameBaseValues({verticalMinClearGapMm:120}).verticalWidthFactor,1.8);
+ const old=initial();old.values.preferences.frame={verticalMinClearGapMm:120};
+ const project=projects.createProject('Frame width',{baseValues:old}),next=structuredClone(old);
+ next.versions.preferences='frame-width';next.values.preferences.frame.verticalWidthFactor=2.15;
+ assert.deepEqual(base.validateBaseValues(next.values),[]);
+ const changes=updates.projectBaseChanges(project,next).filter(c=>c.label==='Рама: коэффициент ширины');
+ assert.equal(changes.length,1);assert.equal(changes[0].before,'1.8');assert.equal(changes[0].after,'2.15');assert.equal(changes[0].unit,'');
+ const updated=updates.applyProjectBaseUpdate(project,next,['preferences']);
+ assert.equal(updated.entities['station-settings'].baseValues.values.preferences.frame.verticalWidthFactor,2.15);
+ assert.deepEqual(updated.entities['station-collectors'],project.entities['station-collectors']);
+ assert.equal(project.entities['station-settings'].baseValues.values.preferences.frame.verticalWidthFactor,undefined);
+ for(const factor of [0,-1,null,'1.8',Infinity,NaN,10.01]){next.values.preferences.frame.verticalWidthFactor=factor;assert(base.validateBaseValues(next.values).some(e=>e.includes('коэффициент ширины')));}
+});
+
+test("pump suction offset accepts -1000 to 1000 and survives publication and project updates",async()=>{
+ const {frameBaseValues}=await load('frame-base-values');
+ const old=initial(),project=projects.createProject('Pump offset',{baseValues:old});
+ assert.equal(frameBaseValues().verticalPumpSuctionOffsetMm,50);
+ assert.equal(frameBaseValues({verticalMinClearGapMm:120}).verticalPumpSuctionOffsetMm,50);
+ for(const offset of [-1000,-100,-0.5,0,25,100,1000]){
+  const next=initial();next.versions.preferences='offset-'+offset;
+  next.values.preferences.frame={...frameBaseValues(),verticalPumpSuctionOffsetMm:offset};
+  assert.deepEqual(base.validateBaseValues(next.values),[]);
+  const changes=updates.projectBaseChanges(project,next).filter(c=>c.label.includes('смещение вертикальных насосов'));
+  assert.equal(changes.length,1);assert.equal(changes[0].before,'50');assert.equal(changes[0].after,String(offset));
+  const updated=projects.parseProjectConfig(JSON.parse(JSON.stringify(updates.applyProjectBaseUpdate(project,next,['preferences']))));
+  assert.equal(updated.entities['station-settings'].baseValues.values.preferences.frame.verticalPumpSuctionOffsetMm,offset);
+  assert.equal(updated.entities['station-settings'].baseValues.versions.preferences,'offset-'+offset);
+ }
+ assert.equal(project.entities['station-settings'].baseValues.values.preferences.frame,undefined);
+ for(const offset of [-1000.01,1000.01,null,'50',Infinity,-Infinity,NaN]){
+  const values=base.initialBaseValues();values.preferences.frame={...frameBaseValues(),verticalPumpSuctionOffsetMm:offset};
+  assert(base.validateBaseValues(values).some(e=>e.includes('смещение вертикальных насосов')));
+ }
+});
+
 test("new catalogue series bind every selected model without changing existing rule snapshots",()=>{
   const model={manufacturer:"New pump brand",series:"VM",type:"vertical_multistage",nominalFlow:3,inletDn:25,outletDn:25};
   const catalog={a:{...model},b:{...model},inactive:{...model,series:"Inactive",active:false},disabled:{...model,series:"Disabled",selectable:false},horizontal:{...model,type:"horizontal_multistage"},unknown:{...model,nominalFlow:null}};
@@ -62,11 +114,11 @@ test("research rules retain missing and conditional data; known clearances and g
 });
 test("validation rejects malformed tables, impossible dates, gaps, overlaps and unsafe clearance",()=>{
   for(const section of ["velocity","painting"]){const values=base.initialBaseValues();values[section]=[null];assert.ok(base.validateBaseValues(values).length);}
-  for(const mutate of [v=>v.velocity[1].fromDn=250,v=>v.velocity[1].fromDn=252,v=>v.velocity[0].limit=0,v=>v.welding.aisi304=-1,v=>v.financial.date="2026-02-30",v=>v.spacing.rules[0].radius=1000,v=>v.financial.discounts.cnp=101]){const values=base.initialBaseValues();mutate(values);assert.ok(base.validateBaseValues(values).length);}
+  for(const mutate of [v=>v.velocity.collectors[1].fromDn=250,v=>v.velocity.valves[1].fromDn=252,v=>v.velocity.valves[0].limit=0,v=>v.welding.aisi304=-1,v=>v.financial.date="2026-02-30",v=>v.spacing.rules[0].radius=1000,v=>v.financial.discounts.cnp=101]){const values=base.initialBaseValues();mutate(values);assert.ok(base.validateBaseValues(values).length);}
   const values=base.initialBaseValues();values.painting[0].pricePerMeter=null;assert.deepEqual(base.validateBaseValues(values),[]);
 });
 test("DN thresholds and configurable nominal selection stay distinct from actual inner-diameter speed",()=>{
-  const rules=base.initialBaseValues().velocity;assert.equal(base.baseVelocityLimit(250,rules),2);assert.equal(base.baseVelocityLimit(251,rules),3);
+  const rules=base.velocityRulesFor(base.initialBaseValues(),"collectors");assert.equal(base.baseVelocityLimit(250,rules),2);assert.equal(base.baseVelocityLimit(251,rules),3);
   assert.ok(dn.recommendedDn(100,[{fromDn:1,toDn:null,limit:1}])>dn.recommendedDn(100,rules));
   assert.equal(base.baseVelocityLimit(250,[{fromDn:1,toDn:250,limit:1.5},{fromDn:251,toDn:null,limit:2.5}]),1.5);
 });
@@ -86,6 +138,24 @@ test("old base/plus projects stay valid; partial update preserves manual inputs 
   for(const role of ["base","plus"])assert.equal(access.projectAccessError(oldStandard,role),null);
   const updated=updates.applyProjectBaseUpdate(oldStandard,latest,["financial"]);
   for(const role of ["base","plus"])assert.equal(access.projectAccessError(updated,role),null);
+});
+
+test("legacy velocity limits seed two editable sets and compare by their effective rules", ()=>{
+  const legacy = base.legacyBaseSnapshot();
+  const project = projects.createProject("Legacy velocity", {baseValues: legacy});
+  const values = base.splitBaseVelocity(legacy.values);
+  assert.deepEqual(values.velocity.collectors, legacy.values.velocity);
+  assert.deepEqual(values.velocity.valves, legacy.values.velocity);
+  const latest = base.baseSnapshot("split", values);
+  assert.deepEqual(updates.projectBaseChanges(project, latest).filter(c=>c.section==="velocity"), []);
+  latest.values.velocity.valves[0].limit = 1.5;
+  assert.equal(values.velocity.collectors[0].limit, 2);
+  assert.equal(base.velocityRulesFor(legacy.values, "valves")[0].limit, 2);
+  assert.deepEqual(updates.projectBaseChanges(project, latest).filter(c=>c.section==="velocity").map(c=>c.label), ["Скорости в арматуре"]);
+  const applied = updates.applyProjectBaseUpdate(project, latest, ["velocity"]).entities["station-settings"].baseValues;
+  assert.equal(applied.versions.velocity, "split");
+  assert.equal(base.velocityRulesFor(applied.values, "collectors")[0].limit, 2);
+  assert.equal(base.velocityRulesFor(applied.values, "valves")[0].limit, 1.5);
 });
 test("automatic spacing remains automatic after project save/reopen for base and plus",async()=>{
   const model=await load("collector-project"),applied=initial();
@@ -126,10 +196,16 @@ test("admin API authorization, immutable history, optimistic conflicts and trust
   for(const role of ["base","plus","pro"]){globalThis.__baseTest.user={id:role,name:role,role};assert.equal((await get()).status,403);assert.equal((await send({})).status,403);assert.equal((await effective.GET(new Request("http://local/api/base-values/effective"))).status,200);}
   globalThis.__baseTest.user={id:"admin",name:"Admin",role:"admin"};
   const original=await (await get()).json();assert.equal(original.revision,0);assert.equal(original.active.id,"initial-v1");
-  const values=structuredClone(original.draft);values.financial.usdRate=101;
+  const values=structuredClone(original.draft);values.financial.usdRate=101;values.velocity.valves[0].limit=1.5;
   assert.equal((await send({action:"save",revision:0,values})).status,200);assert.equal((await get()).status,200);assert.equal((await (await get()).json()).active.values.financial.usdRate,85);
   assert.equal((await send({action:"publish",revision:0,values})).status,409);
   const published=await (await send({action:"publish",revision:1,values})).json();assert.equal(published.revision,2);assert.equal(published.active.values.financial.usdRate,101);assert.equal(published.history.length,3);
+  const separateVelocity=await server.resolveBaseVersions({...initial().versions,velocity:published.active.id});
+  assert.equal(separateVelocity.values.velocity.collectors[0].limit,2);
+  assert.equal(separateVelocity.values.velocity.valves[0].limit,1.5);
+  assert.deepEqual(await server.verifyAppliedBaseValues(separateVelocity),separateVelocity);
+  const legacyVersions=base.legacyBaseSnapshot();
+  assert.ok(Array.isArray((await server.verifyAppliedBaseValues(legacyVersions)).values.velocity));
   assert.throws(()=>sqlite.prepare("UPDATE base_value_versions SET author='forged'").run(),/immutable/);assert.throws(()=>sqlite.prepare("DELETE FROM base_value_versions").run(),/immutable/);
   assert.deepEqual(await server.verifyAppliedBaseValues(initial()),initial());
   const forged=initial();forged.values.welding.st20=1;await assert.rejects(()=>server.verifyAppliedBaseValues(forged),/Подмена/);

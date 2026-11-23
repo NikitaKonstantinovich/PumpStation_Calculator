@@ -54,7 +54,7 @@ export function latestInsertionFirst(a: AssemblyComponent, b: AssemblyComponent)
 function technicalFindings(c: InsertCalculation, checkPressure = true): InsertionFinding[] {
   const findings = insertionBomIssues(c).map(message => finding("incomplete-bom", message));
   if (!c.complete) findings.push(finding("engineering-decision", `Расчёт вставки не завершён. ${(c.warnings ?? []).join("; ")}`));
-  const assumptions = c.assumptions?.filter(a => checkPressure || a.code !== "sensor-pn25-pressure");
+  const assumptions = c.assumptions?.filter(a => a.code !== "standard-reducer-length" && (checkPressure || a.code !== "sensor-pn25-pressure"));
   if (assumptions?.length) findings.push(finding("engineering-decision", assumptions.map(a => `${a.message} Основание: ${a.source}`).join("; ")));
   return findings;
 }

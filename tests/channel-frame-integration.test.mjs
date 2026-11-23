@@ -10,18 +10,103 @@ const {executeFrameOperation,frameNodeTypes,FRAME_STAGES}=await load('node-tools
 const {cadContents}=await load('cad-export');
 const {upgradeChannelFrame}=await load('node-tools/frame-upgrade');
 const {applyBaseTariffs,baseSnapshot,initialBaseValues}=await load('base-values');
+const {componentMassData}=await load('node-tools/component-masses');
+const frameVariants=(await json('data/frame-catalog-import.json')).items;
 
-function prepare({withoutChannelPrices=false,cabinetWidth,cabinetSeparate=false}={}){
+function estimateWithCatalogPump(id,{stale=false,missingWidth=false}={}){
+ let p=choose(fixture(),id,2,1);
+ Object.assign(p.entities['station-settings'],{stationType:'utility',membraneTank:false,cabinetSeparate:true});
+ const pumps=resources.pumps.map(p=>p.id===id?{...p,mounting:{},...(missingWidth?{spatialData:undefined,dimensions:{overall_length:p.dimensions.overall_length}}:{})}:p);
+ const components={...resources.components,items:[...resources.components.items,...frameVariants],
+  collectorCatalog:applyBaseTariffs(resources.components.collectorCatalog,baseSnapshot('test',initialBaseValues()))};
+ const pinned={...resources,pumps,components};
+ p=sync(p,pinned);
+ for(const side of ['suction','discharge'])Object.assign(p.entities['station-collectors'][side].configuration.primary,{
+  spacing:530,spacingResult:undefined,spacingStatus:stale?'stale':'confirmed',
+ });
+ let work={original:p,next:p,resources:pinned,reasons:[]};
+ for(const [operation] of FRAME_STAGES)work=executeFrameOperation({id:operation,operation},{work}).value;
+ return work;
+}
+
+test('catalogue pumps without a mounting grid produce priced, weighed frame bodies through the full stage chain',()=>{
+ for(const [id,kind] of [['9','bent'],['230','vertical'],['nu-369caa851b0ef4ce','horizontal']]){
+  const work=estimateWithCatalogPump(id),r=work.frameResult,spec=work.next.entities['station-spec'];
+  const frame=spec.items.find(p=>p.option==='frame');
+  assert(r.estimate,kind);assert.match(frame.details,/Предварительный/);
+  assert.equal(r.status,'incomplete');assert.equal(frame.technicalStatus,'incomplete');
+  assert.equal(r.liftingApproved,false);assert.equal(r.mass.liftingKg,null);
+  assert.equal(r.layout?.lengthMm??null,null);assert.equal(r.layout?.holes.length??0,0);
+  assert(r.parts.some(p=>p.role==='mounting-pending'&&p.unitMassKg===null));
+  assert(frame.price>0,kind);
+  const frameMass=componentMassData({project:work.next,resources:work.resources}).rows.find(p=>p.name===frame.name&&p.section==='frame');
+  assert(frameMass.totalMassKg>0,kind);
+  assert.equal(frameMass.totalMassKg,r.parts.find(p=>p.role==='frame').unitMassKg);
+  if(kind==='bent'){
+   assert.equal(r.variant.lengthMm,1400);
+   assert.equal(frame.price,r.variant.price.value);
+   assert.equal(frameMass.totalMassKg,r.variant.massKg);
+  }else{
+   const c=r.channel;
+   assert.equal(c.geometry,null);
+   assert.equal(c.drilledMassKg,null);
+   assert.equal(c.hardwareGroups,undefined);
+   assert.equal(c.welding.joints.length,kind==='vertical'?12:8);
+   assert.equal(frame.price,c.material.costRub+c.welding.costRub+c.painting.costRub);
+   assert(frameMass.totalMassKg>c.stockMassKg);
+  }
+ }
+});
+
+test('preliminary frame costing requires a known pump envelope and usable spacing',()=>{
+ for(const work of [estimateWithCatalogPump('9',{missingWidth:true}),estimateWithCatalogPump('230',{stale:true})]){
+  const frame=work.next.entities['station-spec'].items.find(p=>p.option==='frame');
+  assert.equal(work.frameResult.estimate,undefined);
+  assert.equal(frame.price,null);
+  assert(work.frameResult.issues.some(i=>i.code==='frame-estimate'));
+ }
+});
+
+function prepare({withoutChannelPrices=false,cabinetWidth,cabinetSeparate=false,useStationSize=false,fluidMassKg=inputs.fluidMassKg}={}){
  let p=choose(fixture(),'318',3,0);Object.assign(p.entities['station-settings'],{stationType:'utility',membraneTank:false,cabinetSeparate});
  const pumps=resources.pumps.map(p=>p.id==='318'?{...p,type:'end_suction',weightKg:500,mounting:{frameChannelV1:mount}}:p);
  const components={...resources.components,items:withoutChannelPrices?resources.components.items.filter(i=>i.catalogId!=="металл"):resources.components.items,collectorCatalog:applyBaseTariffs(resources.components.collectorCatalog,baseSnapshot('test',initialBaseValues()))};
  p=sync(p,{...resources,pumps,components});
+ if(!useStationSize)delete p.entities['station-spec'].items.find(r=>r.option==='controlCabinet').cabinetDimensions;
  for(const side of ['suction','discharge'])Object.assign(p.entities['station-collectors'][side].configuration.primary,{spacing:530,spacingStatus:'confirmed'});
  let work={original:p,next:p,resources:{...resources,pumps,components},reasons:[]};
- const channelInputs={...inputs,cabinetSeparate,cabinetEnclosureWidthMm:cabinetWidth,cabinet:{...inputs.cabinet,equipmentId:p.entities['station-spec'].items.find(r=>r.option==='controlCabinet').equipmentId}};
+ const channelInputs={...inputs,fluidMassKg,cabinetSeparate,cabinetEnclosureWidthMm:cabinetWidth,cabinet:{...inputs.cabinet,equipmentId:p.entities['station-spec'].items.find(r=>r.option==='controlCabinet').equipmentId}};
  for(const [operation] of FRAME_STAGES){const step={id:operation,operation,fields:[],values:{},links:[],expressions:{}};work=executeFrameOperation(step,{work,...(operation==='frame.inputs'?{channelInputs}:{})}).value;}
  return {work,p:work.next,pumps,assembly:model.buildAssembly(work.next,pumps,{version:1,profiles:{}})};
 }
+
+test('saved channel fluid inputs do not change any dry station masses',()=>{
+ const empty=prepare({fluidMassKg:0}).work.frameResult.mass;
+ const filled=prepare({fluidMassKg:300}).work.frameResult.mass;
+ assert(empty.knownDryKg>0);
+ assert.deepEqual(filled,empty);
+});
+
+test('square cabinet loads the correct native shell, four aligned fasteners and modified stands',async()=>{
+ const {work,assembly}=prepare({cabinetWidth:800,useStationSize:true}),c=work.frameResult.channel;
+ const size=work.next.entities['station-spec'].items.find(r=>r.option==='controlCabinet').cabinetDimensions;
+ assert(size);
+ const g=c.geometry;
+ assert.deepEqual([g.cabinet.data.widthMm,g.cabinet.data.heightMm],[size.widthMm,size.heightMm]);
+ assert(g.holes.filter(h=>h.owner==='cabinet').length>0);
+ const body=assembly.components.find(part=>part.frameMount?.role==='cabinet');
+ const native=await json('data/square-cabinet-models.json'),asset=native.cabinets[size.widthMm];
+ assert.equal(body.cadSource.hash,asset.sourceHash);
+ assert.equal(assembly.components.find(p=>p.id==='frame-stand-left').cadSource.hash,native.stands.right.sourceHash);
+ assert.equal(g.cabinet.data.cabinetClampMm,4.2);
+ const groups=assembly.components.filter(c=>c.id.startsWith('frame-hardware-cabinet-'));
+ assert.equal(groups.reduce((total,group)=>total+group.frameHardware.centers.length,0),4);
+ const fastenerAxes=groups.flatMap(c=>c.frameHardware.centers.map(point=>model.worldPoint(c,point)));
+ for(const point of asset.mountingPoints){
+  const center=model.worldPoint(body,point);
+  assert(fastenerAxes.some(p=>Math.abs(p[1]-center[1])<1e-5&&Math.abs(p[2]-center[2])<1e-5));
+ }
+});
 
 test('hidden stage chain produces one BOM and matching procedural assembly without affecting original project',()=>{
  const {work,p,assembly}=prepare(),r=work.frameResult,g=r.channel.geometry;

@@ -82,7 +82,9 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
   const collectors = project.entities["station-collectors"] as CollectorsEntity;
   const rows: SpecItem[] = [];
   const instrumentPressure = transducerSelectionPressure(project,resources.pumps);
-  const fingerprint = JSON.stringify(["hydraulic-flat-lines-v1",TRANSDUCER_SELECTION_REVISION,DISCHARGE_INSTRUMENT_PRESSURE_REVISION,instrumentPressure,TANK_LAYOUT_REVISION,TANK_PRICE_REVISION,INSTRUMENT_CONNECTION_REVISION,"hydraulic-options-v1", baseSettingsIdentity({ ...settings, flangeValveBrand: brand }), collectors.suction.configuration&&baseConfigurationIdentity(collectors.suction.configuration), collectors.discharge.configuration&&baseConfigurationIdentity(collectors.discharge.configuration)], (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
+  const hydraulicSettings = { ...settings, flangeValveBrand: brand };
+  delete hydraulicSettings.bentFrameThickness;
+  const fingerprint = JSON.stringify(["hydraulic-flat-lines-v1",TRANSDUCER_SELECTION_REVISION,DISCHARGE_INSTRUMENT_PRESSURE_REVISION,instrumentPressure,TANK_LAYOUT_REVISION,TANK_PRICE_REVISION,INSTRUMENT_CONNECTION_REVISION,"hydraulic-options-v1", baseSettingsIdentity(hydraulicSettings), collectors.suction.configuration&&baseConfigurationIdentity(collectors.suction.configuration), collectors.discharge.configuration&&baseConfigurationIdentity(collectors.discharge.configuration)], (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
   for (const side of ["suction", "discharge"] as const) {
     const collector = collectors[side].configuration;
     if (!collector) continue;

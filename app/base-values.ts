@@ -1,3 +1,4 @@
+import { parseCabinetSize, type CabinetSize } from "./control-cabinet-dimensions";
 import { findSpacingRule, checkSpacingClearance, layoutGeometry } from "./pump-spacing";
 import seed from "../data/base-values-seed.json";
 import pumpMetadata from "../data/base-values-pumps.json";
@@ -7,32 +8,51 @@ export type { CollectorNippleRules, CollectorNippleConfiguration } from "./colle
 import type { PipePaintingRate } from "./component-painting";
 import { CHANNEL_PAINTING_PROFILES, isChannelPaintingRate, type ChannelPaintingRate } from "./channel-painting";
 import { validateThreadCuttingRates, type ThreadCuttingRate } from "./thread-cutting";
+import { validateFrameBaseValues, type FrameBaseValues } from "./frame-base-values";
+import { validateLaborBaseValues, type LaborBaseValues } from "./labor-base-values";
+import { validateAssemblyMarkupCoefficient } from "./markup-base-values";
 
 export const BASE_SECTIONS = ["financial", "spacing", "welding", "velocity", "painting", "preferences"] as const;
 export type BaseSection = typeof BASE_SECTIONS[number];
 export const BASE_LABELS: Record<BaseSection, string> = { financial: "Курсы и скидки", spacing: "Межосевые расстояния", welding: "Сварка", velocity: "Скорости потока", painting: "Окраска", preferences: "Предпочтительные комплектующие" };
 export type SpacingRule = { variantIds?: string[]; applicability?: import("./pump-spacing").SpacingApplicability; geometry?: import("./pump-spacing").SpacingGeometry; id: string; manufacturer: string; type: string; series: string; nominalFlow: number | null; inletDn: number | null; outletDn: number | null; modelId: string; modelIds: string[]; powerMin: number | null; powerMax: number | null; execution: string; radius: number | null; spacing: number | null; status: "confirmed" | "conditional" | "missing"; source: string; note: string };
 export type VelocityRule = { fromDn: number; toDn: number | null; limit: number };
+export type VelocitySettings = { collectors: VelocityRule[]; valves: VelocityRule[] };
 export type PreferenceRule = { id: string; stationType: "all" | "utility" | "fire" | "combined" | "smart"; side: "suction" | "discharge"; role: "tank" | "transducer" | "plug" | "separator"; productIds: string[] };
 export type BaseValues = {
   financial: { usdRate: number; cnyRate: number; date: string; discounts: Record<string, number> };
   spacing: { legacy: boolean; minimum: number; increment: number; gap: number; rules: SpacingRule[] };
   welding: { aisi304: number; st20: number; date: string; note: string; threadCutting?: ThreadCuttingRate[] };
-  velocity: VelocityRule[];
+  velocity: VelocityRule[] | VelocitySettings;
   painting: Array<(PipePaintingRate & { date: string; note: string })|ChannelPaintingRate>;
-  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; collectorNipples?: CollectorNippleConfiguration };
+  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; collectorNipples?: CollectorNippleConfiguration; frame?: FrameBaseValues; labor?: LaborBaseValues; markupCoefficient?: number; cabinetSize?: CabinetSize };
 };
 export type BaseVersions = Record<BaseSection, string>;
+export type SplitBaseValues = BaseValues & { velocity: VelocitySettings };
+export const velocityRulesFor = (values: BaseValues | undefined, target: keyof VelocitySettings) => {
+  const velocity = values?.velocity;
+  return Array.isArray(velocity) ? velocity : velocity?.[target];
+};
+export function splitBaseVelocity(values: BaseValues): SplitBaseValues {
+  const { velocity } = values;
+  return {
+    ...values,
+    velocity: Array.isArray(velocity)
+      ? { collectors: structuredClone(velocity), valves: structuredClone(velocity) }
+      : velocity,
+  };
+}
 export const isPipeBasePaintingRate=(row:BaseValues["painting"][number]):row is PipePaintingRate & {date:string;note:string}=>!isChannelPaintingRate(row);
 export type AppliedBaseValues = { versions: BaseVersions; values: BaseValues };
 export type BasePublication = { id: string; values: BaseValues; createdAt: string; author: string };
 export const initialBaseValues = (): BaseValues => structuredClone(seed) as BaseValues;
-export const legacyBaseValues = (): BaseValues => { const values = initialBaseValues(); values.financial.discounts=Object.fromEntries(Object.entries(values.financial.discounts).filter(([key])=>["cnp","aquastrong","onis","vandjord","wellmix"].includes(key)));values.painting=values.painting.filter(isPipeBasePaintingRate);values.spacing = { ...values.spacing, legacy: true, rules: [] }; return values; };
+export const legacyBaseValues = (): BaseValues => { const values = initialBaseValues(); values.financial.discounts=Object.fromEntries(Object.entries(values.financial.discounts).filter(([key])=>["cnp","aquastrong","onis","vandjord","wellmix"].includes(key)));values.painting=values.painting.filter(isPipeBasePaintingRate);values.spacing = { ...values.spacing, legacy: true, rules: [] }; if (!Array.isArray(values.velocity)) values.velocity = values.velocity.collectors; return values; };
 export const baseSnapshot = (id: string, values: BaseValues): AppliedBaseValues => ({ versions: Object.fromEntries(BASE_SECTIONS.map(k => [k, id])) as BaseVersions, values: structuredClone(values) });
 export const legacyBaseSnapshot = () => baseSnapshot("legacy-v1", legacyBaseValues());
 export const stableBaseJson = (value: unknown): string => JSON.stringify(value, (_k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a],[b]) => a.localeCompare(b))) : v);
 export const baseEqual = (a: unknown, b: unknown) => stableBaseJson(a) === stableBaseJson(b);
 export const baseSettingsIdentity = <T extends {baseValues?:AppliedBaseValues;manufacturerDiscounts?:Record<string,number|undefined>}>(settings:T) => {
+  if("manualOptions" in settings){settings={...settings};delete (settings as T & {manualOptions?:unknown}).manualOptions;}
   if(!settings.baseValues)return settings;
   if(Object.values(settings.baseValues.versions).every(v=>v==="legacy-v1")){
     const copy={...settings};delete copy.baseValues;
@@ -48,13 +68,27 @@ export function baseConfigurationIdentity<T extends {baseVersions?:BaseVersions;
 export const validBaseNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 export const catalogManufacturers = () => [...new Set(Object.values(pumpMetadata).map(p=>p.manufacturer.toLowerCase()))].sort();
 
+function validateVelocityRules(rules: VelocityRule[], label: string): string[] {
+  if (!rules.length) return [`${label}. Задайте диапазоны DN.`];
+  const sorted = [...rules].sort((a,b) => a.fromDn-b.fromDn);
+  let next = 1;
+  for (const [i,r] of sorted.entries()) {
+    if (!Number.isInteger(r.fromDn) || r.fromDn !== next || !validBaseNumber(r.limit) || (r.toDn !== null && (!Number.isInteger(r.toDn) || r.toDn < r.fromDn)) || (r.toDn === null && i !== sorted.length-1)) {
+      return [`${label}. Диапазоны DN должны покрывать все DN от 1 без пересечений и пропусков, а пределы скорости должны быть положительными.`];
+    }
+    next = r.toDn === null ? Infinity : r.toDn+1;
+  }
+  return next === Infinity ? [] : [`${label}. Последний диапазон DN должен быть без верхней границы.`];
+}
+
 export function validateBaseValues(raw: unknown): string[] {
   const errors: string[] = [];
   if (!raw || typeof raw !== "object") return ["Не заполнены базовые значения."];
   const v = raw as BaseValues;
   if (!BASE_SECTIONS.every(s => Object.hasOwn(v, s))) return ["Не заполнены все шесть разделов."];
-  if (!v.financial || !v.welding || !v.spacing || !v.preferences || !Array.isArray(v.velocity) || !Array.isArray(v.painting) || !Array.isArray(v.spacing.rules) || !Array.isArray(v.preferences.rules)) return ["Некорректная структура разделов."];
-  const tables=[v.velocity,v.painting,v.spacing.rules,v.preferences.rules];
+  const collectorRules = velocityRulesFor(v, "collectors"), valveRules = velocityRulesFor(v, "valves");
+  if (!v.financial || !v.welding || !v.spacing || !v.preferences || !Array.isArray(collectorRules) || !Array.isArray(valveRules) || !Array.isArray(v.painting) || !Array.isArray(v.spacing.rules) || !Array.isArray(v.preferences.rules)) return ["Некорректная структура разделов."];
+  const tables=[collectorRules,valveRules,v.painting,v.spacing.rules,v.preferences.rules];
   if([v.financial,v.spacing,v.welding,v.preferences,v.financial.discounts].some(value=>!value||typeof value!=="object"||Array.isArray(value)))return ["Некорректная структура разделов."];
   if(tables.some(rows=>rows.length>5000||rows.some(row=>!row||typeof row!=="object"||Array.isArray(row))))return ["Некорректные строки таблиц."];
   for (const k of ["usdRate", "cnyRate"] as const) if (!validBaseNumber(v.financial[k]) || v.financial[k] > 10000) errors.push(`Курс ${k}: требуется число от 0 до 10000, исключая 0.`);
@@ -80,14 +114,7 @@ export function validateBaseValues(raw: unknown): string[] {
     if ((r.powerMin !== null && !validBaseNumber(r.powerMin)) || (r.powerMax !== null && !validBaseNumber(r.powerMax)) || (r.powerMin !== null && r.powerMax !== null && r.powerMin > r.powerMax)) errors.push(`${r.id}: некорректный диапазон мощности.`);
     for (const id of r.modelId ? [`exact:${r.modelId}`] : r.modelIds) { const prior=models.get(id)??[];if(prior.some(p=>Math.max(p.powerMin??0,r.powerMin??0)<=Math.min(p.powerMax??Infinity,r.powerMax??Infinity)))errors.push(`Пересечение правил для ${id}.`);models.set(id,[...prior,r]); }
   }
-  const sorted = [...v.velocity].sort((a,b) => a.fromDn-b.fromDn);
-  let next = 1;
-  if (!sorted.length) errors.push("Задайте диапазоны DN.");
-  for (const [i,r] of sorted.entries()) {
-    if (!Number.isInteger(r.fromDn) || r.fromDn !== next || !validBaseNumber(r.limit) || (r.toDn !== null && (!Number.isInteger(r.toDn) || r.toDn < r.fromDn)) || (r.toDn === null && i !== sorted.length-1)) errors.push("Диапазоны DN должны покрывать все DN от 1, без пересечений и пропусков.");
-    next = r.toDn === null ? Infinity : r.toDn+1;
-  }
-  if (next !== Infinity) errors.push("Последний диапазон DN должен быть без верхней границы.");
+  errors.push(...validateVelocityRules(collectorRules, "Скорости в коллекторах"), ...validateVelocityRules(valveRules, "Скорости в арматуре"));
   const paint = new Set<number>(),channelPaint=new Set<string>();
   for (const r of v.painting) {
     if(isChannelPaintingRate(r)){
@@ -98,7 +125,11 @@ export function validateBaseValues(raw: unknown): string[] {
   }
   if(channelPaint.size&&channelPaint.size!==CHANNEL_PAINTING_PROFILES.length)errors.push("Задайте строки окраски всех типоразмеров швеллера.");
   if (v.preferences.hoseLengthMm !== null && ![600,800,1000].includes(v.preferences.hoseLengthMm)) errors.push("Длина подводки: 600, 800 или 1000 мм.");
+  if (v.preferences.cabinetSize !== undefined && !parseCabinetSize(v.preferences.cabinetSize)) errors.push("Выберите типовые габариты ШУ или автоматический подбор.");
   errors.push(...validateCollectorNippleRules(v.preferences.collectorNipples));
+  errors.push(...validateFrameBaseValues(v.preferences.frame));
+  errors.push(...validateLaborBaseValues(v.preferences.labor));
+  errors.push(...validateAssemblyMarkupCoefficient(v.preferences.markupCoefficient));
   const pref = new Set<string>();
   for (const r of v.preferences.rules) { const key = `${r.stationType}:${r.side}:${r.role}`; if (pref.has(key) || !["all","utility","fire","combined","smart"].includes(r.stationType) || !["suction","discharge"].includes(r.side) || !["tank","transducer","plug","separator"].includes(r.role) || !Array.isArray(r.productIds) || new Set(r.productIds).size !== r.productIds.length || r.productIds.some(id => typeof id !== "string" || !id.trim())) errors.push(`Некорректное предпочтение ${key}.`); pref.add(key); }
   return [...new Set(errors)];

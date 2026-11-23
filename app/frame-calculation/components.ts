@@ -1,3 +1,4 @@
+import standardPumpBolts from "../../data/frame-pump-standard-bolts.json";
 import type { ComponentItem } from "../component-database-types";
 import type { Part, Mounting } from "./types";
 import { readComponentMass, type MassSelection } from "../component-mass";
@@ -49,7 +50,11 @@ export function pumpFasteners(m:Mounting|null,thickness:number,count:number,id:s
   const partial=(message:string)=>({parts:[{...make("bolts",`Болт М${m.boltDiameterMm} — длина не определена`),source:m.fastenerSource??m.source},{...make("rivets",`Гайка-заклёпка М${m.boltDiameterMm} — диапазон обжима не определён`),source:m.fastenerSource??m.source}],issue:message});
   if(!positive(clampHeight))return partial("Известен диаметр болта; нет монтажной высоты от рамы до опорной поверхности головки");
   const rivets=items.flatMap(c=>{const r=componentField(c,"FRAME_RIVET") as Rivet|undefined;return r?.verified&&r.source&&r.threadMm===m.boltDiameterMm&&nonnegative(r.gripMinMm)&&positive(r.gripMaxMm)&&r.gripMinMm<=thickness&&r.gripMaxMm>=thickness&&nonnegative(r.headThicknessMm)&&(positive(r.installedProjectionMm)||positive(r.minEngagementMm))?[{c,r}]:[];});
-  const pairs=rivets.flatMap(({c,r})=>items.flatMap(b=>{
+  // Supplement frame catalogues that predate these pump mounting sizes.
+  const standard=standardPumpBolts.filter(b=>componentField(b,"Диаметр резьбы, мм")===m.boltDiameterMm
+    &&!items.some(item=>item.id===b.id));
+  const bolts=[...items,...standard];
+  const pairs=rivets.flatMap(({c,r})=>bolts.flatMap(b=>{
     const n=normalize(name(b)),size=n.match(/^болт м(\d+)х(\d+)(?:\D|$)/);
     if(!size||Number(size[1])!==m.boltDiameterMm)return [];
     const pocket=m.rivetHeadPocket;

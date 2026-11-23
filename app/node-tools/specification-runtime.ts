@@ -1,3 +1,4 @@
+import { cabinetSourceKey, type CabinetResult } from "./cabinet-nodes";
 import type { Step } from "../engineering/engine";
 import { withEvaluationProgram } from "../engineering/runtime";
 import type { ProjectConfig, SettingsEntity, SpecEntity, SpecItem, SpecSection } from "../project-config";
@@ -16,7 +17,7 @@ import { componentMassData } from "./component-masses";
 const primitiveProgram = { version: "node-specification-primitives", plans: {}, args: {} };
 const pure = <T,>(run: () => T): T => withEvaluationProgram(primitiveProgram, run);
 const object = (value: unknown): Values => value && typeof value === "object" && !Array.isArray(value) ? value as Values : {};
-const sections = new Set<SpecSection>(["pump", "control", "frame", "suction", "discharge", "electrical"]);
+const sections = new Set<SpecSection>(["pump", "control", "frame", "suction", "discharge", "electrical", "labor", "markup", "other"]);
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const text = (value: unknown, max = 1000) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const MANUAL_PREFIX = "node-manual:";
@@ -78,7 +79,7 @@ function data(value: unknown): SpecificationData {
   if (!project || !result) return { status: "empty", message: "Подключите результаты расчёта DN и конструктора коллекторов.", items: [], manualRows: [] };
   const settings = project.entities["station-settings"] as SettingsEntity, spec = project.entities["station-spec"] as SpecEntity;
   const items = coreVisibleSpecificationItems(spec, settings);
-  const existing = result.issues.map((issue, index) => ({ id: `node/${issue.node}/${issue.key}/${index}`, tool: "components", severity: issue.severity, message: issue.message }));
+  const existing = result.issues.map((issue, index) => ({ id: `node/${issue.node}/${issue.key}/${index}`, tool: "components", severity: issue.severity, message: issue.message, code: issue.code }));
   return { status: "ready", message: "", project, items, readiness: coreAssessSpecification(project, items, existing), database: result.resources.components, manualRows: result.manualRows ?? [] };
 }
 export function executeSpecificationOperation(step: Step, values: Values, _context: ToolContext): Values | undefined {
@@ -86,7 +87,18 @@ export function executeSpecificationOperation(step: Step, values: Values, _conte
   return pure(() => {
     switch (step.operation) {
       case "spec.pumps": return { batch: prepare(step, values) };
-      case "spec.cabinet": { const b = values.batch as Batch | null; return { value: b ? { ...coreStationCabinetRows(b), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null }; }
+      case "spec.cabinet": {
+        let b = values.batch as Batch | null;
+        const configured = values.configured as CabinetResult | null;
+        if (b && b.settings.stationType === "smart" && step.links.some(link => link.input === "configured")) {
+          const candidate = configured?.cabinet;
+          const canonical = b.resources.smartCabinets?.find(c => c.id === candidate?.id);
+          const matches = configured?.fingerprint === cabinetSourceKey(b.project) && configured.status === "ready" && !!canonical && JSON.stringify(canonical) === JSON.stringify(candidate);
+          const message = configured?.message || "Конфигуратор ШУ не подтвердил шкаф для текущих насосов и справочников.";
+          b = { ...b, resources: { ...b.resources, smartCabinets: matches ? [canonical!] : [] }, nodeIssues: [...b.nodeIssues, ...(!matches ? [{ node: step.id, key: "configured", severity: "warning" as const, message }] : [])] };
+        }
+        return { value: b ? { ...coreStationCabinetRows(b), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null };
+      }
       case "spec.frame": { const b = values.batch as CabinetBatch | null; return { work: b ? { ...coreStationFrameRows(b), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null }; }
       case "spec.lines": { const work = values.work as Work | null; return { value: work ? coreStationLines(work) : null }; }
       case "spec.linesAutomatic": {

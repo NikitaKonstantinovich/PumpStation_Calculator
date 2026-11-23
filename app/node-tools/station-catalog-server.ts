@@ -94,12 +94,19 @@ async function capture(versions?: Record<string, string>): Promise<StationCatalo
   const collectorCatalog = applyBaseTariffs(collector, baseSettings);
   components.collectorCatalog = collectorCatalog;
   // Match Workspace 1's sources; never substitute an unrelated pump catalogue.
-  const payload = stableBaseJson({ sourceId: "station_catalog", components, cabinets, smartCabinets: control.cabinets, collectorCatalog, baseSettings });
+  return storeSnapshot({
+    sourceId: "station_catalog", components, collectorCatalog, baseSettings,
+    cabinets: cabinets as StationCatalogResources["cabinets"],
+    smartCabinets: control.cabinets as StationCatalogResources["smartCabinets"],
+  });
+}
+async function storeSnapshot(snapshot: Omit<StationCatalogResources, "id">): Promise<StationCatalogResources> {
+  const payload = stableBaseJson(snapshot);
   const id = await hash(payload), previous = await stored(id);
   if (previous) return previous;
   const chunks = Array.from({ length: Math.ceil(payload.length / 60000) }, (_, ordinal) => ({ ordinal, payload: JSON.stringify(payload.slice(ordinal * 60000, (ordinal + 1) * 60000)) }));
   await db().batch([
-    db().prepare("INSERT OR IGNORE INTO node_catalog_snapshots(id,source,header) VALUES(?,'station_catalog',?)").bind(id, JSON.stringify({ chunks: chunks.length, baseVersions: baseSettings.versions })),
+    db().prepare("INSERT OR IGNORE INTO node_catalog_snapshots(id,source,header) VALUES(?,'station_catalog',?)").bind(id, JSON.stringify({ chunks: chunks.length, baseVersions: snapshot.baseSettings.versions })),
     ...chunks.map(chunk => db().prepare("INSERT OR IGNORE INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)").bind(id, chunk.ordinal, chunk.payload))
   ]);
   const result = await stored(id);

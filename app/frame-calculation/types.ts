@@ -1,5 +1,5 @@
 export type Point = { x: number; y: number };
-export type Hole = Point & { id: string; owner: string; diameterMm: number | null; clearanceMm?: number };
+export type Hole = Point & { id: string; owner: string; diameterMm: number | null; clearanceMm?: number; face?:"top"|"bottom"|"foot" };
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 export type Issue = { code: string; message: string; blocking: boolean };
 type Point3 = [number, number, number];
@@ -17,8 +17,10 @@ export function readPumpMountingCad(value:unknown):PumpMountingCad|undefined {
     !Array.isArray(cad.pointsMm)||cad.pointsMm.length<2||cad.pointsMm.length>32||!cad.pointsMm.every(point3))return;
  return structuredClone(cad);
 }
-export type Mounting = { source: string; verified: boolean; holes: Hole[]; bounds: Bounds; footThicknessMm: number | null; clampHeightMm?: number | null; boltDiameterMm: number | null; flangeFaceToFaceMm?:number; fastenerSource?: string; rivetHeadPocket?: {diameterMm:number;depthMm:number}; cad?:PumpMountingCad };
-export type PumpInput = { id: string; name: string; count: number; massKg: number | null; spacingMm: number | null; mounting: Mounting | null; circuit: 1 | 2 };
+export type FoundationPlate = { type:"A"|"B"; heightMm:number };
+export type Mounting = { source: string; layoutNote?: string; drillingRequiresReview?: boolean; datumFromInletMm?: number; verified: boolean; holes: Hole[]; bounds: Bounds; footThicknessMm: number | null; clampHeightMm?: number | null; boltDiameterMm: number | null; flangeFaceToFaceMm?:number; fastenerSource?: string; rivetHeadPocket?: {diameterMm:number;depthMm:number}; cad?:PumpMountingCad; foundationPlate?:FoundationPlate };
+export type PumpPlan = { rowMm: number | null; depthMm: number | null; widthFromCad?: true };
+export type PumpInput = { id: string; name: string; type?:string; orientation?:"horizontal"|"vertical"; count: number; massKg: number | null; spacingMm: number | null; mounting: Mounting | null; circuit: 1 | 2; plan?: PumpPlan };
 export type TankInput = { id: string; volumeL: number; dryMassKg: number | null; mounting: Mounting | null };
 export type Rules = {
  channel?: import("./channel-types").ChannelRules;
@@ -31,11 +33,25 @@ export type PriceAnchor = { id: string; lengthMm: number; thicknessMm: number; p
 export type PriceResult = { value: number | null; method: string; anchors: PriceAnchor[]; sourceWidthMm: number; targetWidthMm: number; transferApproved: boolean; rule: string };
 export type FrameVariant = { id: string; lengthMm: number; thicknessMm: 3 | 4 | 5; widthMm: number; color: "blue" | "red"; price: PriceResult; massKg: number | null; cad?: string; stl?: string; hash?: string; boundsMm?: number[] };
 export type FrameFastening = {diameter:number;length:number;clamp:number;hole:number;head:number;headDiameter:number;tail:number;supportLift?:number};
-export type Part = { id: string; role: string; name: string; quantity: number; unit?:string;lengthMm?:number; unitMassKg: number | null; unitPriceRub: number | null; componentId?: string; source?: string; massSource?:string; specified?: boolean; children?: Part[]; massAccounting?: "self" | "children"; placement?: {x:number;y:number;z:number}; fastening?:FrameFastening; };
-export type MassResult = { dryKg: number | null; operatingKg: number | null; liftingKg: number | null; knownDryKg: number; knownOperatingKg: number; waterKg: number; missing: string[]; rows: {id:string;name:string;quantity:number;massKg:number|null;source?:string}[] };
-export type Support = { id:string; name:string; threadMm:number; capacityKg:number|null; massKg:number|null; priceRub:number|null; mounting:"two-studs"|"other"; verified:boolean; source:string; model?:string };
+export type MassRole = "primaryPump" | "secondaryPump" | "suctionCollector" | "dischargeCollector" | "insertion" | "frame";
+export type Part = { id: string; role: string; name: string; quantity: number; unit?:string;lengthMm?:number; unitMassKg: number | null; unitPriceRub: number | null; componentId?: string; source?: string; massSource?:string; massRole?: MassRole; specified?: boolean; children?: Part[]; massAccounting?: "self" | "children"; placement?: {x:number;y:number;z:number}; fastening?:FrameFastening; };
+export type MassStatus = "complete" | "assumed" | "incomplete";
+export type MassResult = {
+ status: MassStatus;
+ dryKg: number | null;
+ estimatedDryKg: number | null;
+ waterKg: number | null;
+ operatingKg: number | null;
+ loadKg: number | null;
+ liftingKg: number | null;
+ knownDryKg: number;
+ requiredMissing: string[];
+ missing: string[];
+ rows: {id:string;name:string;quantity:number;massKg:number|null;source?:string}[];
+};
+export type Support = { id:string; name:string; threadMm:number; capacityKg:number|null; massKg:number|null; priceRub:number|null; mounting:"two-studs"|"other"; verified:boolean; source:string; model?:string; heightMm?:number; diameterMm?:number };
 export type Eyelet = { id:string; name:string; threadMm:number; capacity45Kg:number; massKg:number|null; priceRub:number|null; verified:boolean; source:string; baseDiameterMm:number|null };
-export type Placement = { id:string; kind:"pump"|"tank"|"stand"|"support"|"eyelet"; x:number; y:number; axisXMm?:number; bounds?:Bounds; equipmentId?:string; cad?:PumpMountingCad };
+export type Placement = { id:string; kind:"pump"|"tank"|"stand"|"support"|"eyelet"; x:number; y:number; axisXMm?:number; datumFromInletMm?:number; bounds?:Bounds; equipmentId?:string; cad?:PumpMountingCad; foundationPlate?:FoundationPlate };
 export type Layout = { lengthMm:number|null; pumps:Placement[]; tank?:Placement; stands:Placement[]; supports?:Placement[]; eyelets?:Placement[]; standDistanceMm:number|null; profiles:boolean; holes:Hole[]; issues:Issue[]; stationOffsetMm?:number; stationAlignment?:"cabinet"|"centered" };
 // Measured base footprint of the selected 1500 mm left/right STEP stands.
 export const STAND_HALF_LENGTH_MM = 20;

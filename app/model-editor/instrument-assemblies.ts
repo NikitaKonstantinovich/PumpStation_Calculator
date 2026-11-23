@@ -8,6 +8,8 @@ import { FIRE_INSERTION_INSTRUMENTS_REVISION } from "../fire-insertion-instrumen
 import { occupyInsertionSensor } from "./insertion-template";
 
 export const INSTRUMENT_MOUNT_REVISION = mounts.revision + "-kip1-suction-kip2-discharge";
+const VERTICAL_DISCHARGE_REVISION = INSTRUMENT_MOUNT_REVISION + "-vertical-discharge-180";
+const halfTurn: {position: Vec3; rotation: Vec3} = { position: [0, 0, 0], rotation: [0, 0, 180] };
 type Role = keyof typeof mounts.assets;
 export type InstrumentMount = {
   version: 1; parentId: string; portId: string; role: Role; revision: string;
@@ -43,16 +45,47 @@ export function followInstrumentAssemblies(assembly: Assembly, editedId?: string
   }) };
 }
 
+function oppositeDischargeRevision(revision: string): string | undefined {
+  if (revision === INSTRUMENT_MOUNT_REVISION) return VERTICAL_DISCHARGE_REVISION;
+  if (revision === VERTICAL_DISCHARGE_REVISION) return INSTRUMENT_MOUNT_REVISION;
+}
+
+export function retainedInstrumentMount(before: InstrumentMount | undefined, after: InstrumentMount): InstrumentMount {
+  if (!before?.manual) return after;
+  if (before.revision === after.revision) return before;
+  return before.parentId === "collector-discharge" && before.parentId === after.parentId &&
+    before.portId === after.portId && before.role === after.role && oppositeDischargeRevision(before.revision) === after.revision
+    ? { ...after, ...composeValvePose(halfTurn, before), manual: true }
+    : after;
+}
+
+/** Rotate saved local offsets around the same sgon, including any manual adjustment to a part. */
+export function refreshSavedDischargeInstruments(saved: Assembly, generated: Assembly): Assembly {
+  const revisions = new Map(generated.components.flatMap(({ instrumentMount: mount }) =>
+    mount?.parentId === "collector-discharge" && mount.role === "valve" ? [[mount.portId, mount.revision] as const] : []));
+  let changed = false;
+  const components = saved.components.map(c => {
+    const before = c.instrumentMount;
+    if (before?.parentId !== "collector-discharge") return c;
+    const revision = revisions.get(before.portId);
+    if (!revision || oppositeDischargeRevision(before.revision) !== revision) return c;
+    changed = true;
+    return { ...c, instrumentMount: { ...before, ...composeValvePose(halfTurn, before), revision } };
+  });
+  return changed ? followInstrumentAssemblies({ ...saved, components }) : saved;
+}
+
 type Part = { role: Role; row: SpecItem; quantity: number };
 /** Expand the selected specification, never select equipment or price CAD.
  * The DIN connector is geometry belonging to the transducer, not another SKU. */
-export function addInstrumentAssemblies(assembly: Assembly, project: ProjectConfig): Assembly {
+export function addInstrumentAssemblies(assembly: Assembly, project: ProjectConfig, verticalDischarge = false): Assembly {
   const rows = (project.entities["station-spec"] as SpecEntity).items;
   const checkPressure = pressureChecksEnabled(project.entities["station-settings"] as SettingsEntity);
   const components = assembly.components.filter(c => !c.instrumentMount), joints = (assembly.lineJoints ?? []).filter(j => !j.id.startsWith("kip-joint-"));
   const adopted = new Map<string, number>();
   const consume = (row: SpecItem, index: number) => adopted.set(`${row.section}:${row.position}:${row.equipmentId}`, Math.max(index + 1, adopted.get(`${row.section}:${row.position}:${row.equipmentId}`) ?? 0));
   for (const side of ["suction", "discharge"] as const) {
+    const rotated = side === "discharge" && verticalDischarge;
     const parent = components.find(c => c.id === `collector-${side}` && c.collector);
     if (!parent?.collector) continue;
     // Clone the collector before adding diagnostics; the incoming assembly is immutable.
@@ -103,7 +136,10 @@ export function addInstrumentAssemblies(assembly: Assembly, project: ProjectConf
       const refs = new Map<Role, string>();
       for (const part of parts) {
         const asset = mounts.assets[part.role], bounds = asset.bounds as Bounds;
-        const binding: InstrumentMount = { version: 1, parentId: parent.id, portId, role: part.role, revision: INSTRUMENT_MOUNT_REVISION, specPosition: part.row.position, position: asset.position as Vec3, rotation: asset.rotation as Vec3 };
+        const local = { position: asset.position as Vec3, rotation: asset.rotation as Vec3 };
+        const binding: InstrumentMount = { version: 1, parentId: parent.id, portId, role: part.role,
+          revision: rotated ? VERTICAL_DISCHARGE_REVISION : INSTRUMENT_MOUNT_REVISION, specPosition: part.row.position,
+          ...(rotated ? composeValvePose(halfTurn, local) : local) };
         const componentId = `kip-${side}-${i + 1}-${part.role}`;
         const layoutGauge = part.role === "gauge" && !part.row.equipmentId;
         const note = part.role === "gauge" ? (layoutGauge ? "Компоновочная модель ТМ-510Р Ø100 G1/2. Диапазон, артикул и цена манометра не определены в спецификации." : "Компоновочная CAD-геометрия ТМ-510Р Ø100 G1/2 по изображению пользователя; в расчёте сохранён выбранный манометр Экомера. Точное соответствие корпуса требует проверки.")

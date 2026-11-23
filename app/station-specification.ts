@@ -1,38 +1,28 @@
 import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import {refreshSuctionSpecification} from "./station-hydraulic-calculation";
-import { MAX_WORKING_PUMPS } from "./pump-counts";
+import { secondaryStationEnabled, validStationInput, specificationSourceFingerprint } from "./station-input-identity";
 import { synchronizeHydraulicOptions } from "./hydraulic-option-assembly";
 import { normalizeHydraulicOptions } from "./hydraulic-option-config";
-import { baseSettingsIdentity } from "./base-values";
 import { bindProjectComponents } from "./base-values-components";
 import type { InputEntity, ProjectConfig, SettingsEntity, SpecEntity, SpecItem, SpecOption } from "./project-config";
 import type { ComponentsDatabase } from "./component-database-types";
 import type { SmartCabinet } from "./smart-cabinet-types";
 import { cataloguePurchasePriceRub, type Pump } from "./pump-catalog";
 import { projectControlCabinetItem, type ControlCabinet } from "./control-cabinet-selection";
-import { synchronizeCollectors, type CollectorsEntity } from "./collector-project";
+import { CABINET_SIZES, cabinetDimensionsLabel, controlCabinetDimensions, effectiveCabinetSize } from "./control-cabinet-dimensions";
+import { synchronizeCollectors } from "./collector-project";
 import { normalizeSpecificationItems, replaceSpecificationRole } from "./specification-items";
-import { automaticFrameItem, frameSpecificationItem, projectFrameSelection, FRAME_RULE_REVISION } from "./frame-selection";
+import { automaticFrameItem, frameSpecificationItem, projectFrameSelection } from "./frame-selection";
+import { applyProjectManualOptions } from "./project-manual-options";
+import { applyStationMarkup } from "./station-markup";
 
-export const secondaryStationEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || settings.stationType === "fire" && settings.jockeyPump;
-
-export function validStationInput(input: InputEntity) {
-  return input.calculated && [input.flowRate, input.head, input.staticHead, input.workingPumpCount, input.reservePumpCount].every(value => typeof value === "number" && Number.isFinite(value)) &&
-    input.flowRate! > 0 && input.head! > 0 && input.staticHead! >= 0 && input.staticHead! <= input.head! &&
-    Number.isInteger(input.workingPumpCount) && input.workingPumpCount! >= 1 && input.workingPumpCount! <= MAX_WORKING_PUMPS &&
-    Number.isInteger(input.reservePumpCount) && input.reservePumpCount! >= 0 && input.reservePumpCount! <= 3;
-}
-
-export function specificationSourceFingerprint(project: ProjectConfig) {
-  const e = project.entities, settings = e["station-settings"] as SettingsEntity, collectors = e["station-collectors"] as CollectorsEntity;
-  return JSON.stringify([FRAME_RULE_REVISION, e["system-input"], secondaryStationEnabled(settings) ? e["system-input-2"] : null, baseSettingsIdentity(settings), e["station-dn"],
-    ...[collectors.suction, collectors.discharge].map(card => [card.overrides, card.spacing1, card.spacing2, card.eccentric])]);
-}
+export { secondaryStationEnabled, validStationInput, specificationSourceFingerprint } from "./station-input-identity";
 
 export function cabinetSourceFingerprint(project: ProjectConfig) {
   const settings = project.entities["station-settings"] as SettingsEntity;
   const inputs = [project.entities["system-input"] as InputEntity, ...(secondaryStationEnabled(settings) ? [project.entities["system-input-2"] as InputEntity] : [])];
-  return JSON.stringify([settings.stationType, settings.jockeyPump, ...inputs.map(input => [input.selectedPumpId, input.workingPumpCount, input.reservePumpCount])]);
+  const size = effectiveCabinetSize(settings);
+  return JSON.stringify([settings.stationType, settings.jockeyPump, ...inputs.map(input => [input.selectedPumpId, input.workingPumpCount, input.reservePumpCount]), ...(size ? [size] : [])]);
 }
 
 export type StationSpecificationResources = {
@@ -101,27 +91,41 @@ export function coreCabinetSelectionReady(batch:PumpRows){
   return !!(validStationInput(primary)&&resources.pumps?.some(p=>p.id===primary.selectedPumpId)&&(!secondary||validStationInput(second)&&resources.pumps?.some(p=>p.id===second.selectedPumpId)));
 }
 export function coreApplyCabinetSelection(batch:PumpRows,cabinetReady:boolean,catalogAvailable:boolean) {
-  const {project,resources,primary,settings}=batch;
+  const {project,resources,primary,second,secondary,settings}=batch;
   const reasons=[...batch.reasons]; let items=batch.items;
   const pump = resources.pumps?.find(pump => pump.id === primary.selectedPumpId);
   const previousCabinet = items.find(item => item.option === "controlCabinet");
   const cabinetFingerprint = cabinetSourceFingerprint(project);
+  const size = effectiveCabinetSize(settings);
+  const requestedDimensions = size && CABINET_SIZES[size];
   // Explicit manual selections survive. Their applicability must be rechecked after a motor/type change.
   if (previousCabinet && previousCabinet.generatedBy !== "station") {
     if (!cabinetReady || previousCabinet.sourceFingerprint !== cabinetFingerprint) {
-      items = replaceSpecificationRole(items, "controlCabinet", { ...stale(previousCabinet, "Ручной шкаф: конфигурация насосов изменилась или не проверена. Требуется повторное подтверждение применимости."), price: previousCabinet.price });
+      items = replaceSpecificationRole(items, "controlCabinet", { ...stale(previousCabinet, "Ручной шкаф: проверьте применимость к текущим насосам и габаритам из опросного листа."), price: previousCabinet.price });
     }
   } else if (cabinetReady && catalogAvailable && pump) {
-    const row = projectControlCabinetItem(resources.cabinets ?? [], resources.smartCabinets ?? [], settings, pump, primary.workingPumpCount! + primary.reservePumpCount!);
+    const count = primary.workingPumpCount! + primary.reservePumpCount!;
+    const row = projectControlCabinetItem(resources.cabinets ?? [], resources.smartCabinets ?? [], settings, pump, count);
+    const secondaryPower = secondary ? resources.pumps?.find(p => p.id === second.selectedPumpId)?.power : undefined;
+    const power = secondary ? pump.power != null && secondaryPower != null ? Math.max(pump.power, secondaryPower) : null : pump.power;
+    const standard = controlCabinetDimensions(settings.stationType, count, power);
+    const cabinetDimensions = requestedDimensions || standard;
+    const needsConfirmation = requestedDimensions && (requestedDimensions.heightMm !== standard?.heightMm || requestedDimensions.widthMm !== standard?.widthMm);
     const jockeyUnchecked = settings.stationType === "fire" && settings.jockeyPump;
     items = replaceSpecificationRole(items, "controlCabinet", { ...row, option: "controlCabinet", generatedBy: "station", sourceFingerprint: cabinetFingerprint,
-      technicalStatus: row.status === "selected" && !jockeyUnchecked ? "ready" : "unverified",
-      technicalNotes: jockeyUnchecked ? ["Шкаф FPJ: применимость к мощности и количеству жокей-насосов требует проверки; автоматический подбор учитывает только основные насосы."] : [] });
+      ...(cabinetDimensions ? { cabinetDimensions, details: `${row.details} · Корпус ${cabinetDimensions.heightMm}×${cabinetDimensions.widthMm} мм (В×Ш)` } : {}),
+      ...(needsConfirmation ? { name: "Шкаф управления", equipmentId: undefined, price: null, status: "clarify" as const,
+        details: "Корпус " + cabinetDimensionsLabel(requestedDimensions) } : {}),
+      technicalStatus: row.status === "selected" && !jockeyUnchecked && !needsConfirmation ? "ready" : "unverified",
+      technicalNotes: [
+        ...(needsConfirmation ? ["Требуется подтвердить комплектацию и стоимость шкафа с заданными габаритами."] : []),
+        ...(jockeyUnchecked ? ["Шкаф FPJ: применимость к мощности и количеству жокей-насосов требует проверки; автоматический подбор учитывает только основные насосы."] : []),
+      ] });
   } else {
     const reason = !cabinetReady ? "Шкаф требует пересчёта: не подтверждены насосы и количество активных контуров." : "Каталог шкафов недоступен; подбор требует пересчёта.";
     reasons.push(reason);
     items = replaceSpecificationRole(items, "controlCabinet", { position: "03", option: "controlCabinet", generatedBy: "station", section: "control", name: "Шкаф управления",
-      details: "Не подобран", quantity: 0, unit: "шт.", price: null, status: "clarify", technicalStatus: "stale", technicalNotes: [reason] });
+      details: requestedDimensions ? "Корпус " + cabinetDimensionsLabel(requestedDimensions) : "Не подобран", quantity: 0, unit: "шт.", price: null, status: "clarify", technicalStatus: "stale", technicalNotes: [reason] });
   }
 
   return {...batch,cabinetReady:Boolean(cabinetReady),items,reasons};
@@ -180,6 +184,7 @@ export function coreFinalizeStation(work:StationWork):ProjectConfig {
   });
   next = { ...next, entities: { ...next.entities, "system-input": primary, "system-input-2": second,
     "station-spec": { ...nextSpec, identityVersion: 1, items: normalizeSpecificationItems(items), synchronization: { fingerprint: specificationSourceFingerprint(project), reasons: [...new Set(reasons)] } } } };
+  next = applyStationMarkup(applyProjectManualOptions(next));
   return JSON.stringify(next) === JSON.stringify(project) ? project : next;
 }
 

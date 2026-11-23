@@ -9,6 +9,7 @@ const source = await read("../public/binding-components.json"), reference = awai
 const standards = await read("../data/component-insert-standards.json"), bindings = await read("../data/insertion-model-bindings.json");
 const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
 const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
+const { adoptStandardSteelReducerLength } = await loadTs(new URL("../app/component-insert-standards.ts", import.meta.url));
 const input = { dnFrom: 50, dnTo: 150, materials: ["st20"], withSensorNipple: false, includeEccentric: false };
 const catalog = makeInsertCatalog(source);
 
@@ -22,7 +23,9 @@ test("162 ST20 concentric executions persist once without changing any original 
   for (const row of reference.rows) {
     const part = parts.find(p => p.id === row.id);
     assert.equal(part.material, "st20"); assert.equal(part.geometry, "concentric"); assert.equal(part.pn, row.pn);
-    assert.equal(part.lengthMm, row.lengthMm); assert.equal(part.price, row.price.amount);
+    if (row.lengthMm !== null) assert.equal(part.lengthMm, row.lengthMm);
+    else if (part.lengthMm !== null) assert.match(part.standardLengthSource, /допуске до 4 мм/);
+    assert.equal(part.price, row.price.amount);
     assert.ok(part.source.includes(row.price.source));
   }
 });
@@ -62,18 +65,29 @@ test("only two identical CAD executions are shared; a changed wall or PN invalid
   }
 });
 
-test("concentric insert generation preserves straight lengths and incomplete rows; painting, seams and prices are included", () => {
+test("concentric insert generation uses standard lengths for missing entries and preserves straight lengths", () => {
   const before = makeInsertCatalog({ ...source, items: source.items.filter(i => i.tableId !== reference.id) });
   const rows = generateInsertCalculations(input, catalog);
   assert.deepEqual(rows.filter(r => r.geometry === "straight"), generateInsertCalculations(input, before));
   const transitions = rows.filter(r => r.geometry === "concentric");
   assert.equal(transitions.length, 51);
-  assert.equal(transitions.filter(r => r.complete).length, 27);
+  assert.equal(transitions.filter(r => r.complete).length, 48);
   const withEccentric = generateInsertCalculations({ ...input, includeEccentric: true }, catalog);
   assert.deepEqual(withEccentric.filter(r => r.geometry !== "eccentric"), rows);
   assert.equal(new Set(withEccentric.map(r => r.selection.slot)).size, withEccentric.length);
-  const missing = transitions.find(r => r.dnLarge === 100 && r.dnSmall === 50 && r.pn === 10);
-  assert.equal(missing.complete, false); assert.equal(missing.baseLengthMm, null); assert.equal(missing.price, null);
+  const adopted = transitions.find(r => r.dnLarge === 100 && r.dnSmall === 50 && r.pn === 10);
+  assert.equal(adopted.complete, true); assert.equal(adopted.baseLengthMm, 80); assert.equal(adopted.totalLengthMm, 90);
+  assert.ok(adopted.price > 0);
+  assert.match(adopted.assumptions.find(assumption => assumption.code === "standard-reducer-length").source, /Ø108\/Ø57/);
+  const dn80to50 = transitions.find(r => r.dnLarge === 80 && r.dnSmall === 50 && r.pn === 16);
+  assert.equal(dn80to50.complete, true);
+  assert.equal(dn80to50.baseLengthMm, 75);
+  assert.equal(dn80to50.totalLengthMm, 85);
+  assert.match(dn80to50.assumptions.find(assumption => assumption.code === "standard-reducer-length").source, /таблица 2.*Ø89\/Ø57/);
+  const dn125to100 = transitions.find(r => r.dnLarge === 125 && r.dnSmall === 100 && r.pn === 16);
+  assert.equal(dn125to100.complete, false);
+  assert.equal(dn125to100.baseLengthMm, null);
+  assert.ok(dn125to100.warnings.some(warning => warning.includes("80 / 100 мм")));
   const done = transitions.find(r => r.dnLarge === 80 && r.dnSmall === 65 && r.pn === 10);
   assert.equal(done.baseLengthMm, 75); assert.equal(done.totalLengthMm, 85);
   assert.equal(done.name, "Вставка Dn80-Dn65 СТ20");
@@ -82,4 +96,26 @@ test("concentric insert generation preserves straight lengths and incomplete row
   assert.ok(done.bom.some(p => /painting/.test(p.role)));
   assert.ok(Math.abs(done.price - done.bom.reduce((sum, p) => sum + p.cost, 0)) < 1e-8);
   assert.equal(done.bom.find(p => p.kind === "welding").cost, done.weldCost);
+});
+
+test("standard reference length is adopted at 4 mm per end and rejects a larger difference", () => {
+  const part = catalog.parts.find(part => part.id === "st20-concentric:r0059");
+  const atLimit = { ...part, lengthMm: null, outerDiameter: 104, outerDiameterSmall: 53, dimensionSources: {} };
+  adoptStandardSteelReducerLength(atLimit);
+  assert.equal(atLimit.lengthMm, 80);
+  assert.equal(atLimit.outerDiameter, 104);
+  assert.equal(atLimit.outerDiameterSmall, 53);
+  const beyondLimit = { ...atLimit, lengthMm: null, outerDiameter: 103.9, dimensionSources: {} };
+  adoptStandardSteelReducerLength(beyondLimit);
+  assert.equal(beyondLimit.lengthMm, null);
+});
+
+test("equal reducer outside diameters use exact wall pairs to resolve normative lengths", () => {
+  const base = catalog.parts.find(part => part.id === "st20-concentric:r0075");
+  for (const [wallThickness, wallThicknessSmall, expected] of [[6, 5, 80], [8, 6, 100], [5, 4, null], [6.3, 6.3, null]]) {
+    const part = { ...base, lengthMm: null, wallThickness, wallThicknessSmall, dimensionSources: {}, warnings: [] };
+    adoptStandardSteelReducerLength(part);
+    assert.equal(part.lengthMm, expected);
+    if (expected === null) assert.match(part.warnings.join(" "), /80 \/ 100 мм/);
+  }
 });

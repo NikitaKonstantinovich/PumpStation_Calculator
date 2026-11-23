@@ -300,7 +300,7 @@ test("missing base PN remains a visible incomplete row, never inherited from ano
 });
 
 test("standard bolt needs exact SKU and verified minimum; steel reference never applies to stainless", () => {
-  for (const mutate of [catalog => { catalog.standardBolts = []; }, catalog => { catalog.standardBolts[0].diameterMm = 8; }, catalog => { catalog.engineering.boltReferences.forEach(ref => { ref.minimumLengthMm = 131; }); }, catalog => { catalog.engineering.boltReferences.forEach(ref => { ref.material = "aisi304"; }); }]) {
+  for (const mutate of [catalog => { catalog.standardBolts = []; }, catalog => { catalog.standardBolts[0].diameterMm = 8; }, catalog => { catalog.engineering.boltReferences.forEach(ref => { ref.minimumLengthMm = 132.1; }); }, catalog => { catalog.engineering.boltReferences.forEach(ref => { ref.material = "aisi304"; }); }]) {
     const catalog = fixture(); mutate(catalog);
     assert.ok(rows(catalog).filter(row => row.geometry === "straight").every(row => !row.complete && row.baseLengthMm === null));
   }
@@ -439,7 +439,7 @@ test("real source duplicate conflicting price remains one blocked geometry; unma
   assert.ok(unknown.length); assert.ok(unknown.every(row => !row.complete && row.price === null));
 });
 
-test("length research explains ambiguity and missing standards only for the reviewed geometry", () => {
+test("standard length can resolve missing data while equal candidates preserve ambiguity", () => {
   const withoutAdoption = structuredClone(source);
   for (const item of withoutAdoption.items) item.fields = item.fields.filter(field => !field.column.startsWith("CALC_ANALOG_"));
   const catalog = adapter.makeInsertCatalog(withoutAdoption);
@@ -447,8 +447,9 @@ test("length research explains ambiguity and missing standards only for the revi
   assert.equal(ambiguous.lengthMm, null);
   assert.ok(ambiguous.warnings.some(reason => /Проверка длины:.*55.*75/.test(reason)));
   const unsupported = catalog.parts.find(part => part.id === "переходы-001-r0006");
-  assert.equal(unsupported.lengthMm, null);
-  assert.ok(unsupported.warnings.some(reason => /Проверка длины:.*стенок/.test(reason)));
+  assert.equal(unsupported.lengthMm, 38);
+  assert.match(unsupported.standardLengthSource, /проектное решение.*ГОСТ 17378/i);
+  assert.ok(!unsupported.warnings.some(reason => /Проверка длины:/.test(reason)));
 
   const edited = structuredClone(source);
   const item = edited.items.find(item => item.id === unsupported.id);

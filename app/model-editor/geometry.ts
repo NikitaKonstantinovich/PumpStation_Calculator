@@ -6,6 +6,7 @@ import { pieceObject, ringGeometry, type InsertionRenderCache } from "./insertio
 import { collectorObject, type CollectorRenderCache } from "./collector-renderer";
 import { fastenerObject } from "./fastener-renderer";
 import { frameHardwareObject, frameProfileObject } from "./frame-hardware-renderer";
+import { supportFittingsObject } from "./frame-support-renderer";
 import { PIPE_APPEARANCE } from "./pipe-appearance";
 
 const colors = { pump: 0x4587a6, collector: PIPE_APPEARANCE.color, pipe: PIPE_APPEARANCE.color, frame: 0x405568, equipment: 0x62877b };
@@ -59,7 +60,7 @@ function sameRenderData(a: unknown, b: unknown): boolean {
 function geometryInputs(c: Component): unknown[] {
   // Include the inputs to the procedural builders and STL materials. Omit
   // editor state and calculation diagnostics, which can change independently.
-  const inputs = [c.kind, c.meshUrl, c.frameColor, c.frameDrilling, c.frameHardware, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role];
+  const inputs = [c.kind, c.meshUrl, c.frameColor, c.frameDrilling, c.frameHardware, c.supportFittings, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role];
   const b = c.fastener;
   if (b) return [...inputs, "fastener", b.status, b.dimensions, b.grip, b.centers];
   if (c.collector) return [...inputs, "collector", c.collector.template, c.collector.selectedPieceId];
@@ -120,6 +121,7 @@ export function componentObject(assembly: Assembly, c: Component, insertionCache
   group.userData.componentId = c.id;
   if (c.channelFrame) { group.add(channelFrameObject(opaque,mat)); mat.dispose(); }
   else if (c.frameHardware) { mat.dispose(); group.add(frameHardwareObject(opaque)); }
+  else if (c.supportFittings) { mat.dispose(); group.add(supportFittingsObject(c.supportFittings)); }
   else if (c.frameProfile) { mat.dispose(); group.add(frameProfileObject(opaque)); }
   else if (c.fastener) { mat.dispose(); group.add(fastenerObject(opaque)); }
   else if (c.collector) {

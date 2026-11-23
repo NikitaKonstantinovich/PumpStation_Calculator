@@ -114,7 +114,7 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
       });
   }
   let shape: InsertionShape | undefined;
-  const length = part?.lengthMm ?? get(/^(?:Строительная длина|Длина|Длина изделия|Длина вставки|L), мм$/i);
+  const length = part?.kind === "reducer" ? part.lengthMm : part?.lengthMm ?? get(/^(?:Строительная длина|Длина|Длина изделия|Длина вставки|L), мм$/i);
   const outer = part?.outerDiameter ?? get(/^(?:Наружный диаметр|Диаметр), мм$/i);
   const wall = part?.wallThickness ?? get(/^Толщина(?: стенки| 1)?, мм$/i);
   const inner = positive(outer) && positive(wall) ? outer - 2 * wall : get(/^Внутренний диаметр, мм$/i);

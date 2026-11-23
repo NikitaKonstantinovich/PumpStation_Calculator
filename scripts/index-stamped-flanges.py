@@ -19,8 +19,10 @@ from OCP.StlAPI import StlAPI_Writer
 from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT/'frontend/data'
+FRONTEND = Path(__file__).resolve().parents[1]
+ROOT = next(parent for parent in FRONTEND.parents if (parent / 'Equipment').is_dir())
+DATA = FRONTEND/'data'
+ASSETS = FRONTEND/'public/model-assets'
 HECO = ROOT/'Equipment/Piping/3D/HECO/Pressed'
 LOCAL = ROOT/'Equipment/Piping/3D/Элементы трубопроводов/Фланцы/Штампованные'
 def shapes(shape, kind):
@@ -63,6 +65,7 @@ def measure(path):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--cadmpeg',required=True,type=Path);args=p.parse_args()
     parts={};catalog={}
+    ASSETS.mkdir(parents=True, exist_ok=True)
     # DN40 and DN80 have original AISI PN16 solids. DN50 local bore is 60.5
     # for a 60.3 neck; use the supplier's 65 mm collar seat. DN100/125 local
     # files are carbon steel, and the local DN125 cannot pass a 139.7 mm neck.
@@ -81,9 +84,11 @@ def main():
         mesh=BRepBuilderAPI_Transform(solid,tr,True).Shape()
         BRepMesh_IncrementalMesh(mesh,.12,False,.16,False)
         writer=StlAPI_Writer();writer.ASCIIMode=False
-        assert writer.Write(mesh,str(ROOT/f'frontend/public/model-assets/stamped-{h}.stl'))
+        filename=f'stamped-{h}.stl'
+        assert writer.Write(mesh,str(ASSETS/filename))
         c,s=math.cos(angle),math.sin(angle)
-        parts[str(dn)]=dict(source=src.relative_to(ROOT).as_posix(),sourceHash=h,dimensions=dims,
+        parts[str(dn)]=dict(source=src.relative_to(ROOT).as_posix(),sourceHash=h,meshUrl=f'/model-assets/{filename}',
+            meshHash=hashlib.sha256((ASSETS/filename).read_bytes()).hexdigest(),dimensions=dims,
             placement=[1,0,0,0,c,s,0,-s,c,0,0,0,1,0,0,0],name=f'Фланец свободный штампованный DN{dn} '+('Kohler R-358 AISI 304' if src.parent.name=='Kohler' else 'HECO '+src.stem.removeprefix('heco_') if src.suffix=='.step' else 'AISI (библиотека)'))
     fields=dict(lengthMm='thicknessMm',outerMm='outerDiameterMm',innerMm='boreDiameterMm',boltCircleMm='boltCircleMm',boltHoles='holes',boltHoleMm='boltHoleDiameterMm')
     for r in json.loads((DATA/'flange-dimensions.json').read_text(encoding='utf8'))['rows']:
@@ -95,7 +100,7 @@ def main():
     project=json.loads((DATA/'dn65-project-fittings.json').read_text(encoding='utf8'))['flange']
     assert hashlib.sha256((ROOT/project['source']).read_bytes()).hexdigest()==project['sourceHash']
     assert measure(ROOT/project['step'])[1]==catalog[project['componentId']]['previous']==project['dimensions']
-    parts[project['modelKey']]={k:project[k] for k in ('source','sourceHash','dimensions','placement','name')}
+    parts[project['modelKey']]={k:project[k] for k in ('source','sourceHash','meshUrl','meshHash','dimensions','placement','name')}
     catalog[project['componentId']]['model']=project['modelKey']
     (DATA/'stamped-loose-flanges.json').write_text(json.dumps(dict(parts=parts,catalog=catalog),ensure_ascii=False,indent=1)+'\n',encoding='utf8')
     print('Verified',len(parts),'solids;',sum(bool(v['model']) for v in catalog.values()),'catalogue bindings.')

@@ -1,6 +1,7 @@
 import { makeField } from "../engineering/schema";
 import { addProductTool } from "./authoring";
 import { boundaryType, syncInstrument } from "./visualization-tools";
+import { FRAME_TITLE, renameFrameDocument } from "./frame-title";
 import { FRAME_STAGES, frameNodeTypes } from "./frame-nodes";
 import { DEFAULT_CHANNEL_RULES } from "../frame-calculation/channel-types";
 import { parameterType } from "./compiler";
@@ -52,6 +53,7 @@ export function upgradeChannelFrame(document:ToolDocument,frameId:string):ToolDo
   syncInstrument(doc,graph);syncInstrument(doc,sg);
   if(!root.edges.some(e=>e.to===specId&&e.input==="frameBinding"))root.edges.push({from:frameId,out:"frameBinding",to:specId!,input:"frameBinding"});
  }
+ renameFrameDocument(doc);
  return doc;
 }
 
@@ -73,7 +75,7 @@ export function addFrameCalculation(document: ToolDocument, specificationId: str
   if (finalizers.length !== 1) throw Error("Требуется один узел согласования спецификации");
   const incoming = graph.edges.filter(e => e.to === finalizers[0].id && e.input === "work");
   if (incoming.length !== 1) throw Error("Не найден однозначный источник состава спецификации");
-  const added = addProductTool(input, "Подбор и расчёт рамы");
+  const added = addProductTool(input, FRAME_TITLE);
   const doc = added.document, nextRoot = doc.diagrams.find(g => g.id === root.id)!;
   const sg = doc.diagrams.find(g => g.id === graph.id)!, fg = doc.diagrams.find(g => g.id === added.diagram)!;
   for (const [side, key, name] of [["source", "frameResult", "Состав с рассчитанной рамой"], ["result", "frameInput", "Состав до расчёта рамы"]] as const) {

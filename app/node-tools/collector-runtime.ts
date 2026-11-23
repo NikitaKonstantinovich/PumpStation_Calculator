@@ -1,7 +1,8 @@
+import { collectorCalculationDate, collectorCatalogCurrent, collectorDateValidity, matchesCollectorPricingConfiguration } from "../collector-validity";
 import type { Step } from "../engineering/engine";
 import { withEvaluationProgram } from "../engineering/runtime";
 import { coreCalculateCollector, collectorCode, collectorFlow, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, currentCollectorLengthRule, matchesCollectorConfiguration, type CollectorCatalog } from "../collector-calculations";
-import { coreCollectorRecommendation, coreResolveCollector, createCollectors, normalizeCollectors, syncCollectorSpec, type CollectorCardState, type CollectorsEntity } from "../collector-project";
+import { collectorSourceFingerprint, coreCollectorRecommendation, coreResolveCollector, createCollectors, normalizeCollectors, syncCollectorSpec, type CollectorCardState, type CollectorsEntity } from "../collector-project";
 import { collectorSpacingConfirmed } from "../collector-spacing";
 import { baseConfigurationIdentity } from "../base-values";
 import { collectorInstrumentPortIdentity } from "../hydraulic-port-ledger";
@@ -67,15 +68,17 @@ function resolve(step: Step, values: Values): CollectorNodeResult {
   for (const type of types) {
     const previous = entity[type], recommended = r.recommendations[type], configuration = coreResolveCollector(recommended, previous, settings), code = collectorCode(configuration);
     const sourceDn = Object.fromEntries(Object.entries(r.project.entities["station-dn"]).filter(([key]) => key !== "insertionDesigns"));
-    const sourceFingerprint = canonical([baseConfigurationIdentity(recommended), sourceDn, r.project.entities["system-input"], configuration.secondary ? r.project.entities["system-input-2"] : null]);
-    const changed = previous.configuration && configurationFingerprint(previous.configuration) !== configurationFingerprint(configuration);
-    const sourceChanged = previous.sourceFingerprint && previous.sourceFingerprint !== sourceFingerprint;
+    const sourceFingerprint = collectorSourceFingerprint(canonical([baseConfigurationIdentity(recommended), sourceDn, r.project.entities["system-input"], configuration.secondary ? r.project.entities["system-input-2"] : null]));
+    const matchesCalculation = collectorDateValidity(collectorCalculationDate(previous)) === "current" ? matchesCollectorPricingConfiguration : matchesCollectorConfiguration;
+    const changed = previous.configuration && !matchesCalculation(configurationFingerprint(previous.configuration), configuration);
+    const sourceChanged = previous.sourceFingerprint && collectorSourceFingerprint(previous.sourceFingerprint) !== sourceFingerprint;
     const calculation = previous.calculation;
     const errors = [...new Set([...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, currentCatalog)])];
     const saved = previous.database;
     const databaseValid = saved && saved.code === code && physicalIdentity(saved.configuration) === physicalIdentity(configuration) && currentCollectorLengthRule(saved.calculation) && saved.calculation.complete;
-    const databaseCurrent = databaseValid && matchesCollectorConfiguration(configurationFingerprint(saved.configuration), configuration) && matchesCollectorConfiguration(saved.calculation.fingerprint, configuration) && currentCatalog && saved.calculation.catalogVersion === currentCatalog.version;
-    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation) || calculation.flow !== collectorFlow(configuration).flow || !matchesCollectorConfiguration(calculation.fingerprint, configuration) || previous.calculationSourceFingerprint !== sourceFingerprint || currentCatalog && calculation.catalogVersion !== currentCatalog.version) || databaseValid && !databaseCurrent);
+    const matchesSaved = saved && collectorDateValidity(saved.priceUpdatedAt) === "current" ? matchesCollectorPricingConfiguration : matchesCollectorConfiguration;
+    const databaseCurrent = databaseValid && matchesSaved(configurationFingerprint(saved.configuration), configuration) && matchesSaved(saved.calculation.fingerprint, configuration) && currentCatalog && collectorCatalogCurrent(saved.calculation.catalogVersion, currentCatalog.version, saved.priceUpdatedAt);
+    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation) || calculation.flow !== collectorFlow(configuration).flow || !matchesCalculation(calculation.fingerprint, configuration) || collectorSourceFingerprint(previous.calculationSourceFingerprint) !== sourceFingerprint || !collectorCatalogCurrent(calculation.catalogVersion, currentCatalog?.version, collectorCalculationDate(previous))) || databaseValid && !databaseCurrent);
     entity[type] = { ...previous, recommended, configuration, code, sourceFingerprint, dnSource: r.project.entities["station-dn"] as DnEntity,
       currentCatalogVersion: currentCatalog?.version,
       spacing1: configuration.primary.spacing, spacing2: configuration.secondary?.spacing ?? previous.spacing2,

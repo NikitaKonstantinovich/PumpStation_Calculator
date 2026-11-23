@@ -1,9 +1,11 @@
 import {engineeringOperation, registerOperation} from "./engineering/runtime";
 import { cadLayoutGeometry } from "./cad-layout-geometry";
+import threadedLineLayouts from "../data/threaded-line-layouts.json";
 import { channelSection } from "./frame-calculation/channel-profiles";
 import type { Assembly, Component, Vec3 } from "./model-editor/model";
 import { stampMissing, stampedPart } from "./model-editor/stamped-flanges";
 import { frameBoltSeat, frameProfileSlots } from "./model-editor/frame-hardware";
+import { supportFittingPieces } from "./model-editor/frame-supports";
 import fastenerShapes from "../data/fastener-shapes.json";
 import { onisMvCadSource } from "./model-editor/onis-mv-cad";
 import { CDM15_6_CAD_NOTE, cdm15_6CadSource } from "./model-editor/cdm15-6-cad";
@@ -13,13 +15,14 @@ import type { InsertionPiece, InsertionShape } from "./model-editor/insertion-ty
 import type { DnEntity, ModelEntity, ProjectConfig, SettingsEntity, SpecItem, SpecEntity } from "./project-config";
 
 export type CadFormat = "solidworks" | "edrawings" | "edrawings-exe";
+export type CadComponentKind = "collector" | "insertion" | "channel-frame";
 export type CadGeometry = { kind: string; [key: string]: unknown };
 export type CadInstance = {
   id: string; componentId: string; name: string; equipmentId?: string;
   specPosition?: string; pieceId?: string; group: string; parameters: Component["parameters"];
   transform: number[]; hidden: boolean; geometry: CadGeometry;
   detailName?: string; appearance?: "red" | "blue" | "metal"; material?: string;
-  subassembly?: { id: string; name: string; transform: number[] };
+  subassembly?: { id: string; name: string; transform: number[]; kind?: CadComponentKind };
 };
 export type CadManifest = {
   version: 1; projectId: string; projectName: string; projectUpdatedAt: string;
@@ -29,10 +32,11 @@ export type CadManifest = {
 export type CadOmission = Pick<CadInstance, "id" | "componentId" | "name" | "specPosition" | "pieceId" | "group"> & { code: string; reason: string; remedy: string };
 export type CadJob = {
   id: string; projectId: string; snapshotKey?: string; staleReason?: string; omissions?: CadOmission[];
-  artifacts?: Partial<Record<CadFormat, "queued" | "ready" | "failed">>; exportError?: string;
+  artifacts?: Partial<Record<CadFormat, "queued" | "ready" | "failed" | "expired">>; exportError?: string;
   status: "queued" | "building" | "completed" | "partial" | "failed";
   stage: string; completed: number; total: number; error?: string;
   warnings: string[]; createdAt: string;
+  previousAssembly?: CadJob;
 };
 type Pose = { position: Vec3; rotation: Vec3 };
 const zero: Vec3 = [0, 0, 0];
@@ -54,6 +58,47 @@ export function cadTransform(...poses: Pose[]): number[] {
   };
   return [...apply([1, 0, 0], false), ...apply([0, 1, 0], false), ...apply([0, 0, 1], false),
     ...apply(zero, true).map(n => n / 1000), 1, 0, 0, 0];
+}
+
+/** Express a world transform in the coordinate system of the fabrication assembly. */
+function localCadTransform(parent: number[], world: number[]): number[] {
+  const inverseRotate = (xyz: number[]) => [0, 3, 6].map(i =>
+    Number(xyz.reduce((sum, n, j) => sum + n * parent[i + j], 0).toFixed(10)));
+  return [0, 3, 6].flatMap(i => inverseRotate(world.slice(i, i + 3)))
+    .concat(inverseRotate(world.slice(9, 12).map((n, i) => n - parent[9 + i])), [1, 0, 0, 0]);
+}
+
+export type CadComponentRow = {
+  kind: CadComponentKind; name: string; quantity: number; instances: CadInstance[]; canonical: string; warnings: string[];
+};
+
+export function cadComponentRows(instances: CadInstance[], warnings: string[] = []): CadComponentRow[] {
+  const groups = new Map<string, CadInstance[]>();
+  for (const instance of instances) {
+    const owner = instance.subassembly;
+    if (!owner?.kind) continue;
+    const group = groups.get(owner.id);
+    if (group) group.push(instance);
+    else groups.set(owner.id, [instance]);
+  }
+  const rows = new Map<string, CadComponentRow>();
+  for (const group of groups.values()) {
+    const owner = group[0].subassembly!;
+    const local = group.map(part => ({ ...part, id: "", componentId: "component", pieceId: undefined,
+      group: "Комплектующее", specPosition: undefined, subassembly: undefined, hidden: false,
+      transform: localCadTransform(owner.transform, part.transform) }));
+    // Ignore source instance IDs, order and editor visibility.
+    const pieces = local.map(part => ({ part, key: cadSnapshotData([part]) }))
+      .sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+      .map(({ part }, index) => ({ ...part, id: `piece-${index + 1}` }));
+    const canonical = cadSnapshotData(pieces);
+    const key = owner.kind + canonical;
+    const row = rows.get(key);
+    if (row) row.quantity++;
+    else rows.set(key, { kind: owner.kind!, name: owner.name, quantity: 1, instances: pieces, canonical,
+      warnings: warnings.filter(warning => warning.startsWith(owner.name + ":")) });
+  }
+  return [...rows.values()];
 }
 const meshHash = (url?: string) => url?.match(/\/model-([a-f0-9]{64})-v1\.stl$/)?.[1];
 
@@ -131,7 +176,8 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
     }
     const owner=ownerOf(c,part);
     instances.push({ id, componentId: c.id, pieceId: (c.collector || c.insertion || c.channelFrame) && part ? part : undefined, name: detailName, detailName, appearance, material: fitting ? grade ?? undefined : undefined,
-      subassembly: owner ? {id:owner.id,name:owner.name,transform:cadTransform(owner)} : undefined,
+      subassembly: owner ? {id:owner.id,name:owner.name,transform:cadTransform(owner),
+        kind:owner.collector ? "collector" : owner.insertion ? "insertion" : "channel-frame"} : undefined,
       specPosition: c.line?.specPosition ?? c.instrumentMount?.specPosition ?? c.tankMount?.specPosition ?? /^spec-(.+?)-equipment:/.exec(c.id)?.[1] ?? positions.get(equipmentId ?? "") ?? undefined,
       group: c.line ? `Контур ${c.line.circuit} · ${c.line.pumpId} · ${c.line.side === "suction" ? "всасывание" : "нагнетание"}` : c.instrumentMount?.parentId ?? c.tankMount?.parentId ?? c.valveControl?.parentId ?? (circuit ? `Контур ${circuit}` : c.name),
       parameters: c.parameters,
@@ -142,8 +188,10 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
     if(s.kind==="flange" && s.stampedHash) {
       const stock=stampedPart(s);
       add(c,p.id,stock ? {...s} : {kind:"unavailable",reason:stampMissing},[p],hidden,stock?.name??p.name,p.componentId===c.id?c.equipmentId:p.componentId);
-    } else if (s.kind === "mesh" && s.modelHash && p.fidelity !== "outline" && p.fidelity !== "missing") {
-      add(c, p.id, { kind: "native", hash: s.modelHash }, [p, { position: s.modelPosition ?? zero, rotation: s.modelRotation ?? zero }], hidden, p.name, p.componentId===c.id?c.equipmentId:p.componentId);
+    } else if (s.kind === "mesh" && s.modelHash && p.fidelity !== "missing" && (p.fidelity !== "outline" || threadedLineLayouts.some(row=>row.sourceHash===s.modelHash&&row.equipmentId===(p.componentId===c.id?c.equipmentId:p.componentId)))) {
+      const layout=threadedLineLayouts.find(row=>row.sourceHash===s.modelHash&&row.equipmentId===(p.componentId===c.id?c.equipmentId:p.componentId));
+      if(layout)warnings.add(`${p.name}: ${layout.note}`);
+      add(c, p.id, { kind: "native", hash: s.modelHash, ...(layout?{source:layout.source,modelNote:layout.note}:{}) }, [p, { position: s.modelPosition ?? zero, rotation: s.modelRotation ?? zero }], hidden, p.name, p.componentId===c.id?c.equipmentId:p.componentId);
     } else if (p.fidelity !== "missing" && cadLayoutGeometry(s)) {
       const layout=cadLayoutGeometry(s)!;
       warnings.add(`${p.name}: ${layout.note}`);
@@ -174,7 +222,15 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
       add(c, "", { kind: "frame-profile", lengthMm: c.frameProfile.length, slots: frameProfileSlots(c.frameProfile) });
       continue;
     }
+    if(c.supportFittings){
+      for(const p of supportFittingPieces(c.supportFittings))add(c,p.id,p.geometry,[{position:p.position,rotation:p.rotation}],false,p.part.name,p.part.id);
+      warnings.add("Гроверы виброопор показаны сжатыми кольцами без разреза; резьба номинальная.");continue;
+    }
     if(c.frameHardware){
+      if(c.frameHardware.previewOnly){
+        warnings.add("Крепёж насосов по справочным точкам STEP показан в редакторе. Для передачи в CAD требуется подтвердить привязку сверления рамы.");
+        continue;
+      }
       const b=c.frameHardware,seat=frameBoltSeat(b);
       const shape=fastenerShapes.rows.find(r=>r.d===b.diameter);
       const dims=shape?[shape.flats,shape.head,shape.washerInner,shape.washerOuter]:b.diameter===6?[10,4,6.4,12]:undefined;
@@ -195,6 +251,9 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
       warnings.add(b.joint==="through"?"Крепёж рамы: резьба показана номинальной поверхностью.":"Крепёж рамы: резьба и деформированная часть гаек-заклёпок показаны условно.");continue;
     }
     const hash = c.cadSource?.hash ?? meshHash(c.meshUrl);
+    if (c.sourceKey === "cabinet-envelope" && !hash) {
+      add(c, "", { kind: "unavailable", reason: "Для корпуса ШУ задан габарит. Требуется точная CAD-модель." }); continue;
+    }
     if (hash) {
       if (c.kind === "pump" && onisMvCadSource(c.equipmentId, hash)) warnings.add(`${c.name}: ${c.sourceNote}`);
       if (c.kind === "pump" && cdm15_6CadSource(c.equipmentId, hash)) warnings.add(`${c.name}: ${CDM15_6_CAD_NOTE}`);
@@ -268,7 +327,8 @@ export const cadReady = (job: CadJob | null, key: string | null) => !!key && job
 
 export function cadSnapshotData(instances: CadInstance[]) {
   // Visibility is captured at build time. Camera, selection and display states do not invalidate the build.
-  const input = instances.map(p => ({ id: p.id, equipmentId: p.equipmentId, name: p.name, group: p.group, subassembly:p.subassembly,
+  const input = instances.map(p => ({ id: p.id, equipmentId: p.equipmentId, name: p.name, group: p.group,
+    subassembly: p.subassembly && { id: p.subassembly.id, name: p.subassembly.name, transform: p.subassembly.transform },
     specPosition: p.specPosition, transform: p.transform, parameters: p.parameters, geometry: p.geometry, detailName:p.detailName, appearance:p.appearance, material:p.material }))
     .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return JSON.stringify(input, (_key, value) =>

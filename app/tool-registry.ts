@@ -1,7 +1,7 @@
 import type { PanelKind } from "./project-config";
 
 export const PANEL_INFO: Record<PanelKind, { title: string; eyebrow: string }> = {
-  settings: { title: "Настройки проекта", eyebrow: "КОНФИГУРАЦИЯ" },
+  settings: { title: "Опросный лист", eyebrow: "КОНФИГУРАЦИЯ" },
   collectors: { title: "Конструктор коллекторов", eyebrow: "ГИДРАВЛИКА" },
   dn: { title: "Расчёт DN", eyebrow: "ГИДРАВЛИКА" },
   input: { title: "Подбор насосов", eyebrow: "ИНСТРУМЕНТ" },

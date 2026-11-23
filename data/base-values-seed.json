@@ -5375,18 +5375,16 @@
     "date": "2026-10-29",
     "note": "Тарифы конструктора, перенесены из WELD_RATES"
   },
-  "velocity": [
-    {
-      "fromDn": 1,
-      "toDn": 250,
-      "limit": 2
-    },
-    {
-      "fromDn": 251,
-      "toDn": null,
-      "limit": 3
-    }
-  ],
+  "velocity": {
+    "collectors": [
+      { "fromDn": 1, "toDn": 250, "limit": 2 },
+      { "fromDn": 251, "toDn": null, "limit": 3 }
+    ],
+    "valves": [
+      { "fromDn": 1, "toDn": 250, "limit": 2 },
+      { "fromDn": 251, "toDn": null, "limit": 3 }
+    ]
+  },
   "painting": [
     {
       "id": "pipe-painting-st20-v1:dn15",
@@ -5653,6 +5651,7 @@
     }
   ],
   "preferences": {
+    "markupCoefficient": 0.3,
     "hoseLengthMm": null,
     "rules": []
   }

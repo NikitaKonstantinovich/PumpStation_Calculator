@@ -1,6 +1,6 @@
 import { catalogSnapshot, CatalogError } from "./catalog-server";
 import { pumpLayout } from "./spacing-nodes";
-import { resolvePumpSpacing, standardPumpSpacing, manualSpacing } from "../pump-spacing";
+import { isStandardPumpSpacingRule, resolvePumpSpacing, standardPumpSpacing, manualSpacing, type PumpLayout } from "../pump-spacing";
 import { applyCollectorSpacingRules, collectorSpacingConfirmed } from "../collector-spacing";
 import type { CollectorConfiguration } from "../collector-calculations";
 import type { AppliedBaseValues } from "../base-values";
@@ -21,7 +21,13 @@ export async function applyVerifiedCollectorSpacing(configuration: CollectorConf
     const snapshot = await catalogSnapshot(declared.layout.snapshotId), item = snapshot.items.find(row => row.variantId === circuit.pumpId);
     if (!item) throw new CatalogError("Выбранное исполнение отсутствует в закреплённом снимке", 400);
     const layout = pumpLayout({ ...item.pump, spacingSnapshotId: snapshot.id }, index ? "secondary" : "primary", (circuit.working ?? 0) + (circuit.reserve ?? 0), declared.layout.orientation);
-    const result = declared.calculationRule === "width-plus-150-ceil-50-v1" ? standardPumpSpacing(layout) : resolvePumpSpacing(layout, applied);
+    const calculate = isStandardPumpSpacingRule(declared.calculationRule) ? standardPumpSpacing : (input: PumpLayout) => resolvePumpSpacing(input, applied);
+    const result = calculate(layout);
+    // Recalculate an older automatic spacing without treating it as a manual override.
+    if (layout.pumpType && declared.layout.pumpType === undefined && circuit.spacingManual !== true && circuit.spacing !== (result.spacing ?? 0)) {
+      const previous = calculate({ ...layout, pumpType: undefined });
+      if (declared.fingerprint === previous.fingerprint && circuit.spacing === (previous.spacing ?? 0)) circuit.spacing = result.spacing ?? 0;
+    }
     circuit.spacingResult = result; circuit.spacingBase = result.spacing; circuit.radius = result.radius; circuit.spacingStatus = result.status; circuit.spacingNote = result.message;
     if (circuit.spacingManual === true || circuit.spacing !== (result.spacing ?? 0)) circuit.spacingManual = true;
     else delete circuit.spacingManual;

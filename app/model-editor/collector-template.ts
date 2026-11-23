@@ -1,3 +1,4 @@
+import { collectorCalculationDate, collectorCatalogCurrent } from "../collector-validity";
 import { engineeringOperation, registerOperation } from "../engineering/runtime";
 import type { CollectorCardState } from "../collector-project";
 import { activeCircuits, matchesCollectorConfiguration, flangeKinds, pumpCount } from "../collector-calculations";
@@ -69,7 +70,7 @@ export function coreBuildCollectorTemplate(card:CollectorCardState, data:LineCat
   if(bottom)t.assumptions.push("Напорные линии идут вверх от выходов насосов; насосные патрубки коллектора направлены вниз. Сгоны КИП остаются сверху; длины взяты из расчёта и спецификации.");
   const c=card.configuration,calc=card.calculation;
   if(!c||!calc||!matchesCollectorConfiguration(calc.fingerprint,c)){t.issues.push("Нет расчёта, соответствующего конфигурации коллектора. Рассчитайте коллектор и обновите состав.");return finishCollectorTemplate(t);}
-  if(card.status==="stale"||card.currentCatalogVersion&&card.currentCatalogVersion!==calc.catalogVersion)t.issues.push("Расчёт коллектора устарел. Показана геометрия по сохранённому составу и монтажным длинам; актуальность расчёта и цены требует пересчёта в конструкторе.");
+  if(card.status==="stale"||!collectorCatalogCurrent(calc.catalogVersion,card.currentCatalogVersion,collectorCalculationDate(card)))t.issues.push("Расчёт коллектора устарел. Показана геометрия по сохранённому составу и монтажным длинам; актуальность расчёта и цены требует пересчёта в конструкторе.");
   if(activeCircuits(c).reduce((n,g)=>n+pumpCount(g),0)>90){t.issues.push("Больше 90 насосных патрубков: превышен предел монтажного шаблона. Геометрия не построена.");return finishCollectorTemplate(t);}
   const row=(role:string)=>calc.bom.find(b=>b.role===role), geometry=(role:string)=>{const id=row(role)?.componentId;return id?data.items[id]:undefined;};
   const main=geometry("collector-pipe");

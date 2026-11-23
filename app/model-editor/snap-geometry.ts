@@ -1,3 +1,4 @@
+import { crvBaseHoles, crvMounting } from "./crv-mounting";
 import { add, subtract, distance, rotate, worldPoint, pipePoints, type Vec3, type Assembly, type Component, type EditorState } from "./model";
 import type { SnapKind, SnapPlane, SnapSettings } from "./snap-settings";
 import { branchFrame, saddleRings } from "./collector-intersection";
@@ -35,6 +36,11 @@ export function snapGeometry(assembly: Assembly, references: EditorState["refere
     point("base", c.position, ["base"]);
     for (const p of c.ports.filter(p => !c.collector?.hiddenPieceIds.includes(`branch-${p.id}`)&&!c.channelFrameAssembly?.hiddenPieceIds.includes(c.channelFrame?.holes.find(h=>h.id===p.id)?.memberId??""))) g.points.push({ ...feature(`port/${p.id}`), point: worldPoint(c, p.point), kinds: ["port"], axis: p.axis && rotate(p.axis, c.rotation), approximate: p.provisional,
       note: p.provisional ? "предварительные данные патрубка" : "метаданные патрубка; монтажная пригодность требует проверки" });
+    const crv = crvMounting(c.cadSource?.hash);
+    if (crv) for (const [i, hole] of crvBaseHoles(crv).entries()) {
+      g.points.push({ ...feature(`mounting-hole/${i + 1}`), point: worldPoint(c, hole),
+        kinds: ["hole", "center"], axis: rotate([0, 0, 1], c.rotation), note: `Основание CRV по STEP, Ø${crv.holeMm} мм` });
+    }
     for (const p of references.filter(p => p.componentId === c.id)) g.points.push({ ...feature(`reference/${p.id}`), point: worldPoint(c, p.point), kinds: ["reference"], approximate: p.approximate, note: p.approximate ? "опора сохранена по полигональной сетке" : undefined });
     for(const hole of c.frameDrilling?.holes??[]){
       const origin=worldPoint(c,hole.point),u=rotate([1,0,0],c.rotation),v=rotate([0,0,1],c.rotation),radius=hole.diameter/2;

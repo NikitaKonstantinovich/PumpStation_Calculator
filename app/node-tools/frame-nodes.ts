@@ -15,7 +15,7 @@ export const FRAME_STAGES = [
   ["frame.layout", "Размещение насосов, стоек и бака"],
   ["frame.catalog", "Стандартная длина, цвет и цена рамы"],
   ["frame.fasteners", "Крепёж рамы, насосов и шкафа"],
-  ["frame.mass", "Полная масса установки"],
+  ["frame.mass", "Расчётная масса установки"],
   ["frame.loads", "Виброопоры, рым-болты и нагрузки"],
   ["frame.result", "Рама в составе спецификации"],
 ] as const;
@@ -38,10 +38,10 @@ export function executeFrameOperation(step: Step, values: Values): Values | unde
   if (step.operation === "frame.inputs") {
     const work = values.work as StationWork;
     const rules = resolveFrameRules(values.rules as Partial<Rules> ?? {});
-    for (const key of ["widthMm", "firstStandX", "firstPumpGap", "minStandGap", "standPitchMm", "endMarginMm", "tankFootGapMm", "tankBodyGapMm", "tankStepMm", "eyeletMarginMm", "waterDensityKgL"] as const)
+    for (const key of ["widthMm", "firstStandX", "firstPumpGap", "minStandGap", "standPitchMm", "endMarginMm", "tankFootGapMm", "tankBodyGapMm", "tankStepMm", "eyeletMarginMm"] as const)
       if (!(typeof rules[key] === "number" && Number.isFinite(rules[key]) && rules[key] > 0)) throw Error("Некорректное правило рамы: " + key);
     const state=beginFrame(work, rules);
-    state.result.rules.channel=resolveChannelRules(rules.channel);
+    state.result.rules.channel=resolveChannelRules(state.result.rules.channel);
     if(values.channelInputs&&typeof values.channelInputs==="object")state.channelInputs={...state.channelInputs,...structuredClone(values.channelInputs as ChannelInputs)};
     const mountings=values.mountings&&typeof values.mountings==="object"?values.mountings as Record<string,unknown>:{};
     state.pumps=state.pumps.map(p=>({...p,mounting:readMounting(mountings[p.id])??p.mounting}));

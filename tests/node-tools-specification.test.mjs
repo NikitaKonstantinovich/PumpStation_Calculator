@@ -28,9 +28,9 @@ function run(operation, values) {
   const type = types.find(t => t.operation === operation);
   return executeSpecificationOperation({ id: "spec/" + operation, operation, fields: type.fields, values: {}, links: [], expressions: {} }, values, { values: {}, defaults: {}, role: "pro" });
 }
-function pipeline(project, catalog = resources, manualRows = [], linesOperation = "spec.lines") {
+function pipeline(project, catalog = resources, manualRows = [], linesOperation = "spec.lines", issues = []) {
   const pumps = catalog?.pumps ?? resources.pumps;
-  const collectors = { project: synchronizeCollectors(project, catalog?.components?.collectorCatalog, pumps), pumps: pumps.filter(p => [project.entities["system-input"].selectedPumpId, project.entities["system-input-2"].selectedPumpId].includes(p.id)), issues: [] };
+  const collectors = { project: synchronizeCollectors(project, catalog?.components?.collectorCatalog, pumps), pumps: pumps.filter(p => [project.entities["system-input"].selectedPumpId, project.entities["system-input-2"].selectedPumpId].includes(p.id)), issues };
   const before = JSON.stringify(collectors);
   const batch = run("spec.pumps", { collectors, resources: catalog, manualRows }).batch;
   const cabinet = run("spec.cabinet", { batch }).value;
@@ -42,6 +42,20 @@ function pipeline(project, catalog = resources, manualRows = [], linesOperation 
   assert.equal(JSON.stringify(collectors), before, "Upstream graph results must not mutate");
   return { result, data };
 }
+
+test("velocity warnings do not affect specification completeness or export unfinished reasons", () => {
+  const project=fixture(), baseline=pipeline(project).data;
+  const messages=["Основной контур: Арматура на всасе насоса — скорость выше допустимой.","Второй контур: Коллектор напора — скорость выше допустимой."];
+  const issues=messages.map(message=>({node:"dn",key:"",severity:"warning",code:"velocity-exceeded",message}));
+  const {result,data}=pipeline(project,resources,[],"spec.lines",issues);
+  assert.deepEqual(data.readiness,baseline.readiness);
+  assert.deepEqual(result.issues,issues,"Hydraulic diagnostics retain their warnings");
+  const exported=JSON.stringify(specificationExportRows(data.items,SPECIFICATION_GROUPS,data.readiness));
+  assert(messages.every(message=>!exported.includes(message)));
+  const incomplete=pipeline(project,resources,[],"spec.lines",[...issues,{node:"dn",key:"pressure",severity:"error",message:"Давление превышает допустимое"}]).data;
+  assert.equal(incomplete.readiness.technicalReady,false);
+  assert(incomplete.readiness.findings.some(f=>f.message==="Давление превышает допустимое"&&f.severity==="error"));
+});
 test("specification graph phases match the first workspace calculation and preserve its export rows", () => {
   assert.deepEqual(types.map(t => t.operation), [...SPECIFICATION_OPERATIONS]);
   for (const type of types) assert.equal(new Set(type.fields.map(f => f.key)).size, type.fields.length, "Unique ports: " + type.id);
@@ -253,11 +267,15 @@ test("specification keeps the table, assembly editors and export UI; unavailable
   const binding = { key: "manual", node: "spec/manual", toolId: "spec", mode: "user", editable: true, active: true, value: [], field: { name: "Ручные позиции", kind: "array" } };
   const render = (changed = {}, extra = {}, specification = data, dn) => renderToStaticMarkup(createElement(NodeSpecificationView, { view: { kind: "specification", node: "spec/table", label: "Спецификация", specification, specificationBindings: { manual: { ...binding, ...changed }, dn } }, change() {}, writes() {}, ...extra }));
   const html = render();
-  for (const label of ["Спецификация насосной установки", "Всасывающая линия", "Напорная линия", "Сборочный комплект электрики", "CSV", "XLSX", "Причины незавершённости", "Добавить ручную позицию", "Состав:", "Техническая проверка:"]) assert(html.includes(label), label);
-  assert(!html.includes('disabled="" aria-label="Редактирование ручных позиций"'));
-  for (const changed of [{ editable: false }, { active: false }, { mode: "fixed" }]) assert(render(changed).includes('disabled="" aria-label="Редактирование ручных позиций"'));
-  assert(render({}, { disabled: true }).includes('disabled="" aria-label="Редактирование ручных позиций"'));
-  assert(render({}, { writes: undefined }).includes('disabled="" aria-label="Редактирование ручных позиций"'), "Cross-owner edits require the atomic write callback");
+  for (const label of ["Спецификация насосной установки", "Всасывающая линия", "Напорная линия", "Сборочный комплект электрики", "CSV", "XLSX", "Причины незавершённости", "Состав:", "Техническая проверка:"]) assert(html.includes(label), label);
+  assert(!html.includes('Редактирование ручных позиций'), "Unused legacy manual rows stay hidden");
+  const existing = { ...data, manualRows: [{ id: "legacy-row", name: "Кабель", quantity: 2, unit: "м", price: 100, section: "electrical", details: "", description: "", confirmed: true }] };
+  const renderExisting = (changed = {}, extra = {}) => render(changed, extra, existing);
+  assert(renderExisting().includes("Добавить ручную позицию"));
+  assert(!renderExisting().includes('disabled="" aria-label="Редактирование ручных позиций"'));
+  for (const changed of [{ editable: false }, { active: false }, { mode: "fixed" }]) assert(renderExisting(changed).includes('disabled="" aria-label="Редактирование ручных позиций"'));
+  assert(renderExisting({}, { disabled: true }).includes('disabled="" aria-label="Редактирование ручных позиций"'));
+  assert(renderExisting({}, { writes: undefined }).includes('disabled="" aria-label="Редактирование ручных позиций"'), "Cross-owner edits require the atomic write callback");
   const legacy = render({}, {}, data, { ...binding, key: "dnOverrides", value: {} });
   assert.match(legacy, /aria-label="Исполнение вставки:/);
 

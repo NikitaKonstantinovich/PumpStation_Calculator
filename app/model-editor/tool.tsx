@@ -1,14 +1,15 @@
 "use client";
 import { sharedToolRequest } from "../shared-tool-request";
+import { refreshSavedDischargeInstruments } from "./instrument-assemblies";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ModelEntity, ProjectConfig, SpecEntity } from "../project-config";
 import type { Pump } from "../pump-catalog";
 import { useRuntimeDiagnostic } from "../diagnostics-ui";
 import {
   addManualPipe, assemblyBounds, buildAssembly, componentBounds, connectionIssues, createHistory, dimensions,
-  distance, worldPoint, editComponent, emptyEditor, execute, mergeAssembly, pumpConnectionsRecovered, recoverPumpConnections, recoverCollectorNipples, recoverEmptyCollectors, recoverLostInsertions, recoverThreadedLineGeometry, pipePoints, redo, routeLength, setAutomaticRoute,
-  sourceFingerprint, undo, combineProfiles, refreshModelAssets, type Assembly, type Component, type Edit, type EditorState, type ProfileCatalog, type Vec3,
+  distance, worldPoint, editComponent, emptyEditor, execute, mergeAssembly, pumpConnectionsRecovered, recoverInlinePumpModels, recoverPumpConnections, recoverCollectorNipples, recoverEmptyCollectors, recoverLostInsertions, recoverThreadedLineGeometry, recoverInlineDischargeValvePose, pipePoints, redo, routeLength, setAutomaticRoute,
+  sourceFingerprint, undo, combineProfiles, refreshModelAssets, canSetCrvInlet, setCrvInlet, refreshSavedVerticalFrame, type Assembly, type Component, type Edit, type EditorState, type ProfileCatalog, type Vec3,
 } from "./model";
 import type { ViewportHandle, EditorMode } from "./viewport";
 import { SnapDialog } from "./snap-dialog";
@@ -26,13 +27,15 @@ import type { LineCatalog } from "./line-types";
 import { CollectorDetails } from "./collector-properties";
 import { FastenerDetails } from "./fastener-details";
 import { isHardwareRow } from "./flange-fasteners";
+import { crvMounting, crvPorts } from "./crv-mounting";
 import type { CollectorsEntity } from "../collector-project";
 import "./editor.css";
-import { CadWarnings } from "../cad-export-menu";
+import { CadComponents, CadWarnings } from "../cad-export-menu";
 
 const Viewport = lazy(() => import("./viewport"));
 const EMPTY_PROFILES: ProfileCatalog = { version: 1, profiles: {} };
 const EMPTY_LINES: LineCatalog = { version: 1, revision: "pending", items: {}, issues: [] };
+const MODEL_SECTIONS = ["Модель", "Предупреждения SOLIDWORKS", "Комплектующие"] as const;
 const fmt = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
 const sizeText = (b: ReturnType<typeof assemblyBounds>) => b ? dimensions(b).map(fmt).join(" × ") + " мм" : "—";
 
@@ -54,7 +57,8 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const cameraKey = "psc-3d-camera-v1:" + JSON.stringify([project.project.id, cameraScope]);
   const [profiles, setProfiles] = useState<ProfileCatalog | null>(null), [catalogError, setCatalogError] = useState("");
   const [assetError, setAssetError] = useState("");
-  const [warningsOpen, setWarningsOpen] = useState(false);
+  const [section, setSection] = useState<typeof MODEL_SECTIONS[number]>("Модель");
+  const sectionId = useId();
   const [moreTools, setMoreTools] = useState(false);
   const [treeOpen, setTreeOpen] = useState(true), [propertiesOpen, setPropertiesOpen] = useState(false);
   const [compactPanels, setCompactPanels] = useState(false);
@@ -95,11 +99,16 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const generated = useMemo(() => buildAssembly(project, catalogue, profiles ?? EMPTY_PROFILES, lineData ?? EMPTY_LINES), [project, catalogue, profiles, lineData]);
   const spec = project.entities["station-spec"] as SpecEntity | undefined;
   const recovered = useMemo(() => editor.assembly ? recoverCollectorNipples(editor.assembly, generated) : undefined, [editor.assembly, generated]);
-  const assembly = useMemo(() => recovered ? recoverEmptyCollectors(recovered, generated) : generated, [recovered, generated]);
+  const assembly = useMemo(() => {
+    if (!recovered) return generated;
+    const repaired = recoverInlinePumpModels(recoverEmptyCollectors(recovered, generated), generated);
+    const withFrame = profiles && lineData && catalogue.length ? refreshSavedVerticalFrame(repaired, generated) : repaired;
+    return refreshSavedDischargeInstruments(withFrame, generated);
+  }, [recovered, generated, profiles, lineData, catalogue.length]);
   const missingPlane = useMemo(() => snaps.plane === "face" && !workingPlane(snaps, snapGeometry(assembly)), [snaps, assembly]);
   const displayAssembly = useMemo(() => {
     const placed = move?.source && move.target ? moveByPoints(assembly, move.id, move.source.point, move.target.point) : assembly;
-    return editor.showFasteners === false ? { ...placed, components: placed.components.map(c => c.fastener || c.frameHardware ? { ...c, hidden: true } : c) } : placed;
+    return editor.showFasteners === false ? { ...placed, components: placed.components.map(c => c.fastener || c.frameHardware || c.supportFittings ? { ...c, hidden: true } : c) } : placed;
   }, [assembly, move, editor.showFasteners]);
   const [history, setHistory] = useState(() => createHistory(assembly));
   const currentHistory = history.present === assembly ? history : createHistory(assembly);
@@ -130,7 +139,14 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
     setAssetError("");
   });
   const selected = assembly.components.find(c => c.id === editor.selectedId);
-  const stale = Boolean(editor.assembly && (editor.assembly.sourceFingerprint !== sourceFingerprint(project) || lineData && editor.assembly.lineDataRevision !== lineData.revision));
+  const selectedCrv = selected?.meshUrl && (selected.kind === "pump" || selected.sourceKey === "manual") ? crvMounting(selected.cadSource?.hash) : undefined;
+  const selectedFlow = selected?.kind === "pump" ? assembly.crvFlow?.[selected.id] : undefined;
+  const selectedInlet = selected?.kind === "pump"
+    ? selectedFlow?.sourceHash === selectedCrv?.hash ? selectedFlow?.inlet : undefined
+    : selected?.ports.find(port => port.id === "inlet")?.axis?.[0] === -1 ? "port-a"
+      : selected?.ports.find(port => port.id === "inlet")?.axis?.[0] === 1 ? "port-b" : undefined;
+
+  const stale = Boolean(editor.assembly && (assembly.sourceFingerprint !== sourceFingerprint(project) || lineData && assembly.lineDataRevision !== lineData.revision));
   const unassigned = assembly.components.filter(c => c.kind === "pump" &&
     c.ports.some(p => p.id === "port-a" || p.id === "port-b"));
   const recoveredPumps = assembly.components.filter(saved => generated.components.some(fresh => pumpConnectionsRecovered(saved, fresh)));
@@ -159,8 +175,9 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
     lineRecoveryKey.current = lineRequestKey;
     const repair = (value: Assembly) => {
       const restored = recoverLostInsertions(value, generated, spec.items);
-      const connected = recoverPumpConnections(restored, generated);
-      return recover ? recoverThreadedLineGeometry(connected, generated) : connected;
+      const connected = recoverPumpConnections(recoverInlinePumpModels(restored, generated), generated);
+      const updated = recover ? recoverThreadedLineGeometry(connected, generated) : connected;
+      return recoverInlineDischargeValvePose(updated, generated);
     };
     const next = explicit ? mergeAssembly(current.assembly, generated) : repair(saved);
     if (next === saved) return;
@@ -262,24 +279,39 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const transformDisabled = !selected || selected.locked || Boolean(selected.routing?.automatic);
   const constructionReference = references[0] ?? (mode === "move" ? move?.source : mode === "measure" && measurement.length === 1 ? measurement[0] : undefined);
 
-  const tabs = <div className="model-tool__tabs" role="tablist" aria-label="Раздел 3D-модели">
-    <button type="button" role="tab" aria-selected={!warningsOpen} onClick={() => setWarningsOpen(false)}>Модель</button>
-    <button type="button" role="tab" aria-selected={warningsOpen} onClick={() => setWarningsOpen(true)}>Предупреждения SOLIDWORKS</button>
-  </div>;
-  if (warningsOpen) return <div className="model-tool" ref={toolRoot}>{tabs}
-    <CadWarnings contains={id => assembly.components.some(c => c.id === id)} onSelect={(id, pieceId) => {
+  return <div className="model-tool" ref={toolRoot}>
+    <div className="model-tool__mode">
+      <div className="model-tool__tabs" role="tablist" aria-label="Раздел 3D-модели">
+        {MODEL_SECTIONS.map((name, index) => <button key={name} id={`${sectionId}-tab-${index}`} type="button" role="tab"
+          aria-selected={section === name} aria-controls={`${sectionId}-panel`} tabIndex={section === name ? 0 : -1} onClick={() => setSection(name)}
+          onKeyDown={event => {
+            const last = MODEL_SECTIONS.length - 1;
+            const next = event.key === "ArrowRight" ? (index + 1) % MODEL_SECTIONS.length
+              : event.key === "ArrowLeft" ? (index + last) % MODEL_SECTIONS.length
+              : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+            if (next === null) return;
+            event.preventDefault();
+            setSection(MODEL_SECTIONS[next]);
+            document.getElementById(`${sectionId}-tab-${next}`)?.focus();
+          }}>{name}</button>)}
+      </div>
+      {section === "Модель" && <><label><select aria-label="Режим 3D модели" value={entity.mode ?? "preview"} disabled={!profiles || !lineData} onChange={event => changeMode(event.target.value)}><option value="preview">Эскиз установки</option><option value="editor">3D редактор</option></select></label><span>{profiles ? "мм · Z вверх" : "Загрузка библиотеки…"}</span></>}
+    </div>
+    <div className="model-tool__panel" id={`${sectionId}-panel`} role="tabpanel" aria-labelledby={`${sectionId}-tab-${MODEL_SECTIONS.indexOf(section)}`}>
+    {section === "Комплектующие" && <CadComponents/>}
+    {section === "Предупреждения SOLIDWORKS" && <CadWarnings contains={id => assembly.components.some(c => c.id === id)} onSelect={(id, pieceId) => {
       cancelOperation();
       onChange({ ...entity, mode: "editor", editor: { ...editor, selectedId: id, selectedPieceId: pieceId } });
-      setWarningsOpen(false);
-    }}/>
-  </div>;
-  return <div className="model-tool" ref={toolRoot}>
-    <div className="model-tool__mode">{tabs}<label><select aria-label="Режим 3D модели" value={entity.mode ?? "preview"} disabled={!profiles || !lineData} onChange={event => changeMode(event.target.value)}><option value="preview">Эскиз установки</option><option value="editor">3D редактор</option></select></label><span>{profiles ? "мм · Z вверх" : "Загрузка библиотеки…"}</span></div>
-    {entity.mode !== "editor" ? <div className="model-view"><div className="model-view__stage"><span className="model-view__pipe model-view__pipe--one"/><span className="model-view__pipe model-view__pipe--two"/><span className="model-view__pump model-view__pump--one"/><span className="model-view__pump model-view__pump--two"/><span className="model-view__pump model-view__pump--three"/><b>3D</b></div><p className="model-tool__preview-note">Условный эскиз. Для работы с составом проекта выберите «3D редактор».</p></div> : <div className="model-editor" aria-label="3D редактор установки">
+      setSection("Модель");
+    }}/>}
+    {section === "Модель" && (entity.mode !== "editor" ? <div className="model-view"><div className="model-view__stage"><span className="model-view__pipe model-view__pipe--one"/><span className="model-view__pipe model-view__pipe--two"/><span className="model-view__pump model-view__pump--one"/><span className="model-view__pump model-view__pump--two"/><span className="model-view__pump model-view__pump--three"/><b>3D</b></div><p className="model-tool__preview-note">Условный эскиз. Для работы с составом проекта выберите «3D редактор».</p></div> : <div className="model-editor" aria-label="3D редактор установки">
       {editor.assembly && recoveredPumps.length > 0 ? <div className="model-editor__migration" role="status">Для {recoveredPumps.map(c=>c.name).join(", ")} доступны координаты всасывающего и напорного патрубков. <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => commit(mergeAssembly(assembly, generated))}>Обновить патрубки и обвязку</button></div>
         : unassigned.length > 0 && profiles && lineData ? <div className="model-editor__notice" role="status">Для {unassigned.map(c=>c.name).join(", ")} в CAD-профиле не определены всасывающий и напорный патрубки. До проверки направления арматура показана отдельно.</div>
         : editor.assembly && !editor.assembly.lineJoints && <div className="model-editor__migration" role="status">Сохранена старая сборка без обвязки. Обновите состав, чтобы добавить арматуру из спецификации. Ручные положения сохранятся. <button type="button" disabled={!profiles || !lineData} onClick={() => commit(mergeAssembly(assembly, generated))}>Добавить обвязку</button></div>}
       <div className="model-editor__toolbar" role="toolbar" aria-label="Инструменты 3D редактора">
+        <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => commit(mergeAssembly(assembly, generated))}>Обновить состав</button>
+        <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => setResetOpen(true)}>Автокомпоновка</button>
+        <span className="model-editor__separator"/>
         <button type="button" onClick={undoEdit} disabled={!currentHistory.past.length} title="Отменить последнее изменение модели" aria-label="Отменить изменение модели">↶</button><button type="button" onClick={redoEdit} disabled={!currentHistory.future.length} title="Повторить изменение модели" aria-label="Повторить изменение модели">↷</button>
         <span className="model-editor__separator"/>
         <button type="button" aria-pressed={mode === "translate"} onClick={() => activate("translate")}>Переместить</button><button type="button" aria-pressed={mode === "rotate"} onClick={() => activate("rotate")}>Повернуть</button><button type="button" aria-pressed={mode === "measure"} onClick={() => { activate("measure"); setMeasurement([]); }}>Измерить</button>
@@ -298,10 +330,8 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
         <select aria-label="Стандартный вид" defaultValue="" onChange={event => { viewport.current?.standard(event.target.value as "front" | "top" | "right" | "iso"); event.currentTarget.value = ""; }}><option value="" disabled>Вид…</option><option value="iso">Изометрия</option><option value="front">Спереди</option><option value="top">Сверху</option><option value="right">Справа</option></select>
         <label><input type="checkbox" checked={editor.grid} onChange={e => update({ grid: e.target.checked })}/>Сетка</label><label><input type="checkbox" checked={editor.snap} onChange={e => update({ snap: e.target.checked })}/>К сетке</label><label>Шаг <select aria-label="Шаг привязки, мм" value={editor.snapStep} onChange={e => update({ snapStep: Number(e.target.value) })}>{[1, 5, 10, 25, 50, 100, 250, 500, ...(![1, 5, 10, 25, 50, 100, 250, 500].includes(editor.snapStep) ? [editor.snapStep] : [])].sort((a, b) => a - b).map(v => <option key={v} value={v}>{v} мм</option>)}</select></label>
         <label><input type="checkbox" checked={editor.showFasteners !== false} onChange={e => update({ showFasteners: e.target.checked })}/>Показывать крепёж</label>
-        <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => commit(mergeAssembly(assembly, generated))}>Обновить состав</button>
         <button type="button" onClick={reloadLineGeometry}>Обновить размеры из базы</button>
         <button type="button" disabled={preparation.busy || !profiles || !catalogue.length || !pendingPreparation.length} onClick={() => void preparation.start()}>{preparation.busy && !preparation.connecting ? "Подготовка…" : specificationPrepared ? "3D-модели спецификации готовы" : "Подготовить 3D-модели спецификации"}</button>
-        <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => setResetOpen(true)}>Автокомпоновка</button>
         <button type="button" disabled={assembly.components.length >= 500} onClick={() => commit(addManualPipe(assembly, `manual-pipe-${crypto.randomUUID()}`))}>＋ Труба</button>
         <button type="button" onClick={() => setLibraryOpen(true)}>＋ Из библиотеки</button>
         <button type="button" disabled={assembly.components.length >= 500} onClick={() => setInsertDialog({})}>＋ Вставка из базы</button>
@@ -320,8 +350,8 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
       <div className={`model-editor__layout ${showTree ? "has-tree" : ""} ${propertiesOpen ? "has-properties" : ""}`}>
         <aside hidden={!showTree} className="model-editor__tree" aria-label="Дерево сборки"><h3>Сборка <small>{assembly.components.filter(c=>!isHardwareRow(c)).length}</small><button type="button" aria-label="Скрыть дерево сборки" onClick={()=>setTreeOpen(false)}>×</button></h3>
           {!assembly.components.length && <p>Выберите насос в подборе, затем нажмите «Обновить состав».</p>}
-          {assembly.components.filter(c => !c.line && !c.fastener && !c.frameHardware && c.kind !== "pump").map(treeRow)}
-          <details open className="model-editor__tree-group"><summary>Крепёж рамы и ШУ ({assembly.components.filter(c=>c.frameHardware).length})</summary>{assembly.components.filter(c=>c.frameHardware).map(treeRow)}</details>
+          {assembly.components.filter(c => !c.line && !c.fastener && !c.frameHardware && !c.supportFittings && c.kind !== "pump").map(treeRow)}
+          <details open className="model-editor__tree-group"><summary>Крепёж рамы, опор и ШУ ({assembly.components.filter(c=>c.frameHardware||c.supportFittings).length})</summary>{assembly.components.filter(c=>c.frameHardware||c.supportFittings).map(treeRow)}</details>
           <details open className="model-editor__tree-group"><summary>Крепёж соединений ({assembly.components.filter(c=>c.fastener).length})</summary>{assembly.components.filter(c=>c.fastener).map(treeRow)}</details>
           {[1, 2].map(circuit => <details key={circuit} open className="model-editor__tree-group"><summary>Контур {circuit}</summary>{assembly.components.filter(c => c.kind === "pump" && c.id.startsWith(`pump-${circuit}-`)).map(pump => <details open key={pump.id}><summary>{pump.name}</summary>{treeRow(pump)}{(["suction", "discharge"] as const).map(side => <details open key={side}><summary>{side === "suction" ? "Всасывающая линия" : "Напорная линия"}</summary>{assembly.components.filter(c => c.line?.pumpId === pump.id && c.line.side === side).map(treeRow)}</details>)}</details>)}</details>)}
           <p className="model-editor__tree-key">Флажки: видимость / фиксация</p>
@@ -349,6 +379,22 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
           <h3>Свойства<button type="button" aria-label="Скрыть свойства компонента" onClick={()=>setPropertiesOpen(false)}>×</button></h3>{selected ? <div key={selected.id}>
             <b>{selected.name}</b><p className="model-editor__source">{selected.collector ? "Размеры из расчёта коллектора и выбранных позиций каталога. Монтажные допущения указаны ниже." : selected.sourceNote}</p>
             {selected.channelFrame && <ChannelFrameDetails component={selected} selectedPieceId={editor.selectedPieceId} onSelect={selectedPieceId=>update({selectedPieceId})} onReplace={next=>commit({...assembly,components:assembly.components.map(c=>c.id===next.id?next:c)})}/>}
+            {selectedCrv && <fieldset className="model-editor__crv-flow">
+              <legend>Направление потока CRV</legend>
+              <p>Сверьте стрелку на корпусе насоса и выберите патрубок со стороны, откуда она направлена.</p>
+              {crvPorts(selectedCrv).map((port, i) => {
+                const side = i === 0 ? "port-a" : "port-b", label = i === 0 ? "A (−X)" : "B (+X)";
+                const confirmed = selectedInlet === side;
+                return <div key={side}>
+                  <button type="button" aria-pressed={confirmed} disabled={!profiles || !lineData || !canSetCrvInlet(selected) || confirmed}
+                    onClick={() => profiles && lineData && commit(setCrvInlet(assembly, selected, side, project, catalogue, profiles, lineData))}>
+                    {confirmed ? `Вход ${label} подтверждён` : `Подтвердить вход ${label}`}
+                  </button>
+                  <p><span aria-hidden="true" style={{ color: i === 0 ? "#2578c4" : "#b8610d" }}>●</span> X/Y/Z в сборке {worldPoint(selected, port.point).map(fmt).join(" / ")} мм</p>
+                </div>;
+              })}
+              {!canSetCrvInlet(selected) && <p>Для перестроения обвязки снимите фиксацию и верните насос в автоматическое положение.</p>}
+            </fieldset>}
             {selected.collector && <CollectorDetails component={selected} card={(project.entities["station-collectors"] as CollectorsEntity)[selected.collector.template.side]} data={lineData} selectedPieceId={editor.selectedPieceId} onSelect={selectedPieceId => update({selectedPieceId})} onReplace={next => commit({...assembly,components:assembly.components.map(c=>c.id===next.id?next:c)})}/>}
             {selected.line && <><p>Спецификация: {selected.line.specPosition} · {selected.line.quantity} шт.</p><p>Геометрия: {{ cad: "CAD", parametric: "По подтверждённым размерам", outline: "Предварительный контур", missing: "Нет геометрии" }[selected.line.fidelity]}</p><p>Монтажная длина: {selected.line.length === null ? "Не задана" : `${fmt(selected.line.length)} мм`}</p>{selected.shape?.innerMm && selected.shape.outerMm && <p>Наружный Ø{fmt(selected.shape.outerMm)} · внутренний Ø{fmt(selected.shape.innerMm)} · стенка {fmt((selected.shape.outerMm - selected.shape.innerMm) / 2)} мм</p>}</>}
             {selected.insertion && <><InsertionDetails template={selected.insertion.template}/><details><summary>Видимость деталей</summary>{selected.insertion.template.geometry.pieces.map(p => <label key={p.id} className="model-editor__toggle"><input type="checkbox" checked={!selected.insertion!.hiddenPieceIds.includes(p.id)} onChange={e => commit({ ...assembly, components: assembly.components.map(c => c.id === selected.id && c.insertion ? { ...c, insertion: { ...c.insertion, hiddenPieceIds: e.target.checked ? c.insertion.hiddenPieceIds.filter(id => id !== p.id) : [...c.insertion.hiddenPieceIds, p.id] } } : c) })}/>{p.name}</label>)}</details>{selected.insertion.template.source.recordId && <button type="button" disabled={selected.locked} onClick={() => setInsertDialog({ componentId: selected.id, recordId: selected.insertion!.template.source.recordId!, angle: selected.insertion!.template.geometry.eccentricAngleDeg })}>Обновить из базы / эксцентриситет</button>}</>}
@@ -400,7 +446,8 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
         commit({ ...assembly, components: old ? assembly.components.map(c => c.id === old.id ? fresh : c) : [...assembly.components, fresh] });
       }}/>}
       {libraryOpen && <ModelLibraryDialog version={project.project.modelLibraryVersion} onClose={() => setLibraryOpen(false)} onAdd={addFromLibrary} full={assembly.components.length >= 500}/>}
-    </div>}
+    </div>)}
+    </div>
   </div>;
 
   function updateSelectionAfterReset() { setResetOpen(false); setMeasurement([]); }

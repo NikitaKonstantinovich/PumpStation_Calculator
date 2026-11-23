@@ -11,6 +11,17 @@ const {readMounting}=await loadTs(new URL('../app/frame-calculation/project.ts',
 const {pumpMountingSection}=await loadTs(new URL('../app/node-tools/pump-mounting-card.ts',import.meta.url));
 const {verticalChannelMount}=await loadTs(new URL('../app/frame-calculation/channel-mountings.ts',import.meta.url));
 const pitch=m=>['x','y'].map(k=>Math.max(...m.holes.map(h=>h[k]))-Math.min(...m.holes.map(h=>h[k])));
+
+test('known CDM flow corrections transform mounting coordinates once and never accept unknown CAD hashes',()=>{
+ const old=reviewed.rows.find(r=>r.variantId==='CNP:CDM:1100120430').mounting,before=JSON.stringify(old),m=readMounting(old);
+ assert.equal(m.cad.sourceHash,'d7bcc734c607ed003e5b96a06427a4528dab9b49555c9c685a0a3627e0b40b70');
+ assert.deepEqual(m.cad.anchorMm,[160,0,-105]);assert.deepEqual(m.cad.boundsMm,[0,-152.5004,-105,350,152.5004,1013]);
+ assert.deepEqual(m.cad.pointsMm,old.cad.pointsMm.map(([x,y,z])=>[320-x,-y,z]));
+ assert.deepEqual(pitch(m),pitch(old));assert.deepEqual(readMounting(m),m);assert.equal(JSON.stringify(old),before);
+ const unknown=structuredClone(old);unknown.cad.sourceHash='f'.repeat(64);assert.equal(readMounting(unknown).cad.sourceHash,unknown.cad.sourceHash);
+ const unverified={...old,verified:false};assert.equal(readMounting(unverified).cad.sourceHash,old.cad.sourceHash);
+ const changed=structuredClone(old);changed.bounds.maxY+=1;changed.cad.boundsMm[3]+=1;assert.equal(readMounting(changed).cad.sourceHash,old.cad.sourceHash);
+});
 test('all 2214 vertical executions have four distinct base holes; 893 additions reach the frame reader',()=>{
  assert.equal(reviewed.rows.length,975);assert.equal(new Set(reviewed.rows.map(r=>r.variantId)).size,975);
  const vertical=base.rows.filter(r=>['EVR','CDM','MV','MVS','PV','CRV'].includes(r.series));

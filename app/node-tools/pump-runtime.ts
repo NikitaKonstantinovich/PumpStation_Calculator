@@ -7,6 +7,7 @@ import { MAX_WORKING_PUMPS } from "../pump-counts";
 import type { CatalogItem, CatalogSnapshot } from "./catalog-schema";
 import { TABLE_COLUMNS, type PumpDataset, type PumpRow, type SelectionProof, type SelectionState } from "./pump-nodes";
 import type { Diagnostic, ParameterBinding, ToolContext, Values, View } from "./schema";
+import { groupPumpResults, pumpResultTableRows } from "./pump-result-groups";
 const primitiveProgram = {
   version: "node-pump-primitives",
   plans: {},
@@ -363,11 +364,13 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
         if (!["measured", "ranked"].includes(source.stage) && source.request) throw Error("Подключите оценённые рабочие точки кандидатов");
         if (!Number.isInteger(v.limit) || v.limit as number < 1 || v.limit as number > 1000) throw Error("Количество строк должно быть целым от 1 до 1000");
         const ranked = [...source.rows].sort((a, b) => a.candidate && b.candidate ? comparePumpCandidates(a.candidate, b.candidate, v.mode === "price" ? "price" : "distance") : a.variantId.localeCompare(b.variantId));
+        const groups = groupPumpResults(ranked);
         return output({
           ...source,
           stage: "ranked",
-          rows: ranked.slice(0, v.limit as number),
-          total: ranked.length
+          rows: groups.slice(0, v.limit as number).flat(),
+          total: ranked.length,
+          totalGroups: groups.length
         }, step);
       }
     case "pump.options":
@@ -459,9 +462,9 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
             node: step.id,
             label: text(v.title) || "Результаты подбора",
             binding: b,
-            rows: data.rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !["item", "candidate"].includes(key)))),
+            rows: pumpResultTableRows(data.rows, selection.variantId),
             columnsSpec: tableColumns(v),
-            total: data.total,
+            total: data.totalGroups ?? groupPumpResults(data.rows).length,
             selection,
             hint: !data.request ? "Заполните корректные условия подбора" : data.rows.length ? "" : "Подходящих насосов в этом снимке каталога не найдено",
             issues

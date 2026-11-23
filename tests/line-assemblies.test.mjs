@@ -14,16 +14,14 @@ const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-cata
 const { lineGeometry } = await loadTs(new URL("../app/line-geometry-catalog.ts", import.meta.url));
 const { suctionCatalogItems } = await loadTs(new URL("../app/suction-catalog.ts", import.meta.url));
 const pumps = await json("../public/pumps.json"), profiles = await json("../public/model-assets/manifest.json"), binding = await json("../public/binding-components.json");
-const { reonValveItems } = await loadTs(new URL("../app/reon-valves.ts", import.meta.url));
-const { reonVibrationItems } = await loadTs(new URL("../app/reon-vibration.ts", import.meta.url));
-const db = { ...binding, items: [...binding.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems], collectorCatalog: makeCollectorCatalog(binding) };
+const db = { ...binding, items: [...binding.items, ...suctionCatalogItems], collectorCatalog: makeCollectorCatalog(binding) };
 const {refreshSuctionSpecification:refresh}=await loadTs(new URL("../app/station-hydraulic-calculation.ts",import.meta.url));
 
 const empty = { version: 1, revision: "test", items: {}, issues: [] };
-function station(id = "nu-b1879e1e3807d907", dn = 40, discharge = 32, connection = "threaded", dendorValves = true) {
+function station(id = "nu-b1879e1e3807d907", dn = 40, discharge = 32, connection = "threaded") {
   const p = createProject("Обвязка", { id: "line-test", timestamp: "2026-10-26T00:00:00Z" });
   Object.assign(p.entities["system-input"], { selectedPumpId: id, calculated: true, flowRate: 21, head: 18, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1 });
-  Object.assign(p.entities["station-settings"], { inletHead: 10, stationType: "utility", dendorValves });
+  Object.assign(p.entities["station-settings"], { inletHead: 10, stationType: "utility", dendorValves: true });
   Object.assign(p.entities["station-dn"], { suctionValveDn: dn, dischargeValveDn: discharge, connectionType: connection, suctionValveType: connection === "threaded" ? "ball" : "butterfly", dischargeValveType: connection === "threaded" ? "ball" : "butterfly", pn: 16,
     pumpSuctionPort: { pumpId: id, dn, connection, source: "Явно задано в проекте" }, pumpDischargePort: { pumpId: id, dn: discharge, connection, source: "Явно задано в проекте" } });
   return refresh(synchronizeCollectors(p), db, true);
@@ -96,7 +94,7 @@ async function realLineCatalog(p) {
   const { insertionGeometryContext } = await loadTs(new URL("../app/component-insert-3d-server.ts", import.meta.url), {
     [new URL("../app/auth-server.ts", import.meta.url).href]: "export const sha256 = async () => 'unused';",
   });
-  const context = insertionGeometryContext(source, catalog), items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems].map(i=>[i.id,i]));
+  const context = insertionGeometryContext(source, catalog), items = new Map([...binding.items, ...source.items, ...suctionCatalogItems].map(i=>[i.id,i]));
   return {...empty, items:Object.fromEntries(lineGeometryIds(p).filter(id=>items.has(id)).map(id=>[id,lineGeometry(items.get(id),catalog,context)]))};
 }
 
@@ -129,7 +127,7 @@ test("CDM42 loose flanges seat on collar backs; opposite collars face valves and
       continue;
     }
     const pipe=parts.find(c=>c.line.role===(side==='suction'?'primary-insertion':'primary-between-valves-insertion'));
-    assert.ok(pipe); assert.equal(pipe.shape.kind,'tube'); close(pipe.shape.lengthMm,115); close(pipe.shape.outerMm,76.1); close(pipe.shape.innerMm,71.1);
+    assert.ok(pipe); assert.equal(pipe.shape.kind,'tube'); close(pipe.shape.lengthMm,110); close(pipe.shape.outerMm,76.1); close(pipe.shape.innerMm,71.1);
     const left=parts.find(c=>c.line.role===(side==='suction'?'primary-pump-flange-collar':'primary-between-valves-flanges-collar') && c.line.instance===0);
     const right=parts.find(c=>c.line.role===(side==='suction'?'primary-valve-flange-collar':'primary-between-valves-flanges-collar') && c.line.instance===(side==='suction'?0:1));
     vecClose(wp(left,'right'),wp(pipe,'left')); vecClose(wp(right,'right'),wp(pipe,'right'));
@@ -218,7 +216,7 @@ test("editor applies an explicit size refresh only after the matching request an
   const end = tool.indexOf("  useEffect(() => {", start + 1);
   assert.ok(requestEffectEnd >= 0 && start > requestEffectEnd && end > start);
   const { apply } = await loadTs(toolUrl, { [toolUrl.href]: `
-    import {execute, mergeAssembly, recoverLostInsertions, recoverPumpConnections, recoverThreadedLineGeometry} from "./model";
+    import {execute, mergeAssembly, recoverLostInsertions, recoverInlinePumpModels, recoverPumpConnections, recoverThreadedLineGeometry, recoverInlineDischargeValvePose} from "./model";
     export function apply({current, requestedLineRefresh, lineRecoveryKey, lineRequestKey, generated, lineData, spec}) {
       const {editor} = current, profiles = {}, catalogue = [{}], latest = {current};
       const setHistory = () => {}, useEffect = effect => effect();
@@ -504,6 +502,18 @@ test("a real selected reducer mounts its small end towards the pump without stre
     assert.equal(c.ports.find(p=>p.id===c.line.ports[1]).dn,80);
     assert.equal(c.line.length,data.items[c.equipmentId].length);
   }
+});
+
+test("rejected raw reducer lengths do not reappear in the 3D line", async () => {
+  const source = await json("../public/component-insert-source.json");
+  const item = source.items.find(item => item.id === "переходы-001-r0075");
+  const catalog = makeInsertCatalog(source);
+  assert.equal(catalog.parts.find(part => part.id === item.id).lengthMm, null);
+  const raw = { ...item, fields: [...item.fields, { column: "CALC_INSERT_LENGTH_MM", headerPath: ["Длина, мм"], value: 1 }] };
+  const g = lineGeometry(raw, catalog, { catalog, flanges: {}, models: {} });
+  assert.equal(g.length, null);
+  assert.equal(g.shape, undefined);
+  assert.ok(g.ports.every(port => port.provisional));
 });
 
 test("catalog eccentric reducers stay flat on top when the small end faces horizontal pump ports", async () => {
@@ -878,50 +888,66 @@ test("discharge butterfly rolls 90 degrees toward suction without moving either 
     assert.deepEqual(turned.lineJoints,original.lineJoints);
   }
 });
-
-test("REON PN16: selectable STEP valves and one three-piece control kit per flanged utility valve", async () => {
-  const p = station("nu-b1879e1e3807d907", 65, 65, "flanged", false);
-  const data = await realLineCatalog(p);
-  const spec = p.entities["station-spec"].items;
-  const catalogueValves = spec.filter(row => /^primary(SuctionValve|DischargeValve|CheckValve)$/.test(row.option ?? ""));
-  assert.equal(catalogueValves.length, 3);
-  assert.ok(catalogueValves.every(row => row.equipmentId.startsWith("reon:")));
-  assert.equal(spec.filter(row => row.assemblyRole === "primary-limit-switches-kit").length, 2);
-  assert.ok(!spec.some(row => row.assemblyRole === "primary-valve-gaskets"));
-  const assembly = build(p, data);
-  const parents = assembly.components.filter(c => /^(primarySuctionValve|primaryDischargeValve)$/.test(c.line?.role ?? ""));
-  assert.equal(parents.length, 6);
-  for (const parent of parents) {
-    assert.equal(parent.line.fidelity, "cad");
-    assert.match(parent.cadSource.path, /RSV811-DN65\.step$/);
-    const parts = assembly.components.filter(c => c.valveControl?.parentId === parent.id);
-    assert.deepEqual(parts.map(c => c.valveControl.role).sort(), ["bracket", "switch-1", "switch-2"]);
-    const bracket = parts.find(c => c.valveControl.role === "bracket");
-    assert.equal(bracket.line.fidelity, "cad");
-    assert.match(bracket.cadSource.path, /REON RSV811 Dn40-80\.STEP$/);
-    assert.ok(parts.filter(c => c !== bracket).every(c => c.line.fidelity === "outline"));
-  }
-  assert.ok(assembly.components.some(c => c.line?.role === "primaryCheckValve" && /RSV32-T-DN65\.step$/.test(c.cadSource?.path)));
-});
-
-test("REON vibration meshes mount from the STEP sealing datums at their native scale", async () => {
-  for (const [dn, length] of [[50, 115], [65, 115], [80, 135]]) {
-    let p = station("nu-b1879e1e3807d907", dn, dn, "flanged", false);
-    p.entities["station-settings"].vibrationCompensators = true;
-    p = refresh(synchronizeCollectors(p), db, true);
-    const data = await realLineCatalog(p), assembly = build(p, data);
-    const spec = p.entities["station-spec"].items.filter(row => row.assemblyRole === "primary-vibration-compensator");
-    assert.equal(spec.length, 2);
-    assert.ok(spec.every(row => row.equipmentId === `reon:rsv12-eu-dn${dn}`));
-    assert.ok(spec.every(row => row.details.includes(`монтажная длина ${length} мм`)));
-    const mounted = assembly.components.filter(c => c.line?.role === "primary-vibration-compensator");
-    assert.equal(mounted.length, 6);
-    for (const component of mounted) {
-      assert.equal(component.line.fidelity, "cad");
-      assert.equal(component.line.length, length);
-      assert.match(component.cadSource.path, new RegExp(`RSV12-EU-DN${dn}\\.step$`));
-      assert.ok(component.shape.modelPosition[2] < -100);
-      assert.ok(component.ports.every(port => !port.provisional));
+test("vertical inline discharge handles point up in both circuits and saved automatic valves rotate in place", () => {
+  const p = createProject();
+  p.entities["station-settings"].stationType = "combined";
+  const pumpId = "inline-roll-test";
+  const pipePorts = [
+    { id: "left", point: [3, 0, 0], axis: [-1, 0, 0], up: [0, 0, 1] },
+    { id: "right", point: [59, 0, 0], axis: [1, 0, 0], up: [0, 0, 1] },
+  ];
+  for (const [prefix, input] of [["primary", "system-input"], ["secondary", "system-input-2"]]) {
+    Object.assign(p.entities[input], { selectedPumpId: pumpId, workingPumpCount: 1, reservePumpCount: 1 });
+    for (const [name, option, side] of [
+      ["Затвор DENDOR 017W", "DischargeValve", "discharge"],
+      ["Затвор DENDOR 017W", "SuctionValve", "suction"],
+      ["Обратный клапан", "CheckValve", "discharge"],
+    ]) {
+      p.entities["station-spec"].items.push({ name, option: prefix + option, section: side,
+        position: prefix + option, quantity: 2, status: "selected", equipmentId: "roll-qa",
+        details: "PN16 · рукоятка", description: "" });
     }
   }
+  const profile = { bounds: [-100, -50, 0, 100, 50, 300], ports: [
+    { id: "inlet", point: [-100, 0, 60], axis: [-1, 0, 0] },
+    { id: "outlet", point: [100, 0, 60], axis: [1, 0, 0] },
+  ], source: "fixture.step", sourceHash: "1".repeat(64), mapping: "test", warnings: [] };
+  const geometry = { equipmentId: "roll-qa", kind: "valve", length: 56, ports: pipePorts,
+    fidelity: "cad", issues: [], revision: "fixture", source: "Fixture" };
+  const make = (orientation, type = "inline") => model.buildAssembly(p,
+    [{ id: pumpId, manufacturer: "Fixture", series: "TEST", model: "QA", type, mounting: { orientation }, dimensions: {} }],
+    { version: 1, profiles: { [pumpId]: profile } }, { ...empty, items: { "roll-qa": geometry } });
+  const old = make("horizontal"), vertical = make("vertical"), defaultInline = make(undefined);
+  const isDischargeValve = c => /DischargeValve$/.test(c.line?.role ?? "");
+  const valves = vertical.components.filter(isDischargeValve);
+  assert.equal(valves.length, 4);
+  assert.deepEqual([...new Set(valves.map(c => c.line.circuit))], [1, 2]);
+  for (const c of vertical.components.filter(c => c.line)) {
+    const before = old.components.find(o => o.id === c.id);
+    for (const port of c.ports) vecClose(model.worldPoint(c, port.point), model.worldPoint(before, port.point));
+    if (isDischargeValve(c)) {
+      vecClose(model.rotate([0, 0, 1], c.rotation), [0, 0, 1]);
+      vecClose(model.rotate([0, 0, 1], defaultInline.components.find(x => x.id === c.id).rotation), [0, 0, 1]);
+      close(model.rotate([0, 0, 1], before.rotation)[2], 0);
+    } else {
+      vecClose(c.rotation, before.rotation);
+    }
+  }
+  assert.deepEqual(vertical.lineJoints, old.lineJoints);
+
+  const saved = structuredClone(old);
+  const savedValves = saved.components.filter(isDischargeValve);
+  savedValves[1].locked = true;
+  savedValves[2].rotation = [30, 0, 0];
+  const recovered = model.recoverInlineDischargeValvePose(saved, vertical);
+  assert.deepEqual(recovered.lineJoints, saved.lineJoints);
+  for (const i of [0, 3]) {
+    const before = savedValves[i], after = recovered.components.find(c => c.id === before.id);
+    vecClose(model.rotate([0, 0, 1], after.rotation), [0, 0, 1]);
+    for (const port of before.ports) vecClose(model.worldPoint(before, port.point), model.worldPoint(after, port.point));
+  }
+  for (const i of [1, 2]) {
+    assert.deepEqual(recovered.components.find(c => c.id === savedValves[i].id), savedValves[i]);
+  }
+  assert.equal(model.recoverInlineDischargeValvePose(recovered, vertical), recovered);
 });

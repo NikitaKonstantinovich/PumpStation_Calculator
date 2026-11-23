@@ -53,7 +53,7 @@ test("keeps the production surface free of the starter preview", async () => {
   assert.match(page, /Сборочный комплект гидравлики/);
   assert.match(page, /Цена, ₽/);
   assert.match(page, /Известная часть стоимости/);
-  assert.match(page, /settings: \{ title: "Настройки проекта"/);
+  assert.match(page, /settings: \{ title: "Опросный лист"/);
   assert.match(page, /const PANEL_INFO[^]*settings:[^]*input:/);
   assert.match(page, /Подбор насосов 2/);
   assert.match(page, /Гидравлическая кривая 2/);
@@ -140,7 +140,7 @@ test("provides a persisted DN calculator with SP velocity defaults", async () =>
   assert.equal(dnDefaults.dnVelocityLimit(250), 2);
   assert.equal(dnDefaults.dnVelocityLimit(300), 3);
   assert.equal(dnDefaults.flowVelocity(36,100), 36/3600/(Math.PI*.1**2/4));
-  assert.match(page, /pumpFlow=stationFlow\/Math\.max\(1,input\.workingPumpCount\)/);
+  assert.match(page, /pumpFlow\s*=\s*stationFlow\s*\/\s*Math\.max\(1,\s*input\.workingPumpCount\)/);
   assert.match(page, /Заполнить по умолчанию/);
   assert.equal(dnDefaults.defaultCollectorMaterial({stationType:"fire"}), "st20");
   assert.match(page, /Скорость потока/);
@@ -421,7 +421,7 @@ test("provides free, mobile and resizable grid workspace layouts", async () => {
   assert.match(page, /Свободные окна/);
   assert.match(page, />Mobile</);
   assert.match(page, /change\(fitGrid\(layout,c,r\)\)/);
-  assert.match(page, /\[\[2,2\],\[3,2\],\[2,3\]\]/);
+  assert.match(page, /\[\[(?:2,1\],\[)?2,2\],\[3,2\],\[2,3\]\]/);
   assert.match(page, /className={`view-grid-menu/);
   assert.match(page, /<summary className="view-modes__button">/);
   assert.match(page, /closest\("details"\)\?\.removeAttribute\("open"\)/);

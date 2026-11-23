@@ -1,0 +1,83 @@
+{
+  "HM:ONIS:MH:8c924954b248db61:112033": {
+    "sourceHash": "8a0d0ccdf8c7da5964c58e3be8f9cfa310c8e28e88023e22d481f6d5b19fceee",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 3,
+    "pointsMm": [
+      [
+        248.7,
+        -80,
+        -100
+      ],
+      [
+        248.7,
+        80,
+        -100
+      ],
+      [
+        388.7,
+        -80,
+        -100
+      ],
+      [
+        388.7,
+        80,
+        -100
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:a4469847f3e473fc:ECH15-30": {
+    "sourceHash": "22c66c9470dc59484a52fb6b034d032457f075a25b755249f28a2e25eaa6514e",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        266.9,
+        -70,
+        -90
+      ],
+      [
+        266.9,
+        70,
+        -90
+      ],
+      [
+        391.9,
+        -70,
+        -90
+      ],
+      [
+        391.9,
+        70,
+        -90
+      ]
+    ]
+  },
+  "HM:ONIS:MH:4aca6c2769e4ce30:112031": {
+    "sourceHash": "5ddabb1803447abc2f7ffa5b0e5a5113e5d04b6aa6e7e509571489f8014b4ce0",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 3,
+    "pointsMm": [
+      [
+        216.7,
+        -80,
+        -100
+      ],
+      [
+        216.7,
+        80,
+        -100
+      ],
+      [
+        356.7,
+        -80,
+        -100
+      ],
+      [
+        356.7,
+        80,
+        -100
+      ]
+    ]
+  }
+}

@@ -1,5 +1,6 @@
+import { numberSpecificationItems } from "./specification-order";
 import {engineeringOperation, registerOperation} from "./engineering/runtime";
-import type { SpecEntity, SpecItem, SpecSection, SettingsEntity } from "./project-config";
+import type { SpecEntity, SpecItem, SettingsEntity } from "./project-config";
 import { normalizeSpecificationItems } from "./specification-items";
 import { pressureCheckWarning } from "./dn-defaults";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
@@ -37,14 +38,12 @@ export function specificationItemPresentation(item: SpecItem) {
 }
 
 export const specificationIssueId = (item: SpecItem) => `spec/${item.position}/${item.name}`;
-export const specificationSection = (item: SpecItem): SpecSection => item.section ??
-  (item.option === "primaryPump" || item.option === "secondaryPump" ? "pump" : item.option === "controlCabinet" ? "control" :
-    item.generatedBy === "suction-line" ? "suction" : "discharge");
+export { specificationSection } from "./specification-order";
 
 export function coreVisibleSpecificationItems(entity: SpecEntity, settings: SettingsEntity) {
   const items = normalizeSpecificationItems(pressureChecksEnabled(settings) ? entity.items : entity.items.map(withoutPressureChecks));
   const secondary = settings.stationType === "combined" || settings.stationType === "fire" && settings.jockeyPump;
-  return items.filter(item => {
+  return numberSpecificationItems(items.filter(item => {
     switch (item.hydraulicPart?.option ?? item.option) {
       case "membraneTank": return settings.membraneTank;
       case "vibrationCompensators": return settings.vibrationCompensators;
@@ -53,7 +52,7 @@ export function coreVisibleSpecificationItems(entity: SpecEntity, settings: Sett
       case "secondaryPump": case "secondarySuctionValve": case "secondaryDischargeValve": case "secondaryCheckValve": return secondary;
       default: return true;
     }
-  });
+  }));
 }
 
 export function visibleSpecificationItems(...args:Parameters<typeof coreVisibleSpecificationItems>):ReturnType<typeof coreVisibleSpecificationItems>{return engineeringOperation("visibleSpecificationItems",coreVisibleSpecificationItems,args);}

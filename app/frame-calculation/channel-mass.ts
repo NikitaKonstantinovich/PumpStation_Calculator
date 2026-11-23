@@ -1,7 +1,7 @@
 import defaults from "../../data/mass-calculation-defaults.json";
 import type { ChannelInputs,ChannelGeometry,ChannelWelding } from "./channel-types";
 /** Nominal dry manufacturing additions; these do not size or approve a weld. */
-export function channelManufacturingMass(g:ChannelGeometry,w:ChannelWelding,input:ChannelInputs={}){
+export function channelManufacturingMass(g:Pick<ChannelGeometry,"profile"|"members">,w:ChannelWelding,input:ChannelInputs={}){
  const nonnegative=(v:number|undefined,fallback:number)=>v!==undefined&&Number.isFinite(v)&&v>=0?v:fallback;
  const leg=nonnegative(input.weldLegMm,defaults.weldLegMm),thickness=nonnegative(input.coatingThicknessMm,defaults.coatingThicknessMm),density=nonnegative(input.coatingDensityKgM3,defaults.coatingDensityKgM3);
  const weldingKgM=leg*leg/2*1000*defaults.steelDensityKgM3/1e9;

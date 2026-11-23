@@ -2,15 +2,18 @@ import { workspaceStationName } from "./project-name";
 import { accepts } from "../engineering/schema";
 import { db } from "../auth-server";
 import { compileTools, runTests } from "./compiler";
-import { questionnaireDocument } from "./questionnaire";
 import { initialTools } from "./factory";
-import { baseSnapshot, type AppliedBaseValues } from "../base-values";
+import { baseEqual, baseSnapshot, velocityRulesFor, type AppliedBaseValues } from "../base-values";
+import { frameBaseValues } from "../frame-base-values";
+import { laborBaseValues } from "../labor-base-values";
 import { currentBasePublication, resolveBaseVersions } from "../base-values-server";
 import { defaultProjectSettings } from "../default-settings";
 import { evaluatePlan, evaluateProduct, canEditParameter } from "./runtime";
 import { deriveTools } from "./product";
+import { renameFrameDocument, renameFrameProgram } from "./frame-title";
+import { questionnaireDocument } from "./questionnaire";
 import { productContexts, ownBindings, usesCatalog, invalidSelections, invalidateInactiveSelections } from "./product-state";
-import { catalogSnapshot } from "./catalog-server";
+import { catalogSnapshot, catalogVersion } from "./catalog-server";
 import { stationCatalogSnapshot } from "./station-catalog-server";
 import { usesStationCatalog } from "./station-catalog";
 import { validateCollectorStateEdit } from "./collector-validation";
@@ -47,6 +50,7 @@ export async function toolState(algorithmId = DEFAULT_ALGORITHM) {
   const row = await algorithmRow(algorithmId), versions = await algorithmHistory(algorithmId);
   const saved = row.draft ?? await algorithmDocument(algorithmId,row.active);
   const document = JSON.parse(saved) as ToolDocument;
+  renameFrameDocument(document);
   return { revision:row.revision, active:row.active, draft:algorithmId === DEFAULT_ALGORITHM ? questionnaireDocument(document) : document, versions,
     algorithmId, name:row.name, connected:!!row.connected, hasDraft:!!row.draft_dirty };
 }
@@ -67,16 +71,19 @@ export async function toolProgram(version?: string | null, algorithmId = DEFAULT
   const original = algorithmId === DEFAULT_ALGORITHM ? JSON.parse(saved.document) as ToolDocument : undefined;
   const document = original && questionnaireDocument(original);
   const program = {...(document && document !== original ? compileTools(document,id) : JSON.parse(saved.program) as ToolProgram), algorithmId};
+  renameFrameProgram(program);
   if (compiledCache.size >= 20) compiledCache.delete(compiledCache.keys().next().value!);
   compiledCache.set(key, program);
   return program;
 }
-export function defaultsFrom(applied: AppliedBaseValues): Values {
+export function defaultsFrom(applied: AppliedBaseValues): Values & {baseValues: AppliedBaseValues} {
   const settings = defaultProjectSettings(applied);
   return {
     ...settings,
+    cabinetSize: "standard",
     membraneTankVolume: String(settings.membraneTankVolume),
-    ...Object.fromEntries(Object.entries(settings.manufacturerDiscounts).map(([k, v]) => ["discount_" + k, v]))
+    ...Object.fromEntries(Object.entries(settings.manufacturerDiscounts).map(([k, v]) => ["discount_" + k, v])),
+    baseValues: applied
   };
 }
 export async function toolDefaults(versions?: Record<string, string>) {
@@ -85,6 +92,26 @@ export async function toolDefaults(versions?: Record<string, string>) {
     defaults: defaultsFrom(applied),
     baseVersions: applied.versions
   };
+}
+export async function refreshToolStationCatalog(program: ToolProgram, current: AppliedBaseValues, sources: Record<string, string>) {
+  if (!usesStationCatalog(program)) throw new ToolError("В продукте не подключены справочники комплектации.");
+  const publication = await currentBasePublication();
+  const changed = (["collectors", "valves"] as const).some(target =>
+    !baseEqual(velocityRulesFor(current.values, target), velocityRulesFor(publication.values, target))
+  );
+  let applied = changed ? {
+    versions: { ...current.versions, velocity: publication.id },
+    values: { ...current.values, velocity: publication.values.velocity }
+  } : current;
+  const preferences = (values: AppliedBaseValues["values"]) => ({...values.preferences, frame: frameBaseValues(values.preferences.frame),labor:laborBaseValues(values.preferences.labor)});
+  if (!baseEqual(preferences(current.values), preferences(publication.values))) applied = {
+    versions: {...applied.versions, preferences: publication.id},
+    values: {...applied.values, preferences: publication.values.preferences}
+  };
+  const nextSources = { ...sources };
+  delete nextSources.station_catalog;
+  const resourceData = await toolResources(program, nextSources, applied.versions);
+  return { ...resourceData, defaults: defaultsFrom(applied), baseVersions: applied.versions };
 }
 export async function toolCommand(body: {
   action: string;
@@ -191,7 +218,7 @@ export async function toolResources(program: ToolProgram, versions?: Record<stri
 /** Resolve missing pins without reading pinned snapshots or returning their contents. */
 export async function toolSourceVersions(program: ToolProgram, versions: Record<string, string>, baseVersions: Record<string, string>): Promise<Record<string, string>> {
   const [pump, station] = await Promise.all([
-    !versions.pump_catalog_v2 && usesCatalog(program) ? catalogSnapshot().then(snapshot => snapshot.id) : undefined,
+    !versions.pump_catalog_v2 && usesCatalog(program) ? catalogVersion() : undefined,
     !versions.station_catalog && usesStationCatalog(program) ? stationCatalogSnapshot(undefined, baseVersions).then(snapshot => snapshot.id) : undefined
   ]);
   return {

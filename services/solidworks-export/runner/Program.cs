@@ -13,7 +13,8 @@ record Instance(string Id, string Name, string Path, double[] Transform, bool Hi
     public string Label => Program.SafeName(Regex.Replace(DetailName ?? Name, @" · \d+\.\d+$", ""));
     public string Document => DocumentKey ?? JsonSerializer.Serialize(new { Path, Configuration, Material });
 }
-record Manifest(Instance[] Instances);
+record CachedSubassembly(string Id, string Path, Dictionary<string, string> References);
+record Manifest(Instance[] Instances, CachedSubassembly[]? CachedSubassemblies = null);
 record Omission(string Id, string Code, string Reason);
 
 internal static class Program
@@ -80,7 +81,7 @@ internal static class Program
             }
             var manifest = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(Path.Combine(folder, "resolved.json")), Json)
                 ?? throw new Exception("Нет компоновки");
-            Build(sw, folder, args[1], manifest.Instances);
+            Build(sw, folder, args[1], manifest);
             return 0;
         }
         catch (Exception error)
@@ -124,18 +125,37 @@ internal static class Program
         }
     }
 
-    static void Build(SldWorks sw, string folder, string template, Instance[] instances)
+    static void Build(SldWorks sw, string folder, string template, Manifest manifest)
     {
+        var instances = manifest.Instances;
         var native = Path.Combine(folder, "native");
         Directory.CreateDirectory(native);
         var files = new Dictionary<string, string>();
         var omissions = new List<Omission>();
         var diagnostics = new List<object>();
-        var groups = instances.GroupBy(i => i.Document).ToArray();
         // Keep one root document alive while converting parts. Closing the last
         // document in an automation-owned background session exits SOLIDWORKS.
         var model = (ModelDoc2)sw.NewDocument(Path.GetFullPath(template), 0, 0, 0);
         if (model is null || model.GetType() != 2) throw new Exception("Не удалось создать сборку по шаблону.");
+        var included = new Dictionary<string, Instance>();
+        var reused = new Dictionary<string, string>();
+        var reusedNodes = new List<Instance>();
+        var assemblies = instances.Where(p => p.Subassembly is not null).GroupBy(p => p.Subassembly!.Id).ToArray();
+        var cacheIndex = 0;
+        foreach (var cached in manifest.CachedSubassemblies ?? Array.Empty<CachedSubassembly>())
+        {
+            var group = assemblies.FirstOrDefault(g => g.Key == cached.Id);
+            if (group is null) continue;
+            var owner = group.First().Subassembly!;
+            var path = TryStageCachedAssembly(sw, native, owner, group.ToArray(), cached, cacheIndex++);
+            if (path is null) continue;
+            var node = new Instance("subassembly:" + owner.Id, owner.Name, path, owner.Transform, false, owner.Name, DocumentKey: "subassembly:" + owner.Id);
+            files.Add(node.Document, path);
+            reusedNodes.Add(node);
+            reused.Add(owner.Id, owner.Name);
+            foreach (var part in group) included.Add(part.Id, part);
+        }
+        var groups = instances.Where(part => !included.ContainsKey(part.Id)).GroupBy(i => i.Document).ToArray();
         int imported = 0;
         Progress(folder, "import", 0, groups.Length);
         foreach (var group in groups)
@@ -191,11 +211,13 @@ internal static class Program
         }
         File.WriteAllText(Path.Combine(folder,"import-diagnostics.json"),JsonSerializer.Serialize(diagnostics,Json));
 
-        var included = new Dictionary<string, Instance>();
         var top = instances.Where(p => p.Subassembly is null && files.ContainsKey(p.Document)).ToList();
-        foreach (var group in instances.Where(p => p.Subassembly is not null && files.ContainsKey(p.Document)).GroupBy(p => p.Subassembly!.Id))
+        top.AddRange(reusedNodes);
+        foreach (var assemblyGroup in assemblies.Where(g => !reused.ContainsKey(g.Key)))
         {
-            var owner=group.First().Subassembly!;
+            var owner=assemblyGroup.First().Subassembly!;
+            var group=assemblyGroup.Where(p=>files.ContainsKey(p.Document)).ToArray();
+            if (group.Length == 0) continue;
             if(group.Any(p => p.Subassembly!.Name!=owner.Name || !SamePose(p.Subassembly.Transform,owner.Transform)))
                 throw new InvalidDataException("Несогласованная база подсборки.");
             var sub=(ModelDoc2)sw.NewDocument(Path.GetFullPath(template),0,0,0);
@@ -219,6 +241,7 @@ internal static class Program
         foreach(var omission in rootOmissions){
             if(omission.Id.StartsWith("subassembly:")){
                 var owner=omission.Id[12..];
+                reused.Remove(owner);
                 foreach(var p in included.Values.Where(p=>p.Subassembly?.Id==owner).ToArray()){
                     included.Remove(p.Id); omissions.Add(omission with {Id=p.Id});
                 }
@@ -263,17 +286,20 @@ internal static class Program
         if (statuses is null || statuses.Length == 0 || statuses.Any(x => x != 0)) throw new Exception("Ошибка Pack and Go.");
         sw.CloseAllDocuments(true);
         Progress(folder, "verify", 0, 0);
-        var verified = VerifyPacked(sw, folder, included);
+        var verifiedFiles = new Dictionary<string, string>();
+        var verified = VerifyPacked(sw, folder, included, verifiedFiles);
         File.WriteAllText(Path.Combine(folder, "verification.json"), JsonSerializer.Serialize(new { count = included.Count, instances = verified }, Json));
         var bom=included.Values.GroupBy(p=>p.Document).Select((g,i)=>new {
             position=i+1, name=g.First().DetailName??g.First().Name, quantity=g.Count(), unit="шт.",
-            documentKey=g.Key, file=Path.GetFileName(files[g.Key]), material=g.First().Material,
+            documentKey=g.Key, file=verifiedFiles[g.First().Id], material=g.First().Material,
             instances=g.Select(p=>p.Id).ToArray(), assemblies=g.Select(p=>p.Subassembly?.Id??"PumpStation").Distinct().ToArray()
         }).ToArray();
         File.WriteAllText(Path.Combine(folder,"bill-of-materials.json"),JsonSerializer.Serialize(new {complete=omissions.Count==0,omitted=omissions.Count,items=bom},Json));
         string Csv(object? v)=>"\""+(v?.ToString()??"").Replace("\"","\"\"")+"\"";
         File.WriteAllLines(Path.Combine(folder,"bill-of-materials.csv"),new[]{"Позиция;Наименование;Количество;Единица;Файл;Материал"}
             .Concat(bom.Select(p=>string.Join(";",new object?[]{p.position,p.name,p.quantity,p.unit,p.file,p.material}.Select(Csv)))),new System.Text.UTF8Encoding(true));
+        if (reused.Count > 0)
+            File.WriteAllText(Path.Combine(folder, "reused-components.json"), JsonSerializer.Serialize(reused.Values, Json));
     }
 
     static void DiagnoseImport(SldWorks sw, ModelDoc2 doc, Instance instance, List<object> report)
@@ -319,14 +345,15 @@ internal static class Program
             attempted=imported,result,faultsBefore=before,faultsAfter=after,solids,surfaces,warning});
     }
 
-    static ModelDoc2 StageAssembly(SldWorks sw, ModelDoc2 doc, string destination)
+    static ModelDoc2 StageAssembly(SldWorks sw, ModelDoc2 doc, string destination, string? suffix = null)
     {
         Directory.CreateDirectory(destination);
         if(string.IsNullOrEmpty(doc.GetPathName()))Save(doc,Path.Combine(destination,"import.SLDASM"));
         var source=doc.GetPathName();
         var pack=doc.Extension.GetPackAndGo();pack.FlattenToSingleFolder=true;
         if(!pack.GetDocumentNames(out var names)||names is not string[] paths)throw new InvalidDataException("Не получены зависимости импортированной сборки.");
-        var targets=paths.Select((path,i)=>Path.Combine(destination,$"source-{i:D4}"+Path.GetExtension(path))).ToArray();
+        var targets=paths.Select((path,i)=>Path.Combine(destination,
+            (suffix is null ? $"source-{i:D4}" : Path.GetFileNameWithoutExtension(path) + suffix) + Path.GetExtension(path))).ToArray();
         var index=Array.FindIndex(paths,path=>path.Equals(source,StringComparison.OrdinalIgnoreCase));
         if(index<0||!pack.SetDocumentSaveToNames(targets))throw new InvalidDataException("Не подготовлена копия импортированной сборки.");
         var statuses=doc.Extension.SavePackAndGo(pack) as int[];
@@ -337,6 +364,60 @@ internal static class Program
         var staged=sw.OpenDoc6(targets[index],2,1,"",ref errors,ref warnings);
         if(staged is null||errors!=0)throw new InvalidDataException("Не открылась рабочая копия импортированной сборки.");
         return staged;
+    }
+
+    static string? TryStageCachedAssembly(SldWorks sw, string native, Subassembly owner, Instance[] parts, CachedSubassembly cached, int index)
+    {
+        var sourceFolder = Path.Combine(native, $"cached-source-{index:D3}");
+        var destination = Path.Combine(native, $"cached-{index:D3}");
+        // Save Pack and Go may save the active document. Give it a disposable copy.
+        var source = Path.Combine(sourceFolder, Path.GetFileName(cached.Path));
+        ModelDoc2? staged = null;
+        try
+        {
+            if (Directory.Exists(sourceFolder) || Directory.Exists(destination)) return null;
+            Directory.CreateDirectory(sourceFolder);
+            foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(cached.Path)!))
+                File.Copy(file, Path.Combine(sourceFolder, Path.GetFileName(file)));
+            int errors = 0, warnings = 0;
+            var doc = sw.OpenDoc6(source, 2, 1, "", ref errors, ref warnings);
+            if (doc is null || errors != 0) throw new InvalidDataException($"Не открылась сохранённая подсборка (код {errors}).");
+            staged = StageAssembly(sw, doc, destination, $" (узел {index+1:D3})");
+            var assembly = (AssemblyDoc)staged;
+            assembly.ResolveAllLightWeightComponents(false);
+            var expected = parts.ToDictionary(p => p.Id, p => p with { Transform = RelativeTransform(owner.Transform, p.Transform) });
+            var components = (assembly.GetComponents(true) as object[] ?? Array.Empty<object>()).Cast<Component2>().ToArray();
+            if (components.Length != parts.Length) throw new InvalidDataException("Состав сохранённого узла изменился.");
+            var seen = new HashSet<string>();
+            foreach (var component in components)
+            {
+                var stored = Path.GetFullPath(component.GetPathName(), destination);
+                if (!stored.StartsWith(destination + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(stored))
+                    throw new InvalidDataException("Не скопирована зависимость сохранённого узла.");
+                if (!cached.References.TryGetValue(component.ComponentReference, out var id) || !seen.Add(id) || !expected.TryGetValue(id, out var part))
+                    throw new InvalidDataException("Не удалось сопоставить детали сохранённого узла.");
+                if (!SamePose((double[])component.Transform2.ArrayData, part.Transform))
+                    throw new InvalidDataException("Положение детали в сохранённом узле изменилось.");
+                component.ComponentReference = id;
+                var visibility = part.Hidden ? swComponentVisibilityState_e.swComponentHidden : swComponentVisibilityState_e.swComponentVisible;
+                if (component.Visible != (int)visibility) component.Visible = (int)visibility;
+            }
+            Verify(assembly, expected, true);
+            var path = Path.Combine(destination, $"{SafeName(owner.Name)} ({index+1:D3}-повтор).SLDASM");
+            staged.Extension.CustomPropertyManager[""].Add3("Наименование", 30, owner.Name, 2);
+            Save(staged, path);
+            return path;
+        }
+        catch (Exception error) when (error is COMException or IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Cached assembly {owner.Name}: {error.Message}; rebuilding.");
+            return null;
+        }
+        finally
+        {
+            if (staged is not null) sw.CloseDoc(staged.GetTitle());
+            if (sw.GetOpenDocumentByName(source) is ModelDoc2 sourceDoc) sw.CloseDoc(sourceDoc.GetTitle());
+        }
     }
 
     static Dictionary<string, Instance> Populate(SldWorks sw, ModelDoc2 model, Instance[] instances,
@@ -423,7 +504,7 @@ internal static class Program
         } catch (IOException) { }
     }
 
-    static List<object> VerifyPacked(SldWorks sw, string folder, Dictionary<string, Instance> included)
+    static List<object> VerifyPacked(SldWorks sw, string folder, Dictionary<string, Instance> included, Dictionary<string, string>? files = null)
     {
         var snapshot = Path.Combine(folder, "snapshot");
         var reopened = (AssemblyDoc)OpenSnapshot(sw, folder);
@@ -464,6 +545,7 @@ internal static class Program
             if(Finish(p.Appearance) is double[] wanted && (actualColor==null || actualColor.Length<3 || Enumerable.Range(0,3).Any(i=>Math.Abs(actualColor[i]-wanted[i])>.005)))
                 throw new InvalidDataException($"Не сохранился цвет {p.Name}.");
             if(!Path.GetFileNameWithoutExtension(path).StartsWith(p.Label,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException($"Потеряно имя экземпляра {p.Name}: {c.Name2}");
+            files?.Add(p.Id, Path.GetFileName(path));
             report.Add(new { id=p.Id,name=p.Name,component=c.Name2,file=Path.GetFileName(path),configuration=conf,solids,
                 origin=p.Origin,source=p.SourceFile,sourceHash=p.SourceHash,specPosition=p.SpecPosition,appearance=p.Appearance,documentKey=p.Document,subassembly=p.Subassembly?.Id,
                 rgb=actualColor?.Take(3),transform=p.BrowserTransform??p.Transform,nativeTransform=(double[])c.Transform2.ArrayData });

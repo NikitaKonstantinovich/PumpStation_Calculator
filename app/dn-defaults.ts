@@ -2,7 +2,7 @@ import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import type { CollectorMaterial, DnEntity, InputEntity, SettingsEntity, ValveConnection } from "./project-config";
 import { isMultistagePump, completePumpPort, resolvePumpPortData, type PumpPortData } from "./pump-ports";
 import { pressureChecksEnabled } from "./pressure-check-policy";
-import { baseVelocityLimit, type VelocityRule } from "./base-values";
+import { baseVelocityLimit, velocityRulesFor, type VelocityRule } from "./base-values";
 import type { Pump } from "./pump-catalog";
 
 export type InletPressureCheck = { status: "missing-head" | "unknown-limit" | "exceeded" | "within-limit" | "nonpositive"; message: string; pressureBar: number | null; limitBar: number | null };
@@ -50,10 +50,12 @@ export function coreLineFromPort(entity:DnEntity,input:InputEntity,settings:Sett
   const savedType = suction ? (secondary ? entity.secondarySuctionValveType : entity.suctionValveType) : (secondary ? entity.secondaryDischargeValveType : entity.dischargeValveType);
   const savedDn = suction ? (secondary ? entity.secondarySuctionValveDn : entity.suctionValveDn) : (secondary ? entity.secondaryDischargeValveDn : entity.dischargeValveDn);
   const nozzleDefault = isMultistagePump(input.selectedPumpId, pump);
-  const rawDn = savedDn ?? (nozzleDefault ? portData?.dn : undefined) ?? recommendedDn((input.flowRate ?? 0) / Math.max(1, input.workingPumpCount ?? 1), settings.baseValues?.values.velocity);
+  const pumpFlow = (input.flowRate ?? 0) / Math.max(1, input.workingPumpCount ?? 1);
+  const valveRules = velocityRulesFor(settings.baseValues?.values, "valves");
+  const rawDn = savedDn ?? (nozzleDefault ? portData?.dn : undefined) ?? recommendedDn(pumpFlow, valveRules);
   const defaultDn = port?.connection === "threaded" && saved !== "flanged" && circuitSupportsThread(settings, secondary) ? port.dn : rawDn;
   const pairDn = suction ? (secondary ? entity.secondaryDischargeValveDn : entity.dischargeValveDn) : (secondary ? entity.secondarySuctionValveDn : entity.suctionValveDn);
-  const commonDn = port ? defaultDn : Math.max(rawDn, pairDn ?? recommendedDn((input.flowRate ?? 0) / Math.max(1, input.workingPumpCount ?? 1), settings.baseValues?.values.velocity));
+  const commonDn = port ? defaultDn : Math.max(rawDn, pairDn ?? recommendedDn(pumpFlow, valveRules));
   const resolved = resolveDnConnection(settings, commonDn, secondary, saved);
   const valveType = resolved.connection === "threaded" ? "ball" : savedType ?? "butterfly";
   const connection: ValveConnection = valveType === "ball" ? "threaded" : "flanged";

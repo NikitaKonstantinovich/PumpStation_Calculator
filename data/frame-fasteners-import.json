@@ -2037,6 +2037,185 @@
           "currency": "RUB"
         }
       ]
+    },
+    {
+      "id": "frame-hardware-bolt-m6-25",
+      "catalogId": "метизы",
+      "family": "Болт М6×25 DIN 933 Ц 8.8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М6×25 DIN 933 Ц 8.8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 6
+        },
+        {
+          "column": "Длина, мм",
+          "headerPath": [
+            "Длина, мм"
+          ],
+          "value": 25
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Fabory ISO 4017 / DIN 933 · https://www.fabory.com/en_BE/hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m6x25/p/01210060025"
+        },
+        {
+          "column": "Масса, кг",
+          "headerPath": [
+            "Масса, кг"
+          ],
+          "value": 0.00682
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-bolt-m6-30",
+      "catalogId": "метизы",
+      "family": "Болт М6×30 DIN 933 Ц 8.8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М6×30 DIN 933 Ц 8.8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 6
+        },
+        {
+          "column": "Длина, мм",
+          "headerPath": [
+            "Длина, мм"
+          ],
+          "value": 30
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Fabory ISO 4017 / DIN 933 · https://www.fabory.com/en_BE/hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8-m6x30/p/01210060030"
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-bolt-m10-35",
+      "catalogId": "метизы",
+      "family": "Болт М10×35 DIN 933 Ц 8.8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М10×35 DIN 933 Ц 8.8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 10
+        },
+        {
+          "column": "Длина, мм",
+          "headerPath": [
+            "Длина, мм"
+          ],
+          "value": 35
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Размерный ряд Fabory ISO 4017 / DIN 933 · https://www.fabory.com/en/hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8/p/01210"
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-bolt-m10-40",
+      "catalogId": "метизы",
+      "family": "Болт М10×40 DIN 933 Ц 8.8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М10×40 DIN 933 Ц 8.8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 10
+        },
+        {
+          "column": "Длина, мм",
+          "headerPath": [
+            "Длина, мм"
+          ],
+          "value": 40
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Размерный ряд Fabory ISO 4017 / DIN 933 · https://www.fabory.com/en/hexagon-head-screw-iso-4017-din-933-steel-zinc-plated-8-8/p/01210"
+        }
+      ],
+      "prices": []
     }
   ]
 }

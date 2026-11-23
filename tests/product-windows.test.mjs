@@ -31,8 +31,16 @@ test("unfinished numeric text survives window switches, is shared, and cannot le
   assert.equal(notifications,4);stop();
 });
 
+test("first opening uses a two-column, one-row grid",()=>{
+  const state=layout.readLayout(null,"settings");
+  assert.equal(state.mode,"grid");
+  assert.deepEqual(state.grid,{columns:2,rows:1,cells:["initial",null],columnSizes:[1,1],rowSizes:[1]});
+  assert.equal(state.windows[0].activeTool,"settings");
+  assert.deepEqual(layout.readLayout(null).grid.cells,[null,null]);
+});
 test("layout round trip preserves independent windows, minimized state, unequal tracks and removed tool IDs",()=>{
-  const state=layout.initialLayout("renamed-stable-id");state.windows.push({...layout.newWindow("second","renamed-stable-id",1),minimized:true,w:995,x:654});
+  const state=layout.initialLayout("renamed-stable-id");state.mode="free";state.grid.rows=2;state.grid.rowSizes=[1,1];
+  state.windows.push({...layout.newWindow("second","renamed-stable-id",1),minimized:true,w:995,x:654});
   state.windows[0].activeTool="deleted-tool";state.windows[0].entityId="deleted-tool";state.grid.columnSizes=[.7,1.3];state.grid.cells=["initial","second",null,null];state.zoom=80;state.gridHeightScreens=2.3;
   assert.deepEqual(layout.readLayout(JSON.stringify(state)),state);
   const closed=layout.closeWindow(state,"second");assert.equal(closed.windows.length,1);assert.equal(closed.grid.cells[1],null);assert.equal(state.windows.length,2);
@@ -124,7 +132,7 @@ test("only a missing source in the guard predicate defers tool availability",()=
   const context={secondary:{values:{},defaults:{},role:"admin"}};
   assert.equal(toolAvailable(program,"secondary",context),false,"eager callers retain their behavior");
   assert.equal(toolAvailable(program,"secondary",context,new Set()),true,"a missing predicate source is pending");
-  context.secondary.resources={station_catalog:{available:false}};
+   context.secondary.resources={station_catalog:{available:false,components:{items:[]}}};
   assert.equal(toolAvailable(program,"secondary",context,new Set(["station_catalog"])),false,"an unrelated unloaded catalog cannot defer the predicate");
   context.secondary.resources.station_catalog.available=true;
   assert.equal(toolAvailable(program,"secondary",context,new Set(["station_catalog"])),true);

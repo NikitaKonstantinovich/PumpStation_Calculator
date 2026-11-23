@@ -1,6 +1,7 @@
 "use client";
 import type { CollectorMaterial, DnEntity, ShutoffValveType, ValveConnection, ValvePn } from "../project-config";
 import { STANDARD_DN, defaultCollectorMaterial } from "../dn-defaults";
+import { velocityRulesFor, type VelocityRule } from "../base-values";
 import { pumpPortField } from "../pump-ports";
 import { dnSecondaryEnabled } from "./dn-runtime";
 import type { DnResult } from "./dn-nodes";
@@ -27,6 +28,8 @@ function DnNozzleFields({ data, secondary, title, onChange }: { data: DnResult; 
     })}
   </div>;
 }
+
+const describeVelocityRules = (rules?: VelocityRule[]) => rules?.map(r=>r.toDn === null ? `от DN${r.fromDn} до ${r.limit} м/с` : `DN${r.fromDn}–${r.toDn} до ${r.limit} м/с`).join(", ") ?? "до DN250 — 2 м/с, выше — 3 м/с";
 
 export function DnCalculatorView({ view, disabled, change }: { view: View; disabled: boolean; change: (key: string, value: unknown) => void }) {
   const data = view.dn, binding = view.binding;
@@ -57,6 +60,6 @@ export function DnCalculatorView({ view, disabled, change }: { view: View; disab
     </section>)}
     {dnSecondaryEnabled(settings)&&!secondary&&<div className="dn-calculator__secondary-empty"><b>Контур 2 ожидает рабочую точку</b><span>Заполните «Подбор насосов 2» — DN и арматура появятся автоматически.</span></div>}
     </fieldset>
-    <footer className="dn-calculator__note"><span>i</span><p><b>Правила автоподбора</b>{settings.baseValues?.values.velocity.map(r=>`DN${r.fromDn}–${r.toDn??"∞"}: до ${r.limit} м/с`).join("; ")??"До DN250 — 2 м/с, выше — 3 м/с"}. Резьба до DN50 (2″) включительно — по умолчанию для первого контура хоз-пит и SMART и для второго контура. При необходимости можно выбрать фланцевое соединение. {settings.dendorValves ? "Для затворов Дендор до DN150 включительно подбирается рукоятка, для больших DN — редуктор." : "Для затворов РЕОН RSV811 подбирается исполнение с рукояткой."} Обратный клапан подбирается по DN напорной арматуры, PN и материалу коллектора. Шаровой кран — всегда латунный с ручкой-рычагом, независимо от цвета и материала коллектора.</p></footer>
+    <footer className="dn-calculator__note"><span>i</span><p><b>Правила автоподбора</b>Коллекторы — {describeVelocityRules(velocityRulesFor(settings.baseValues?.values, "collectors"))}. Арматура — {describeVelocityRules(velocityRulesFor(settings.baseValues?.values, "valves"))}. Резьба до DN50 (2″) включительно — по умолчанию для первого контура хоз-пит и SMART и для второго контура. При необходимости можно выбрать фланцевое соединение. Затворы до DN125 подбираются с рукояткой, от DN150 — с редуктором. Обратный клапан подбирается по DN напорной арматуры, PN и материалу коллектора. Шаровой кран — всегда латунный с ручкой-рычагом, независимо от цвета и материала коллектора.</p></footer>
   </div>;
 }

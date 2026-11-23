@@ -2,7 +2,7 @@ import { algorithmInfo } from "../../node-tools/algorithm-store-server";
 import { currentUser, json } from "../../auth-server";
 import { CatalogError } from "../../node-tools/catalog-server";
 import { IS_BETA } from "../../release-policy";
-import { toolProgram, toolDefaults, toolResources, toolSourceVersions, ToolError } from "../../node-tools/storage-server";
+import { toolProgram, toolDefaults, toolResources, toolSourceVersions, refreshToolStationCatalog, ToolError } from "../../node-tools/storage-server";
 import { missingRuntimeOperations, parseRuntimeOperations, NODE_RUNTIME_HEADER, NODE_RUNTIME_UPDATE_MESSAGE } from "../../node-tools/runtime-compatibility";
 import { safeId } from "../../node-tools/schema";
 export async function GET(request: Request) {
@@ -28,13 +28,18 @@ export async function GET(request: Request) {
     const program=await toolProgram(q.get("version"),q.get("algorithm") ?? undefined,user.role === "admin" && q.get("editor") === "1"),
       sources=q.has("sources")?JSON.parse(q.get("sources")!):undefined;
     const unsupported = missingRuntimeOperations(program, parseRuntimeOperations(request.headers.get(NODE_RUNTIME_HEADER)));
-    if (unsupported.length) return reply({error:NODE_RUNTIME_UPDATE_MESSAGE,code:"NODE_RUNTIME_UPDATE_REQUIRED",unsupported},409);
+    if (unsupported.length || q.get("refreshVelocity") === "1") return reply({error:NODE_RUNTIME_UPDATE_MESSAGE,code:"NODE_RUNTIME_UPDATE_REQUIRED",unsupported},409);
+    const manifest = q.get("manifest") === "1", refreshCatalog = q.get("refreshStationCatalog") === "1";
+    if ((manifest || refreshCatalog) && sources != null &&
+      (typeof sources !== "object" || Array.isArray(sources) || Object.entries(sources).some(([key, value]) => !safeId(key) || typeof value !== "string" || !value.length || value.length > 100))) {
+      throw new ToolError("Некорректные версии источников");
+    }
     const defaults = await toolDefaults(versions);
     let resourceData;
-    if (q.get("manifest") === "1") {
-      if (sources != null && (typeof sources !== "object" || Array.isArray(sources) || Object.entries(sources).some(([key, value]) => !safeId(key) || typeof value !== "string" || !value.length || value.length > 100))) {
-        throw new ToolError("Некорректные версии источников");
-      }
+    if (refreshCatalog) {
+      if (!versions || !q.get("version")) throw new ToolError("Откройте проект с закреплённой версией продукта.");
+      resourceData = await refreshToolStationCatalog(program, defaults.defaults.baseValues, sources ?? {});
+    } else if (manifest) {
       const sourceVersions = q.get("resolveSources") === "1"
         ? await toolSourceVersions(program, sources ?? {}, defaults.baseVersions)
         : sources ?? {};
@@ -49,8 +54,8 @@ export async function GET(request: Request) {
     return reply({
       program,
       algorithm: {id:program.algorithmId,name:(await algorithmInfo(program.algorithmId)).name},
-      ...resourceData,
       ...defaults,
+      ...resourceData,
       role: user.role
     });
   } catch (e) {

@@ -3,12 +3,21 @@ import type { SpecItem, SettingsEntity, SpecEntity } from "../project-config";
 import type { CollectorsEntity } from "../collector-project";
 import { coreVisibleSpecificationItems } from "../specification-presentation";
 import { componentField, numeric } from "./components";
-import type { Part } from "./types";
+import type { MassRole, Part } from "./types";
 import { readComponentMass } from "../component-mass";
 import { installedInsertionBom } from "../calculated-insertion";
 import { manufacturingMass } from "../component-mass-manufacturing";
 import { unselectedConnectionMass } from "./specification-mass-estimates";
+import { automaticFrameItem } from "../frame-selection";
 export const frameManagedOptions = new Set(["frame","cabinetStand","mountingKit","vibrationMounts"]);
+
+function massRole(row: SpecItem): MassRole | undefined {
+  switch (row.option) {
+    case "primaryPump": case "secondaryPump": case "suctionCollector": case "dischargeCollector": case "frame":
+      return row.option;
+  }
+  if (row.insertionRequirement || row.insertionAssembly || /^(primary|secondary)-(?:adapter|reducer|insertion|pump-insertion|after-vibration-insertion|insertion-reducer)$/.test(row.assemblyRole ?? "")) return "insertion";
+}
 
 /** The visible specification is the physical ledger; expand only assemblies it owns. */
 export function specificationMassParts(work:StationWork,options:{includeFrame?:boolean}={}):Part[] {
@@ -28,7 +37,8 @@ export function specificationMassParts(work:StationWork,options:{includeFrame?:b
     if(calculated)return withMassSources({...structuredClone(calculated),id,quantity:row.quantity,name:row.name,unit:row.unit});
     const item=database.find(c=>c.id===row.equipmentId),pump=work.resources.pumps?.find(p=>p.id===row.equipmentId),cabinet=work.resources.cabinets?.find(c=>c.id===row.equipmentId);
     const selectedMass=readComponentMass(item,row.unit,{description:row.details+" "+row.name})??unselectedConnectionMass(row,spec.items,database);
-    const result:Part={id,role:row.assemblyRole??row.option??"component",name:row.name,quantity:row.quantity,...(options.includeFrame?{unit:row.unit}:{}),unitMassKg:pump?.weightKg??cabinet?.weightKg??selectedMass?.kg??null,unitPriceRub:row.price??null,componentId:row.equipmentId,source:selectedMass?(selectedMass.estimated?"Расчётная масса. ":"")+selectedMass.source:pump?(pump.weightEstimated?"Расчётная масса. ":"")+(pump.weightSource??"Закреплённое исполнение насоса"):cabinet?"Каталог готовых шкафов; внутренние комплектующие включены":undefined};
+    const required=massRole(row);
+    const result:Part={id,role:row.assemblyRole??row.option??"component",name:row.name,quantity:row.quantity,...(required?{massRole:required}:{}),...(options.includeFrame?{unit:row.unit}:{}),unitMassKg:pump?.weightKg??cabinet?.weightKg??selectedMass?.kg??null,unitPriceRub:row.price??null,componentId:row.equipmentId,source:selectedMass?(selectedMass.estimated?"Расчётная масса. ":"")+selectedMass.source:pump?(pump.weightEstimated?"Расчётная масса. ":"")+(pump.weightSource??"Закреплённое исполнение насоса"):cabinet?"Каталог готовых шкафов; внутренние комплектующие включены":undefined};
     if(row.hydraulicAssembly?.accounting==="assembly"){
       result.children=row.hydraulicAssembly.parts.filter(p=>p.assemblyRole!=="collector-interface").map((p,i)=>part(p,id+"/hydraulic/"+i));result.massAccounting="children";
     } else if(row.insertionAssembly){
@@ -43,5 +53,7 @@ export function specificationMassParts(work:StationWork,options:{includeFrame?:b
     if(declared!==null&&declared>=0){result.unitMassKg=declared;result.massAccounting="self";}
     return result;
   }
-  return coreVisibleSpecificationItems(spec,settings).filter(r=>options.includeFrame||!r.assemblyRole?.startsWith("frame/")&&!(frameManagedOptions.has(r.option??"")&&r.generatedBy==="station")&&r.option!=="frame").map((r,i)=>part(r,`station/${i}/${r.equipmentId??r.position}`));
+  return coreVisibleSpecificationItems(spec,settings).filter(r=>!["labor","markup","other"].includes(r.section??"")&&!["labor","markup","other"].includes(r.option??"")).filter(r=>options.includeFrame||
+    (r.option==="frame"?!automaticFrameItem(r):!r.assemblyRole?.startsWith("frame/")&&!(frameManagedOptions.has(r.option??"")&&r.generatedBy==="station"))
+  ).map((r,i)=>part(r,`station/${i}/${r.equipmentId??r.position}`));
 }

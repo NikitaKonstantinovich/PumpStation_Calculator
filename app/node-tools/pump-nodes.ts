@@ -39,6 +39,7 @@ export type PumpDataset = {
   criteria: Record<string, unknown>;
   rows: PumpRow[];
   total: number;
+  totalGroups?: number;
   issues: string[];
 };
 export const PUMP_OPERATIONS = ["pump.catalog", "pump.request", "pump.filter", "pump.reserve", "pump.measure", "pump.rank", "pump.options", "pump.table", "pump.select", "pump.card", "ui.select", "collection.filter", "collection.sort", "collection.limit", "collection.lookup", "collection.options", "collection.number", "collection.string", "collection.boolean"] as const;

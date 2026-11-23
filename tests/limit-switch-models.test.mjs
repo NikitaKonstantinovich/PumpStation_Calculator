@@ -8,7 +8,11 @@ import { loadTs } from "./load-ts.mjs";
 const { parseModelLibrary, filterLibrary, addLibraryModel } = await loadTs(new URL("../app/model-editor/library.ts", import.meta.url));
 const { normalizeEditor, mergeAssembly } = await loadTs(new URL("../app/model-editor/model.ts", import.meta.url));
 const raw = JSON.parse(await readLocalCad("public/model-assets/library.json", "utf8"));
-const library = parseModelLibrary(raw);
+const requestedModels = raw.models.filter(model =>
+  model.source.endsWith("Кронштейн концевых выключателей для Dendor 017W Dn50-80.SLDPRT") ||
+  /TZ-8111/i.test(model.name)
+);
+const library = parseModelLibrary({...raw, models: requestedModels});
 const bracket = library.models.find(m => m.source.endsWith("Кронштейн концевых выключателей для Dendor 017W Dn50-80.SLDPRT"));
 const sensor = filterLibrary(library.models, "TZ-8111", "КИПиА", "ready")[0];
 

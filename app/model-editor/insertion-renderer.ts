@@ -4,6 +4,7 @@ import type { InsertionPiece, InsertionShape } from "./insertion-types";
 import { flangeHoleCenters } from "./flange-hole-pattern";
 import { PIPE_APPEARANCE } from "./pipe-appearance";
 import { threadedTubeMesh } from "./threaded-tube";
+import { stampedPart } from "./stamped-flanges";
 
 export function ringGeometry(shape: InsertionShape): THREE.BufferGeometry {
   const s = new THREE.Shape(), radius = shape.outerMm! / 2;
@@ -30,9 +31,11 @@ export function disposeInsertionObject(object: THREE.Object3D) {
   object.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose(); } });
 }
 export function pieceObject(p: InsertionPiece): THREE.Group {
-  const group = new THREE.Group(), s: InsertionShape = p.shape.stampedHash ? {kind:"marker"} : p.shape;
+  const group = new THREE.Group(), stock = stampedPart(p.shape);
+  // Show the verified mounting envelope while the pressed profile loads.
+  const s: InsertionShape = stock ? {kind:"flange",...stock.dimensions} : p.shape.stampedHash ? {kind:"marker"} : p.shape;
   group.userData.pieceId = p.id;
-  const outline = p.fidelity === "outline" || p.fidelity === "missing";
+  const outline = !!stock || p.fidelity === "outline" || p.fidelity === "missing";
   const openTube = s.kind === "tube" && p.fidelity === "outline" && !s.innerMm;
   const pipeBody = (s.kind === "tube" || s.kind === "reducer-outline") && p.fidelity !== "missing" && !openTube;
   const mat = new THREE.MeshStandardMaterial({ ...(pipeBody ? PIPE_APPEARANCE : { color: outline ? 0xd1a24c : p.auxiliary ? 0x6d8ba0 : 0xaabdc6, metalness: .35, roughness: .5 }), side: THREE.DoubleSide, transparent: outline && !pipeBody, opacity: outline && !pipeBody ? .55 : 1, wireframe: p.fidelity === "missing" });

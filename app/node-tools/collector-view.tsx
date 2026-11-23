@@ -1,5 +1,5 @@
 "use client";
-import { sharedToolRequest } from "../shared-tool-request";
+import { lookupCollector } from "../collector-api";
 
 import { useEffect, useRef, useState } from "react";
 import { CollectorConstructor } from "../collector-constructor";
@@ -17,8 +17,9 @@ export function CollectorNodeView({ view, disabled, change, writes }: Props) {
   const binding = data?.stateBinding;
   const blocked = disabled || !binding || !binding.active || !binding.editable || binding.mode !== "user";
   const latest = useRef({ data, blocked, change, writes });
+  const failedLookups = useRef(new Set<string>());
   useEffect(() => { latest.current = { data, blocked, change, writes }; }, [data, blocked, change, writes]);
-  const lookupKey = JSON.stringify(data ? [blocked, data.commands.actions.includes("lookup"), ...(["suction", "discharge"] as const).map(type => { const state = data.result.entity[type]; return [type, state.code, state.configuration && configurationFingerprint(state.configuration), state.databaseStatus]; })] : null);
+  const lookupKey = JSON.stringify(data ? [data.result.project?.project.id, blocked, data.commands.actions.includes("lookup"), ...(["suction", "discharge"] as const).map(type => { const state = data.result.entity[type]; return [type, state.code, state.configuration && configurationFingerprint(state.configuration), state.databaseStatus]; })] : null);
   function update(type: CollectorType, patch: Partial<CollectorCardState>, expected?: string) {
     const current = latest.current, d = current.data, b = d?.stateBinding;
     if (current.blocked || !d || !b) return;
@@ -34,12 +35,14 @@ export function CollectorNodeView({ view, disabled, change, writes }: Props) {
     const controller = new AbortController();
     for (const type of ["suction", "discharge"] as const) {
       const state = d.result.entity[type];
-      if (!state.code || !state.configuration || state.databaseStatus !== "unchecked") continue;
+      if (!state.code || !state.configuration || !["unchecked", "error"].includes(state.databaseStatus)) continue;
       const fingerprint = configurationFingerprint(state.configuration);
-      sharedToolRequest(`/api/collectors?code=${encodeURIComponent(state.code)}&configuration=${encodeURIComponent(JSON.stringify(state.configuration))}`, { cache: "no-store", signal: controller.signal })
-        .then(async response => { const body = await response.json(); if (!response.ok) throw Error(body.error ?? "Не удалось проверить базу коллекторов"); return body; })
+      const recoveryKey = JSON.stringify([d.result.project?.project.id, type, fingerprint]);
+      // Recheck an error saved during a previous visit, but do not loop on a persistent outage.
+      if (state.databaseStatus === "error" && failedLookups.current.has(recoveryKey)) continue;
+      lookupCollector(state.code, state.configuration, controller.signal)
         .then(body => { if (!controller.signal.aborted) update(type, { database: body.collector, databaseStatus: body.collector ? "found" : "missing", databaseError: undefined }, fingerprint); })
-        .catch(error => { if (!controller.signal.aborted) update(type, { database: null, databaseStatus: "error", databaseError: error instanceof Error ? error.message : String(error) }, fingerprint); });
+        .catch(error => { if (!controller.signal.aborted) { failedLookups.current.add(recoveryKey); update(type, { database: null, databaseStatus: "error", databaseError: error instanceof Error ? error.message : String(error) }, fingerprint); } });
     }
     return () => controller.abort();
   }, [lookupKey]);
@@ -51,7 +54,7 @@ export function CollectorNodeView({ view, disabled, change, writes }: Props) {
   const confirmCalculation = (type: CollectorType, state: CollectorCardState, fingerprint: string) => {
     const calculation = latest.current.data?.calculations[type];
     if (!calculation || calculation.fingerprint !== fingerprint || calculation.catalogVersion !== latest.current.data?.result.catalog?.version) throw Error("Подключите актуальную ноду расчёта состава и стоимости коллекторов.");
-    update(type, { calculation, calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: calculation.catalogVersion, status: calculation.complete ? "complete" : "incomplete" }, fingerprint);
+    update(type, { calculation, calculationConfirmedAt: new Date().toISOString(), calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: calculation.catalogVersion, status: calculation.complete ? "complete" : "incomplete" }, fingerprint);
   };
   return <section className="nt-collector-constructor" aria-label="Конструктор коллекторов">
     {catalogNotice && <p role="status" className="collector-warning">{catalogNotice}</p>}

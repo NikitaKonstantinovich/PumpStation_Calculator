@@ -17,7 +17,8 @@ test("49 original reducer lengths come from exact recorded analogues, preserving
   assert.equal(reference.rows.length, 49);
   for (const rule of reference.rows) {
     const old = before.parts.find(p => p.id === rule.componentId), next = after.parts.find(p => p.id === rule.componentId);
-    assert.equal(old.lengthMm, null); assert.equal(next.lengthMm, rule.lengthMm);
+    if (old.lengthMm !== null) assert.match(old.standardLengthSource, /16\.11\.2026/);
+    assert.equal(next.lengthMm, rule.lengthMm);
     for (const key of ["id","pn","material","wallThickness","wallThicknessSmall","price","outerDiameter","outerDiameterSmall","cylindricalLengthLargeMm","cylindricalLengthSmallMm"]) assert.deepEqual(next[key],old[key]);
     assert.equal(next.dimensionSources.lengthMm, rule.source); assert.match(rule.source, new RegExp(rule.donorId));
     assert.ok(!next.warnings.some(w => w.startsWith("Проверка длины:")));

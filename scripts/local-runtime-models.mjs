@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto';
 import {constants} from 'node:fs';
 import {copyFile,readFile,realpath} from 'node:fs/promises';
-import {dirname,resolve} from 'node:path';
+import {basename,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json'];
+const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','square-cabinet-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json','stamped-loose-flanges.json','onis-mbl-dwg-mounts.json','inline-pump-drawing-models.json','horizontal-pump-drawing-models.json'];
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha256=/^[a-f0-9]{64}$/;
 const assetName=/^(?:model-[a-f0-9]{64}-v1|stamped-[a-f0-9]{64})\.stl$/;
@@ -50,17 +50,42 @@ export async function loadRuntimeModelAssets({includeThreaded=true}={}){
   return runtimeModelAssets(documents,threadedMounts);
 }
 
-export async function syncRuntimeModelAssets({library,source=resolve(root,'public/model-assets'),documents,assets}={}){
+async function runtimeAssetReader(source) {
+  const candidates=source?[source]:[resolve(root,'public/model-assets')];
+  // Release checkouts in frontend/work share the persistent frontend CAD assets.
+  if(!source && basename(dirname(resolve(root)))==='work') candidates.push(resolve(root,'../../public/model-assets'));
+  const roots=[];
+  for(const candidate of candidates){
+    try{roots.push(await realpath(candidate));}
+    catch(error){if(error.code!=='ENOENT')throw error;}
+  }
+  return async asset=>{
+    for(const sourceRoot of roots){
+      let input;
+      try{input=await realpath(resolve(sourceRoot,asset.name));}
+      catch(error){if(error.code==='ENOENT')continue;throw error;}
+      if(dirname(input)!==sourceRoot)throw new Error(`Runtime CAD source escapes its directory: ${asset.name}`);
+      if(hash(await readFile(input))!==asset.meshHash)throw new Error(`Runtime CAD source checksum mismatch: ${asset.name}`);
+      return input;
+    }
+    throw new Error(`Missing runtime CAD source: ${asset.name}`);
+  };
+}
+
+export async function verifyRuntimeModelAssets(assets){
+  const readAsset=await runtimeAssetReader();
+  for(const asset of assets)await readAsset(asset);
+}
+
+export async function syncRuntimeModelAssets({library,source,documents,assets}={}){
   if(typeof library!=='string'||!library)throw new Error('PROJECT_MODEL_LIBRARY is required');
-  const sourceRoot=await realpath(source),targetRoot=await realpath(library);
+  const targetRoot=await realpath(library);
   const publication=assets??(documents?runtimeModelAssets(documents):await loadRuntimeModelAssets());
   if(!Array.isArray(publication)||publication.some(asset=>!asset||!assetName.test(asset.name??'')||!sha256.test(asset.meshHash??'')))throw new Error('Invalid runtime CAD manifest');
+  const readAsset=await runtimeAssetReader(source);
   let copied=0;
   for(const asset of publication){
-    const input=await realpath(resolve(sourceRoot,asset.name));
-    if(dirname(input)!==sourceRoot)throw new Error(`Runtime CAD source escapes its directory: ${asset.name}`);
-    const bytes=await readFile(input);
-    if(hash(bytes)!==asset.meshHash)throw new Error(`Runtime CAD source checksum mismatch: ${asset.name}`);
+    const input=await readAsset(asset);
     const target=resolve(targetRoot,asset.name);
     try{
       await realpath(target).then(path=>{if(dirname(path)!==targetRoot)throw new Error('Runtime CAD target escapes its directory');});

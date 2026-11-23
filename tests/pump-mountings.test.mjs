@@ -6,6 +6,14 @@ import {loadTs} from './load-ts.mjs';
 const manifest=JSON.parse(await readFile(new URL('../data/pump-mountings-reviewed.json',import.meta.url),'utf8'));
 const fasteners=JSON.parse(await readFile(new URL('../data/pump-fasteners-reviewed.json',import.meta.url),'utf8'));
 const vertical=JSON.parse(await readFile(new URL('../data/vertical-pump-mountings-reviewed.json',import.meta.url),'utf8'));
+const inline=JSON.parse(await readFile(new URL('../data/inline-pump-assembly-reviewed.json',import.meta.url),'utf8'));
+const inlineGrids=new Set(inline.rows.filter(row=>row.mounting).map(row=>row.variantId));
+const mbl=JSON.parse(await readFile(new URL('../data/onis-mbl-fasteners-reviewed.json',import.meta.url),'utf8'));
+const mblGrids=new Set(mbl.rows.filter(row=>row.mounting).map(row=>row.variantId));
+const inlineFasteners=JSON.parse(await readFile(new URL('../data/inline-frame-fasteners-reviewed.json',import.meta.url),'utf8'));
+const inlineFastenerGrids=new Set(inlineFasteners.rows.filter(row=>row.mounting).map(row=>row.variantId));
+const horizontalInstallation=JSON.parse(await readFile(new URL('../data/horizontal-pump-installation-reviewed.json',import.meta.url),'utf8'));
+const horizontalDrawingGrids=new Set(horizontalInstallation.rows.filter(row=>row.mounting).map(row=>row.variantId));
 const tanks=JSON.parse(await readFile(new URL('../data/tank-frame-mountings.json',import.meta.url),'utf8'));
 const args=r=>({variant:{id:r.variantId,designation:r.designation,manufacturer_article:r.article},model:{id:r.modelId},motor:r.motor,manufacturer:r.manufacturer,series:r.series});
 const {tankFrameMounting}=await loadTs(new URL('../app/frame-calculation/tank-mountings.ts',import.meta.url));
@@ -95,14 +103,22 @@ test('every audited execution is unique; supplements retain source provenance an
   const supplement=supplements.get(r.variantId);assert(supplement);
   if(vertical.rows.some(v=>v.variantId===r.variantId)){
    assert(loaded.frameV1);assert(readMounting(loaded.frameV1));assert.equal(loaded.frameAssessment.version,vertical.version);
+   }else if(inlineFastenerGrids.has(r.variantId)){
+    assert(readMounting(loaded.frameV1));assert.equal(loaded.frameAssessment.version,inlineFasteners.version);
+  }else if(inlineGrids.has(r.variantId)){
+   assert(readMounting(loaded.frameV1));assert.equal(loaded.frameAssessment.version,inline.version);
+  }else if(mblGrids.has(r.variantId)){
+   assert(readMounting(loaded.frameV1));assert.equal(loaded.frameAssessment.version,mbl.version);
+   }else if(horizontalDrawingGrids.has(r.variantId)&&loaded.frameAssessment.version===horizontalInstallation.version){
+    assert(readMounting(loaded.frameV1));assert(loaded.frameAssessment.evidence.sha256);
   }else if(loaded.frameV1?.cad){
-   assert.equal(loaded.frameAssessment.evidence.kind,'horizontal_step_mount');
+   assert(['horizontal_step_mount','reconstructed_step_mount'].includes(loaded.frameAssessment.evidence.kind));
    assert(readMounting(loaded.frameV1));
   }else if(r.status==='catalogue_grid'||supplement.mounting){
    assert(loaded.frameV1);assert(readMounting(loaded.frameV1));
    if(loaded.frameV1.boltDiameterMm){assert(supplement.evidence.sha256);assert(loaded.frameV1.fastenerSource);assert.equal(loaded.frameV1.boltDiameterMm,supplement.fasteners.boltDiameterMm);}
   }else assert.equal(loaded.frameV1,undefined);
-  if(supplement.status==='missing'&&!vertical.rows.some(v=>v.variantId===r.variantId))assert.equal(loaded.fastenersV1?.boltDiameterMm??null,null);
+   if(supplement.status==='missing'&&!inlineGrids.has(r.variantId)&&!mblGrids.has(r.variantId)&&!inlineFastenerGrids.has(r.variantId)&&!horizontalDrawingGrids.has(r.variantId)&&!vertical.rows.some(v=>v.variantId===r.variantId))assert.equal(loaded.fastenersV1?.boltDiameterMm??null,null);
  }
 });
 
@@ -136,7 +152,7 @@ test('reviewed heights are exposed without approving unverified layouts or STEP-
  assert.equal(reference.fastenersV1.clampHeightMm,null);
  assert.equal(reference.frameV1,undefined);
 });
-test('CNP TD optional plates use the exact model and do not supply pump fastening dimensions',()=>{
+test('CNP TD optional plates use the exact model and retain reviewed anchor fastening dimensions',()=>{
  const examples=[
   ['CNP:TD:part:11203','TD32-18G/2','A',195,14],
   ['CNP:TD:part:21615','TD100-35G/2','B',290,19],
@@ -148,11 +164,17 @@ test('CNP TD optional plates use the exact model and do not supply pump fastenin
   const plate=mounting.optionalFoundationPlate;
   assert.equal(plate.type,type);
   assert.equal(plate.includedAsStandard,false);
-  assert.equal(plate.thicknessMm,35);
+  assert.equal(plate.heightMm,35);
   assert.deepEqual(plate.anchorHoles,{count:4,diameterMm:diameter,pitchXMm:pitch,pitchYMm:pitch});
   assert.equal(plate.source.page,70);
   assert.equal(mounting.frameV1,undefined);
-  assert.equal(mounting.fastenersV1,undefined);
+   assert.deepEqual(mounting.fastenersV1,{holeCount:4,holeDiameterMm:diameter,boltDiameterMm:type==='A'?12:18,clampHeightMm:type==='A'?10:null});
+  const grid=readMounting(plate.frameV1);
+  assert.deepEqual(grid.foundationPlate,{type,heightMm:35});
+   assert.equal(grid.boltDiameterMm,type==='A'?12:18);
+  assert.equal(grid.footThicknessMm,null);
+  assert.deepEqual(grid.holes.map(h=>[h.x,h.y,h.diameterMm]),
+    [[-1,-1],[-1,1],[1,-1],[1,1]].map(([x,y])=>[x*pitch/2,y*pitch/2,diameter]));
   plate.anchorHoles.pitchXMm=0;
   assert.equal(catalogMounting(input).optionalFoundationPlate.anchorHoles.pitchXMm,pitch);
   const otherModel={...input,model:{...input.model,designation:`${designation}-other`}};

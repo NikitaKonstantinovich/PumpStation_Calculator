@@ -1,5 +1,6 @@
 import { DEFAULT_CHANNEL_RULES, CHANNEL_REVISION, type ChannelCabinet, type ChannelMember, type ChannelRules } from "./channel-types";
 import { positive, type Bounds, type Mounting } from "./types";
+import { VERTICAL_PUMP_SUCTION_OFFSET_LIMIT_MM } from "../frame-base-values";
 export const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<1e6;
 export const channelBounds=(b:unknown):b is Bounds=>!!b&&typeof b==="object"&&["minX","minY","maxX","maxY"].every(k=>finite((b as Record<string,unknown>)[k]))&&(b as Bounds).minX<(b as Bounds).maxX&&(b as Bounds).minY<(b as Bounds).maxY;
 export function channelMounting(m:unknown):m is Mounting {
@@ -8,7 +9,7 @@ export function channelMounting(m:unknown):m is Mounting {
 }
 export function channelCabinet(c:unknown):c is ChannelCabinet {
  if(!c||typeof c!=="object")return false;const v=c as ChannelCabinet;
- return v.verified===true&&typeof v.equipmentId==="string"&&!!v.equipmentId&&typeof v.source==="string"&&!!v.source&&[v.widthMm,v.heightMm,v.depthMm].every(positive)&&channelMounting(v.mounting)&&channelBounds(v.bodyBounds);
+ return v.verified===true&&(v.equipmentId===undefined||typeof v.equipmentId==="string"&&!!v.equipmentId)&&typeof v.source==="string"&&!!v.source&&[v.widthMm,v.heightMm,v.depthMm].every(positive)&&(v.envelopeCenterHeightMm===undefined||positive(v.envelopeCenterHeightMm))&&(v.cabinetClampMm===undefined||positive(v.cabinetClampMm))&&channelMounting(v.mounting)&&channelBounds(v.bodyBounds);
 }
 export function resolveChannelRules(saved:Partial<ChannelRules>={}):ChannelRules {
  const rules={...DEFAULT_CHANNEL_RULES,...saved};
@@ -17,9 +18,13 @@ export function resolveChannelRules(saved:Partial<ChannelRules>={}):ChannelRules
   if(saved.cabinetGapMm===50)rules.cabinetGapMm=300;
  }
  rules.cabinetGapMm=Math.max(300,rules.cabinetGapMm);
- for(const k of ["edgeMarginMm","pumpWeldOffsetMm","cabinetGapMm","roundingMm","anchorEndMm","anchorMaxPitchMm"] as const)
+ for(const k of ["edgeMarginMm","pumpWeldOffsetMm","cabinetGapMm","verticalMinClearGapMm","roundingMm","anchorEndMm","anchorMaxPitchMm"] as const)
   if(!positive(rules[k])||rules[k]>10000)throw Error(`Некорректный параметр швеллерной рамы: ${k}`);
  rules.pumpWeldOffsetMm=Math.max(50,rules.pumpWeldOffsetMm);
+ if(!positive(rules.verticalWidthFactor)||rules.verticalWidthFactor>10)throw Error("Некорректный параметр швеллерной рамы: verticalWidthFactor");
+ if(!finite(rules.verticalPumpSuctionOffsetMm)||Math.abs(rules.verticalPumpSuctionOffsetMm)>VERTICAL_PUMP_SUCTION_OFFSET_LIMIT_MM)throw Error("Некорректный параметр рамы: verticalPumpSuctionOffsetMm (от -1000 до 1000 мм)");
+ for(const key of ["verticalStandHoleClearanceMm","verticalTankChannelGapMm"] as const)
+  if(!finite(rules[key])||rules[key]<0||rules[key]>10000)throw Error(`Некорректный параметр швеллерной рамы: ${key}`);
  return {...rules,version:CHANNEL_REVISION};
 }
 export function channelAnchorPositions(length:number,end=50,maxPitch=600):number[] {

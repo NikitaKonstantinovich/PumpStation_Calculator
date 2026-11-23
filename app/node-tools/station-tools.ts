@@ -1,3 +1,4 @@
+import { connectCabinetTools } from "./cabinet-connections";
 import { connectPumpSpacing } from "./spacing-upgrade";
 import { makeField, type Diagram, type Field, type GraphNode, type NodeType } from "../engineering/schema";
 import { addProductTool, prepareDocument } from "./authoring";
@@ -8,9 +9,9 @@ import { defaultDnOverrides } from "./dn-runtime";
 import { createCollectors } from "../collector-project";
 import type { ToolDocument } from "./schema";
 
-export type StationToolKind = "dn" | "collectors" | "specification";
+export type StationToolKind = "dn" | "collectors" | "specification" | "cabinet";
 export type StationToolSources = { settingsId?: string; selectionId?: string; secondarySelectionId?: string; dnId?: string; collectorsId?: string };
-export const STATION_TOOL_NAMES: Record<StationToolKind, string> = { dn: "Расчёт DN", collectors: "Конструктор коллекторов", specification: "Спецификация" };
+export const STATION_TOOL_NAMES: Record<StationToolKind, string> = { cabinet: "Конфигуратор ШУ", dn: "Расчёт DN", collectors: "Конструктор коллекторов", specification: "Спецификация" };
 const field = (key: string, name: string, meaning: string, direction: Field["direction"] = "input", kind: Field["kind"] = "object"): Field => ({ ...makeField(key, name, kind, meaning), direction, required: false });
 const typeOf = (doc: ToolDocument, node: GraphNode) => doc.types.find(type => type.id === node.type)!;
 function parameterBindingOutput(doc: ToolDocument, root: Diagram, id: string, meaning: string): string | undefined {
@@ -63,7 +64,7 @@ export function addStationTool(document: ToolDocument, kind: StationToolKind, so
       const ports = selectedExports(doc, root, id);
       for (const [key, name, meaning] of [["item", "Выбранный насос", "pumpCatalogItem"], ["selection", "Подтверждение насоса", "pumpSelectionState"], ["request", "Условия подбора", "pumpRequest"]] as const) links.push({ from: id, out: ports[key], input: secondary ? "secondary" + key[0].toUpperCase() + key.slice(1) : key, name: name + (secondary ? " — второй контур" : ""), meaning });
     }
-  } else if (kind === "collectors") links.push({ ...output(doc, root, sources.dnId, "stationDnResult"), input: "dn", name: "Расчёт DN", meaning: "stationDnResult" });
+  } else if ((kind === "collectors" || kind === "cabinet")) links.push({ ...output(doc, root, sources.dnId, "stationDnResult"), input: "dn", name: "Расчёт DN", meaning: "stationDnResult" });
   else links.push({ ...output(doc, root, sources.collectorsId, "stationCollectorResult"), input: "collectors", name: "Коллекторы и параметры установки", meaning: "stationCollectorResult" });
   const added = addProductTool(doc, STATION_TOOL_NAMES[kind]); doc = added.document;
   const graph = doc.diagrams.find(g => g.id === added.diagram)!, nextRoot = doc.diagrams.find(g => g.id === doc.product!.root)!;
@@ -71,7 +72,7 @@ export function addStationTool(document: ToolDocument, kind: StationToolKind, so
   rootNode.tool = { ...rootNode.tool, category: kind === "specification" ? "Вывод" : "Обработка и отображение" };
   const source = boundaryType(doc, graph, "source"), result = boundaryType(doc, graph, "result");
   source.fields.push(...links.map(link => field(link.input, link.name, link.meaning, "output")));
-  result.fields = result.fields.map(f => f.key === "value" ? field("value", STATION_TOOL_NAMES[kind], { dn: "stationDnResult", collectors: "stationCollectorResult", specification: "stationSpecificationResult" }[kind]) : f);
+  result.fields = result.fields.map(f => f.key === "value" ? field("value", STATION_TOOL_NAMES[kind], { cabinet: "stationCabinetResult", dn: "stationDnResult", collectors: "stationCollectorResult", specification: "stationSpecificationResult" }[kind]) : f);
   graph.nodes = graph.nodes.filter(n => n.id !== "record"); graph.edges = graph.edges.filter(e => e.from !== "record");
   const add = (id: string, type: string, name: string, x: number, y: number, values: Record<string, unknown> = {}) => graph.nodes.push({ id, type, name, x, y, values });
   const wire = (from: string, out: string, to: string, input: string, binding = false) => graph.edges.push({ from, out, to, input, ...(binding ? { kind: "binding" as const } : {}) });
@@ -100,6 +101,11 @@ export function addStationTool(document: ToolDocument, kind: StationToolKind, so
     // to the exact same DN settings, without a second hidden copy.
     result.fields.push(field("dnBinding", "Настройки DN — редактирование", "parameterBinding")); wire("dnOverrides", "binding", "result", "dnBinding", true);
     result.fields.push(field("hydraulicBinding", "Комплектация — редактирование", "parameterBinding")); wire("hydraulicOptions", "binding", "result", "hydraulicBinding", true);
+  } else if (kind === "cabinet") {
+    add("selection", "cabinet.selectSmart", "Подбор шкафа SMART", 700, 0);
+    add("panel", "ui.cabinetConfigurator", "Состав и стоимость ШУ", 1040, 0);
+    wire("source", "dn", "selection", "dn"); wire("catalog", "resources", "selection", "resources");
+    wire("selection", "result", "panel", "data"); wire("selection", "result", "result", "value");
   } else if (kind === "collectors") {
     parameter("collectorState", "Настройки и результаты коллекторов", "collectorState", createCollectors(), "input");
     add("recommend", "collector.recommend", "Рекомендации из расчёта DN", 700, 0);
@@ -134,5 +140,6 @@ export function addStationTool(document: ToolDocument, kind: StationToolKind, so
   syncInstrument(doc, graph);
   for (const { from, out, input } of links) nextRoot.edges.push({ from, out, to: added.id, input });
   connectPumpSpacing(doc);
+  if (kind === "cabinet" || kind === "specification") connectCabinetTools(doc);
   return { document: doc, id: added.id, diagram: added.diagram };
 }

@@ -4,7 +4,7 @@ import { collectorRecommendation, type CollectorsEntity } from "./collector-proj
 import type { CollectorConfiguration } from "./collector-calculations";
 import { canEditAllSettings, canEditProjectOptions, canUseGeometry, type UserRole } from "./user-types";
 
-export const PROJECT_OPTION_KEYS = ["combinedCircuitsSimultaneous", "membraneTank", "membraneTankVolume", "vibrationCompensators", "dendorValves", "collectorPlugs", "isolatingValves", "jockeyPump", "hydraulicOptions"] as const;
+export const PROJECT_OPTION_KEYS = ["combinedCircuitsSimultaneous", "membraneTank", "membraneTankVolume", "bentFrameThickness", "vibrationCompensators", "dendorValves", "collectorPlugs", "isolatingValves", "jockeyPump", "hydraulicOptions"] as const;
 export function canEditSetting(role: UserRole, key: keyof SettingsEntity) {
   return canEditAllSettings(role) || (canEditProjectOptions(role) && PROJECT_OPTION_KEYS.some(option => option === key));
 }
@@ -25,6 +25,7 @@ export function projectAccessError(project: ProjectConfig, role: UserRole): stri
     }
   }
   if (!canEditSetting(role, "hydraulicOptions") && settings.hydraulicOptions && !same(settings.hydraulicOptions, { products: {} })) return "Настройка гидравлических опций доступна с уровня plus.";
+  if (!canEditSetting(role, "bentFrameThickness") && settings.bentFrameThickness === "3") return "Выбор толщины гнутой рамы доступен с уровня plus.";
   const dn = project.entities["station-dn"] as DnEntity;
   if (Object.entries(dn).some(([key, value]) => key !== "kind" && value != null)) return "Ручное изменение DN, материала, PN, соединений и патрубков доступно с уровня pro. Используйте автоматический подбор.";
   const collectors = project.entities["station-collectors"] as CollectorsEntity;

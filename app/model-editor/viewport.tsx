@@ -2,13 +2,14 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import * as THREE from "three";
+import { crvMounting, crvPorts } from "./crv-mounting";
 import { stampedPart } from "./stamped-flanges";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { drilledFrameGeometry } from "./frame-renderer";
 import { componentObject, componentRenderState, disposeObject, material, sameComponentGeometry, setMaterialOpacity, updateComponentAppearance, vector, type ComponentRenderState } from "./geometry";
-import { assemblyBounds, distance, parseCameraView, type Assembly, type CameraView, type Component, type Vec3, type EditorState } from "./model";
+import { assemblyBounds, distance, parseCameraView, rotate, worldPoint, type Assembly, type CameraView, type Component, type Vec3, type EditorState } from "./model";
 import { noteCameraMotion } from "../project-autosave";
 import { snapGeometry, workingPlane, excludedTargets, onFace, projectPlane, type SnapGeometry, type SnapLine, type SnapFace } from "./snap-geometry";
 import { candidates, rankedCandidates, rayPlane, closestToRay, type Candidate, type SnapPick, type SnapQuery } from "./snap-engine";
@@ -392,6 +393,18 @@ class Scene {
     this.grid.visible = options.grid;
     this.highlight();
     disposeObject(this.measurements); this.measurements.clear();
+    const crv = selected?.meshUrl ? crvMounting(selected.cadSource?.hash) : undefined;
+    if (crv && selected && !selected.hidden) {
+      crvPorts(crv).forEach((port, i) => {
+        const start = vector(worldPoint(selected, port.point));
+        const end = start.clone().addScaledVector(vector(rotate(port.axis!, selected.rotation)), 25);
+        const color = i === 0 ? 0x2578c4 : 0xb8610d;
+        const leader = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([start, end]), new THREE.LineBasicMaterial({ color, depthTest: false }));
+        const marker = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+        marker.position.copy(end);
+        this.measurements.add(leader, marker);
+      });
+    }
     for (const point of options.measurement) {
       const marker = new THREE.Mesh(new THREE.SphereGeometry(8, 12, 8), new THREE.MeshBasicMaterial({ color: 0xe97922, depthTest: false })); marker.position.copy(vector(point)); marker.renderOrder = 100; this.measurements.add(marker);
     }
@@ -439,7 +452,7 @@ class Scene {
     const pieces = c.collector?.template.pieces ?? c.insertion?.template.geometry.pieces ?? (c.shape ? [{ id: "line-body", name: c.name, shape: c.shape }] : []);
     for (const piece of pieces) {
       const stamped=stampedPart(piece.shape);
-      const url=stamped ? `/model-assets/stamped-${stamped.sourceHash}.stl` : piece.shape.kind==="mesh" ? piece.shape.meshUrl : undefined;
+      const url=stamped?.meshUrl ?? (piece.shape.kind==="mesh" ? piece.shape.meshUrl : undefined);
       if(!url) continue;
       this.loadAsset(c.id, object, url, (geometry, current) => {
         let target: THREE.Object3D | undefined;
@@ -455,7 +468,9 @@ class Scene {
         const mesh = new THREE.Mesh(geometry.clone(), finish);
         if(!stamped){mesh.position.fromArray(piece.shape.modelPosition ?? [0, 0, 0]); mesh.rotation.set(...(piece.shape.modelRotation ?? [0, 0, 0]).map(a => a * Math.PI / 180) as Vec3);}
         target.add(mesh); this.highlight(); this.requestSnap();
-      }, () => `${piece.name}: CAD-копия недоступна; показан условный габарит, геометрия не полная.`);
+      }, () => stamped
+        ? `${piece.name}: STL недоступен. Показаны монтажный контур и сверловка.`
+        : `${piece.name}: CAD-копия недоступна; показан условный габарит, геометрия не полная.`);
     }
   }
   dispose() {

@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fixture, sync, rows, resources, load, json } from "./fixtures/station-specification.mjs";
 const model = await load("model-editor/model");
+const { followInstrumentAssemblies, refreshSavedDischargeInstruments } = await load("model-editor/instrument-assemblies");
 const { calculateCollector } = await load("collector-calculations");
 const { lineGeometryIds } = await load("model-editor/specification-models");
 const { makeInsertCatalog } = await load("component-insert-catalog");
@@ -27,6 +28,56 @@ function prepare(p=fixture()) {
 }
 const parts = a => a.components.filter(c=>c.instrumentMount);
 const jointIssues = a => model.connectionIssues(a).filter(i=>i.id.startsWith("kip-") && /нарушено|соосны|несовместим|не найдена/.test(i.message));
+
+test("vertical pumps turn the entire discharge kit on its mounting axis, including saved scenes", () => {
+  const { p, lines, assembly: vertical } = prepare();
+  const pumpsOfType = (type, orientation) => resources.pumps.map(pump => pump.id === p.entities["system-input"].selectedPumpId
+    ? { ...pump, type, mounting: { ...pump.mounting, orientation } } : pump);
+  const horizontal = model.buildAssembly(p, pumpsOfType("horizontal_multistage"), profiles, lines);
+  const inline = model.buildAssembly(p, pumpsOfType("inline", "vertical"), profiles, lines);
+  const horizontalInline = model.buildAssembly(p, pumpsOfType("inline", "horizontal"), profiles, lines);
+  const mounts = a => new Map(parts(a).map(c => [c.id, c.instrumentMount]));
+  const before = mounts(horizontal), after = mounts(vertical);
+  const halfTurn = ([x,y,z]) => [-x,-y,z];
+  for (const [id, original] of before) {
+    const turned = after.get(id);
+    assert.equal(turned.portId, original.portId);
+    assert.deepEqual(mounts(inline).get(id), turned);
+    assert.deepEqual(mounts(horizontalInline).get(id), original);
+    if (original.parentId !== "collector-discharge") {
+      assert.deepEqual(turned, original);
+      continue;
+    }
+    assert.match(turned.revision, /vertical-discharge-180$/);
+    vec(turned.position, halfTurn(original.position));
+    for (const axis of [[1,0,0],[0,1,0],[0,0,1]])
+      vec(model.rotate(axis, turned.rotation), halfTurn(model.rotate(axis, original.rotation)));
+  }
+  assert.deepEqual(jointIssues(vertical), []);
+
+  // Simulate a saved vertical installation whose kit was still using the old poses.
+  const old = followInstrumentAssemblies({ ...vertical, components: vertical.components.map(c =>
+    c.instrumentMount ? { ...c, instrumentMount: before.get(c.id) } : c) });
+  const saved = model.normalizeEditor({ ...model.emptyEditor(), assembly: old }).assembly;
+  const updated = refreshSavedDischargeInstruments(saved, vertical);
+  assert.deepEqual(mounts(updated), after);
+  assert.deepEqual(jointIssues(updated), []);
+  assert.equal(refreshSavedDischargeInstruments(updated, vertical), updated);
+  assert.equal(updated.components.find(c => c.id === "collector-discharge"), saved.components.find(c => c.id === "collector-discharge"));
+
+  const id = "kip-discharge-1-gauge", gauge = saved.components.find(c => c.id === id);
+  const moved = model.editComponent(saved,{id,patch:{position:model.add(gauge.position,[0,7,0])}});
+  const manual = mounts(moved).get(id);
+  for (const assembly of [
+    refreshSavedDischargeInstruments(moved, vertical),
+    model.mergeAssembly(moved, vertical),
+    model.refreshModelAssets(moved, p, resources.pumps, profiles, lines),
+  ]) {
+    const binding = mounts(assembly).get(id);
+    assert.equal(binding.manual, true);
+    vec(binding.position, halfTurn(manual.position));
+  }
+});
 
 test("unresolved discharge range keeps a labelled layout gauge at its own specification position",async()=>{
   const input=fixture();input.entities["station-settings"].inletHead=null;

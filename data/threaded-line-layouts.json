@@ -1,0 +1,20 @@
+[
+  {
+    "equipmentId": "резьбовые-фитинги-001-r0219",
+    "source": "Equipment/Fittings/Generated/ld-nipple-layouts-v1/DERIVED-DIMENSIONAL-ENVELOPE-LD-nipple-DN32-70a929e879b2.step",
+    "sourceHash": "db868545c81bce627e8633207711a60125f8bfe9faea9009d6f604449bd18b70",
+    "note": "Размерная STEP-оболочка ниппеля по паспортным L/SW/d; форма корпуса и резьбы упрощена. Предназначена для компоновки."
+  },
+  {
+    "equipmentId": "резьбовые-фитинги-001-r0220",
+    "source": "Equipment/Fittings/Generated/ld-nipple-layouts-v1/DERIVED-DIMENSIONAL-ENVELOPE-LD-nipple-DN40-1a1ca8c31959.step",
+    "sourceHash": "f787e6fb455a57ea1fd13e0fbadf582ef9bd0d8e750a2482dc31d3ed1a313dc6",
+    "note": "Размерная STEP-оболочка ниппеля по паспортным L/SW/d; форма корпуса и резьбы упрощена. Предназначена для компоновки."
+  },
+  {
+    "equipmentId": "резьбовые-фитинги-001-r0221",
+    "source": "Equipment/Fittings/Generated/ld-nipple-layouts-v1/DERIVED-DIMENSIONAL-ENVELOPE-LD-nipple-DN50-64abd8d077cf.step",
+    "sourceHash": "9b6965903d80ed138d815593181002ef6901c17c3440c682de8b2033b89ba818",
+    "note": "Размерная STEP-оболочка ниппеля по паспортным L/SW/d; форма корпуса и резьбы упрощена. Предназначена для компоновки."
+  }
+]

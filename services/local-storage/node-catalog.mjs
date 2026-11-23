@@ -1,8 +1,10 @@
 import { spacingEvidenceReader } from "./node-spacing.mjs";
 import { catalogDrawings, readDrawingFile } from "./node-drawings.mjs";
-import { catalogMounting } from "./node-mountings.mjs";
+import { catalogHorizontalInstallation, catalogMounting } from "./node-mountings.mjs";
+import { inlineCatalogDimensions, inlineCatalogPort, inlineConnectionReview } from "./node-inline-connections.mjs";
 import { catalogInstallation, installationMounting } from "./node-installation.mjs";
 import { catalogMass } from "./node-masses.mjs";
+import { catalogSnapshotCache } from "./node-catalog-cache.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -39,10 +41,26 @@ const curvesWithUnknownMotor = new Map([
   ["HM:WELLMIX:CUC:50c07a99bab45d5b:11019923", "HM:WELLMIX:CUC:50c07a99bab45d5b:curve-set:0"],
 ]);
 
+// These imports store frequency in the series profile and the model record.
+// EPP's model and motor are also tied to the same individual selector response.
+function inlineMotorFrequency(model, motor, profile, sources) {
+  if (!["CNP:TD", "AQUASTRONG:EPP"].includes(model.series_id) || model.pump_type_id !== "vertical_single_stage_inline" || !motor || motor.frequency_hz != null) return { motor };
+  const exactSource = model.series_id === "AQUASTRONG:EPP" ? sources.get(motor.source_id) : undefined;
+  if (model.series_id === "AQUASTRONG:EPP" && (motor.source_id !== model.source_id || !exactSource?.json_pointer?.startsWith("/current_records/"))) return { motor };
+  const frequency = number(profile?.default_frequency_hz), speed = number(motor.speed_rpm);
+  if (!(frequency > 0) || frequency !== number(model.reference_frequency_hz) || !(speed > 0) || speed !== number(model.reference_speed_rpm) || !sources.has(profile?.source_id)) return { motor };
+  return { motor: { ...motor, frequency_hz: frequency }, evidence: {
+    value: frequency, scope: exactSource ? "individual_selector_frequency" : "series_profile_confirmed_by_model", sourceId: exactSource?.id ?? profile.source_id,
+    seriesId: model.series_id, rawVariantFrequencyHz: null,
+    modelFrequencyHz: model.reference_frequency_hz, motorSpeedRpm: speed, modelSpeedRpm: model.reference_speed_rpm,
+  } };
+}
+
 function curveSetReader(optional, sets) {
   const preferred = grouped(optional("preferred_curve_sets"), "model_id");
-  return (variant, model, motor, issues) => {
+  return (variant, model, motor, issues, frequencyEvidence) => {
     const candidates = sets.get(model.id) ?? [], frequency = number(motor?.frequency_hz);
+    const speedConfirmed = set => !frequencyEvidence || number(set.reference_speed_rpm) === number(motor.speed_rpm);
     const preferences = preferred.get(model.id);
     if (preferences) {
       const binding = preferences.length === 1 ? preferences[0] : null;
@@ -59,7 +77,7 @@ function curveSetReader(optional, sets) {
       const speedMatch = curveFrequency == null && speed > 0 && number(selected.reference_speed_rpm) === speed;
       const approvedUnknownMotor = frequency == null && speed == null &&
         curvesWithUnknownMotor.get(variant.id) === selected.id;
-      if (!frequencyMatch && !speedMatch && !approvedUnknownMotor) {
+      if ((!frequencyMatch && !speedMatch && !approvedUnknownMotor) || !speedConfirmed(selected)) {
         issues.push("Основной набор характеристик не соответствует подтверждённой частоте или частоте вращения двигателя");
         return { set: null };
       }
@@ -70,7 +88,7 @@ function curveSetReader(optional, sets) {
         ...(approvedUnknownMotor ? { decisionDate: "2026-11-10", motorFrequencyKnown: false, motorSpeedKnown: false } : {}),
       } };
     }
-    const eligible = candidates.filter(set => frequency > 0 && number(set.frequency_hz) === frequency);
+    const eligible = candidates.filter(set => frequency > 0 && number(set.frequency_hz) === frequency && speedConfirmed(set));
     const set = eligible.length === 1 ? eligible[0] : null;
     if (!set) issues.push(eligible.length > 1 ? "Не выбран однозначный набор характеристик исполнения" : "Отсутствует набор характеристик для подтверждённой частоты двигателя");
     return { set };
@@ -162,6 +180,8 @@ export function readCatalogSnapshot(path) {
     const prices = indexed(optional("price_snapshots")), links = grouped(optional("variant_price_links"), "variant_id");
     const materials = indexed(optional("material_profiles")), materialComponents = grouped(optional("material_components"), "profile_id");
     const availability = indexed(optional("availability_snapshots"), "model_id"), sourceRecords = indexed(optional("source_records"));
+    const inlineProfiles = indexed(optional("inline_series_profiles"), "series_id");
+    const selectionPolicies = indexed(optional("series_selection_policies"), "series_id"), commercialBindings = indexed(optional("variant_commercial_bindings"), "variant_id");
     const review = optional(tables.has("v_current_review_issues") ? "v_current_review_issues" : "review_issues");
     const reviewsByModel = grouped(review.filter(row => row.model_id != null), "model_id"), reviewsByVariant = grouped(review.filter(row => row.variant_id != null), "variant_id");
     const cad = grouped(optional("cad_bindings"), "model_id"), variantPressure = indexed(optional("variant_pressure_limits"), "variant_id");
@@ -170,15 +190,26 @@ export function readCatalogSnapshot(path) {
     const onisPassports = grouped(tables.has("variant_parameters") ? db.prepare(
       "SELECT * FROM variant_parameters WHERE namespace='ONIS_MV_official_passport_2026_11_12' ORDER BY parameter_id"
     ).all() : [], "variant_id");
-    const rawViews = indexed(optional("v_catalog"), "variant_id"), archives = optional("source_archives").sort((a,b) => a.path.localeCompare(b.path));
+    // All other fields come from the tables above. SELECT * evaluates dozens of
+    // unused correlated subqueries in v_catalog for every execution.
+    const rawViews = indexed(tables.has("v_catalog") ? db.prepare("SELECT variant_id, article_kind FROM v_catalog").all() : [], "variant_id"), archives = optional("source_archives").sort((a,b) => a.path.localeCompare(b.path));
     const dimensionsFor = dimensionReader(optional), spacingFor = spacingEvidenceReader(optional), curvesFor = curveSetReader(optional, sets);
     const items = variants.map(variant => {
       const model = models.get(variant.model_id);
       if (!model) throw Error("Исполнение каталога ссылается на отсутствующую модель");
-      const familySeries = series.get(model.series_id), manufacturer = manufacturers.get(familySeries?.manufacturer_id), motor = motors.get(variant.id);
+      const familySeries = series.get(model.series_id), manufacturer = manufacturers.get(familySeries?.manufacturer_id);
+      const sourceMotor = motors.get(variant.id);
+      const { motor, evidence: motorFrequencyEvidence } = inlineMotorFrequency(model, sourceMotor, inlineProfiles.get(model.series_id), sourceRecords);
       if (!familySeries || !manufacturer) throw Error("Нарушена связь модели с серией или производителем");
       const issues = [], frequencyHz = number(motor?.frequency_hz);
-      const { set, selection: curveSelection } = curvesFor(variant, model, motor, issues);
+      const policy = selectionPolicies.get(model.series_id), offer = commercialBindings.get(variant.id);
+      // Keep raw factory executions in history; selection uses only a sourced
+      // commercial offer matching the model and the series execution policy.
+      const offerConfirmed = !!policy && !!offer && sourceRecords.has(policy.source_id) && sourceRecords.has(offer.source_id) &&
+        typeof policy.execution_suffix === "string" && policy.execution_suffix.length > 0 && offer.designation === model.designation + policy.execution_suffix;
+      const executionAllowed = !policy || offerConfirmed;
+      if (!executionAllowed) issues.push("Исполнение не включено в действующую политику подбора серии · " + policy.execution_suffix);
+      const { set, selection: curveSelection } = curvesFor(variant, model, motor, issues, motorFrequencyEvidence);
       const characteristics = {};
       for (const curve of set ? curves.get(set.id) ?? [] : []) {
         const raw = (curvePoints.get(curve.id) ?? []).map(point => [number(point.flow_m3h), number(point.value)]);
@@ -197,12 +228,21 @@ export function readCatalogSnapshot(path) {
       if (!modelActive || model.selection_enabled !== 1) issues.push("Модель не разрешена для подбора в источнике");
       const modelReviews = [...(reviewsByModel.get(model.id) ?? []).filter(row => !row.variant_id), ...(reviewsByVariant.get(variant.id) ?? [])];
       for (const row of modelReviews) issues.push(String(row.category ?? "Данные") + " · " + String(row.message ?? "Требуется уточнение"));
-      const installation=catalogInstallation({variant,model,motor,manufacturer:manufacturer.name,series:familySeries.code});
+      // Review signatures use the original motor fields. A corroborated runtime
+      // frequency must not invalidate an otherwise identical factory execution.
+      const reviewIdentity = {variant,model,motor:sourceMotor,manufacturer:manufacturer.name,series:familySeries.code};
+      const installation=catalogInstallation(reviewIdentity);
+      const horizontalSpatial=catalogHorizontalInstallation(reviewIdentity)?.spatial;
+      const inlineConnection=inlineConnectionReview(reviewIdentity);
       const connections = ports.get(variant.id) ?? [];
-      const inlet = {...connections.find(port => port.side === "inlet"),...installation?.ports.inlet};
-      const outlet = {...connections.find(port => port.side === "outlet"),...installation?.ports.outlet};
+      const pressureRecord=variantPressure.get(variant.id);
+      const workingPressure=number(pressureRecord?.max_working_pressure_bar);
+      const epp=manufacturer.name==="Aquastrong"&&familySeries.code==="EPP";
+      const inlet = inlineCatalogPort({...connections.find(port => port.side === "inlet"),...installation?.ports.inlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
+      const outlet = inlineCatalogPort({...connections.find(port => port.side === "outlet"),...installation?.ports.outlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
       if (number(inlet?.dn) == null || number(outlet?.dn) == null) issues.push("Точный DN патрубков не подтверждён");
       if ([inlet,outlet].some(p=>number(p.pn_nominal_bar)==null&&p.pn_status!=="not_applicable")) issues.push("Точный PN патрубков не подтверждён");
+      if (inlet.flange_drilling_conflict||outlet.flange_drilling_conflict) issues.push("Размерный чертёж и данные исполнения или STEP расходятся по фланцам");
       if (!(cad.get(model.id) ?? []).some(binding => binding.assembly_approved === 1)) issues.push("CAD-компоновка исполнения не подтверждена");
       const priceRows = (links.get(variant.id) ?? []).map(link => ({ ...prices.get(link.price_id), applicability:link.applicability })).filter(row => row.id);
       const net = priceRows.filter(row => decimal(row.net_amount_decimal) != null);
@@ -215,6 +255,7 @@ export function readCatalogSnapshot(path) {
       const rating = electricalRatings.length === 1 ? electricalRatings[0] : null;
       const dimension = dimensionsFor(variant, model, issues);
       if(installation)dimension.dimensions={...dimension.dimensions,...installation.dimensions};
+      dimension.dimensions=inlineCatalogDimensions(dimension.dimensions,inlineConnection);
       const passport = onisPassports.get(variant.id) ?? [];
       const poleCount = number(passport.find(row => row.parameter_id === "poleCount")?.numeric_value);
       const technicalSheet = passport.filter(row => !["speedRpm","poleCount","liquidTemperatureRangeC"].includes(row.parameter_id)).map(row => ({
@@ -222,7 +263,7 @@ export function readCatalogSnapshot(path) {
         page:row.parameter_id.startsWith("dimension.") || row.parameter_id.startsWith("flange.") ?
           row.source_id.endsWith(":110176") ? 41 : 2 : 1,
       }));
-      const mass=catalogMass({variant,model,motor,manufacturer:manufacturer.name,series:familySeries.code});
+      const mass=catalogMass(reviewIdentity);
       const pump = {
         spacingEvidence:spacingFor(variant, model, motor, electricalRatings, {manufacturer:String(manufacturer.name),series:String(familySeries.code),dimensions:dimension.dimensions,evidence:dimension.evidence}),
         id:String(variant.id), manufacturer:String(manufacturer.name), series:String(familySeries.code), group:String(familySeries.code), model:String(model.designation),
@@ -231,24 +272,27 @@ export function readCatalogSnapshot(path) {
         minFlow:qh.length ? qh[0][0] : null, maxFlow:qh.length ? qh.at(-1)[0] : null, minHead:qh.length ? Math.min(...qh.map(p=>p[1])) : null, maxHead:qh.length ? Math.max(...qh.map(p=>p[1])) : null,
         price:price?.amount ?? null, priceCurrency:price?.currency ?? null, ...(price ? {priceKind:price.kind,discountPercent:number(best.discount_percent)} : {}),
         priceSource:price ? String(best.source_id) + (best.source_date ? " · " + best.source_date : "") : null, source:String(model.source_id), drawing:null,
-        drawings:catalogDrawings({variant,model,motor,manufacturer:manufacturer.name,series:familySeries.code}),
+        drawings:catalogDrawings(reviewIdentity),
         curve:qh, ...(characteristics.efficiency ? {efficiencyCurve:characteristics.efficiency} : {}), ...(characteristics.power ? {powerCurve:characteristics.power} : {}), ...(characteristics.npshr ? {npshCurve:characteristics.npshr} : {}),
-        ...(knownMedium ? {medium:model.medium} : {}), active:modelActive, selectable:modelActive && model.selection_enabled === 1 && knownMedium && !!set && qh.length >= 2,
-        ...(variant.manufacturer_article != null ? {article:String(variant.manufacturer_article)} : {}), execution:String(variant.designation), dataWarnings:[...new Set(issues)], ratedHead:number(model.nominal_head_m), voltage:rating?.voltageV != null ? String(rating.voltageV) : null,
+        ...(knownMedium ? {medium:model.medium} : {}), active:modelActive, selectable:modelActive && model.selection_enabled === 1 && executionAllowed && knownMedium && !!set && qh.length >= 2,
+        ...(variant.manufacturer_article != null ? {article:String(variant.manufacturer_article)} : {}), execution:String(offerConfirmed ? offer.designation : variant.designation), dataWarnings:[...new Set(issues)], ratedHead:number(model.nominal_head_m), voltage:rating?.voltageV != null ? String(rating.voltageV) : null,
         frequencyHz, speedRpm:number(motor?.speed_rpm), weightKg:mass?.kg??null, ...(mass?.source?{weightSource:mass.source,weightEstimated:mass.estimated}:{}), inletDn:number(inlet?.dn), outletDn:number(outlet?.dn),
         description:material?.description ?? null, availability:availability.get(model.id)?.confirmed_availability ?? null, catalogSource:SOURCE,
         ...(dimension.dimensions ? {dimensions:dimension.dimensions} : {}),
+        ...(horizontalSpatial ? {spatialData:structuredClone(horizontalSpatial)} : {}),
         electric:{powerKw:number(motor?.power_kw),voltageV:rating?.voltageV ?? null,currentA:rating?.currentA ?? null,phaseCount:number(motor?.phase_count),frequencyHz,speedRpm:number(motor?.speed_rpm),...(poleCount != null ? {poleCount} : {}),protectionClass:motor?.protection_class ?? null,insulationClass:motor?.insulation_class ?? null,efficiencyClass:motor?.efficiency_class ?? null,ratings:electricalRatings},
         ...(technicalSheet.length ? {technicalSheet} : {}),
         materials:material ? {profileId:material.id,scope:material.scope,description:material.description,sealDescription:material.default_seal_description ?? null,sealCode:variant.seal_code ?? null,components:(materialComponents.get(material.id) ?? []).map(row=>({component:row.component,material:row.material,state:row.state}))} : {},
         inlet:inlet ? {...inlet} : {}, outlet:outlet ? {...outlet} : {},
-        mounting:{...installationMounting({...(dimension.frameV1?{frameV1:dimension.frameV1}:{}),...catalogMounting({variant,model,motor,manufacturer:manufacturer.name,series:familySeries.code})},installation),hasSensors:variant.has_sensors===1 ? true : variant.has_sensors===0 ? false : null,sensorStatus:variant.sensor_status ?? "unknown"},
+        mounting:{...installationMounting({...(dimension.frameV1?{frameV1:dimension.frameV1}:{}),...catalogMounting(reviewIdentity)},installation),hasSensors:variant.has_sensors===1 ? true : variant.has_sensors===0 ? false : null,sensorStatus:variant.sensor_status ?? "unknown"},
         fluid:{medium:model.medium ?? null,operatingLimits:operatingLimits.get(variant.id) ?? null,seriesEnvelope:seriesEnvelopes.get(model.series_id) ?? null,nominalNpshrM:number(model.nominal_npshr_m),maxWorkingPressureBar:variantPressure.get(variant.id)?.max_working_pressure_bar ?? null,pressureTemperatureCondition:variantPressure.get(variant.id)?.temperature_condition ?? null,pressureRatings:(pressureRatings.get(variant.id) ?? []).map(row=>({temperatureC:number(row.temperature_c),maxWorkingPressureBar:number(row.max_working_pressure_bar)}))},
       };
-      const sourceIds = [...new Set([model.source_id,variant.source_id,motor?.source_id,set?.source_id,curveSelection?.source_id,inlet?.source_id,outlet?.source_id,best?.source_id,...dimension.sourceIds,...passport.map(row=>row.source_id)].filter(Boolean))];
+      const sourceIds = [...new Set([model.source_id,variant.source_id,motor?.source_id,motorFrequencyEvidence?.sourceId,policy?.source_id,offerConfirmed ? offer.source_id : null,set?.source_id,curveSelection?.source_id,inlet?.source_id,outlet?.source_id,epp?pressureRecord?.source_id:null,best?.source_id,...dimension.sourceIds,...passport.map(row=>row.source_id)].filter(Boolean))];
       return {modelId:String(model.id),variantId:String(variant.id),curveSetId:set?.id ?? null,frequencyHz,pump,issues:[...new Set(issues)],provenance:{
         curveSet:set ? {...set} : null,priceSnapshot:price ? {...best} : null,pricePolicy:"latest unambiguous net snapshot; no repeated discount; unknown dates/prices remain explicit",
         ...(curveSelection ? {curveSelection} : {}),
+        ...(motorFrequencyEvidence ? {motorFrequency: motorFrequencyEvidence} : {}),
+        ...(policy ? {selectionPolicy: {...policy,accepted:offerConfirmed,rawDesignation:variant.designation,...(offerConfirmed ? {commercialBinding:offer} : {})}} : {}),
         availability:availability.get(model.id) ?? null,sensorStatus:variant.sensor_status ?? "unknown",internalNumber:variant.internal_number ?? null,materialScope:material?.scope ?? "unknown",articleKind:view?.article_kind ?? "unknown",
         curveRecords:set ? (curves.get(set.id) ?? []).map(row=>({id:row.id,kind:row.kind,xUnit:row.x_unit,yUnit:row.y_unit})) : [],
         sources:sourceIds.map(id=>sourceRecords.get(id)).filter(Boolean).map(row=>({id:row.id,archivePath:row.archive_path,jsonPointer:row.json_pointer,sha256:row.record_sha256})),pumpType:types.get(model.pump_type_id) ?? null,
@@ -269,11 +313,18 @@ export function readCatalogSnapshot(path) {
 
 export function nodeCatalogService(path) {
   const registeredPath = resolve(path);
-  return async request => {
+  const cache = catalogSnapshotCache(registeredPath, readCatalogSnapshot);
+  const service = async request => {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/files/") && !url.search) return readDrawingFile(registeredPath, url.pathname.slice(7), request.method);
-    if (request.method !== "GET" || url.pathname !== "/snapshot" || url.searchParams.get("source") !== SOURCE || [...url.searchParams.keys()].some(key => key !== "source")) return Response.json({error:"Неизвестный зарегистрированный источник"},{status:400});
-    try { return Response.json(readCatalogSnapshot(registeredPath)); }
+    if (request.method !== "GET" || !["/snapshot", "/version"].includes(url.pathname) || url.searchParams.get("source") !== SOURCE || [...url.searchParams.keys()].some(key => key !== "source")) return Response.json({error:"Неизвестный зарегистрированный источник"},{status:400});
+    try {
+      const snapshot = await cache.current();
+      return Response.json(url.pathname === "/version" ? { sourceId: SOURCE, id: snapshot.id } : snapshot);
+    }
     catch { return Response.json({error:"Новый каталог насосов недоступен или его схема/связи данных не согласованы"},{status:503}); }
   };
+  service.prepare = async () => { cache.watch(); return (await cache.current()).id; };
+  service.close = () => cache.close();
+  return service;
 }

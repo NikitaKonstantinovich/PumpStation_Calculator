@@ -33,7 +33,7 @@ test("insert and line hardware select the same valve bolt and check-valve stud f
 
 test("DN100 flange clearance uses full selected check-valve studs, 1.1 and actual pipe overlaps", () => {
   const rows = calculate().filter(row => row.geometry === "straight");
-  for (const [pn, bolt, stud, gap, pipe, total] of [[10, 120, 155, 170.5, 204.5, 214.5], [16, 125, 165, 181.5, 223.5, 233.5], [25, 135, 175, 192.5, 238.5, 248.5]]) {
+  for (const [pn, bolt, stud, gap, pipe, total] of [[10, 115, 155, 170.5, 204.5, 214.5], [16, 125, 165, 181.5, 223.5, 233.5], [25, 130, 175, 192.5, 238.5, 248.5]]) {
     const row = rows.find(row => row.pn === pn);
     assert.equal(row.complete, true, row.warnings.join("; "));
     assert.equal(row.baseLengthMm, pipe);
@@ -48,6 +48,22 @@ test("DN100 flange clearance uses full selected check-valve studs, 1.1 and actua
     assert.equal(row.price, row.bom.reduce((sum, item) => sum + item.cost, 0));
     assert.ok(row.bom.every(part => !["bolt", "nut", "washer"].includes(part.kind)));
   }
+});
+
+test("DN125 PN16 accepts exactly 2 mm bolt shortfall and selects the next catalog length above that shortfall", () => {
+  const selected = selectJointFasteners(source, "st20", 125, 16, true);
+  assert.equal(selected.length, 132);
+  assert.equal(selected.standardLength, 130);
+  assert.match(selected.boltShortfall, /2 мм/);
+  const straight = calculate(source, { dnFrom: 125, dnTo: 125 }).find(row => row.geometry === "straight" && row.pn === 16);
+  assert.equal(straight.complete, true, straight.warnings.join("; "));
+  const longer = structuredClone(selected.bolt);
+  longer.id = "TEST-ONLY-bolt-m16x140";
+  longer.fields.find(field => field.headerPath.at(-1) === "Длина болта, мм").value = 140;
+  const extended = selectJointFasteners({ items: [...source.items, longer] }, "st20", 125, 16,
+    { ...selected.stack, flangeThickness: selected.flangeThickness + 0.1 });
+  assert.equal(extended.standardLength, 140);
+  assert.equal(extended.boltShortfall, null);
 });
 
 test("large nuts and washers are not zeroed and an absent standard bolt stays incomplete", () => {

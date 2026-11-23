@@ -18,7 +18,7 @@ test("all tiers can use the default project and duty-point inputs", () => {
 
 test("base locks every project setting, plus changes only options, pro/admin allow all settings", () => {
   const patches = [
-    [{ membraneTank: true }, true], [{ membraneTankVolume: 50 }, true], [{ vibrationCompensators: true }, true],
+    [{ membraneTank: true }, true], [{ membraneTankVolume: 50 }, true], [{ bentFrameThickness: "3" }, true], [{ vibrationCompensators: true }, true],
     [{ collectorPlugs: true }, true], [{ isolatingValves: true }, true], [{ jockeyPump: true }, true],
     [{ combinedCircuitsSimultaneous: true }, true], [{ stationType: "fire" }, false], [{ inletHead: 12 }, false],
     [{ usdRate: 100 }, false], [{ cnyRate: 15 }, false], [{ manufacturerDiscounts: { cnp: 0 } }, false],

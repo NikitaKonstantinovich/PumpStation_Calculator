@@ -1,7 +1,13 @@
 import data from "../../data/prepared-pump-cad-models.json";
 import horizontal from "../../data/horizontal-frame-mounts.json";
+import mbl from "../../data/onis-mbl-dwg-mounts.json";
+import inline from "../../data/inline-pump-assembly-reviewed.json";
+import connections from "../../data/inline-pump-connections-reviewed.json";
+import eppFlangePnPolicy from "../../data/epp-flange-pn-policy.json";
+import inlineDrawingModels from "../../data/inline-pump-drawing-models.json";
+import horizontalDrawingModels from "../../data/horizontal-pump-drawing-models.json";
 import type { Pump } from "../pump-catalog";
-import type { PumpProfile } from "./model";
+import type { Port, PumpProfile } from "./model";
 import { applyHorizontalPumpCadPorts } from "./horizontal-pump-cad";
 import { applyEndSuctionCadPorts } from "./end-suction-ports";
 
@@ -23,8 +29,30 @@ type Entry = {
   scope: Scope;
   profile: PumpProfile;
 };
-const models = { ...data.models, ...horizontal.models } as unknown as Readonly<Record<string, Entry>>;
+const models = { ...horizontalDrawingModels.models, ...inlineDrawingModels.models, ...data.models, ...horizontal.models, ...mbl.models } as unknown as Readonly<Record<string, Entry>>;
 const nonRoundVariantIds = new Set((data as unknown as { nonRoundVariantIds?: string[] }).nonRoundVariantIds ?? []);
+type InlineReview = { variantId: string; manufacturer: string; series: string; designation: string; article: string | null;
+  motor: {power_kw: number | null}; cad?: {sourceHash: string; frequencyHz: number; ports?: Port[]; layoutDimensions?: number[]} };
+const inlineRows = new Map((inline.rows as unknown as InlineReview[]).map(row => [row.variantId, row]));
+type InlineDrilling = {boltCircleMm:number;boltHoles:number;boltHoleMm:number;phaseDeg:number};
+type InlineConnectionReview = {variantId:string;designation:string;manufacturer:string;series:string;article:string|null;
+  powerKw:number|null;dn:number;sourceHash?:string;inletFace?:string;drilling?:Record<string,InlineDrilling>;flangePn?:number};
+const inlineConnections = new Map((connections.rows as InlineConnectionReview[]).map(row => [row.variantId,row]));
+export const requiresInlineConnectionReview = (pump:Pump) => pump.catalogSource==="pump_catalog_v2"&&pump.type==="inline" &&
+  (pump.manufacturer==="CNP"&&pump.series==="TD"||pump.manufacturer==="Aquastrong"&&pump.series==="EPP");
+
+function applyInlineReview(id: string, entry: Entry): Entry {
+  const row = inlineRows.get(id), review = row?.cad;
+  if (!row || !review || review.sourceHash !== entry.profile.sourceHash || row.article !== entry.article ||
+    row.series !== entry.series || row.manufacturer !== entry.manufacturer || row.designation !== entry.execution ||
+    row.motor.power_kw !== entry.powerKw || entry.frequencyHz !== null && entry.frequencyHz !== review.frequencyHz) return entry;
+  const ports = review.ports?.map(port => ({ ...port,
+    source: `Присоединительная плоскость измерена по STEP ${review.sourceHash}. Направление потока требует заводского подтверждения.`,
+  }));
+  const profile = ports ? { ...entry.profile, ports, mapping: "inline_measured_faces", inlineLayoutDimensions: review.layoutDimensions,
+    warnings: [...entry.profile.warnings] } : entry.profile;
+  return { ...entry, profile, frequencyHz: review.frequencyHz };
+}
 
 export function preparedPumpCadIsNonRoundVariant(id?: string) { return !!id && nonRoundVariantIds.has(id); }
 
@@ -35,19 +63,51 @@ function modelFor(id?: string): Entry | undefined {
     !/^Equipment\/[^\\]+\.(?:stp|step)$/i.test(profile.source) || profile.source.split("/").includes("..") ||
     profile.meshUrl !== `/model-assets/model-${profile.sourceHash}-v1.stl`) return;
   const restored = applyEndSuctionCadPorts({ id, type: "end_suction", ...model, power: model.powerKw }, applyHorizontalPumpCadPorts(profile));
-  return restored === profile ? model : { ...model, profile: restored };
+  return applyInlineReview(id, restored === profile ? model : { ...model, profile: restored });
 }
 
 export function preparedPumpCadModel(pump: Pump): Entry | undefined {
   const model = modelFor(pump.id);
+  const frequency = pump.frequencyHz ?? null;
   if (model && model.manufacturer === pump.manufacturer && model.series === pump.series && model.model === pump.model &&
       model.article === (pump.article ?? null) && model.execution === (pump.execution ?? null) &&
-      model.powerKw === (pump.power ?? null) && model.frequencyHz === (pump.frequencyHz ?? null)) return model;
+      model.powerKw === (pump.power ?? null) && (model.frequencyHz === frequency || models[pump.id].frequencyHz === frequency)) {
+    const { inlineLayoutDimensions } = model.profile;
+    const layoutMatches=inlineLayoutDimensions?.every((value, index) => value === pump.dimensions?.[
+      ["flange_face_to_face", "flange_center_height", "overall_height"][index]
+    ]);
+    if (model.profile.mapping==="inline_drawing_reference") return layoutMatches?model:undefined;
+    if (!layoutMatches) return model;
+    const profile={...model.profile,mapping:"inline_drawing_matched_faces"};
+    const review=inlineConnections.get(pump.id);
+    if(!review?.inletFace||review.sourceHash!==profile.sourceHash||review.designation!==model.execution||
+      review.article!==model.article||review.powerKw!==model.powerKw||review.manufacturer!==model.manufacturer||
+      review.series!==model.series||review.dn!==pump.inletDn||review.dn!==pump.outletDn)return {...model,profile};
+    const flowSource=review.series==="TD"?"Стрелки на размерном чертеже CNP TD и совпадение формы всасывающего колена":
+      "Руководство Aquastrong EPP, стр. 14–15, и совпадение формы всасывающего колена";
+    const ports=profile.ports.map(port=>{
+      const id=port.id===review.inletFace?"inlet":"outlet", raw=pump[id], drilling=review.drilling?.[port.id];
+      // The measured clocking uses a vertical datum with the adjacent holes
+      // half a pitch to either side. The standard flange renderer uses this datum.
+      const staggered=drilling&&Math.abs(drilling.phaseDeg-180/drilling.boltHoles)<.01;
+      const nominal=raw?.pn_nominal_bar;
+      const accepted=review.series==="EPP"&&raw?.pn_status===eppFlangePnPolicy.status&&
+        nominal===pump.fluid?.maxWorkingPressureBar;
+      const pn=typeof nominal==="number"&&nominal>0&&
+        (accepted||raw?.pn_status==="confirmed_series_flange"&&nominal===review.flangePn)?nominal:undefined;
+      return {...port,id,...(drilling?{boltCircleMm:drilling.boltCircleMm,boltHoles:drilling.boltHoles,boltHoleMm:drilling.boltHoleMm}:{}),
+        ...(pn?{pn}:{}),provisional:!pn||!staggered||raw?.flange_drilling_conflict===true,
+        source:`${flowSource}. STEP ${review.sourceHash}.${pn&&accepted?" PN принят по решению пользователя.":""}`};
+    });
+    return {...model,profile:{...profile,ports}};
+  }
 }
 
 export function preparedPumpCadRevision(id?: string) {
   const model = modelFor(id);
-  if (model) return [model.scope, model.profile.sourceHash, model.profile.bounds, model.profile.ports, model.profile.warnings];
+  if (model) return [model.scope, model.frequencyHz, model.profile.sourceHash, model.profile.bounds, model.profile.ports,
+    model.profile.warnings, model.profile.inlineLayoutDimensions, inlineConnections.get(id!),
+    ...(model.series==="EPP"&&model.manufacturer==="Aquastrong"?[eppFlangePnPolicy.version]:[])];
 }
 
 export function preparedPumpCadNote(scope: Scope) { return scopeNotes[scope]; }

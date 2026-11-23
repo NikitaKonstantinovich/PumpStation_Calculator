@@ -1,3 +1,4 @@
+import { normalizeProjectManualOptions } from "./project-manual-options";
 import { validRequestNumber, REQUEST_NUMBER_MESSAGE } from "./request-number";
 import {parseWorkspaceData} from "./node-tools/data";
 import type {WorkspaceData} from "./node-tools/schema";
@@ -7,6 +8,7 @@ import { createCollectors, normalizeCollectors, synchronizeCollectors, type Coll
 import { migrateSpecificationItems } from "./specification-items";
 import type { PumpPortOverride } from "./pump-ports";
 import { defaultProjectSettings } from "./default-settings";
+import { parseCabinetSize, type CabinetSize } from "./control-cabinet-dimensions";
 import { legacyBaseSnapshot, type AppliedBaseValues } from "./base-values";
 
 export type PanelKind = "input" | "chart" | "sketch" | "input2" | "chart2" | "sketch2" | "settings" | "dn" | "spec" | "components" | "cabinet" | "collectors" | "model" | "issues" | "assistant";
@@ -42,6 +44,7 @@ export type ChartEntity = { kind: "chart"; efficiency: number; power: number; np
 export type SketchEntity = { kind: "sketch" };
 export type StationType = "utility" | "fire" | "combined" | "smart";
 export type SettingsEntity = {
+  manualOptions?: import("./project-manual-options").ProjectManualOption[];
   kind: "settings";
   baseValues?: AppliedBaseValues;
   inletHead?: number | null;
@@ -52,6 +55,8 @@ export type SettingsEntity = {
   combinedCircuitsSimultaneous: boolean;
   membraneTank: boolean;
   cabinetSeparate?: boolean;
+  cabinetSize?: CabinetSize;
+  bentFrameThickness?: "3";
   membraneTankVolume: 8 | 50 | 80 | 100;
   vibrationCompensators: boolean;
   dendorValves?: boolean;
@@ -63,10 +68,11 @@ export type SettingsEntity = {
   cnyRate: number;
   manufacturerDiscounts: { cnp: number; aquastrong: number; onis?: number; vandjord?: number; wellmix?: number; [manufacturer: string]: number | undefined };
 };
-export type SpecSection = "pump" | "control" | "suction" | "discharge" | "frame" | "electrical";
-export type SpecOption = "primaryPump" | "controlCabinet" | "frame" | "cabinetStand" | "mountingKit" | "vibrationMounts" | "pressureTransducer" | "externalElectrical" | "suctionCollector" | "dischargeCollector" | "secondaryPump" | "membraneTank" | "vibrationCompensators" | "collectorPlugs" | "isolatingValves" | "primarySuctionValve" | "primaryDischargeValve" | "primaryCheckValve" | "secondarySuctionValve" | "secondaryDischargeValve" | "secondaryCheckValve";
+export type SpecSection = "pump" | "control" | "suction" | "discharge" | "frame" | "electrical" | "labor" | "markup" | "other";
+export type SpecOption = "primaryPump" | "controlCabinet" | "frame" | "cabinetStand" | "mountingKit" | "vibrationMounts" | "pressureTransducer" | "externalElectrical" | "suctionCollector" | "dischargeCollector" | "secondaryPump" | "membraneTank" | "vibrationCompensators" | "collectorPlugs" | "isolatingValves" | "primarySuctionValve" | "primaryDischargeValve" | "primaryCheckValve" | "secondarySuctionValve" | "secondaryDischargeValve" | "secondaryCheckValve" | "labor" | "markup" | "projectOption";
 export type SpecTechnicalStatus = "ready" | "incomplete" | "unverified" | "stale" | "error";
 export type SpecItem = {
+  cabinetDimensions?: import("./control-cabinet-dimensions").CabinetDimensions;
   frameAssembly?: {version:1;parts:Array<{name:string;quantity:number;unit:string;lengthMm?:number;unitPriceRub:number|null;source:string}>};
   selectedPn?: number;
   inletPressureCheck?: { checks: import("./dn-defaults").InletPressureCheck[]; baseStatus: "selected" | "clarify" | "confirmation" };
@@ -95,7 +101,7 @@ export type SpecItem = {
   option?: SpecOption;
   status: "selected" | "clarify" | "confirmation";
 };
-export type SpecEntity = { kind: "spec"; frameCalculation?: import("./frame-calculation/project").FrameResult; hydraulicPorts?: ReturnType<typeof import("./station-hydraulic-ports").stationHydraulicPortLedger>; items: SpecItem[]; autoHydraulics?: boolean; identityVersion?: 1; synchronization?: { fingerprint: string; reasons: string[] } };
+export type SpecEntity = { kind: "spec"; markupCalculation?: import("./station-markup").StationMarkupResult; laborCalculation?: import("./station-labor").StationLaborResult; frameCalculation?: import("./frame-calculation/project").FrameResult; hydraulicPorts?: ReturnType<typeof import("./station-hydraulic-ports").stationHydraulicPortLedger>; items: SpecItem[]; autoHydraulics?: boolean; identityVersion?: 1; synchronization?: { fingerprint: string; reasons: string[] } };
 export type ModelEntity = { kind: "model"; view: { rotation: number; zoom: number }; mode?: "preview" | "editor"; editor?: EditorState };
 export type ComponentsEntity = { kind:"components" };
 export type CabinetEntity = { kind:"cabinet" };
@@ -237,7 +243,7 @@ export function parseProjectConfig(raw: unknown, preserveCalculation = false): P
   const rawSettings = entities["station-settings"] as Partial<SettingsEntity>;
   if (rawSettings.requestNumber !== undefined && !validRequestNumber(rawSettings.requestNumber)) throw Error(REQUEST_NUMBER_MESSAGE);
   const stationType = rawSettings.stationType ?? "utility";
-  entities["station-settings"] = { kind: "settings", ...(rawSettings.requestNumber !== undefined ? {requestNumber:rawSettings.requestNumber} : {}), pressureChecksEnabled: rawSettings.pressureChecksEnabled !== false, inletHead: typeof rawSettings.inletHead === "number" && Number.isFinite(rawSettings.inletHead) ? rawSettings.inletHead : null, stationType, combinedCircuitsSimultaneous: stationType === "combined" && rawSettings.combinedCircuitsSimultaneous === true, membraneTank: rawSettings.membraneTank ?? false, ...(typeof rawSettings.cabinetSeparate === "boolean" ? {cabinetSeparate:rawSettings.cabinetSeparate} : {}), membraneTankVolume: [8, 50, 80, 100].includes(rawSettings.membraneTankVolume ?? 0) ? rawSettings.membraneTankVolume! : 8, vibrationCompensators: rawSettings.vibrationCompensators ?? false, dendorValves: rawSettings.dendorValves === true, collectorPlugs: rawSettings.collectorPlugs ?? false, isolatingValves: rawSettings.isolatingValves ?? false, jockeyPump: rawSettings.jockeyPump ?? false, ...(rawSettings.hydraulicOptions ? { hydraulicOptions: normalizeHydraulicOptions(rawSettings.hydraulicOptions) } : {}), usdRate: finite(rawSettings.usdRate, 85), cnyRate: finite(rawSettings.cnyRate, 13), manufacturerDiscounts: { cnp: finite(rawSettings.manufacturerDiscounts?.cnp, 45), aquastrong: finite(rawSettings.manufacturerDiscounts?.aquastrong, 55), onis: finite(rawSettings.manufacturerDiscounts?.onis, 0), vandjord: finite(rawSettings.manufacturerDiscounts?.vandjord, 25), wellmix: finite(rawSettings.manufacturerDiscounts?.wellmix, 35) } };
+  entities["station-settings"] = { kind: "settings", ...(rawSettings.manualOptions !== undefined ? { manualOptions: normalizeProjectManualOptions(rawSettings.manualOptions) } : {}), ...(rawSettings.requestNumber !== undefined ? {requestNumber:rawSettings.requestNumber} : {}), pressureChecksEnabled: rawSettings.pressureChecksEnabled !== false, inletHead: typeof rawSettings.inletHead === "number" && Number.isFinite(rawSettings.inletHead) ? rawSettings.inletHead : null, stationType, combinedCircuitsSimultaneous: stationType === "combined" && rawSettings.combinedCircuitsSimultaneous === true, membraneTank: rawSettings.membraneTank ?? false, ...(typeof rawSettings.cabinetSeparate === "boolean" ? {cabinetSeparate:rawSettings.cabinetSeparate} : {}), membraneTankVolume: [8, 50, 80, 100].includes(rawSettings.membraneTankVolume ?? 0) ? rawSettings.membraneTankVolume! : 8, vibrationCompensators: rawSettings.vibrationCompensators ?? false, dendorValves: rawSettings.dendorValves === true, collectorPlugs: rawSettings.collectorPlugs ?? false, isolatingValves: rawSettings.isolatingValves ?? false, jockeyPump: rawSettings.jockeyPump ?? false, ...(rawSettings.hydraulicOptions ? { hydraulicOptions: normalizeHydraulicOptions(rawSettings.hydraulicOptions) } : {}), usdRate: finite(rawSettings.usdRate, 85), cnyRate: finite(rawSettings.cnyRate, 13), manufacturerDiscounts: { cnp: finite(rawSettings.manufacturerDiscounts?.cnp, 45), aquastrong: finite(rawSettings.manufacturerDiscounts?.aquastrong, 55), onis: finite(rawSettings.manufacturerDiscounts?.onis, 0), vandjord: finite(rawSettings.manufacturerDiscounts?.vandjord, 25), wellmix: finite(rawSettings.manufacturerDiscounts?.wellmix, 35) } };
   const rawDn = entities["station-dn"] as Partial<DnEntity>;
   const savedDn = (value:unknown) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
   const connection = (value:unknown):ValveConnection|null => value==="threaded"||value==="flanged"?value:null;
@@ -245,6 +251,9 @@ export function parseProjectConfig(raw: unknown, preserveCalculation = false): P
   const valveType = (value:unknown):ShutoffValveType|null => value==="butterfly"||value==="ball"?value:null;
   entities["station-dn"] = { kind:"dn", suctionCollectorDn:savedDn(rawDn.suctionCollectorDn), dischargeCollectorDn:savedDn(rawDn.dischargeCollectorDn), suctionValveDn:savedDn(rawDn.suctionValveDn), dischargeValveDn:savedDn(rawDn.dischargeValveDn), collectorMaterial:rawDn.collectorMaterial==="st20"||rawDn.collectorMaterial==="aisi304"?rawDn.collectorMaterial:null, connectionType:connection(rawDn.connectionType), pn:pn(rawDn.pn), suctionValveType:valveType(rawDn.suctionValveType), dischargeValveType:valveType(rawDn.dischargeValveType), secondarySuctionCollectorDn:savedDn(rawDn.secondarySuctionCollectorDn), secondaryDischargeCollectorDn:savedDn(rawDn.secondaryDischargeCollectorDn), secondarySuctionValveDn:savedDn(rawDn.secondarySuctionValveDn), secondaryDischargeValveDn:savedDn(rawDn.secondaryDischargeValveDn), secondaryConnectionType:connection(rawDn.secondaryConnectionType), secondaryPn:pn(rawDn.secondaryPn), secondarySuctionValveType:valveType(rawDn.secondarySuctionValveType), secondaryDischargeValveType:valveType(rawDn.secondaryDischargeValveType) };
   const parsedSettings = entities["station-settings"] as SettingsEntity;
+  const cabinetSize = parseCabinetSize(rawSettings.cabinetSize);
+  if (cabinetSize) parsedSettings.cabinetSize = cabinetSize;
+  if (rawSettings.bentFrameThickness === "3") parsedSettings.bentFrameThickness = "3";
   parsedSettings.geometryEnabled = rawSettings.geometryEnabled === true;
   parsedSettings.baseValues = rawSettings.baseValues ?? legacyBaseSnapshot();
   if (!parsedSettings.baseValues?.versions || !parsedSettings.baseValues.values?.financial) throw new Error("Некорректная версия базовых значений");

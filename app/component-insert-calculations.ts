@@ -4,6 +4,7 @@ import type { InsertPaintingRate } from "./component-painting";
 import type { SensorPressureAcceptance } from "./component-sensor-nipples";
 import { planFlangeBoring, type FlangeBoringPolicy, type FlangeBoringRate, type FlangeBoringOperation } from "./component-flange-boring";
 import { selectInsertVariants } from "./component-insert-variants";
+import { minimumStandardBoltLength } from "./joint-fastener-length";
 
 export type InsertMaterial = "aisi304" | "st20";
 export type InsertConnection = "flanged" | "collar" | "threaded";
@@ -28,6 +29,7 @@ export type InsertPart = {
   compatiblePns?: number[];
   origin?: "original" | "supplement";
   lengthAssumptionSource?: string;
+  standardLengthSource?: string;
 };
 export type InsertEndRule = {
   connection: InsertConnection; material: InsertMaterial; dn: number; pn: number;
@@ -98,7 +100,7 @@ export type InsertCalculation = {
   machining?: FlangeBoringOperation[];
   extension?: { side: "left"; componentId: string | null; lengthMm: number | null };
   /** Nonblocking project assumptions, persisted in the audit but not physical identity. */
-  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "flange-nominal-fit" | "reducer-analogue-length"; message: string; source: string }>;
+  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "flange-nominal-fit" | "reducer-analogue-length" | "standard-reducer-length"; message: string; source: string }>;
   assemblyDecisions?: Array<{ code: "reducer-flange-seating"; ruleId: string; side: "left" | "right"; depthMm: number; message: string; source: string }>;
   selection?: { slot: string; candidateCount: number; reason: string; source: string; alternatives: Array<{ identityKey: string; componentIds: string[]; complete: boolean }> };
 };
@@ -256,6 +258,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
   const assemblyDecisions: NonNullable<InsertCalculation["assemblyDecisions"]> = [];
   const assumptions: NonNullable<InsertCalculation["assumptions"]> = [];
   if (base.lengthAssumptionSource) assumptions.push({ code: "reducer-analogue-length", message: `Длина перехода ${base.lengthMm} мм принята по аналогу как проектное решение; паспорт конкретной детали не подтверждён.`, source: base.lengthAssumptionSource });
+  if (base.standardLengthSource) assumptions.push({ code: "standard-reducer-length", message: `Длина перехода ${base.lengthMm} мм принята по стандартному исполнению в пределах проектного допуска.`, source: base.standardLengthSource });
   const machining: FlangeBoringOperation[] = [];
   const addDimension = (name: string, value: number | null, source: string | null) => { dimensions.push({ name, value, unit: "мм", source }); };
   const addPart = (role: string, part: InsertPart | undefined, quantity: number | null) => {
@@ -314,7 +317,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       dimensions.push(...ref.dimensions ?? []);
       const length = policy.basis === "standard-bolt" ? ref.standardLengthMm : ref.minimumLengthMm;
       if (!positive(length)) warnings.push(`Нет ${policy.basis === "standard-bolt" ? "выбранного стандартного болта" : "расчётного минимума болта"} DN${dnLarge} PN${pn}`);
-      else if (policy.basis === "standard-bolt" && (!positive(ref.minimumLengthMm) || length < ref.minimumLengthMm)) warnings.push("Длина стандартного болта не подтверждена полным пакетом соединения затвора");
+      else if (policy.basis === "standard-bolt" && (!positive(ref.minimumLengthMm) || length < minimumStandardBoltLength(ref.minimumLengthMm))) warnings.push("Длина стандартного болта не подтверждена полным пакетом соединения затвора");
       else if (policy.basis === "standard-bolt" && !catalog.standardBolts?.some(bolt => bolt.id === ref.componentId && bolt.lengthMm === length && bolt.diameterMm === ref.threadDiameterMm)) warnings.push("Выбранный стандартный болт отсутствует в каталоге или его полная длина/резьба не совпадают с расчётной ссылкой");
       else baseLengthMm = length;
       addDimension("Расчётный минимум болта затвора", ref.minimumLengthMm, ref.source);
@@ -495,7 +498,8 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       addDimension(`${label}: расчётный минимум крепежа`, ref.minimumLengthMm, ref.source);
       addDimension(`${label}: полная длина выбранного крепежа`, ref.standardLengthMm, ref.source);
       const actual = catalog.standardBolts?.find(item => item.id === ref.componentId && item.lengthMm === ref.standardLengthMm && item.diameterMm === ref.threadDiameterMm);
-      if (!positive(ref.minimumLengthMm) || !positive(ref.standardLengthMm) || ref.standardLengthMm < ref.minimumLengthMm || !actual || ref.warnings?.length) {
+      const minimum = !positive(ref.minimumLengthMm) ? null : model === "010C-line-spec" ? ref.minimumLengthMm : minimumStandardBoltLength(ref.minimumLengthMm);
+      if (minimum === null || !positive(ref.standardLengthMm) || ref.standardLengthMm < minimum || !actual || ref.warnings?.length) {
         warnings.push(`Не подтверждена полная длина выбранного крепежа ${label}; нельзя определить максимум по двум видам арматуры`);
         fastenersComplete = false;
       } else lengths.push(ref.standardLengthMm);

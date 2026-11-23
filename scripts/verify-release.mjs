@@ -1,16 +1,17 @@
 import { cp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { loadRuntimeModelAssets } from "./local-runtime-models.mjs";
+import { loadRuntimeModelAssets, verifyRuntimeModelAssets } from "./local-runtime-models.mjs";
 const profile = process.env.PSC_RELEASE_PROFILE ?? "beta";
 if (!["beta", "full"].includes(profile)) throw new Error("Unknown release profile");
 const config = JSON.parse(await readFile("dist/server/wrangler.json", "utf8"));
 if (config.assets?.run_worker_first !== true || config.assets?.binding !== "ASSETS") throw new Error("Asset authentication requires run_worker_first and ASSETS");
 const assets = await readdir("dist/client/_next/static/chunks");
 if (profile === "full") {
+  const runtimeModels = await loadRuntimeModelAssets();
+  await verifyRuntimeModelAssets(runtimeModels);
   for (const name of await readdir("public")) {
     if (name !== "model-assets") await cp(resolve("public",name),resolve("dist/client",name),{recursive:true});
   }
-  const runtimeModels = await loadRuntimeModelAssets();
   await writeFile("dist/runtime-model-assets.json", JSON.stringify(runtimeModels, null, 2) + "\n");
 }
 if (profile === "beta") {

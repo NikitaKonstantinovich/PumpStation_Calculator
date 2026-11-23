@@ -1,14 +1,15 @@
 import { makeField, type NodeType } from "../engineering/schema";
 import type { Step } from "../engineering/engine";
-import type { AppliedBaseValues } from "../base-values";
+import { velocityRulesFor, type AppliedBaseValues } from "../base-values";
 import type { ComponentsDatabase } from "../component-database-types";
 import type { CollectorCatalog } from "../collector-calculations";
 import type { ControlCabinet } from "../control-cabinet-selection";
 import type { SmartCabinet } from "../smart-cabinet-types";
+import type { ToolContext, ToolProgram, Values } from "./schema";
 import { reonValveItems } from "../reon-valves";
 import { reonVibrationItems } from "../reon-vibration";
 import { withComponentMasses } from "../component-mass-catalog";
-import type { ToolContext, ToolProgram, Values } from "./schema";
+
 
 export type StationCatalogResources = {
   id: string;
@@ -26,7 +27,7 @@ export function stationCatalogNodeTypes(): NodeType[] {
     { ...makeField("issues", "Проверки источника", "array", "diagnostics"), direction: "output" }
   ] }];
 }
-const reonComponents = withComponentMasses([...reonValveItems, ...reonVibrationItems], false);
+const reonComponents = withComponentMasses([...reonValveItems, ...reonVibrationItems]);
 
 // Projects saved before REON was introduced keep their pinned catalogue, prices,
 // and base rules. Supply the REON rows needed for the current standard selection.
@@ -65,5 +66,5 @@ export async function loadStationCatalog(id?: string, base?: Record<string, stri
 }
 export function validateStationCatalog(value: unknown): asserts value is StationCatalogResources {
   const s = value as StationCatalogResources | null;
-  if (!s || s.sourceId !== "station_catalog" || !/^[a-f0-9]{64}$/.test(s.id) || !Array.isArray(s.components?.items) || !Array.isArray(s.components?.catalogs) || !Array.isArray(s.cabinets) || !Array.isArray(s.smartCabinets) || !s.collectorCatalog?.version || !s.baseSettings?.versions || !Array.isArray(s.baseSettings.values?.velocity)) throw Error("Некорректный снимок справочников комплектации");
+  if (!s || s.sourceId !== "station_catalog" || !/^[a-f0-9]{64}$/.test(s.id) || !Array.isArray(s.components?.items) || !Array.isArray(s.components?.catalogs) || !Array.isArray(s.cabinets) || !Array.isArray(s.smartCabinets) || !s.collectorCatalog?.version || !s.baseSettings?.versions || !Array.isArray(velocityRulesFor(s.baseSettings.values, "collectors")) || !Array.isArray(velocityRulesFor(s.baseSettings.values, "valves"))) throw Error("Некорректный снимок справочников комплектации");
 }

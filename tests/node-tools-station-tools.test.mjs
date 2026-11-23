@@ -17,6 +17,8 @@ const { useStandardPumpSpacing }=await loadTs(new URL("node-tools/spacing-upgrad
 const {connectWorkspaceControls,addProductGeometry}=await loadTs(new URL("node-tools/workspace-upgrade.ts",base));
 const {addComponentMassTool}=await loadTs(new URL("node-tools/component-masses-upgrade.ts",base));
 
+const cabinetConnections=await loadTs(new URL("node-tools/cabinet-connections.ts",base));
+
 function fixture(){
   const doc=addPumpProductFixture(prepareDocument(initialTools())),root=doc.diagrams.find(g=>g.id===doc.product.root);
   root.nodes.find(n=>n.id==="settings").name="Исходные параметры объекта";
@@ -45,12 +47,13 @@ test("mass tool is a visible, idempotent specification dependent; notice policy 
  const {spec}=chain(),before=structuredClone(spec.document),added=addComponentMassTool(spec.document,spec.id);
  assert.deepEqual(spec.document,before);assert.deepEqual(addComponentMassTool(added.document,spec.id),added);
  const program=compileTools(added.document,"masses-fixture-v1"),ctx=selectedContexts(program),mass=evaluateProduct(program,added.id,ctx),s=evaluateProduct(program,spec.id,ctx);
- assert(findView(mass.view,"component-masses"));assert.equal(mass.value.rows.length,findView(s.view,"specification").specification.items.length);
+ const physicalItems=findView(s.view,"specification").specification.items.filter(item=>!["labor","markup","other"].includes(item.section));
+ assert(findView(mass.view,"component-masses"));assert.equal(mass.value.rows.length,physicalItems.length);
  assert.deepEqual(findView(s.view,"specification").specification.noticePolicy,{tankValveArticle:false,frameAnchorDiameters:false});
  assert.equal(program.tools.find(t=>t.id===added.id).workspaceVisible,true);
  assert.deepEqual(mass.issues.filter(i=>i.severity==="error"),[]);
  const signature=rows=>rows.map(r=>[r.name,r.quantity,r.equipmentId??null]);
- assert.deepEqual(signature(mass.value.rows),signature(findView(s.view,"specification").specification.items.map(r=>({...r,equipmentId:undefined}))));
+ assert.deepEqual(signature(mass.value.rows),signature(physicalItems.map(r=>({...r,equipmentId:undefined}))));
 });
 
 test("window flags reach DN, collectors and specification; disabled geometry skips composition and re-enable uses current values",()=>{
@@ -242,10 +245,105 @@ test("hidden frame Instrument evaluates in the specification dependency chain wi
   assert.equal(addFrameCalculation(added.document,spec.id).id,added.id);
   const program = compileTools(added.document,"hidden-frame-v1");
   const hidden = program.tools.find(t=>t.id===added.id);
+  assert.equal(hidden.name,"Расчёт рамы");
   assert.equal(hidden.enabled,true); assert.equal(hidden.workspaceVisible,false);
   const result = evaluateProduct(program,spec.id,selectedContexts(program));
   assert(result.value?.project, JSON.stringify(result.issues));
   assert.equal(result.value.project.entities["station-spec"].frameCalculation.status,"incomplete");
   assert(Object.keys(result.trace).some(k=>k.startsWith(added.id+"/")&&k.endsWith("stage7")));
   assert(result.value.project.entities["station-spec"].items.some(i=>i.option==="primaryPump"));
+});
+
+
+test("archived frame titles are normalized in product copies while custom names and calculation data are preserved", async () => {
+  const { addFrameCalculation } = await loadTs(new URL("node-tools/frame-upgrade.ts", base));
+  const { renameFrameDocument, renameFrameProgram } = await loadTs(new URL("node-tools/frame-title.ts", base));
+  const { spec } = chain();
+  const frame = addFrameCalculation(spec.document, spec.id);
+  const root = frame.document.diagrams.find(graph => graph.id === frame.document.product.root);
+  const instance = root.nodes.find(node => node.id === frame.id);
+  const copyId = "frameCopy";
+  root.nodes.push({ ...structuredClone(instance), id: copyId, name: "Рама резервной линии" });
+  root.edges.push(...root.edges.filter(edge => edge.to === frame.id).map(edge => ({ ...edge, to: copyId })));
+
+  // The specification itself contains frame stages through the real product wires.
+  // Giving it a historical frame title must not make it a frame instrument.
+  const previousTitle = "Расчёт гнутой рамы";
+  root.nodes.find(node => node.id === spec.id).name = previousTitle;
+  frame.document.diagrams.find(graph => graph.id === spec.diagram).nodes.find(node => node.id === "form").values.title = previousTitle;
+  frame.document.tools.push({ id: frame.id, name: previousTitle, diagram: frame.diagram, category: "Обработка и отображение", tests: [] });
+  const setFrameTitles = (doc, title) => {
+    doc.diagrams.find(graph => graph.id === doc.product.root).nodes.find(node => node.id === frame.id).name = title;
+    doc.tools.find(tool => tool.id === frame.id).name = title;
+    const definition = doc.types.find(type => type.id === instance.type);
+    definition.name = title;
+    definition.description = title;
+    const graph = doc.diagrams.find(graph => graph.id === frame.diagram);
+    graph.name = title;
+    graph.nodes.find(node => node.id === "form").values.title = title;
+  };
+  const parsedCopy = value => JSON.parse(JSON.stringify(value));
+  const version = "archived-frame-version";
+  const copiedAlgorithm = "copied-station-algorithm";
+  for (const [savedTitle, expectedTitle] of [
+    [previousTitle, "Расчёт рамы"],
+    ["Подбор и расчёт рамы", "Расчёт рамы"],
+    ["Расчёт гнутой рамы для цеха", "Расчёт гнутой рамы для цеха"],
+  ]) {
+    const document = parsedCopy(frame.document);
+    setFrameTitles(document, savedTitle);
+    const expected = parsedCopy(document);
+    setFrameTitles(expected, expectedTitle);
+    const program = parsedCopy({ ...compileTools(document, version), algorithmId: copiedAlgorithm });
+    const expectedProgram = parsedCopy({ ...compileTools(expected, version), algorithmId: copiedAlgorithm });
+
+    renameFrameDocument(document);
+    renameFrameProgram(program);
+    assert.deepEqual(document, expected);
+    assert.deepEqual(program, expectedProgram);
+
+    const result = evaluateProduct(program, spec.id, selectedContexts(program));
+    assert.equal(result.value.project.entities["station-spec"].frameCalculation.status, "incomplete");
+    assert.ok(result.trace[frame.id + "/stage7"]);
+    renameFrameDocument(document);
+    renameFrameProgram(program);
+    assert.deepEqual(document, expected);
+    assert.deepEqual(program, expectedProgram);
+  }
+});
+
+test("SMART cabinet template feeds the specification through explicit wires and retains pinned source data", () => {
+  const {spec,dn} = chain(), before = JSON.stringify(spec.document);
+  const added = addStationTool(spec.document,"cabinet",{dnId:dn.id});
+  assert.equal(JSON.stringify(spec.document),before);
+  const program = compileTools(added.document,"smart-cabinet-v1"), ctx = contexts(program);
+  ctx.settings.values = {...ctx.settings.values,stationType:"smart"};
+  const selection = evaluateProduct(program,"pumpFixture",ctx).trace["pumpFixture/checkSelection"].outputs.selection;
+  ctx.pumpFixture.values = {selectedPump:{variantId:pump.id,snapshotId:selection.snapshotId,requestKey:selection.requestKey}};
+  const result = evaluateProduct(program,added.id,ctx);
+  assert.equal(result.value.status,"ready");
+  assert.equal(result.value.pumpCount,2);
+  assert.equal(result.value.cabinet.pumpCount,2);
+  assert.equal(result.value.pumpPower,3);
+  assert(findView(result.view,"cabinet-configurator"));
+  assert(program.product.dependencies[spec.id].includes(added.id));
+  const s = evaluateProduct(program,spec.id,ctx), row = s.value.project.entities["station-spec"].items.find(r=>r.option==="controlCabinet");
+  assert.equal(row.equipmentId,result.value.cabinet.id);
+  assert.equal(row.price,result.value.price);
+  assert.equal(s.issues.filter(i=>i.severity==="error").length,0);
+  assert.equal(result.issues.filter(i=>i.severity==="error").length,0);
+  const root = added.document.diagrams.find(g=>g.id===added.document.product.root);
+  const edge = root.edges.find(e=>e.from===added.id&&e.to===spec.id);
+  assert(edge);
+  const {connectCabinetTools} = cabinetConnections;
+  const saved=JSON.stringify(added.document);connectCabinetTools(added.document);assert.equal(JSON.stringify(added.document),saved);
+  // A broken explicit connection cannot silently fall back to a hidden selection.
+  root.edges=root.edges.filter(e=>e!==edge);
+  const broken=compileTools(added.document,"smart-cabinet-disconnected"), noCabinet=evaluateProduct(broken,spec.id,ctx);
+  assert.equal(noCabinet.value.project.entities["station-spec"].items.find(r=>r.option==="controlCabinet").price,null);
+  assert(noCabinet.value.issues.some(i=>i.key==="configured"));
+  ctx.settings.values={...ctx.settings.values,"main.reservePumpCount":2};
+  assert.equal(evaluateProduct(program,added.id,ctx).value.cabinet.pumpCount,3);
+  ctx.settings.values={...ctx.settings.values,"main.flowRate":11};
+  assert.equal(evaluateProduct(program,added.id,ctx).value.cabinet,null,"stale pump confirmation cannot select a cabinet");
 });

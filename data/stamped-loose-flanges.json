@@ -3,6 +3,8 @@
   "40": {
    "source": "Equipment/Piping/3D/Элементы трубопроводов/Фланцы/Штампованные/Фланец_1_040х16_AISI_штампованный.SLDPRT",
    "sourceHash": "3767d9ce17cdc9e98279c7206fed4b57c371634a6dc56a5cc98f5f80e330aafb",
+   "meshUrl": "/model-assets/stamped-3767d9ce17cdc9e98279c7206fed4b57c371634a6dc56a5cc98f5f80e330aafb.stl",
+   "meshHash": "ad6494b6a3634aee5e169b0dbb99fe7139d57d9c5e3f57e440a2578ec5c9764c",
    "dimensions": {
     "lengthMm": 15,
     "outerMm": 150,
@@ -34,6 +36,8 @@
   "50": {
    "source": "Equipment/Piping/3D/HECO/Pressed/heco_LF-060-GPR-1.step",
    "sourceHash": "90452ede2043bd795a18de6fa80fd59f7151b912ccf364ccb8e72b6b9d6e6067",
+   "meshUrl": "/model-assets/stamped-90452ede2043bd795a18de6fa80fd59f7151b912ccf364ccb8e72b6b9d6e6067.stl",
+   "meshHash": "a031509be8e8d7e1ad71724a7bce92a93db997aa65d54001dff5cd389ca684e7",
    "dimensions": {
     "lengthMm": 19.5,
     "outerMm": 165,
@@ -65,6 +69,8 @@
   "65": {
    "source": "Equipment/Piping/3D/HECO/Pressed/heco_LF-076-GPR-1.step",
    "sourceHash": "d6a22eea5f299ee52420d1b663d39376fe88551428fa2257ae029dcfdd4cc90c",
+   "meshUrl": "/model-assets/stamped-d6a22eea5f299ee52420d1b663d39376fe88551428fa2257ae029dcfdd4cc90c.stl",
+   "meshHash": "e15c66bf46d038b78172de3d8ebb8a8052ce34387ed7139267198fb80d24beff",
    "dimensions": {
     "lengthMm": 21,
     "outerMm": 185,
@@ -96,6 +102,8 @@
   "80": {
    "source": "Equipment/Piping/3D/Элементы трубопроводов/Фланцы/Штампованные/Фланец_1_080х16_AISI_штампованный.SLDPRT",
    "sourceHash": "3c950ca44528e0b9d03473ff477c833fc25266e78c9c54fc8976e74171c2fcd4",
+   "meshUrl": "/model-assets/stamped-3c950ca44528e0b9d03473ff477c833fc25266e78c9c54fc8976e74171c2fcd4.stl",
+   "meshHash": "e68b83073f9bbb2b7e8dba9243ab124726099acfcc3e46df8fb9736a0f035c2f",
    "dimensions": {
     "lengthMm": 16,
     "outerMm": 200,
@@ -127,6 +135,8 @@
   "100": {
    "source": "Equipment/Piping/3D/HECO/Pressed/heco_LF-114-GPR-1.step",
    "sourceHash": "ede619288cf4544a029daf1b92618274aca79901808aa27ee1f95ae93123ee22",
+   "meshUrl": "/model-assets/stamped-ede619288cf4544a029daf1b92618274aca79901808aa27ee1f95ae93123ee22.stl",
+   "meshHash": "8b66147aba6ada8cec822de91f149bc9f16aa8901ccffffa0e821dc0eb047fcf",
    "dimensions": {
     "lengthMm": 23,
     "outerMm": 220,
@@ -158,6 +168,8 @@
   "125": {
    "source": "Equipment/Piping/3D/HECO/Pressed/heco_LF-139-GPR-1.step",
    "sourceHash": "cccaf350e46259d2c2227e7ad7e29442ea632425067dd0f012ab0c728ec7ca7a",
+   "meshUrl": "/model-assets/stamped-cccaf350e46259d2c2227e7ad7e29442ea632425067dd0f012ab0c728ec7ca7a.stl",
+   "meshHash": "c52a9452e1699d18b4abd0d7a13b5b6c79b70b004bd669e72a0ba3172a503081",
    "dimensions": {
     "lengthMm": 25,
     "outerMm": 250,
@@ -189,6 +201,8 @@
   "150": {
    "source": "Equipment/Piping/3D/Kohler/R358-PN16-DN150-ring.step",
    "sourceHash": "ebb55515c06c7d1247245950f88db965302e2c65dd5ba9be3eb755808d87452f",
+   "meshUrl": "/model-assets/stamped-ebb55515c06c7d1247245950f88db965302e2c65dd5ba9be3eb755808d87452f.stl",
+   "meshHash": "5245e84761362a1b34e004dd2e06a8235d50f66d81718d74b7ac75bf5c5e4f43",
    "dimensions": {
     "lengthMm": 27.5,
     "outerMm": 285,
@@ -220,6 +234,8 @@
   "200": {
    "source": "Equipment/Piping/3D/Kohler/R358-PN16-DN200-ring.step",
    "sourceHash": "f0b770cf1cba6710e8368c458cac09cdb389314a09fdcdb7f46064b3ac281d26",
+   "meshUrl": "/model-assets/stamped-f0b770cf1cba6710e8368c458cac09cdb389314a09fdcdb7f46064b3ac281d26.stl",
+   "meshHash": "9376d1b5d2e748d0dfaac0a8bb2d0dc4ea210caa5daba777db63224843b5e6b7",
    "dimensions": {
     "lengthMm": 31.5,
     "outerMm": 340,
@@ -251,6 +267,8 @@
   "65-PN16-8": {
    "source": "Equipment/Piping/3D/Project-DN65/DN65-PN16-8x18-pressed-layout.SLDPRT",
    "sourceHash": "eb36fde810d068779f0894a979aef1a386ab0fac8983e18af22c6c5bf2760ccf",
+   "meshUrl": "/model-assets/stamped-eb36fde810d068779f0894a979aef1a386ab0fac8983e18af22c6c5bf2760ccf.stl",
+   "meshHash": "c035c2280dc64825531ccfa78027a89786f9e748ae2fb8b659a45fe4d92972d4",
    "dimensions": {
     "lengthMm": 20,
     "outerMm": 185,

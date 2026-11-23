@@ -6,7 +6,14 @@ export function newWindow(id: string, tool?: string, index = 0): ProductWindow {
   return { id, activeTool: tool, entityId: tool ?? "", minimized:false, x: 20 + index * 36, y: 16 + index * 36, w: 760, h: 600, z: index + 1 };
 }
 export function initialLayout(first?: string): ProductLayout {
-  return { schema: 1, windows: first ? [newWindow("initial", first)] : [], mode: "free", zoom: 100, gridHeightScreens: 1, grid: { columns: 2, rows: 2, columnSizes: [1, 1], rowSizes: [1, 1], cells: first ? ["initial", null, null, null] : [null, null, null, null] } };
+  return {
+    schema: 1,
+    windows: first ? [newWindow("initial", first)] : [],
+    mode: "grid",
+    zoom: 100,
+    gridHeightScreens: 1,
+    grid: { columns: 2, rows: 1, columnSizes: [1, 1], rowSizes: [1], cells: [first ? "initial" : null, null] },
+  };
 }
 const bounded = (value: unknown, fallback: number, min: number, max: number) => typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 export function readLayout(raw: string | null, first?: string): ProductLayout {

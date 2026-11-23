@@ -6,6 +6,7 @@ import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -28,6 +29,9 @@ HERE = Path(__file__).resolve().parent
 READY = {"completed", "partial"}
 PHASES = ("session", "import", "insert", "rebuild", "pack", "verify")
 FORMATS = {"solidworks": "project.zip", "edrawings": "assembly.easm", "edrawings-exe": "assembly.exe"}
+EXPORT_RETENTION_SECONDS = 24 * 60 * 60
+EXPORT_CLEANUP_INTERVAL_SECONDS = 60
+EXPORT_EXPIRED_MESSAGE = "Срок хранения файла истёк. Сформируйте выгрузку заново."
 REMEDIES = {
     "source_missing": "Привяжите детализированную модель нужного исполнения в библиотеке.",
     "source_changed": "Обновите привязку к проверенной версии CAD и повторите сборку.",
@@ -119,6 +123,28 @@ def validate_transform(t):
         raise ValueError("Зеркальная система координат не поддерживается")
 
 
+COMPONENT_PROJECT = re.compile(r"cad-component/(collector|insertion|channel-frame)/([0-9a-f]{64})")
+REUSABLE_COMPONENTS = {"collector", "insertion"}
+
+
+def component_layout(kind, instances, datum=None):
+    def local(transform):
+        if datum is None:
+            return transform
+        def inverse_rotate(vector):
+            return [sum(a*b for a, b in zip(vector, datum[start:start+3])) for start in (0, 3, 6)]
+        origin = [n-datum[9+i] for i, n in enumerate(transform[9:12])]
+        return [n for start in (0, 3, 6) for n in inverse_rotate(transform[start:start+3])] + inverse_rotate(origin)
+
+    # Match real CAD documents and their placements, independent of project IDs and station position.
+    layout = sorted((json.dumps([
+        part["documentKey"], part["detailName"], part.get("appearance"),
+        [int(round(n*100_000_000)) for n in local(part["transform"])[:12]],
+    ], ensure_ascii=False), part["id"]) for part in instances)
+    signature = hashlib.sha256(json.dumps([1, kind, [part[0] for part in layout]], ensure_ascii=False).encode()).hexdigest()
+    return signature, [part[1] for part in layout]
+
+
 def validate(payload):
     if not isinstance(payload, dict) or not re.fullmatch("[0-9a-f]{64}", str(payload.get("snapshotKey", ""))):
         raise ValueError("Не задан идентификатор снимка")
@@ -129,6 +155,9 @@ def validate(payload):
         raise ValueError("Неизвестный формат компоновки")
     if not isinstance(m.get("projectId"), str) or not 1 <= len(m["projectId"]) <= 240:
         raise ValueError("Не указан проект")
+    component = COMPONENT_PROJECT.fullmatch(m["projectId"])
+    if m["projectId"].startswith("cad-component/") and (not component or component[2] != payload["snapshotKey"]):
+        raise ValueError("Некорректный идентификатор комплектующего")
     parts = m.get("instances")
     if not isinstance(parts, list) or not 1 <= len(parts) <= 30000:
         raise ValueError("Допускается от 1 до 30000 физических деталей")
@@ -143,8 +172,12 @@ def validate(payload):
         validate_transform(p.get("transform"))
         owner=p.get("subassembly")
         if owner is not None:
+            if component:
+                raise ValueError("Комплектующее должно строиться в собственной системе координат")
             if not isinstance(owner,dict) or not isinstance(owner.get("id"),str) or not 1<=len(owner["id"])<=240 or not isinstance(owner.get("name"),str) or not 1<=len(owner["name"])<=1000:
                 raise ValueError("Некорректная подсборка")
+            if owner.get("kind") not in (None, "collector", "insertion", "channel-frame"):
+                raise ValueError("Неизвестный тип подсборки")
             validate_transform(owner.get("transform"))
             if owner["id"] in owners and owner!=owners[owner["id"]]:
                 raise ValueError("Несогласованная база подсборки")
@@ -176,6 +209,8 @@ class Jobs:
         self.db = sqlite3.connect(self.state / "jobs.sqlite", check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, owner TEXT, project TEXT, request TEXT, digest TEXT, body TEXT, UNIQUE(owner,request))")
+        self.db.execute("CREATE INDEX IF NOT EXISTS jobs_owner_project ON jobs(owner,project)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS component_models(owner TEXT, signature TEXT, job_id TEXT NOT NULL, PRIMARY KEY(owner,signature))")
         for job_id, raw in self.db.execute("SELECT id,body FROM jobs").fetchall():
             job = json.loads(raw)
             interrupted = False
@@ -199,12 +234,112 @@ class Jobs:
     def get(self, job_id, owner):
         with self.lock:
             row = self.db.execute("SELECT body FROM jobs WHERE id=? AND owner=?", (job_id, owner)).fetchone()
-        return json.loads(row[0]) if row else None
+            return self.expire_job_artifacts(json.loads(row[0]), time.time()) if row else None
 
     def latest(self, owner, project):
         with self.lock:
             row = self.db.execute("SELECT body FROM jobs WHERE owner=? AND project=? ORDER BY rowid DESC LIMIT 1", (owner, project)).fetchone()
-        return json.loads(row[0]) if row else None
+            return self.expire_job_artifacts(json.loads(row[0]), time.time()) if row else None
+
+    def project_status(self, owner, project):
+        job = self.checked(self.latest(owner, project))
+        if not job or job["status"] in READY or not COMPONENT_PROJECT.fullmatch(project):
+            return job
+        with self.lock:
+            previous = self.db.execute(
+                "SELECT body FROM jobs WHERE owner=? AND project=? AND json_extract(body,'$.status') IN ('completed','partial') ORDER BY rowid DESC LIMIT 1",
+                (owner, project)).fetchone()
+            if previous:
+                job = {**job, "previousAssembly": self.checked(self.expire_job_artifacts(json.loads(previous[0]), time.time()))}
+        return job
+
+    def reusable_components(self, owner, requested, resolved):
+        groups = {}
+        for part in resolved:
+            group = part.get("subassembly")
+            if group and group.get("kind") in REUSABLE_COMPONENTS:
+                groups.setdefault(group["id"], []).append(part)
+        resolved_ids = {part["id"] for part in resolved}
+        omitted_groups = {p["subassembly"]["id"] for p in requested if p.get("subassembly") and p["id"] not in resolved_ids}
+        cached = []
+        for group_id, parts in groups.items():
+            if group_id in omitted_groups:
+                continue
+            group = parts[0]["subassembly"]
+            signature, target_ids = component_layout(group["kind"], parts, group["transform"])
+            with self.lock:
+                row = self.db.execute("SELECT job_id FROM component_models WHERE owner=? AND signature=?", (owner, signature)).fetchone()
+            if not row:
+                continue
+            folder = self.state / row[0]
+            path = folder / "snapshot" / "PumpStation.SLDASM"
+            if not path.is_file() or stale_source(folder):
+                continue
+            try:
+                old = read_json(folder / "resolved.json")["instances"]
+                verified = {p["id"] for p in read_json(folder / "verification.json")["instances"]}
+                old_signature, source_ids = component_layout(group["kind"], old)
+                if old_signature == signature and set(source_ids) == verified:
+                    cached.append(dict(id=group_id, path=str(path), references=dict(zip(source_ids, target_ids, strict=True))))
+            except (OSError, ValueError, TypeError, KeyError):
+                # An unavailable cached snapshot falls back to ordinary generation.
+                continue
+        return cached
+
+    def expire_exports(self):
+        with self.lock:
+            now = time.time()
+            for (body,) in self.db.execute("SELECT body FROM jobs").fetchall():
+                self.expire_job_artifacts(json.loads(body), now)
+
+    def expire_job_artifacts(self, job, now):
+        # Callers hold the queue lock while reading the current record and opening or removing a result.
+        if job["status"] not in READY:
+            return job
+        artifacts = job.get("artifacts", {})
+        legacy_format = job.get("format") if not job.get("snapshotKey") and job["status"] == "completed" else None
+        if not artifacts and legacy_format not in FORMATS:
+            return job
+        folder = self.state / job["id"]
+        if folder.parent != self.state or folder.resolve() != folder:
+            return job
+        ready_at = job.get("artifactReadyAt", {})
+        pending = "queued" in artifacts.values()
+        expired = []
+        changed = False
+        for fmt, filename in FORMATS.items():
+            status = artifacts.get(fmt, "ready" if fmt == legacy_format else None)
+            path = folder / filename
+            if status == "ready":
+                stamp = ready_at.get(fmt)
+                if stamp is None:
+                    # Files produced before timestamps were stored use their last write time.
+                    try:
+                        stamp = path.lstat().st_mtime
+                    except FileNotFoundError:
+                        continue
+                    except OSError:
+                        logging.exception("Could not check CAD export %s/%s", job["id"], fmt)
+                        continue
+                if now < stamp + EXPORT_RETENTION_SECONDS:
+                    continue
+                artifacts[fmt] = "expired"
+                changed = True
+            elif status != "expired":
+                continue
+            if not pending:
+                expired.append(path)
+        if changed:
+            job["artifacts"] = artifacts
+            self.save(job)
+        # Persist expiration before unlinking, so a failed or interrupted deletion can be retried.
+        # A pending export may be using another format from the same job as input.
+        for path in expired:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logging.warning("Will retry removal of expired CAD export %s/%s", job["id"], path.name)
+        return job
 
     def save(self, job):
         with self.lock:
@@ -219,9 +354,11 @@ class Jobs:
             if previous:
                 if previous[0] != digest:
                     raise ValueError("ID запроса уже использован для другой компоновки")
-                return json.loads(previous[1])
-            active = self.latest(owner, payload["manifest"]["projectId"])
-            if active and (active["status"] in ACTIVE or "queued" in active.get("artifacts", {}).values()):
+                return self.expire_job_artifacts(json.loads(previous[1]), time.time())
+            project = payload["manifest"]["projectId"]
+            active = self.project_status(owner, project) if COMPONENT_PROJECT.fullmatch(project) else self.latest(owner, project)
+            if active and (active["status"] in ACTIVE or "queued" in active.get("artifacts", {}).values() or
+                           "queued" in active.get("previousAssembly", {}).get("artifacts", {}).values()):
                 raise ValueError("Для этого проекта уже формируется 3D-файл. Дождитесь завершения.")
             if self.halted:
                 raise ValueError("Исполнитель остановлен после тайм-аута. Требуется проверка SOLIDWORKS администратором.")
@@ -237,7 +374,7 @@ class Jobs:
             (folder / "request.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             self.db.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?)", (job["id"], owner, job["projectId"], payload["requestId"], digest, json.dumps(job, ensure_ascii=False)))
             self.db.commit()
-            self.executor.submit(self.run, job, folder)
+            self.executor.submit(self.run, job, folder, owner)
             return job.copy()
 
     def command(self, command, folder, name):
@@ -263,7 +400,8 @@ class Jobs:
             message = json.loads(result.read_text(encoding="utf-8-sig")).get("error") if result.exists() else None
             raise RuntimeError(message or f"Ошибка этапа {name}; подробности в журнале сервера.")
 
-    def run(self, job, folder):
+    def run(self, job, folder, owner):
+        signature = None
         try:
             if self.halted:
                 raise RuntimeError("Очередь остановлена после тайм-аута SOLIDWORKS.")
@@ -277,6 +415,12 @@ class Jobs:
             self.record_omissions(job, resolved["omissions"], instances)
             if not resolved["instances"]:
                 raise ValueError("Ни одного физического элемента собрать не удалось.")
+            component = COMPONENT_PROJECT.fullmatch(job["projectId"])
+            if component is None:
+                reused = self.reusable_components(owner, request["instances"], resolved["instances"])
+                if reused:
+                    resolved["cachedSubassemblies"] = reused
+                    (folder / "resolved.json").write_text(json.dumps(resolved, ensure_ascii=False), encoding="utf-8")
             job.update(stage="Сборка в SOLIDWORKS и проверка положений")
             self.save(job)
             try:
@@ -301,10 +445,18 @@ class Jobs:
                     job["stage"] = "Сборка готова; есть замечания к исходным CAD-моделям"
             report = {key: job[key] for key in ("id", "projectId", "snapshotKey", "createdAt", "total", "completed", "omissions", "warnings")}
             report["excluded"] = len(omitted)
+            reuse_report = folder / "reused-components.json"
+            if reuse_report.is_file():
+                job["reusedComponents"] = report["reusedComponents"] = read_json(reuse_report)
             (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            if component and component[1] in REUSABLE_COMPONENTS and not omitted:
+                signature = component_layout(component[1], resolved["instances"])[0]
         except Exception as error:
             job.update(status="failed", stage="Не удалось сформировать 3D", error=str(error))
-        self.save(job)
+        with self.lock:
+            if signature:
+                self.db.execute("INSERT OR REPLACE INTO component_models VALUES(?,?,?)", (owner, signature, job["id"]))
+            self.save(job)
 
     @staticmethod
     def record_omissions(job, omissions, instances):
@@ -342,11 +494,16 @@ class Jobs:
                 raise LookupError("Задание не найдено")
             if job["status"] not in READY or not key or key != job.get("snapshotKey") or job.get("staleReason"):
                 raise ValueError("Нужна актуальная готовая сборка")
-            if job["artifacts"].get(fmt) == "ready" and (self.state / job_id / FORMATS[fmt]).is_file():
+            status = job["artifacts"].get(fmt)
+            path = self.state / job_id / FORMATS[fmt]
+            if status == "ready" and path.is_file():
                 return job
-            if job["artifacts"].get(fmt) == "queued":
+            if status == "queued":
                 return job
+            if status == "expired" and path.exists():
+                raise ValueError("Файл ещё удаляется. Повторите выгрузку позже.")
             job["artifacts"][fmt] = "queued"
+            job.get("artifactReadyAt", {}).pop(fmt, None)
             job.pop("exportError", None)
             self.save(job)
             self.executor.submit(self.write_format, owner, job_id, fmt)
@@ -368,6 +525,10 @@ class Jobs:
         with self.lock:
             job = self.get(job_id, owner)
             job["artifacts"][fmt] = status
+            if status == "ready":
+                job.setdefault("artifactReadyAt", {})[fmt] = time.time()
+            else:
+                job.get("artifactReadyAt", {}).pop(fmt, None)
             if error:
                 job["exportError"] = error
             self.save(job)
@@ -375,7 +536,8 @@ class Jobs:
     def ensure_easm(self, owner, job_id, folder):
         # The executor is serial. An EXE request and a queued EASM request share this result.
         path = folder / FORMATS["edrawings"]
-        if self.get(job_id, owner)["artifacts"].get("edrawings") == "ready" and path.is_file() and path.stat().st_size:
+        status = self.get(job_id, owner)["artifacts"].get("edrawings")
+        if status in ("ready", "expired") and path.is_file() and path.stat().st_size:
             return
         self.artifact_state(owner, job_id, "edrawings", "queued")
         try:
@@ -470,7 +632,7 @@ def handler(jobs, token):
             if url.path == "/v1/jobs":
                 project = parse_qs(url.query).get("projectId", [""])[0]
                 if not project or len(project) > 240: self.json({"error": "Не указан проект"}, 400); return
-                self.json({"job": jobs.checked(jobs.latest(owner, project))}); return
+                self.json({"job": jobs.project_status(owner, project)}); return
             match = re.fullmatch(r"/v1/jobs/([a-f0-9-]{36})/download", url.path)
             job = jobs.get(match[1], owner) if match else None
             if not job: self.json({"error": "Задание не найдено"}, 404); return
@@ -479,24 +641,47 @@ def handler(jobs, token):
             if job.get("snapshotKey"):
                 if job["status"] not in READY or query.get("snapshotKey", [""])[0] != job["snapshotKey"] or jobs.checked(job).get("staleReason"):
                     self.json({"error": "Требуется актуальная сборка"}, 409); return
-                if fmt != "report" and job["artifacts"].get(fmt) != "ready":
-                    self.json({"error": "Файл ещё не готов"}, 409); return
             elif job["status"] != "completed" or fmt != job.get("format"):
                 self.json({"error": "Файл ещё не готов"}, 409); return
             filenames = {**FORMATS, "report": "report.json"}
             if fmt not in filenames:
                 self.json({"error": "Неизвестный формат"}, 400); return
             path = jobs.state / job["id"] / filenames[fmt]
-            if not path.is_file(): self.json({"error": "Файл результата отсутствует"}, 404); return
-            self.send_response(200)
-            mime = {"solidworks": "application/zip", "edrawings": "application/octet-stream", "edrawings-exe": "application/octet-stream", "report": "application/json"}
-            self.send_header("Content-Type", mime[fmt])
-            self.send_header("Content-Length", str(path.stat().st_size)); self.end_headers()
-            try:
-                with path.open("rb") as stream:
+            with jobs.lock:
+                if fmt != "report":
+                    current = jobs.get(job["id"], owner)
+                    status = current.get("artifacts", {}).get(fmt)
+                    if status == "expired":
+                        self.json({"error": EXPORT_EXPIRED_MESSAGE}, 410); return
+                    if current.get("snapshotKey") and status != "ready":
+                        self.json({"error": "Файл ещё не готов"}, 409); return
+                if not path.is_file(): self.json({"error": "Файл результата отсутствует"}, 404); return
+                stream = path.open("rb")
+            with stream:
+                self.send_response(200)
+                mime = {"solidworks": "application/zip", "edrawings": "application/octet-stream", "edrawings-exe": "application/octet-stream", "report": "application/json"}
+                self.send_header("Content-Type", mime[fmt])
+                self.send_header("Content-Length", str(os.fstat(stream.fileno()).st_size)); self.end_headers()
+                try:
                     while chunk := stream.read(1024 * 1024): self.wfile.write(chunk)
-            except (BrokenPipeError, ConnectionResetError): pass
+                except (BrokenPipeError, ConnectionResetError): pass
     return Handler
+
+
+class CadExportServer(ThreadingHTTPServer):
+    def __init__(self, address, jobs, token):
+        super().__init__(address, handler(jobs, token))
+        self.jobs = jobs
+        self.next_cleanup = 0
+
+    def service_actions(self):
+        now = time.monotonic()
+        if now >= self.next_cleanup:
+            self.next_cleanup = now + EXPORT_CLEANUP_INTERVAL_SECONDS
+            try:
+                self.jobs.expire_exports()
+            except (OSError, sqlite3.Error):
+                logging.exception("CAD export cleanup will be retried")
 
 
 def main():
@@ -513,7 +698,7 @@ def main():
     if not args.runner.is_file() or not args.template.is_file(): parser.error("Не найден исполнитель или шаблон сборки")
     if args.part_template and not args.part_template.is_file(): parser.error("Не найден шаблон детали")
     jobs = Jobs(args.state, args.root, args.runner, args.template, timeout=args.timeout, part_template=args.part_template, max_runtime=args.max_runtime)
-    server = ThreadingHTTPServer((args.host, args.port), handler(jobs, token))
+    server = CadExportServer((args.host, args.port), jobs, token)
     try: server.serve_forever()
     finally: server.server_close(); jobs.close()
 

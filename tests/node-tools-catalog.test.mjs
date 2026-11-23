@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, rename, copyFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readCatalogSnapshot, nodeCatalogService } from "../services/local-storage/node-catalog.mjs";
+import { catalogSnapshotCache } from "../services/local-storage/node-catalog-cache.mjs";
 import { loadTs } from "./load-ts.mjs";
 
 async function fixture() {
@@ -49,6 +50,48 @@ test("registered catalogue normalizes separate variants, preserves unknowns and 
     const db=new DatabaseSync(f.path);db.exec("UPDATE motor_configurations SET power_kw=5 WHERE variant_id='variant-one'");db.close();
     assert.notEqual(readCatalogSnapshot(f.path).id,snapshot.id);
     const changed=new DatabaseSync(f.path);changed.exec("INSERT INTO curve_sets VALUES('set-conflict','a',50,'source-other')");changed.close();const ambiguous=readCatalogSnapshot(f.path).items.find(i=>i.variantId==="variant-one");assert.equal(ambiguous.curveSetId,null);assert.equal(ambiguous.pump.selectable,false);assert(ambiguous.issues.some(issue=>issue.includes("однозначный")));
+  } finally {await f.close();}
+});
+
+test("sourced execution policy removes alternative commercial offers from selection and keeps list prices discountable", async () => {
+  const f = await fixture();
+  try {
+    const db = new DatabaseSync(f.path);
+    db.exec(`
+      UPDATE models SET designation='TD150-30.5/4' WHERE id='a';
+      UPDATE variants SET designation='TD150-30.5/4SWHCJ' WHERE id='variant-one';
+      UPDATE variants SET designation='TD150-30.5/4SWHTJ' WHERE id='variant-two';
+      CREATE TABLE source_records(id TEXT PRIMARY KEY);INSERT INTO source_records VALUES('policy'),('offer'),('retail');
+      CREATE TABLE series_selection_policies(series_id TEXT PRIMARY KEY,execution_suffix TEXT,source_id TEXT);
+      INSERT INTO series_selection_policies VALUES('s','SWHCJ','policy');
+      CREATE TABLE variant_commercial_bindings(variant_id TEXT PRIMARY KEY,designation TEXT,match_method TEXT,source_id TEXT);
+      INSERT INTO variant_commercial_bindings VALUES('variant-one','TD150-30.5/4SWHCJ','exact_execution','offer');
+      DELETE FROM variant_price_links;
+      INSERT INTO price_snapshots VALUES('november','a','6786.25',NULL,'USD','list','2026-11-01','retail',NULL);
+      INSERT INTO variant_price_links VALUES('variant-one','november','TD!C179');
+    `);db.close();
+    const before = await hash(f.path), snapshot = readCatalogSnapshot(f.path);
+    assert.equal(await hash(f.path),before);
+    assert.equal(snapshot.items.length,3);
+    const one=snapshot.items.find(i=>i.variantId==='variant-one'),two=snapshot.items.find(i=>i.variantId==='variant-two');
+    assert.equal(one.pump.selectable,true);assert.equal(two.pump.selectable,false);
+    assert.deepEqual(one.pump.curve,two.pump.curve);
+    assert.equal(one.pump.price,6786.25);assert.equal(one.pump.priceKind,'list');assert.equal(one.pump.priceCurrency,'USD');
+    assert.equal(one.provenance.selectionPolicy.accepted,true);assert.equal(two.provenance.selectionPolicy.accepted,false);
+    assert(one.provenance.sources.some(s=>s.id==='offer'));
+    const {executePumpOperation}=await loadTs(new URL('../app/node-tools/pump-runtime.ts',import.meta.url));
+    const context={values:{},defaults:{},role:'admin',resources:{pump_catalog_v2:snapshot}},run=(operation,values)=>executePumpOperation({id:operation,operation,fields:[],values:{},links:[],expressions:{}},values,context);
+    const catalog=run('pump.catalog',{source:'pump_catalog_v2'}).value;
+    const filtered=run('pump.filter',{catalog,request:{flowRate:10,head:30,staticHead:0,workingPumpCount:1,medium:'water'}}).value;
+    assert.deepEqual(filtered.rows.map(r=>r.variantId),['variant-one']);
+    const {coreCataloguePurchasePriceRub}=await loadTs(new URL('../app/pump-catalog.ts',import.meta.url));
+    assert.equal(coreCataloguePurchasePriceRub(one.pump,{usdRate:100,cnyRate:14,manufacturerDiscounts:{cnp:40,aquastrong:0},}),678625);
+    one.pump.manufacturer='CNP';
+    assert.equal(coreCataloguePurchasePriceRub(one.pump,{usdRate:100,cnyRate:14,manufacturerDiscounts:{cnp:40,aquastrong:0}}),407175);
+    for(const mutation of ["UPDATE variant_commercial_bindings SET designation='TD-otherSWHCJ'","UPDATE variant_commercial_bindings SET source_id='missing'","UPDATE series_selection_policies SET source_id='missing'"]){
+      const change=new DatabaseSync(f.path);change.exec("UPDATE variant_commercial_bindings SET designation='TD150-30.5/4SWHCJ',source_id='offer'; UPDATE series_selection_policies SET source_id='policy';"+mutation);change.close();
+      assert.equal(readCatalogSnapshot(f.path).items.find(i=>i.variantId==='variant-one').pump.selectable,false);
+    }
   } finally {await f.close();}
 });
 
@@ -107,6 +150,50 @@ test("horizontal source statuses reach selection without admitting disabled, dra
     }
     db.close();
   } finally { await f.close(); }
+});
+
+test("TD links original curves through the sourced series frequency and exact motor speed without changing raw facts", async () => {
+  const f = await fixture();
+  try {
+    const db = new DatabaseSync(f.path);
+    db.exec(`
+      UPDATE manufacturers SET name='CNP';UPDATE series SET id='CNP:TD',code='TD';
+      UPDATE models SET series_id='CNP:TD',pump_type_id='vertical_single_stage_inline';
+      ALTER TABLE models ADD COLUMN reference_frequency_hz REAL;
+      ALTER TABLE models ADD COLUMN reference_speed_rpm REAL;
+      UPDATE models SET reference_frequency_hz=50,reference_speed_rpm=2900;
+      UPDATE motor_configurations SET frequency_hz=NULL;
+      ALTER TABLE curve_sets ADD COLUMN reference_speed_rpm REAL;UPDATE curve_sets SET reference_speed_rpm=2900;
+      CREATE TABLE inline_series_profiles(series_id TEXT,default_frequency_hz REAL,source_id TEXT);
+      INSERT INTO inline_series_profiles VALUES('CNP:TD',50,'td-facts');
+      CREATE TABLE source_records(id TEXT,archive_path TEXT,json_pointer TEXT,record_sha256 TEXT);
+      INSERT INTO source_records VALUES('td-facts','td.json.gz','/facts','source-hash');
+    `);
+    const before = await hash(f.path), item = () => readCatalogSnapshot(f.path).items.find(i => i.variantId === 'variant-one');
+    const selected = item();
+    assert.equal(selected.pump.selectable, true);assert.equal(selected.curveSetId, 'set-a');
+    assert.deepEqual(selected.pump.curve, [[0,45],[10,30],[20,0]]);
+    assert.equal(selected.frequencyHz,50);assert.equal(selected.pump.electric.frequencyHz,50);
+    assert.equal(selected.provenance.motorFrequency.sourceId,'td-facts');
+    assert(selected.provenance.sources.some(s=>s.id==='td-facts'));
+    assert.equal(await hash(f.path),before);assert.equal(db.prepare('SELECT frequency_hz FROM motor_configurations LIMIT 1').get().frequency_hz,null);
+    for (const [statement,restore] of [
+      ["UPDATE motor_configurations SET frequency_hz=60","UPDATE motor_configurations SET frequency_hz=NULL"],
+      ["UPDATE motor_configurations SET speed_rpm=1450","UPDATE motor_configurations SET speed_rpm=2900"],
+      ["UPDATE motor_configurations SET speed_rpm=NULL","UPDATE motor_configurations SET speed_rpm=2900"],
+      ["UPDATE models SET reference_frequency_hz=60","UPDATE models SET reference_frequency_hz=50"],
+      ["UPDATE inline_series_profiles SET source_id='missing'","UPDATE inline_series_profiles SET source_id='td-facts'"],
+      ["UPDATE curve_sets SET reference_speed_rpm=1450","UPDATE curve_sets SET reference_speed_rpm=2900"],
+      ["INSERT INTO curve_sets VALUES('ambiguous','a',50,'other',2900)","DELETE FROM curve_sets WHERE id='ambiguous'"],
+      ["UPDATE models SET series_id='other'","UPDATE models SET series_id='CNP:TD'"],
+    ]) {
+      if (statement.includes("series_id='other'")) db.exec("INSERT INTO series VALUES('other','m','Other')");
+      db.exec(statement);assert.equal(item().pump.selectable,false,statement);db.exec(restore);
+    }
+    db.exec("CREATE TABLE preferred_curve_sets(model_id TEXT,curve_set_id TEXT,applicability TEXT,source_id TEXT);INSERT INTO curve_sets VALUES('wrong-speed','a',50,'other',1450);INSERT INTO preferred_curve_sets VALUES('a','wrong-speed','Explicit','source')");
+    assert.equal(item().pump.selectable,false,'An explicit conflicting preferred curve cannot be bypassed');
+    db.close();
+  } finally {await f.close();}
 });
 
 test("preferred curve uses the source-approved set and preserves alternative curves and snapshot identity", async () => {
@@ -253,14 +340,15 @@ test("owner-approved CUC executions enter selection with null motor Hz/rpm and n
 
 test("source rejects unregistered queries and distinguishes an empty catalogue from a missing or invalid source",async()=>{
   const f=await fixture();
+  const service=nodeCatalogService(f.path);
   try {
-    const service=nodeCatalogService(f.path), req=path=>new Request("http://catalog.internal"+path);
+    const req=path=>new Request("http://catalog.internal"+path);
     assert.equal((await service(req("/snapshot?source=pump_catalog_v2&path=other.sqlite"))).status,400);
     assert.equal((await service(req("/snapshot?source=legacy"))).status,400);
     const unavailable=nodeCatalogService(join(f.directory,"missing.sqlite"));assert.equal((await unavailable(req("/snapshot?source=pump_catalog_v2"))).status,503);
     const db=new DatabaseSync(f.path);db.exec("DELETE FROM variants");db.close();
     const response=await service(req("/snapshot?source=pump_catalog_v2"));assert.equal(response.status,200);assert.equal((await response.json()).status,"empty");
-  } finally {await f.close();}
+  } finally {service.close();await f.close();}
 });
 
 async function dimensionFixture() {
@@ -352,11 +440,12 @@ test("explicit family geometry stays in its own scoped block and is never inferr
 
 test("immutable stored snapshots retain old catalogue data after live source changes and pinned lookup never falls back",async()=>{
   const f=await fixture(), sql=new DatabaseSync(":memory:");
+  const service=nodeCatalogService(f.path);
   const unique="__nodeCatalog"+crypto.randomUUID().replaceAll("-","");
   try {
     sql.exec(await readFile(new URL("../drizzle/0018_node_catalog_snapshots.sql",import.meta.url),"utf8"));
     class Statement {constructor(query,params=[]){this.query=query;this.params=params;}bind(...params){return new Statement(this.query,params);}async first(){return sql.prepare(this.query).get(...this.params)??null;}async all(){return{results:sql.prepare(this.query).all(...this.params)};}async run(){return{meta:{changes:sql.prepare(this.query).run(...this.params).changes}};}}
-    globalThis[unique]={db:{prepare:query=>new Statement(query),async batch(statements){sql.exec("BEGIN");try{const result=[];for(const statement of statements)result.push(await statement.run());sql.exec("COMMIT");return result;}catch(e){sql.exec("ROLLBACK");throw e;}}},service:{fetch:request=>nodeCatalogService(f.path)(typeof request==="string"?new Request(request):request)}};
+    globalThis[unique]={db:{prepare:query=>new Statement(query),async batch(statements){sql.exec("BEGIN");try{const result=[];for(const statement of statements)result.push(await statement.run());sql.exec("COMMIT");return result;}catch(e){sql.exec("ROLLBACK");throw e;}}},service:{fetch:request=>service(typeof request==="string"?new Request(request):request)}};
     const base=new URL("../app/",import.meta.url), replacements={
       [new URL("auth-server.ts",base).href]:`export const db=()=>globalThis.${unique}.db;export const currentUser=async request=>request.headers.has("x-role")?{role:request.headers.get("x-role")}:null;export const json=(v,status=200,headers={})=>Response.json(v,{status,headers});`,
       [new URL("node-tools/catalog-binding-server.ts",base).href]:`export const catalogService=()=>globalThis.${unique}.service;`,
@@ -372,7 +461,122 @@ test("immutable stored snapshots retain old catalogue data after live source cha
     await assert.rejects(()=>server.catalogSnapshot("invalid"),e=>e.status===400);
     sql.prepare("INSERT INTO node_catalog_snapshots(id,source,header) VALUES(?,?,?)").run("c".repeat(64),"pump_catalog_v2","{");await assert.rejects(()=>server.catalogSnapshot("c".repeat(64)),e=>e instanceof server.CatalogError&&e.status===503);
     assert.throws(()=>sql.exec("UPDATE node_catalog_chunks SET payload='[]'"),/immutable/);assert.throws(()=>sql.exec("DELETE FROM node_catalog_snapshots"),/immutable/);
-  } finally {delete globalThis[unique];sql.close();await f.close();}
+  } finally {delete globalThis[unique];sql.close();service.close();await f.close();}
+});
+
+test("catalogue reader selects article kind without evaluating unrelated view columns", async()=>{
+  const f=await fixture();
+  try {
+    const db=new DatabaseSync(f.path);
+    db.exec("CREATE VIEW v_catalog AS SELECT id AS variant_id, 'manufacturer' AS article_kind, json('invalid') AS unused_expensive_field FROM variants");
+    db.close();
+    assert(readCatalogSnapshot(f.path).items.every(item=>item.provenance.articleKind==='manufacturer'));
+  } finally {await f.close();}
+});
+
+test("prepared catalogue reuses its snapshot and detects WAL commits with an open writer",async()=>{
+  const f=await fixture(),writer=new DatabaseSync(f.path);
+  writer.exec("PRAGMA journal_mode=WAL; INSERT INTO metadata VALUES('cache_test','wal')");
+  let reads=0;
+  const cache=catalogSnapshotCache(f.path,path=>{reads++;return readCatalogSnapshot(path);});
+  try {
+    const old=await cache.current();
+    assert.strictEqual(await cache.current(),old);assert.equal(reads,1);
+    writer.exec("UPDATE motor_configurations SET power_kw=7 WHERE variant_id='variant-one'");
+    const next=await cache.current();assert.notEqual(next.id,old.id);assert.equal(reads,2);
+    assert.strictEqual(await cache.current(),next);assert.equal(reads,2);
+    assert.equal(old.items.find(i=>i.variantId==='variant-one').pump.power,3);
+    assert.equal(next.items.find(i=>i.variantId==='variant-one').pump.power,7);
+    writer.exec("DROP TABLE metadata");
+    await assert.rejects(()=>cache.current(),/metadata/);
+    await assert.rejects(()=>cache.current(),/metadata/);
+  } finally {cache.close();writer.close();await f.close();}
+});
+
+test("prepared catalogue detects atomic replacement and never serves a removed source",async()=>{
+  const f=await fixture(),replacement=join(f.directory,'replacement.sqlite');
+  const cache=catalogSnapshotCache(f.path,readCatalogSnapshot);
+  try {
+    const old=await cache.current();
+    await copyFile(f.path,replacement);
+    const writer=new DatabaseSync(replacement);writer.exec("UPDATE motor_configurations SET power_kw=8 WHERE variant_id='variant-one'");writer.close();
+    await rename(f.path,join(f.directory,'old.sqlite'));
+    await rename(replacement,f.path);
+    assert.notEqual((await cache.current()).id,old.id);
+    await rename(f.path,replacement);
+    await assert.rejects(()=>cache.current(),/ENOENT/);
+  } finally {cache.close();await f.close();}
+});
+
+test("version endpoint returns a small descriptor of the prepared snapshot",async()=>{
+  const f=await fixture(),service=nodeCatalogService(f.path);
+  const request=endpoint=>new Request('http://catalog.internal/'+endpoint+'?source=pump_catalog_v2');
+  try {
+    const id=await service.prepare();
+    const version=await (await service(request('version'))).json();
+    assert.deepEqual(version,{sourceId:'pump_catalog_v2',id});
+    assert.equal((await (await service(request('snapshot'))).json()).id,id);
+    const writer=new DatabaseSync(f.path);writer.exec("UPDATE motor_configurations SET power_kw=9 WHERE variant_id='variant-one'");writer.close();
+    const next=await (await service(request('version'))).json();
+    assert.notEqual(next.id,id);
+    assert.equal((await (await service(request('snapshot'))).json()).id,next.id);
+  } finally {service.close();await f.close();}
+});
+
+test("new project resolves an archived version without downloading or reading its payload",async()=>{
+  const f=await serverFixture();
+  try {
+    f.state.service={fetch:async()=>Response.json(f.snapshot)};
+    await f.server.catalogSnapshot();
+    const original=f.state.db.prepare;
+    f.state.db.prepare=query=>{assert(!query.includes('node_catalog_chunks'));return original(query);};
+    let calls=0;
+    f.state.service={fetch:async url=>{calls++;assert(new URL(url).pathname==='/version');return Response.json({sourceId:'pump_catalog_v2',id:f.snapshot.id});}};
+    assert.equal(await f.server.catalogVersion(),f.snapshot.id);
+    assert.equal(await f.server.catalogVersion(),f.snapshot.id);
+    assert.equal(calls,2);
+  } finally {await f.close();}
+});
+
+test("new source version is archived once and never replaces old project pins",async()=>{
+  const f=await serverFixture();
+  try {
+    f.state.service={fetch:async()=>Response.json(f.snapshot)};
+    const old=await f.server.catalogSnapshot();
+    const next={...f.snapshot,id:'b'.repeat(64),items:f.snapshot.items.map(item=>({...item,pump:{...item.pump,power:8}}))};
+    let downloads=0;
+    f.state.service={fetch:async url=>new URL(url).pathname==='/version'?Response.json({sourceId:'pump_catalog_v2',id:next.id}):(downloads++,Response.json(next))};
+    assert.deepEqual(await Promise.all([f.server.catalogVersion(),f.server.catalogVersion()]),[next.id,next.id]);
+    assert.equal(downloads,1);
+    assert.equal(await f.server.catalogVersion(),next.id);assert.equal(downloads,1);
+    f.state.service=undefined;
+    assert.deepEqual(await f.server.catalogSnapshot(old.id),old);
+    assert.deepEqual(await f.server.catalogSnapshot(next.id),JSON.parse(JSON.stringify(next)));
+  } finally {await f.close();}
+});
+
+test("a source update between version lookup and download pins the actual complete snapshot",async()=>{
+  const f=await serverFixture();
+  try {
+    const advertised='b'.repeat(64),actual={...f.snapshot,id:'d'.repeat(64)};
+    f.state.service={fetch:async url=>Response.json(new URL(url).pathname==='/version'?{sourceId:'pump_catalog_v2',id:advertised}:actual)};
+    assert.equal(await f.server.catalogVersion(),actual.id);
+    assert.equal(f.sql.prepare('SELECT count(*) AS count FROM node_catalog_snapshots WHERE id=?').get(advertised).count,0);
+    assert.equal((await f.server.catalogSnapshot(actual.id)).id,actual.id);
+  } finally {await f.close();}
+});
+
+test("invalid or unavailable latest versions do not silently reuse an older pin",async()=>{
+  const f=await serverFixture();
+  try {
+    f.state.service={fetch:async()=>Response.json(f.snapshot)};
+    const old=await f.server.catalogSnapshot();
+    for(const response of [()=>Response.json({sourceId:'other',id:old.id}),()=>Response.json({sourceId:'pump_catalog_v2',id:'invalid'}),()=>Response.json({error:'Source unavailable'},{status:503})]){
+      f.state.service={fetch:async()=>response()};
+      await assert.rejects(()=>f.server.catalogVersion(),error=>error.status===503);
+      assert.equal((await f.server.catalogSnapshot(old.id)).id,old.id);
+    }
+  } finally {await f.close();}
 });
 
 async function serverFixture() {

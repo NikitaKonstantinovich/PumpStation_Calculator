@@ -1,0 +1,4464 @@
+{
+  "version": 1,
+  "models": {
+    "HM:AQUASTRONG:EDH:0034d02034d2f099:EDH4-30": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH4-30",
+      "article": "EDH4-30",
+      "execution": "EDH4-30",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:0034d02034d2f099:EDH4-30",
+        "key": "pump:HM:AQUASTRONG:EDH:0034d02034d2f099:EDH4-30",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH4-30-layout-v1.step",
+        "sourceHash": "715ca9b013a2d7d7d95d8080a96f7bf70a6bf9c3c690cc1f3972f3c7b4f25a05",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-715ca9b013a2d7d7d95d8080a96f7bf70a6bf9c3c690cc1f3972f3c7b4f25a05-v1.stl",
+        "meshHash": "1dffec4ae4fc3b9dd670aa8944f91da8ccabc8c2fbae47b896d34fc6f726f54d",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:01d8b462f00479f4:EDH2-30": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH2-30",
+      "article": "EDH2-30",
+      "execution": "EDH2-30",
+      "powerKw": 0.37,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:01d8b462f00479f4:EDH2-30",
+        "key": "pump:HM:AQUASTRONG:EDH:01d8b462f00479f4:EDH2-30",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH2-30-layout-v1.step",
+        "sourceHash": "f52aede505fe1272f75f07d0fc4e27b79d22726b5375967035f66ba8cda0c23f",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-f52aede505fe1272f75f07d0fc4e27b79d22726b5375967035f66ba8cda0c23f-v1.stl",
+        "meshHash": "deb3918500bad946b6ee8b081a16be2fe0f995546e25ef9c11f817dd174bcd88",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:0362001aa5811fb8:EDH20-20": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH20-20",
+      "article": "EDH20-20",
+      "execution": "EDH20-20",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:0362001aa5811fb8:EDH20-20",
+        "key": "pump:HM:AQUASTRONG:EDH:0362001aa5811fb8:EDH20-20",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH20-20-layout-v1.step",
+        "sourceHash": "1d63dcb2ae129f5dc814ad070c1cf30a9823da8dca6c998a08288d3676e0ef8f",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-1d63dcb2ae129f5dc814ad070c1cf30a9823da8dca6c998a08288d3676e0ef8f-v1.stl",
+        "meshHash": "67c6f2215ad672548fe144e96ca02ae1591b91b2c3e9355263b30e183ee0c5c7",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          626.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            299.0,
+            -54.0,
+            -120
+          ],
+          [
+            299.0,
+            54.0,
+            -120
+          ],
+          [
+            437.0,
+            -54.0,
+            -120
+          ],
+          [
+            437.0,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:10537a548d2653b3:EDH2-60": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH2-60",
+      "article": "EDH2-60",
+      "execution": "EDH2-60",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:10537a548d2653b3:EDH2-60",
+        "key": "pump:HM:AQUASTRONG:EDH:10537a548d2653b3:EDH2-60",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH2-60-layout-v1.step",
+        "sourceHash": "5773f3760ce14c8af69ebd84a1dcc26922fdc425ef123e480cc36ee34d143df5",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-5773f3760ce14c8af69ebd84a1dcc26922fdc425ef123e480cc36ee34d143df5-v1.stl",
+        "meshHash": "deb3918500bad946b6ee8b081a16be2fe0f995546e25ef9c11f817dd174bcd88",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:16f0541b2ca6d7e6:EDH15-10": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH15-10",
+      "article": "EDH15-10",
+      "execution": "EDH15-10",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:16f0541b2ca6d7e6:EDH15-10",
+        "key": "pump:HM:AQUASTRONG:EDH:16f0541b2ca6d7e6:EDH15-10",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH15-10-layout-v1.step",
+        "sourceHash": "04c508ca41da3c7ca7e2939191ef061a7995ccba75db5185b148db2bd6db0266",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-04c508ca41da3c7ca7e2939191ef061a7995ccba75db5185b148db2bd6db0266-v1.stl",
+        "meshHash": "e2f57f7489fddcc57b2dac66ed9d58bb070b0a7a8f7f118b7f4a384ae4bc6868",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          568.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            290.5,
+            -54.0,
+            -120
+          ],
+          [
+            290.5,
+            54.0,
+            -120
+          ],
+          [
+            428.5,
+            -54.0,
+            -120
+          ],
+          [
+            428.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:3ed6144389fdd435:EDH20-30": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH20-30",
+      "article": "EDH20-30",
+      "execution": "EDH20-30",
+      "powerKw": 4,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:3ed6144389fdd435:EDH20-30",
+        "key": "pump:HM:AQUASTRONG:EDH:3ed6144389fdd435:EDH20-30",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH20-30-layout-v1.step",
+        "sourceHash": "5817ec3d2ca225f8c4f9ecd5f1784838fb1758e04eddb70cab857b7d1a44bb7a",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-5817ec3d2ca225f8c4f9ecd5f1784838fb1758e04eddb70cab857b7d1a44bb7a-v1.stl",
+        "meshHash": "ef6f99d5210144c73daf976c9ad2f1931bb8a24851b277646fce98501670dc52",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          642.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            300.5,
+            -95.0,
+            -120
+          ],
+          [
+            300.5,
+            95.0,
+            -120
+          ],
+          [
+            440.5,
+            -95.0,
+            -120
+          ],
+          [
+            440.5,
+            95.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:43e202fab8a1eb20:EDH10-50": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH10-50",
+      "article": "EDH10-50",
+      "execution": "EDH10-50",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:43e202fab8a1eb20:EDH10-50",
+        "key": "pump:HM:AQUASTRONG:EDH:43e202fab8a1eb20:EDH10-50",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH10-50-layout-v1.step",
+        "sourceHash": "b13a1b7d335fbee39946a7bc3aa9aec9ac1261112db34247d7188d130453fc61",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-b13a1b7d335fbee39946a7bc3aa9aec9ac1261112db34247d7188d130453fc61-v1.stl",
+        "meshHash": "67c6f2215ad672548fe144e96ca02ae1591b91b2c3e9355263b30e183ee0c5c7",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          626.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            299.0,
+            -54.0,
+            -120
+          ],
+          [
+            299.0,
+            54.0,
+            -120
+          ],
+          [
+            437.0,
+            -54.0,
+            -120
+          ],
+          [
+            437.0,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:46e90467c57bcc65:EDH4-20": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH4-20",
+      "article": "EDH4-20",
+      "execution": "EDH4-20",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:46e90467c57bcc65:EDH4-20",
+        "key": "pump:HM:AQUASTRONG:EDH:46e90467c57bcc65:EDH4-20",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH4-20-layout-v1.step",
+        "sourceHash": "9324612bd8bcb0eae3960704669e29d1ee0871593e31e05e0ab208fe0664ce55",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-9324612bd8bcb0eae3960704669e29d1ee0871593e31e05e0ab208fe0664ce55-v1.stl",
+        "meshHash": "1dffec4ae4fc3b9dd670aa8944f91da8ccabc8c2fbae47b896d34fc6f726f54d",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:4de39364868cba3d:EDH20-10": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH20-10",
+      "article": "EDH20-10",
+      "execution": "EDH20-10",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:4de39364868cba3d:EDH20-10",
+        "key": "pump:HM:AQUASTRONG:EDH:4de39364868cba3d:EDH20-10",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH20-10-layout-v1.step",
+        "sourceHash": "2c0903f5dfa2718655e30ff5efe3b0b901ee847427f2f927f8f40d5bb7255d31",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-2c0903f5dfa2718655e30ff5efe3b0b901ee847427f2f927f8f40d5bb7255d31-v1.stl",
+        "meshHash": "e2f57f7489fddcc57b2dac66ed9d58bb070b0a7a8f7f118b7f4a384ae4bc6868",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          568.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            290.5,
+            -54.0,
+            -120
+          ],
+          [
+            290.5,
+            54.0,
+            -120
+          ],
+          [
+            428.5,
+            -54.0,
+            -120
+          ],
+          [
+            428.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:5b756c20af022760:EDH10-40": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH10-40",
+      "article": "EDH10-40",
+      "execution": "EDH10-40",
+      "powerKw": 1.5,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:5b756c20af022760:EDH10-40",
+        "key": "pump:HM:AQUASTRONG:EDH:5b756c20af022760:EDH10-40",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH10-40-layout-v1.step",
+        "sourceHash": "e4053b2b86835237b078bc2b28e93d6c1e1a77b1776eb519d9a95ee9ea59a5dd",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-e4053b2b86835237b078bc2b28e93d6c1e1a77b1776eb519d9a95ee9ea59a5dd-v1.stl",
+        "meshHash": "67c6f2215ad672548fe144e96ca02ae1591b91b2c3e9355263b30e183ee0c5c7",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          626.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            299.0,
+            -54.0,
+            -120
+          ],
+          [
+            299.0,
+            54.0,
+            -120
+          ],
+          [
+            437.0,
+            -54.0,
+            -120
+          ],
+          [
+            437.0,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:75d21cb727a7c7a3:EDH15-30": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH15-30",
+      "article": "EDH15-30",
+      "execution": "EDH15-30",
+      "powerKw": 3,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:75d21cb727a7c7a3:EDH15-30",
+        "key": "pump:HM:AQUASTRONG:EDH:75d21cb727a7c7a3:EDH15-30",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH15-30-layout-v1.step",
+        "sourceHash": "d0dc2dce9ac7492e6fc640b31168ca5faa6dfd4ade4ed8affdb22c1fdd64f645",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-d0dc2dce9ac7492e6fc640b31168ca5faa6dfd4ade4ed8affdb22c1fdd64f645-v1.stl",
+        "meshHash": "67c6f2215ad672548fe144e96ca02ae1591b91b2c3e9355263b30e183ee0c5c7",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          626.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            299.0,
+            -54.0,
+            -120
+          ],
+          [
+            299.0,
+            54.0,
+            -120
+          ],
+          [
+            437.0,
+            -54.0,
+            -120
+          ],
+          [
+            437.0,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:7f1224e2f226bbad:EDH15-20": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH15-20",
+      "article": "EDH15-20",
+      "execution": "EDH15-20",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:7f1224e2f226bbad:EDH15-20",
+        "key": "pump:HM:AQUASTRONG:EDH:7f1224e2f226bbad:EDH15-20",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH15-20-layout-v1.step",
+        "sourceHash": "f688cd764f8975e23bdf04dfe812312cfa0dca19b54b2bf01a10d40a5d7dff18",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-f688cd764f8975e23bdf04dfe812312cfa0dca19b54b2bf01a10d40a5d7dff18-v1.stl",
+        "meshHash": "67c6f2215ad672548fe144e96ca02ae1591b91b2c3e9355263b30e183ee0c5c7",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          626.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            299.0,
+            -54.0,
+            -120
+          ],
+          [
+            299.0,
+            54.0,
+            -120
+          ],
+          [
+            437.0,
+            -54.0,
+            -120
+          ],
+          [
+            437.0,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:8b75fce27ca1f177:EDH2-20": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH2-20",
+      "article": "EDH2-20",
+      "execution": "EDH2-20",
+      "powerKw": 0.37,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:8b75fce27ca1f177:EDH2-20",
+        "key": "pump:HM:AQUASTRONG:EDH:8b75fce27ca1f177:EDH2-20",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH2-20-layout-v1.step",
+        "sourceHash": "ac076c91c16d4ec3319aa5d2094c8bb6b176dbd0f6f13714ca4bd6d0bf79143f",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-ac076c91c16d4ec3319aa5d2094c8bb6b176dbd0f6f13714ca4bd6d0bf79143f-v1.stl",
+        "meshHash": "deb3918500bad946b6ee8b081a16be2fe0f995546e25ef9c11f817dd174bcd88",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:9894af1381c2ccf0:EDH2-40": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH2-40",
+      "article": "EDH2-40",
+      "execution": "EDH2-40",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:9894af1381c2ccf0:EDH2-40",
+        "key": "pump:HM:AQUASTRONG:EDH:9894af1381c2ccf0:EDH2-40",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH2-40-layout-v1.step",
+        "sourceHash": "8eb7d7b87f0e1fab64296fd5ad5cb61fee6fffac7365a338cec263784a3e48e9",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-8eb7d7b87f0e1fab64296fd5ad5cb61fee6fffac7365a338cec263784a3e48e9-v1.stl",
+        "meshHash": "deb3918500bad946b6ee8b081a16be2fe0f995546e25ef9c11f817dd174bcd88",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:a56100f97853fc98:EDH10-20": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH10-20",
+      "article": "EDH10-20",
+      "execution": "EDH10-20",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:a56100f97853fc98:EDH10-20",
+        "key": "pump:HM:AQUASTRONG:EDH:a56100f97853fc98:EDH10-20",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH10-20-layout-v1.step",
+        "sourceHash": "125a9f4fe21ad78121a96c1a7974c73ede550529fcace749554eb9bca186459c",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-125a9f4fe21ad78121a96c1a7974c73ede550529fcace749554eb9bca186459c-v1.stl",
+        "meshHash": "e2f57f7489fddcc57b2dac66ed9d58bb070b0a7a8f7f118b7f4a384ae4bc6868",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          568.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            290.5,
+            -54.0,
+            -120
+          ],
+          [
+            290.5,
+            54.0,
+            -120
+          ],
+          [
+            428.5,
+            -54.0,
+            -120
+          ],
+          [
+            428.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:a74976ced45ec05f:EDH4-60": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH4-60",
+      "article": "EDH4-60",
+      "execution": "EDH4-60",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:a74976ced45ec05f:EDH4-60",
+        "key": "pump:HM:AQUASTRONG:EDH:a74976ced45ec05f:EDH4-60",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH4-60-layout-v1.step",
+        "sourceHash": "6dd031a12e7cdc937cbf6292bce0ea9e40de67b5fc458fd14c422ee7996403ac",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-6dd031a12e7cdc937cbf6292bce0ea9e40de67b5fc458fd14c422ee7996403ac-v1.stl",
+        "meshHash": "0d965fefe6a57ed5c2114f6ae3167801d7322c2462c995b3db8d9a29cf2dcb3e",
+        "bounds": [
+          0.0,
+          -97.5,
+          -120.0,
+          480.0,
+          97.5,
+          125.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -120
+          ],
+          [
+            173.5,
+            54.0,
+            -120
+          ],
+          [
+            311.5,
+            -54.0,
+            -120
+          ],
+          [
+            311.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:a99143a1093f109b:EDH10-10": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH10-10",
+      "article": "EDH10-10",
+      "execution": "EDH10-10",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:a99143a1093f109b:EDH10-10",
+        "key": "pump:HM:AQUASTRONG:EDH:a99143a1093f109b:EDH10-10",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH10-10-layout-v1.step",
+        "sourceHash": "245e95f366db4fef5fc0c2ea5ea78a2971c9afccc8b116a019e10b0143c1197b",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-245e95f366db4fef5fc0c2ea5ea78a2971c9afccc8b116a019e10b0143c1197b-v1.stl",
+        "meshHash": "e2f57f7489fddcc57b2dac66ed9d58bb070b0a7a8f7f118b7f4a384ae4bc6868",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          568.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            290.5,
+            -54.0,
+            -120
+          ],
+          [
+            290.5,
+            54.0,
+            -120
+          ],
+          [
+            428.5,
+            -54.0,
+            -120
+          ],
+          [
+            428.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:bcc9212c05e1c7f9:EDH4-40": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH4-40",
+      "article": "EDH4-40",
+      "execution": "EDH4-40",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:bcc9212c05e1c7f9:EDH4-40",
+        "key": "pump:HM:AQUASTRONG:EDH:bcc9212c05e1c7f9:EDH4-40",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH4-40-layout-v1.step",
+        "sourceHash": "b66f0b96da032837c5b6cb7a968ad0f9049fed66529e89c1e8501801c81b8613",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-b66f0b96da032837c5b6cb7a968ad0f9049fed66529e89c1e8501801c81b8613-v1.stl",
+        "meshHash": "1dffec4ae4fc3b9dd670aa8944f91da8ccabc8c2fbae47b896d34fc6f726f54d",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:e4c35ef09484cc3a:EDH2-50": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH2-50",
+      "article": "EDH2-50",
+      "execution": "EDH2-50",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:e4c35ef09484cc3a:EDH2-50",
+        "key": "pump:HM:AQUASTRONG:EDH:e4c35ef09484cc3a:EDH2-50",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH2-50-layout-v1.step",
+        "sourceHash": "aa3e8cc0941486a69898f9d721e31379a49aa6ca5f93813dc971e877cb0fa785",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-aa3e8cc0941486a69898f9d721e31379a49aa6ca5f93813dc971e877cb0fa785-v1.stl",
+        "meshHash": "deb3918500bad946b6ee8b081a16be2fe0f995546e25ef9c11f817dd174bcd88",
+        "bounds": [
+          0.0,
+          -97.5,
+          -110.0,
+          427.0,
+          97.5,
+          106.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -110
+          ],
+          [
+            173.5,
+            54.0,
+            -110
+          ],
+          [
+            311.5,
+            -54.0,
+            -110
+          ],
+          [
+            311.5,
+            54.0,
+            -110
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:ed3fa1b41488c860:EDH10-30": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH10-30",
+      "article": "EDH10-30",
+      "execution": "EDH10-30",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:ed3fa1b41488c860:EDH10-30",
+        "key": "pump:HM:AQUASTRONG:EDH:ed3fa1b41488c860:EDH10-30",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH10-30-layout-v1.step",
+        "sourceHash": "48de87c656eef65aa6e77c47d65d4aa9ee7c1f0164d996be234e7fa74c5ff903",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-48de87c656eef65aa6e77c47d65d4aa9ee7c1f0164d996be234e7fa74c5ff903-v1.stl",
+        "meshHash": "e2f57f7489fddcc57b2dac66ed9d58bb070b0a7a8f7f118b7f4a384ae4bc6868",
+        "bounds": [
+          0.0,
+          -116.5,
+          -120.0,
+          568.0,
+          116.5,
+          140.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              188,
+              0,
+              140
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            290.5,
+            -54.0,
+            -120
+          ],
+          [
+            290.5,
+            54.0,
+            -120
+          ],
+          [
+            428.5,
+            -54.0,
+            -120
+          ],
+          [
+            428.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:AQUASTRONG:EDH:faaeda1430f10fde:EDH4-50": {
+      "manufacturer": "Aquastrong",
+      "series": "EDH",
+      "model": "EDH4-50",
+      "article": "EDH4-50",
+      "execution": "EDH4-50",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:AQUASTRONG:EDH:faaeda1430f10fde:EDH4-50",
+        "key": "pump:HM:AQUASTRONG:EDH:faaeda1430f10fde:EDH4-50",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/EDH/EDH4-50-layout-v1.step",
+        "sourceHash": "323b26f07976c9d70fc6b60d60f2bd1bbb7df6f2205e4279300406fc2159cab1",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-323b26f07976c9d70fc6b60d60f2bd1bbb7df6f2205e4279300406fc2159cab1-v1.stl",
+        "meshHash": "0d965fefe6a57ed5c2114f6ae3167801d7322c2462c995b3db8d9a29cf2dcb3e",
+        "bounds": [
+          0.0,
+          -97.5,
+          -120.0,
+          480.0,
+          97.5,
+          125.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              120,
+              0,
+              103
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://www.aquastrongpump.ru/assets/images/products/26/edh%28m%29-aquastrong-user-manual.pdf#page=5",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 8,
+        "clampHeightMm": 2,
+        "pointsMm": [
+          [
+            173.5,
+            -54.0,
+            -120
+          ],
+          [
+            173.5,
+            54.0,
+            -120
+          ],
+          [
+            311.5,
+            -54.0,
+            -120
+          ],
+          [
+            311.5,
+            54.0,
+            -120
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:18fbc6411c348b20:74212005": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 2-6C A-R-F-E",
+      "article": "74212005",
+      "execution": "VCM 2-6C A-R-F-E",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:18fbc6411c348b20:74212005",
+        "key": "pump:HM:VANDJORD:VCM:18fbc6411c348b20:74212005",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212005-layout-v1.step",
+        "sourceHash": "24983d783ee5ba81a0ea6f04e98a91c6e863771abeb5460133a7cb6a481fa9d9",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-24983d783ee5ba81a0ea6f04e98a91c6e863771abeb5460133a7cb6a481fa9d9-v1.stl",
+        "meshHash": "d333fdd87897727890759ebdd0f17e97aad3d3c153e4c850c5c66cb251167eef",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          416.0,
+          79.0,
+          113.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              140,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            199.0,
+            -62.5,
+            -75
+          ],
+          [
+            199.0,
+            62.5,
+            -75
+          ],
+          [
+            295.0,
+            -62.5,
+            -75
+          ],
+          [
+            295.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:384890077b0e5c13:74212013": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 8-3C A-R-F-E",
+      "article": "74212013",
+      "execution": "VCM 8-3C A-R-F-E",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:384890077b0e5c13:74212013",
+        "key": "pump:HM:VANDJORD:VCM:384890077b0e5c13:74212013",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212013-layout-v1.step",
+        "sourceHash": "64377ba9e58c3beb37b54218ff19c8b068908a1a891cce55393987ad73fddb2d",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-64377ba9e58c3beb37b54218ff19c8b068908a1a891cce55393987ad73fddb2d-v1.stl",
+        "meshHash": "9f9d92337c6de9b97345236bfeac04a19039f4ae42d926f06a385c29d32f77bc",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          408.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            200.0,
+            -62.5,
+            -100
+          ],
+          [
+            200.0,
+            62.5,
+            -100
+          ],
+          [
+            296.0,
+            -62.5,
+            -100
+          ],
+          [
+            296.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:3d6ce644ee3720f3:74212015": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 8-5C A-R-F-E",
+      "article": "74212015",
+      "execution": "VCM 8-5C A-R-F-E",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:3d6ce644ee3720f3:74212015",
+        "key": "pump:HM:VANDJORD:VCM:3d6ce644ee3720f3:74212015",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212015-layout-v1.step",
+        "sourceHash": "cb94a5984ecdafa03e84fb282297fae4389f3bbdac55f4f0775d153cab16cc36",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-cb94a5984ecdafa03e84fb282297fae4389f3bbdac55f4f0775d153cab16cc36-v1.stl",
+        "meshHash": "99959497252d9741fca242ef4f1e5c2c97a4b9377cdda7096b39f37f061bb4fb",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          498.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              190,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            290.0,
+            -62.5,
+            -100
+          ],
+          [
+            290.0,
+            62.5,
+            -100
+          ],
+          [
+            386.0,
+            -62.5,
+            -100
+          ],
+          [
+            386.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:3f4e7fb907819d27:74212016": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 12-1C A-R-F-E",
+      "article": "74212016",
+      "execution": "VCM 12-1C A-R-F-E",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:3f4e7fb907819d27:74212016",
+        "key": "pump:HM:VANDJORD:VCM:3f4e7fb907819d27:74212016",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212016-layout-v1.step",
+        "sourceHash": "03abe1025d5991752a132f14e816430d20291f0b3269be89ec5c5bc04c29aa28",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-03abe1025d5991752a132f14e816430d20291f0b3269be89ec5c5bc04c29aa28-v1.stl",
+        "meshHash": "91089376ff898824bda43af0fb661e70b5f9f272e10d23473e86e895b5ee7cab",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          377.0,
+          91.0,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            185.0,
+            -62.5,
+            -100
+          ],
+          [
+            185.0,
+            62.5,
+            -100
+          ],
+          [
+            281.0,
+            -62.5,
+            -100
+          ],
+          [
+            281.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:436aa66f32fdb319:74212021": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 15-1C A-R-F-E",
+      "article": "74212021",
+      "execution": "VCM 15-1C A-R-F-E",
+      "powerKw": 1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:436aa66f32fdb319:74212021",
+        "key": "pump:HM:VANDJORD:VCM:436aa66f32fdb319:74212021",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212021-layout-v1.step",
+        "sourceHash": "d1b0aa6540ec47baa6cc5e03dc4d18b3b3fcc900c5c7183a14adfa0a0dcb73b3",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-d1b0aa6540ec47baa6cc5e03dc4d18b3b3fcc900c5c7183a14adfa0a0dcb73b3-v1.stl",
+        "meshHash": "50f322d18152816439654fc755ffcd9d25b53613b38d414f956bfae9c8897eb1",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          408.0,
+          91.0,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            215.0,
+            -62.5,
+            -100
+          ],
+          [
+            215.0,
+            62.5,
+            -100
+          ],
+          [
+            311.0,
+            -62.5,
+            -100
+          ],
+          [
+            311.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:47b63154dab80937:74212022": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 15-2C A-R-F-E",
+      "article": "74212022",
+      "execution": "VCM 15-2C A-R-F-E",
+      "powerKw": 1.5,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:47b63154dab80937:74212022",
+        "key": "pump:HM:VANDJORD:VCM:47b63154dab80937:74212022",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212022-layout-v1.step",
+        "sourceHash": "d0b3976998ac526cc59173669bb507744fbe83829c3bdcbe1a12324c1e3d0bb8",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-d0b3976998ac526cc59173669bb507744fbe83829c3bdcbe1a12324c1e3d0bb8-v1.stl",
+        "meshHash": "cbacd658ca392a18b5553b05b578407811ac9fbed04e6465eaf8c592debb0ce4",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          439.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            230.0,
+            -62.5,
+            -100
+          ],
+          [
+            230.0,
+            62.5,
+            -100
+          ],
+          [
+            326.0,
+            -62.5,
+            -100
+          ],
+          [
+            326.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:4fc1bec2e36ac325:74212018": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 12-3C A-R-F-E",
+      "article": "74212018",
+      "execution": "VCM 12-3C A-R-F-E",
+      "powerKw": 1.85,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:4fc1bec2e36ac325:74212018",
+        "key": "pump:HM:VANDJORD:VCM:4fc1bec2e36ac325:74212018",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212018-layout-v1.step",
+        "sourceHash": "7831af6b3b3b5c4666df91ba08110ba234e3f71a3f6fbced03494b401a2b7a26",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-7831af6b3b3b5c4666df91ba08110ba234e3f71a3f6fbced03494b401a2b7a26-v1.stl",
+        "meshHash": "fb50eb77c24c78c3cc5b3ee2b9089dbf7df6424ca4a1863082c9214eac47fb8f",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          402.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            200.0,
+            -62.5,
+            -100
+          ],
+          [
+            200.0,
+            62.5,
+            -100
+          ],
+          [
+            296.0,
+            -62.5,
+            -100
+          ],
+          [
+            296.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:5688f395eb326bda:74212025": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 20-1C A-R-F-E",
+      "article": "74212025",
+      "execution": "VCM 20-1C A-R-F-E",
+      "powerKw": 1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:5688f395eb326bda:74212025",
+        "key": "pump:HM:VANDJORD:VCM:5688f395eb326bda:74212025",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212025-layout-v1.step",
+        "sourceHash": "86c19c647072c5930278261f92fa86928178a2d21c1c5cd6dea1777d84cdbead",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-86c19c647072c5930278261f92fa86928178a2d21c1c5cd6dea1777d84cdbead-v1.stl",
+        "meshHash": "50f322d18152816439654fc755ffcd9d25b53613b38d414f956bfae9c8897eb1",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          408.0,
+          91.0,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            215.0,
+            -62.5,
+            -100
+          ],
+          [
+            215.0,
+            62.5,
+            -100
+          ],
+          [
+            311.0,
+            -62.5,
+            -100
+          ],
+          [
+            311.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:61794457f7278f9b:74212001": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 2-2C A-R-F-E",
+      "article": "74212001",
+      "execution": "VCM 2-2C A-R-F-E",
+      "powerKw": 0.25,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:61794457f7278f9b:74212001",
+        "key": "pump:HM:VANDJORD:VCM:61794457f7278f9b:74212001",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212001-layout-v1.step",
+        "sourceHash": "a3234132fdd967959d498d7747bd379bb12ac4e863c77709312e91757184c9c7",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-a3234132fdd967959d498d7747bd379bb12ac4e863c77709312e91757184c9c7-v1.stl",
+        "meshHash": "0dd1ae2afda6fd219c8afec7f99df2244dca71350c15fd31dc8f076e58db3c02",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          318.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              68,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            128.0,
+            -62.5,
+            -75
+          ],
+          [
+            128.0,
+            62.5,
+            -75
+          ],
+          [
+            224.0,
+            -62.5,
+            -75
+          ],
+          [
+            224.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:62f51a9b9fff9c53:74212028": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 20-4C A-R-F-E",
+      "article": "74212028",
+      "execution": "VCM 20-4C A-R-F-E",
+      "powerKw": 4,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:62f51a9b9fff9c53:74212028",
+        "key": "pump:HM:VANDJORD:VCM:62f51a9b9fff9c53:74212028",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212028-layout-v1.step",
+        "sourceHash": "e50ceb83aee591603c99402fe1c4a58db9e96f666fc1f89ebfc36660896cf02c",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-e50ceb83aee591603c99402fe1c4a58db9e96f666fc1f89ebfc36660896cf02c-v1.stl",
+        "meshHash": "a2bba58772c0b793a440c9f0468d28631aed6316ae122f5d4979cd4c8cbf5031",
+        "bounds": [
+          0.0,
+          -99.5,
+          -100.0,
+          561.0,
+          99.5,
+          152.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              175,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            297.0,
+            -80.0,
+            -100
+          ],
+          [
+            297.0,
+            80.0,
+            -100
+          ],
+          [
+            437.0,
+            -80.0,
+            -100
+          ],
+          [
+            437.0,
+            80.0,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:63463b47c0779524:74212027": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 20-3C A-R-F-E",
+      "article": "74212027",
+      "execution": "VCM 20-3C A-R-F-E",
+      "powerKw": 3,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:63463b47c0779524:74212027",
+        "key": "pump:HM:VANDJORD:VCM:63463b47c0779524:74212027",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212027-layout-v1.step",
+        "sourceHash": "09cd1c7267c70ea52b22d928748d3d6c7d3167508e4f38b8ffc03b143522ebea",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-09cd1c7267c70ea52b22d928748d3d6c7d3167508e4f38b8ffc03b143522ebea-v1.stl",
+        "meshHash": "738cdfa05e67513cbf87d0b9c94f98e4215ec7a34d5f1627da977c82d740fd5b",
+        "bounds": [
+          0.0,
+          -99.5,
+          -100.0,
+          500.0,
+          99.5,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            230.0,
+            -80.0,
+            -100
+          ],
+          [
+            230.0,
+            80.0,
+            -100
+          ],
+          [
+            370.0,
+            -80.0,
+            -100
+          ],
+          [
+            370.0,
+            80.0,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:6aabb5271ca7b734:74212023": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 15-3C A-R-F-E",
+      "article": "74212023",
+      "execution": "VCM 15-3C A-R-F-E",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:6aabb5271ca7b734:74212023",
+        "key": "pump:HM:VANDJORD:VCM:6aabb5271ca7b734:74212023",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212023-layout-v1.step",
+        "sourceHash": "a6b8aad8889ed0cb459dada1b62bfa132b60d483bece4ab20b2017e66351163b",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-a6b8aad8889ed0cb459dada1b62bfa132b60d483bece4ab20b2017e66351163b-v1.stl",
+        "meshHash": "d1873f2904eae1402ccffeb69f521ab4b77abe02b647fc2994e84a423b86d4f6",
+        "bounds": [
+          0.0,
+          -99.5,
+          -100.0,
+          480.0,
+          99.5,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            230.0,
+            -80.0,
+            -100
+          ],
+          [
+            230.0,
+            80.0,
+            -100
+          ],
+          [
+            370.0,
+            -80.0,
+            -100
+          ],
+          [
+            370.0,
+            80.0,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:761c2f4f762ca7d2:74212014": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 8-4C A-R-F-E",
+      "article": "74212014",
+      "execution": "VCM 8-4C A-R-F-E",
+      "powerKw": 1.5,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:761c2f4f762ca7d2:74212014",
+        "key": "pump:HM:VANDJORD:VCM:761c2f4f762ca7d2:74212014",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212014-layout-v1.step",
+        "sourceHash": "2019ae3b5ca4d61a552ccab379a0e560912c1b3b5b262e0123154f5392661475",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-2019ae3b5ca4d61a552ccab379a0e560912c1b3b5b262e0123154f5392661475-v1.stl",
+        "meshHash": "5b5912aba74a0f11fc98ae2662097ef4c8e1c7e8d615bc8b72727c4b1640a92a",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          438.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            230.0,
+            -62.5,
+            -100
+          ],
+          [
+            230.0,
+            62.5,
+            -100
+          ],
+          [
+            326.0,
+            -62.5,
+            -100
+          ],
+          [
+            326.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:8652c87049d1c57e:74212003": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 2-4C A-R-F-E",
+      "article": "74212003",
+      "execution": "VCM 2-4C A-R-F-E",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:8652c87049d1c57e:74212003",
+        "key": "pump:HM:VANDJORD:VCM:8652c87049d1c57e:74212003",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212003-layout-v1.step",
+        "sourceHash": "12c04b5007e44321bac413b5ec47ead0b9957cadcf0ea898344828e0a04549c4",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-12c04b5007e44321bac413b5ec47ead0b9957cadcf0ea898344828e0a04549c4-v1.stl",
+        "meshHash": "6a61a1c96d74243e54ad7ea9ec43334c1f52072d4b7c5931fdc2a234daf76ec8",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          336.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              86,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            146.0,
+            -62.5,
+            -75
+          ],
+          [
+            146.0,
+            62.5,
+            -75
+          ],
+          [
+            242.0,
+            -62.5,
+            -75
+          ],
+          [
+            242.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:8a89bc429df608a6:74212006": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 4-2C A-R-F-E",
+      "article": "74212006",
+      "execution": "VCM 4-2C A-R-F-E",
+      "powerKw": 0.37,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:8a89bc429df608a6:74212006",
+        "key": "pump:HM:VANDJORD:VCM:8a89bc429df608a6:74212006",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212006-layout-v1.step",
+        "sourceHash": "6e962ea5809caa8e4ac3d06247b4217868b20d18419fa9ed3b2f71c8214c42ef",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-6e962ea5809caa8e4ac3d06247b4217868b20d18419fa9ed3b2f71c8214c42ef-v1.stl",
+        "meshHash": "c8f528206c22aa2f58149ea672bc179dcbaff1c298c8c45b6f75a925a41fd72f",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          317.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              68,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            127.0,
+            -62.5,
+            -75
+          ],
+          [
+            127.0,
+            62.5,
+            -75
+          ],
+          [
+            223.0,
+            -62.5,
+            -75
+          ],
+          [
+            223.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:8f6f7e4f339fd912:74212024": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 15-4C A-R-F-E",
+      "article": "74212024",
+      "execution": "VCM 15-4C A-R-F-E",
+      "powerKw": 3,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:8f6f7e4f339fd912:74212024",
+        "key": "pump:HM:VANDJORD:VCM:8f6f7e4f339fd912:74212024",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212024-layout-v1.step",
+        "sourceHash": "c2a33386d2e6eb1bad206054ec67e29d8c277454d94665cb1b3a640723f8e6f4",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-c2a33386d2e6eb1bad206054ec67e29d8c277454d94665cb1b3a640723f8e6f4-v1.stl",
+        "meshHash": "8cdd2bc55705ec2e7782fe90677656447bfcc2465adcd22c33434ad51a9781a6",
+        "bounds": [
+          0.0,
+          -99.5,
+          -100.0,
+          545.0,
+          99.5,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              175,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            275.0,
+            -80.0,
+            -100
+          ],
+          [
+            275.0,
+            80.0,
+            -100
+          ],
+          [
+            415.0,
+            -80.0,
+            -100
+          ],
+          [
+            415.0,
+            80.0,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:908ffb0323f86508:74212019": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 12-4C A-R-F-E",
+      "article": "74212019",
+      "execution": "VCM 12-4C A-R-F-E",
+      "powerKw": 2.2,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:908ffb0323f86508:74212019",
+        "key": "pump:HM:VANDJORD:VCM:908ffb0323f86508:74212019",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212019-layout-v1.step",
+        "sourceHash": "e68de86b13719dc99d431072751a70127b907849d5bea67c584c427c42fdaac9",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-e68de86b13719dc99d431072751a70127b907849d5bea67c584c427c42fdaac9-v1.stl",
+        "meshHash": "f40e57ffde1d952bb2a2625a41e00dbf53328984af5f4feb7e8f031ada76b790",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          438.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            200.0,
+            -62.5,
+            -100
+          ],
+          [
+            200.0,
+            62.5,
+            -100
+          ],
+          [
+            296.0,
+            -62.5,
+            -100
+          ],
+          [
+            296.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:91297840be2a315d:74212017": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 12-2C A-R-F-E",
+      "article": "74212017",
+      "execution": "VCM 12-2C A-R-F-E",
+      "powerKw": 1.1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:91297840be2a315d:74212017",
+        "key": "pump:HM:VANDJORD:VCM:91297840be2a315d:74212017",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212017-layout-v1.step",
+        "sourceHash": "b78943927dc71e31091fbe36ce05462cc61f94ee3a0585cc53fc58ead81bd266",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-b78943927dc71e31091fbe36ce05462cc61f94ee3a0585cc53fc58ead81bd266-v1.stl",
+        "meshHash": "fb50eb77c24c78c3cc5b3ee2b9089dbf7df6424ca4a1863082c9214eac47fb8f",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          402.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            200.0,
+            -62.5,
+            -100
+          ],
+          [
+            200.0,
+            62.5,
+            -100
+          ],
+          [
+            296.0,
+            -62.5,
+            -100
+          ],
+          [
+            296.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:9950d087dca1090a:74212011": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 8-1C A-R-F-E",
+      "article": "74212011",
+      "execution": "VCM 8-1C A-R-F-E",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:9950d087dca1090a:74212011",
+        "key": "pump:HM:VANDJORD:VCM:9950d087dca1090a:74212011",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212011-layout-v1.step",
+        "sourceHash": "d381a79f7000f0ca7e8829917b498aa51a1cbb398040c968c241af1239e7c012",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-d381a79f7000f0ca7e8829917b498aa51a1cbb398040c968c241af1239e7c012-v1.stl",
+        "meshHash": "91089376ff898824bda43af0fb661e70b5f9f272e10d23473e86e895b5ee7cab",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          377.0,
+          91.0,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            185.0,
+            -62.5,
+            -100
+          ],
+          [
+            185.0,
+            62.5,
+            -100
+          ],
+          [
+            281.0,
+            -62.5,
+            -100
+          ],
+          [
+            281.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:a442d0d455e09df4:74212009": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 4-5C A-R-F-E",
+      "article": "74212009",
+      "execution": "VCM 4-5C A-R-F-E",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:a442d0d455e09df4:74212009",
+        "key": "pump:HM:VANDJORD:VCM:a442d0d455e09df4:74212009",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212009-layout-v1.step",
+        "sourceHash": "50b1cec5bc8ac61c757cdefdbb4ece94be9f0dbf259ee699af9d63adea5dd59d",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-50b1cec5bc8ac61c757cdefdbb4ece94be9f0dbf259ee699af9d63adea5dd59d-v1.stl",
+        "meshHash": "f284a0bf722fa2bd8490991bbac1413cc4b78205ccb17059ee4d7741c3ab1eea",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          378.0,
+          79.0,
+          113.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              104,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            163.0,
+            -62.5,
+            -75
+          ],
+          [
+            163.0,
+            62.5,
+            -75
+          ],
+          [
+            259.0,
+            -62.5,
+            -75
+          ],
+          [
+            259.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:b4a94ea7aefdd34c:74212012": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 8-2C A-R-F-E",
+      "article": "74212012",
+      "execution": "VCM 8-2C A-R-F-E",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:b4a94ea7aefdd34c:74212012",
+        "key": "pump:HM:VANDJORD:VCM:b4a94ea7aefdd34c:74212012",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212012-layout-v1.step",
+        "sourceHash": "b3c40da805fb7cd840fd9457f9e8c18f81e7fc608c718f61cb195ab829de9204",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-b3c40da805fb7cd840fd9457f9e8c18f81e7fc608c718f61cb195ab829de9204-v1.stl",
+        "meshHash": "91089376ff898824bda43af0fb661e70b5f9f272e10d23473e86e895b5ee7cab",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          377.0,
+          91.0,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              100,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            185.0,
+            -62.5,
+            -100
+          ],
+          [
+            185.0,
+            62.5,
+            -100
+          ],
+          [
+            281.0,
+            -62.5,
+            -100
+          ],
+          [
+            281.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:cebe163f20459998:74212010": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 4-6C A-R-F-E",
+      "article": "74212010",
+      "execution": "VCM 4-6C A-R-F-E",
+      "powerKw": 1,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:cebe163f20459998:74212010",
+        "key": "pump:HM:VANDJORD:VCM:cebe163f20459998:74212010",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212010-layout-v1.step",
+        "sourceHash": "5b439f52c88336de60fa2b6112a822a371287963a297091ed876e4a9fe49eacc",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-5b439f52c88336de60fa2b6112a822a371287963a297091ed876e4a9fe49eacc-v1.stl",
+        "meshHash": "da6a82f34a9ddf7dd6642a6a8fc2ced05a2ca403d81bf5cf5996689c8b940cca",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          414.0,
+          79.0,
+          113.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              140,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            199.0,
+            -62.5,
+            -75
+          ],
+          [
+            199.0,
+            62.5,
+            -75
+          ],
+          [
+            295.0,
+            -62.5,
+            -75
+          ],
+          [
+            295.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:cecd9d2dfdfb7dba:74212008": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 4-4C A-R-F-E",
+      "article": "74212008",
+      "execution": "VCM 4-4C A-R-F-E",
+      "powerKw": 0.75,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:cecd9d2dfdfb7dba:74212008",
+        "key": "pump:HM:VANDJORD:VCM:cecd9d2dfdfb7dba:74212008",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212008-layout-v1.step",
+        "sourceHash": "e56ba2d45ec7978f1cc2d1ee916a8021cd9a14f87429d70cb21a2ae4269d8565",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-e56ba2d45ec7978f1cc2d1ee916a8021cd9a14f87429d70cb21a2ae4269d8565-v1.stl",
+        "meshHash": "29ca10fcd162a4893fc48ab902c86c759d6d6d7e9fca7adb510db3f659d432e4",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          360.0,
+          79.0,
+          113.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              86,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            145.0,
+            -62.5,
+            -75
+          ],
+          [
+            145.0,
+            62.5,
+            -75
+          ],
+          [
+            241.0,
+            -62.5,
+            -75
+          ],
+          [
+            241.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:d43d833c031a8cae:74212020": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 12-5C A-R-F-E",
+      "article": "74212020",
+      "execution": "VCM 12-5C A-R-F-E",
+      "powerKw": 3,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:d43d833c031a8cae:74212020",
+        "key": "pump:HM:VANDJORD:VCM:d43d833c031a8cae:74212020",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212020-layout-v1.step",
+        "sourceHash": "371ef7e1254184db103a70646f762fbb7ceb384aa07f6f1c6322ce4bcc5bc4cf",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-371ef7e1254184db103a70646f762fbb7ceb384aa07f6f1c6322ce4bcc5bc4cf-v1.stl",
+        "meshHash": "631d8fc2bb3fb713bf8d228f0967bafd0d27f54de8418ba81d67d061618addd3",
+        "bounds": [
+          0.0,
+          -99.5,
+          -100.0,
+          539.0,
+          99.5,
+          112.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              190,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=72",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            290.0,
+            -80.0,
+            -100
+          ],
+          [
+            290.0,
+            80.0,
+            -100
+          ],
+          [
+            430.0,
+            -80.0,
+            -100
+          ],
+          [
+            430.0,
+            80.0,
+            -100
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:dbf37ce0c8a965cd:74212007": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 4-3C A-R-F-E",
+      "article": "74212007",
+      "execution": "VCM 4-3C A-R-F-E",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:dbf37ce0c8a965cd:74212007",
+        "key": "pump:HM:VANDJORD:VCM:dbf37ce0c8a965cd:74212007",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212007-layout-v1.step",
+        "sourceHash": "f7cca26c36dfd38ff561001b3cebe9df4c0d1ee54fbfc7775bb7be3c1ea6d92d",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-f7cca26c36dfd38ff561001b3cebe9df4c0d1ee54fbfc7775bb7be3c1ea6d92d-v1.stl",
+        "meshHash": "c8f528206c22aa2f58149ea672bc179dcbaff1c298c8c45b6f75a925a41fd72f",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          317.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              68,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            127.0,
+            -62.5,
+            -75
+          ],
+          [
+            127.0,
+            62.5,
+            -75
+          ],
+          [
+            223.0,
+            -62.5,
+            -75
+          ],
+          [
+            223.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:e9e85de93774cebb:74212004": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 2-5C A-R-F-E",
+      "article": "74212004",
+      "execution": "VCM 2-5C A-R-F-E",
+      "powerKw": 0.55,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:e9e85de93774cebb:74212004",
+        "key": "pump:HM:VANDJORD:VCM:e9e85de93774cebb:74212004",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212004-layout-v1.step",
+        "sourceHash": "e749b2fde4da4dc525116a978a2f4f06dda13264c76895f6328946452d503b87",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-e749b2fde4da4dc525116a978a2f4f06dda13264c76895f6328946452d503b87-v1.stl",
+        "meshHash": "0a15196a0e4064b9d7ecf14b56e8c05f8c66f57a07240316ddce4149d4d9861b",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          354.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              104,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            164.0,
+            -62.5,
+            -75
+          ],
+          [
+            164.0,
+            62.5,
+            -75
+          ],
+          [
+            260.0,
+            -62.5,
+            -75
+          ],
+          [
+            260.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:f2533511904cb048:74212002": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 2-3C A-R-F-E",
+      "article": "74212002",
+      "execution": "VCM 2-3C A-R-F-E",
+      "powerKw": 0.37,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:f2533511904cb048:74212002",
+        "key": "pump:HM:VANDJORD:VCM:f2533511904cb048:74212002",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212002-layout-v1.step",
+        "sourceHash": "4ec296fdbb06509107a0ba68960533bc688d5cc8d54c619a782a1123a2a4e6ae",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-4ec296fdbb06509107a0ba68960533bc688d5cc8d54c619a782a1123a2a4e6ae-v1.stl",
+        "meshHash": "0dd1ae2afda6fd219c8afec7f99df2244dca71350c15fd31dc8f076e58db3c02",
+        "bounds": [
+          0.0,
+          -79.0,
+          -75.0,
+          318.0,
+          79.0,
+          99.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              68,
+              0,
+              86
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=71",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            128.0,
+            -62.5,
+            -75
+          ],
+          [
+            128.0,
+            62.5,
+            -75
+          ],
+          [
+            224.0,
+            -62.5,
+            -75
+          ],
+          [
+            224.0,
+            62.5,
+            -75
+          ]
+        ]
+      }
+    },
+    "HM:VANDJORD:VCM:f4143ccd6decdd52:74212026": {
+      "manufacturer": "VANDJORD",
+      "series": "VCM",
+      "model": "VCM 20-2C A-R-F-E",
+      "article": "74212026",
+      "execution": "VCM 20-2C A-R-F-E",
+      "powerKw": 1.85,
+      "frequencyHz": 50,
+      "scope": "drawing_reference",
+      "profile": {
+        "pumpId": "HM:VANDJORD:VCM:f4143ccd6decdd52:74212026",
+        "key": "pump:HM:VANDJORD:VCM:f4143ccd6decdd52:74212026",
+        "source": "Equipment/Pumps/PreparedForAssembly/drawing-reference/VCM/74212026-layout-v1.step",
+        "sourceHash": "4ff437be7868b5d0eccdb15b931df76c35a7b38e4e3887391fbfbb20ca78a9cf",
+        "units": "mm",
+        "meshUrl": "/model-assets/model-4ff437be7868b5d0eccdb15b931df76c35a7b38e4e3887391fbfbb20ca78a9cf-v1.stl",
+        "meshHash": "cbacd658ca392a18b5553b05b578407811ac9fbed04e6465eaf8c592debb0ce4",
+        "bounds": [
+          0.0,
+          -91.0,
+          -100.0,
+          439.0,
+          91.0,
+          117.0
+        ],
+        "mapping": "horizontal_drawing_reference",
+        "warnings": [
+          "Компоновочная 3D-модель по заводскому чертежу. Контуры двигателя, корпуса и опор упрощены.",
+          "Координаты крепления и патрубков требуют проверки перед монтажом.",
+          "Толщина опорной пластины оценена по масштабу чертежа."
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              130,
+              0,
+              108
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "source": "https://vandjord.com/upload/iblock/527/cij5bf0q5o05y75jxho2tj2z8s5c1gvo/%D0%9C%D0%9D%D0%9E%D0%93%D0%9E%D0%A1%D0%A2%D0%A3%D0%9F%D0%95%D0%9D%D0%A7%D0%90%D0%A2%D0%AB%D0%95%20%D0%A6%D0%95%D0%9D%D0%A2%D0%A0%D0%9E%D0%91%D0%95%D0%96%D0%9D%D0%AB%D0%95%20%D0%9D%D0%90%D0%A1%D0%9E%D0%A1%D0%AB%20CRV-C%2C%20VCM-C.pdf#page=73",
+            "provisional": true
+          }
+        ]
+      },
+      "fastenerPreview": {
+        "boltDiameterMm": 10,
+        "clampHeightMm": 3,
+        "pointsMm": [
+          [
+            230.0,
+            -62.5,
+            -100
+          ],
+          [
+            230.0,
+            62.5,
+            -100
+          ],
+          [
+            326.0,
+            -62.5,
+            -100
+          ],
+          [
+            326.0,
+            62.5,
+            -100
+          ]
+        ]
+      }
+    }
+  }
+}

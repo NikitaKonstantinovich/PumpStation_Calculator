@@ -6,7 +6,7 @@ import { calculateCollector, collectorCode, collectorStorageCode, configurationW
 import type { SavedCollector } from "../../collector-project";
 import { currentCollectorCatalog } from "../../collector-catalog-server";
 import { BaseValuesError, resolveBaseVersions } from "../../base-values-server";
-import { applyBaseTariffs } from "../../base-values";
+import { applyBaseTariffs, velocityRulesFor } from "../../base-values";
 import { collectorSpacingIsManual } from "../../collector-spacing";
 import { canEditAllSettings } from "../../user-types";
 import { readManualPumps } from "../../manual-pump-server";
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     const rawConfiguration=body.configuration as CollectorConfiguration | undefined;
     const applied=rawConfiguration?.baseVersions ? await resolveBaseVersions(rawConfiguration.baseVersions) : undefined;
     if(rawConfiguration?.primary && typeof rawConfiguration.primary === "object" && (rawConfiguration.secondary === null || typeof rawConfiguration.secondary === "object")){
-      if(applied)rawConfiguration.velocityRules=applied.values.velocity;
+      if(applied)rawConfiguration.velocityRules=velocityRulesFor(applied.values, "collectors");
       else delete rawConfiguration.velocityRules;
       await applyVerifiedCollectorSpacing(rawConfiguration,applied);
       if(!canEditAllSettings(user.role)&&[rawConfiguration.primary,rawConfiguration.secondary].some(circuit=>circuit&&(collectorSpacingIsManual(circuit)||circuit.spacingConfirmation)))return json({error:"Ручное межосевое расстояние и его подтверждение доступны с уровня pro."},403);

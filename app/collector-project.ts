@@ -2,20 +2,21 @@ import { resolvePumpSpacing, manualSpacing, type SpacingResult } from "./pump-sp
 import { pumpLayout } from "./node-tools/spacing-nodes";
 import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import type { Pump } from "./pump-catalog";
-import { baseConfigurationIdentity, spacingForPump } from "./base-values";
+import { spacingForPump, velocityRulesFor } from "./base-values";
 import { stationCollectorInstrumentPorts, resolveStationCollectorInstrumentPorts } from "./station-hydraulic-ports";
 import { separationEnabled } from "./hydraulic-option-config";
 import type { DnEntity, InputEntity, ProjectConfig, SettingsEntity, SpecItem } from "./project-config";
 import { normalizeSpecificationItems } from "./specification-items";
 import { defaultCollectorMaterial, recommendedDn, resolveDnConnection, suctionHydraulics, dischargeHydraulics } from "./dn-defaults";
-import { currentCollectorLengthRule, collectorCode, collectorStorageCode, collectorFlow, collectorPressureChecks, configurationFingerprint, matchesCollectorConfiguration, configurationWarnings, collectorBranchDiameterErrors, positive, secondaryAllowed, type CollectorCalculation, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
+import { currentCollectorLengthRule, collectorConfigurationIdentity, collectorCode, collectorStorageCode, collectorFlow, collectorPressureChecks, configurationFingerprint, matchesCollectorConfiguration, configurationWarnings, collectorBranchDiameterErrors, positive, secondaryAllowed, type CollectorCalculation, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
 import { withInletPressureChecks } from "./suction-pressure";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
+import { collectorCalculationDate, collectorCatalogCurrent, collectorDateValidity } from "./collector-validity";
 import { collectorSpacingConfirmed } from "./collector-spacing";
 
 export type CollectorOverrides = Partial<Pick<CollectorConfiguration, "dn" | "pn" | "material" | "connection">> & { primaryDn?: number; secondaryDn?: number; primaryConnection?: "threaded" | "flanged"; secondaryConnection?: "threaded" | "flanged"; secondaryPn?: number };
 export type SavedCollector = { id: string; code: string; configuration: CollectorConfiguration; price: number; priceUpdatedAt: string; source: string; calculation: CollectorCalculation };
-export type CollectorCardState = { dnSource?: DnEntity; sourceFingerprint?: string; calculationSourceFingerprint?: string; currentCatalogVersion?: string; overrides: CollectorOverrides; spacing1: number; spacing2: number; spacing1Manual?: boolean; spacing2Manual?: boolean; spacing1Confirmation?: string; spacing2Confirmation?: string; eccentric: boolean; recommended: CollectorConfiguration | null; configuration: CollectorConfiguration | null; code: string | null; calculation: CollectorCalculation | null; status: "uncalculated" | "complete" | "incomplete" | "stale"; database: SavedCollector | null; databaseStatus: "unchecked" | "found" | "missing" | "error"; databaseError?: string };
+export type CollectorCardState = { calculationConfirmedAt?: string; dnSource?: DnEntity; sourceFingerprint?: string; calculationSourceFingerprint?: string; currentCatalogVersion?: string; overrides: CollectorOverrides; spacing1: number; spacing2: number; spacing1Manual?: boolean; spacing2Manual?: boolean; spacing1Confirmation?: string; spacing2Confirmation?: string; eccentric: boolean; recommended: CollectorConfiguration | null; configuration: CollectorConfiguration | null; code: string | null; calculation: CollectorCalculation | null; status: "uncalculated" | "complete" | "incomplete" | "stale"; database: SavedCollector | null; databaseStatus: "unchecked" | "found" | "missing" | "error"; databaseError?: string };
 export type CollectorsEntity = { kind: "collectors"; suction: CollectorCardState; discharge: CollectorCardState };
 export const emptyCollectorCard = (): CollectorCardState => ({ overrides: {}, spacing1: 500, spacing2: 400, eccentric: false, recommended: null, configuration: null, code: null, calculation: null, status: "uncalculated", database: null, databaseStatus: "unchecked" });
 export const createCollectors = (): CollectorsEntity => ({ kind: "collectors", suction: emptyCollectorCard(), discharge: emptyCollectorCard() });
@@ -32,7 +33,7 @@ export function normalizeCollectors(raw: unknown): CollectorsEntity {
     // Cached results are only accepted with their full structure; database identity is rechecked after loading.
     const calc = raw?.calculation;
     if (calc && typeof calc.fingerprint === "string" && Array.isArray(calc.bom) && Array.isArray(calc.welds) && Array.isArray(calc.warnings) && calc.velocities && Array.isArray(calc.branchLengthsMm) && Number.isFinite(calc.subtotal)) {
-      result.calculation = calc; result.status = "stale"; result.calculationSourceFingerprint = raw?.calculationSourceFingerprint;
+      result.calculation = calc; if (typeof raw?.calculationConfirmedAt === "string") result.calculationConfirmedAt = raw.calculationConfirmedAt; result.status = "stale"; result.calculationSourceFingerprint = raw?.calculationSourceFingerprint;
     }
     return result;
   };
@@ -41,6 +42,8 @@ export function normalizeCollectors(raw: unknown): CollectorsEntity {
 export function coreCollectorRecommendation(project: ProjectConfig, type: CollectorType, pumps?: readonly Pump[] | null, spacing?: Partial<Record<"primary" | "secondary", SpacingResult>>): CollectorConfiguration {
   const dn = project.entities["station-dn"] as DnEntity, settings = project.entities["station-settings"] as SettingsEntity;
   const first = project.entities["system-input"] as InputEntity, second = project.entities["system-input-2"] as InputEntity;
+  const collectorRules = velocityRulesFor(settings.baseValues?.values, "collectors");
+  const valveRules = velocityRulesFor(settings.baseValues?.values, "valves");
   const circuit = (input: InputEntity, secondary: boolean) => {
     const selectedPumpId = input.selectedPumpId ?? (secondary ? project.station.secondaryPumpId : project.station.selectedPumpId);
     const selected = pumps?.find(p => p.id === selectedPumpId), contour = secondary ? "secondary" : "primary";
@@ -50,25 +53,25 @@ export function coreCollectorRecommendation(project: ProjectConfig, type: Collec
     const resolved = modern ? resolvePumpSpacing(layout, settings.baseValues, linked) : undefined;
     const spacingRule = resolved ?? spacingForPump(settings.baseValues?.values, selectedPumpId, secondary);
     const prefix = secondary ? "secondary" : "", branch = type === "suction" ? (secondary ? "secondarySuctionValveDn" : "suctionValveDn") : (secondary ? "secondaryDischargeValveDn" : "dischargeValveDn");
-    const pumpDn = positive(input.flowRate) && positive(input.workingPumpCount) ? recommendedDn(input.flowRate / input.workingPumpCount, settings.baseValues?.values.velocity) : null;
+    const pumpDn = positive(input.flowRate) && positive(input.workingPumpCount) ? recommendedDn(input.flowRate / input.workingPumpCount, valveRules) : null;
     const suction = (type === "suction" ? suctionHydraulics : dischargeHydraulics)(dn,input,settings,secondary,pumps?.find(pump=>pump.id===selectedPumpId));
     const branchDn = suction && positive(input.flowRate) ? suction.dn : dn[branch] ?? pumpDn;
     const pair = secondary ? [dn.secondarySuctionValveDn, dn.secondaryDischargeValveDn] : [dn.suctionValveDn, dn.dischargeValveDn];
     const connection = suction?.connection ?? resolveDnConnection(settings, Math.max(...pair.map(v => v ?? pumpDn ?? 0)), secondary, secondary ? dn.secondaryConnectionType : dn.connectionType).connection;
     return { flow: input.flowRate, working: input.workingPumpCount, reserve: input.reservePumpCount, pumpId: selectedPumpId, pumpModel: input.selectedPumpModel ?? (input.selectedPumpId && input.selectedPumpId !== (prefix ? project.station.secondaryPumpId : project.station.selectedPumpId) ? undefined : prefix ? project.station.secondaryPumpModel : project.station.selectedPumpModel), dn: branchDn, connection, pn: (secondary ? dn.secondaryPn : dn.pn) ?? 16, spacing: spacingRule.spacing ?? 0, ...(resolved ? { spacingResult: resolved, spacingBase: resolved.spacing, radius: resolved.radius, spacingStatus: resolved.status, spacingNote: resolved.message } : {}), ...(settings.baseValues && !settings.baseValues.values.spacing.legacy ? { spacingBase:spacingRule.spacing, radius:spacingRule.radius, spacingStatus:spacingRule.status, spacingNote:spacingRule.message } : {}) } as CollectorConfiguration["primary"];
   };
-  const base = { ...(settings.baseValues ? {baseVersions:settings.baseValues.versions,velocityRules:settings.baseValues.values.velocity} : {}), stationType: settings.stationType, jockey: settings.jockeyPump, simultaneous: settings.combinedCircuitsSimultaneous };
+  const base = { ...(settings.baseValues ? {baseVersions:settings.baseValues.versions,velocityRules:collectorRules} : {}), stationType: settings.stationType, jockey: settings.jockeyPump, simultaneous: settings.combinedCircuitsSimultaneous };
   const firstDn = type === "suction" ? dn.suctionCollectorDn : dn.dischargeCollectorDn;
   const secondDn = type === "suction" ? dn.secondarySuctionCollectorDn : dn.secondaryDischargeCollectorDn;
   const primary = circuit(first, false), secondary = secondaryAllowed(base) ? circuit(second, true) : null;
-  const recommended1 = firstDn ?? (positive(first.flowRate) ? recommendedDn(first.flowRate, settings.baseValues?.values.velocity) : null), recommended2 = secondDn ?? (positive(second.flowRate) ? recommendedDn(second.flowRate, settings.baseValues?.values.velocity) : null);
+  const recommended1 = firstDn ?? (positive(first.flowRate) ? recommendedDn(first.flowRate, collectorRules) : null), recommended2 = secondDn ?? (positive(second.flowRate) ? recommendedDn(second.flowRate, collectorRules) : null);
   let networkDn = secondary && recommended1 && recommended2 ? Math.max(recommended1, recommended2) : recommended1;
   const configuration: CollectorConfiguration = { ...base, type, dn: networkDn, pn: Math.max(primary.pn, secondary?.pn ?? 0), material: dn.collectorMaterial ?? defaultCollectorMaterial(settings), connection: "flanged", eccentric: false, primary, secondary };
   if (type === "suction" && secondaryAllowed(base)) {
     // Per-circuit DN values do not size the common suction collector.
     // Its manual size is stored in the collector card's overrides.
     const { flow } = collectorFlow(configuration);
-    networkDn = positive(flow) ? recommendedDn(flow, settings.baseValues?.values.velocity) : null;
+    networkDn = positive(flow) ? recommendedDn(flow, collectorRules) : null;
   }
   configuration.dn=networkDn;
   configuration.instrumentPorts = stationCollectorInstrumentPorts(settings, type, configuration);
@@ -91,7 +94,7 @@ export function syncCollectorSpec(items: SpecItem[], collectors: CollectorsEntit
   for (const type of ["suction", "discharge"] as const) {
     const state = collectors[type], option = type === "suction" ? "suctionCollector" : "dischargeCollector", legacy = type === "suction" ? "Коллектор подводящий" : "Коллектор напорный";
     const isItem = (item: SpecItem) => item.option === option;
-    const previous = result.find(isItem), saved = state.databaseStatus === "found" && state.database?.code === state.code && currentCollectorLengthRule(state.database.calculation) ? state.database : null;
+    const previous = result.find(isItem), saved = state.status !== "stale" && state.status !== "incomplete" && state.databaseStatus === "found" && state.database?.code === state.code && currentCollectorLengthRule(state.database.calculation) && collectorDateValidity(state.database.priceUpdatedAt) !== "expired" ? state.database : null;
     const calculated = state.code && state.status === "complete" && state.calculation?.code === state.code ? state.calculation : null;
     const description = saved ? "Есть в базе · выбрано" : calculated ? "Требует подтверждения — сохраните коллектор в базе" : state.status === "stale" ? "Расчёт устарел — выполните расчёт в конструкторе" : "Коллектор отсутствует в базе — выполните расчёт в конструкторе";
     result = result.filter(item => !isItem(item));
@@ -100,15 +103,23 @@ export function syncCollectorSpec(items: SpecItem[], collectors: CollectorsEntit
   }
   return normalizeSpecificationItems(result);
 }
-/** Insertion designs size the pump lines, not the collector. Normalize saved
- * fingerprints too so older projects recover without approving other changes. */
-function collectorSourceFingerprint(value: string | undefined): string | undefined {
+/** Pump articles and evidence labels are not collector calculation inputs.
+ * Normalize saved fingerprints too, retaining duty, connections and pressure. */
+export function collectorSourceFingerprint(value: string | undefined): string | undefined {
   if (!value) return value;
   try {
     const parts = JSON.parse(value);
     if (!Array.isArray(parts) || parts.length !== 4 || !parts[1] || typeof parts[1] !== "object" || Array.isArray(parts[1])) return value;
-    parts[0] = baseConfigurationIdentity(parts[0]);
+    parts[0] = collectorConfigurationIdentity(parts[0]);
+    if (parts[0]?.stationType === "smart") parts[0] = { ...parts[0], stationType: "utility" };
     parts[1] = Object.fromEntries(Object.entries(parts[1]).filter(([key]) => key !== "insertionDesigns"));
+    for (const key of ["pumpSuctionPort", "pumpDischargePort", "secondaryPumpSuctionPort", "secondaryPumpDischargePort"]) {
+      const port = parts[1][key];
+      if (port && typeof port === "object" && !Array.isArray(port)) parts[1][key] = Object.fromEntries(Object.entries(port).filter(([field]) => field !== "pumpId" && field !== "source"));
+    }
+    for (const index of [2, 3]) if (parts[index] && typeof parts[index] === "object" && !Array.isArray(parts[index])) {
+      parts[index] = Object.fromEntries(Object.entries(parts[index]).filter(([key]) => key !== "selectedPumpId" && key !== "selectedPumpModel"));
+    }
     const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical) : v && typeof v === "object"
       ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : v;
     return JSON.stringify(canonical(parts));
@@ -124,7 +135,7 @@ export function synchronizeCollectors(project: ProjectConfig, catalog?: Collecto
     const calculationSourceFingerprint = collectorSourceFingerprint(state.calculationSourceFingerprint);
     const sourceChanged = state.sourceFingerprint && collectorSourceFingerprint(state.sourceFingerprint) !== sourceFingerprint;
     const changed = state.configuration && configurationFingerprint(configuration) !== configurationFingerprint(state.configuration);
-    const stale = (state.database && !currentCollectorLengthRule(state.database.calculation)) || state.calculation && (!currentCollectorLengthRule(state.calculation) || state.calculation.flow !== collectorFlow(configuration).flow || !matchesCollectorConfiguration(state.calculation.fingerprint,configuration) || calculationSourceFingerprint !== sourceFingerprint || (state.currentCatalogVersion && state.calculation.catalogVersion !== state.currentCatalogVersion));
+    const stale = (state.database && (!currentCollectorLengthRule(state.database.calculation) || collectorDateValidity(state.database.priceUpdatedAt) === "expired")) || state.calculation && (!currentCollectorLengthRule(state.calculation) || state.calculation.flow !== collectorFlow(configuration).flow || !matchesCollectorConfiguration(state.calculation.fingerprint,configuration) || calculationSourceFingerprint !== sourceFingerprint || !collectorCatalogCurrent(state.calculation.catalogVersion, state.currentCatalogVersion, collectorCalculationDate(state)));
     const configurationErrors = [...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, catalog)];
     collectors[type] = { ...state, calculation, ...(recommended.baseVersions?{spacing1Manual:state.spacing1Manual??false,spacing2Manual:state.spacing2Manual??false}:{}), spacing1Confirmation:collectorSpacingConfirmed(configuration,0)?state.spacing1Confirmation:undefined, spacing2Confirmation:collectorSpacingConfirmed(configuration,1)?state.spacing2Confirmation:undefined, spacing1:configuration.primary.spacing, spacing2:configuration.secondary?.spacing ?? state.spacing2, dnSource: project.entities["station-dn"] as DnEntity, sourceFingerprint, calculationSourceFingerprint, recommended, configuration, code,
       status: configurationErrors.length ? "incomplete" : stale ? "stale" : state.calculation ? state.calculation.complete ? "complete" : "incomplete" : "uncalculated",

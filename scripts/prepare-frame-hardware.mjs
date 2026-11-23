@@ -32,4 +32,5 @@ for(const record of records){
 }
 await writeFile('data/frame-catalog-import.json',JSON.stringify(catalog,null,2));
 await writeFile('data/frame-models.json',JSON.stringify(models,null,2));
+await import('./build-frame-support-cad-library.mjs');
 console.log({hardware:records.length,geometry:records.filter(r=>r.geometryVerified).length,automaticLoadSelection:'awaiting verified passport data'});

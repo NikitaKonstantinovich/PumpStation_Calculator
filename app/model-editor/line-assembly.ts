@@ -17,6 +17,12 @@ function rotate(p: Vec3, r: Vec3): Vec3 {
   return [u * Math.cos(y) + p[2] * Math.sin(y), v * Math.cos(x) - w * Math.sin(x), v * Math.sin(x) + w * Math.cos(x)];
 }
 const world = (c: Component, p: Vec3) => add(c.position, rotate(p, c.rotation));
+function inlineFlangeIssue(pumpPort:Port, mate:Port) {
+  if(mate.dn!==pumpPort.dn||mate.pn!==pumpPort.pn||!(mate.connection==="flanged"||mate.connection==="collar"&&mate.plane==="mating-face"))
+    return "Требуется ответный фланец с подтверждёнными DN и PN патрубка";
+  if((["boltHoles","boltCircleMm","boltHoleMm"] as const).some(key=>!mate[key]||!pumpPort[key]||Math.abs(mate[key]!-pumpPort[key]!)>.05))
+    return "Требуется подтвердить совпадение числа, диаметра и окружности отверстий ответного фланца";
+}
 function transformedBounds(bounds: NonNullable<Component["bounds"]>, rotation: Vec3, position: Vec3): NonNullable<Component["bounds"]> {
   const points: Vec3[] = [];
   for (const x of [bounds[0], bounds[3]]) for (const y of [bounds[1], bounds[4]]) for (const z of [bounds[2], bounds[5]]) points.push(add(rotate([x, y, z], rotation), position));
@@ -36,6 +42,10 @@ export function mountingRotation(localAxis: Vec3, targetAxis: Vec3, localUp: Vec
   const z = Math.abs(m[0][2]) < .9999999 ? Math.atan2(-m[0][1], m[0][0]) : 0;
   return [x, y, z].map(v => Math.abs(v) < 1e-12 ? 0 : v * 180 / Math.PI) as Vec3;
 }
+
+export const INLINE_DISCHARGE_UPRIGHT_REVISION = ":inline-discharge-up-v1";
+export const INLINE_DISCHARGE_UPRIGHT_NOTE = "Напорный затвор вертикального одноступенчатого насоса установлен приводом вверх";
+export const DISCHARGE_QUARTER_TURN_NOTE = "Напорный затвор повёрнут на 90° вокруг оси трубы в сторону всасывающего патрубка; монтажные плоскости сохранены";
 
 /** Quarter-turn about the flow axis; choose the sign facing the suction port.
  * Collinear ports have no radial side preference, so use the positive turn. */
@@ -110,10 +120,10 @@ function geometryFor(row: SpecItem, data: LineCatalog, profiles: ProfileCatalog)
   if (requestedPn > 0) g.ports = g.ports.map(p => ({ ...p, pn: p.pn ?? requestedPn }));
   if (g.vibrationModels) {
     const mounting = g.vibrationModels.find(model => model.pn === requestedPn);
-    Object.assign(g, { length: mounting?.length ?? null, shape: mounting?.shape, bounds: mounting?.bounds, fidelity: mounting?.fidelity ?? "missing", cadSource: mounting?.cadSource, source: mounting?.source ?? g.source,
+    Object.assign(g, { length: mounting?.length ?? null, shape: mounting?.shape, bounds: mounting?.bounds, fidelity: mounting?.fidelity ?? "missing", source: mounting?.source ?? g.source,
       issues: mounting?.issues ?? [`Нет подтверждённых монтажных размеров виброкомпенсатора PN${requestedPn}`],
-      ports: [{ id: "left", point: [0,0,0], axis: [-1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length || Boolean(mounting.provisional) },
-        { id: "right", point: [mounting?.length ?? 0,0,0], axis: [1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length || Boolean(mounting.provisional) }] });
+      ports: [{ id: "left", point: [0,0,0], axis: [-1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length },
+        { id: "right", point: [mounting?.length ?? 0,0,0], axis: [1,0,0], connection: "flanged", dn: g.dn, pn: requestedPn, provisional: !mounting?.length }] });
     return g;
   }
   const drive = /рукоятк/i.test(row.details) ? "handle" : /редуктор/i.test(row.details) ? "gear" : "none";
@@ -232,15 +242,17 @@ function threadedOverlap(a?: Port, b?: Port): number {
   return Math.min(from, to);
 }
 
-export function addLineAssemblies(base: Assembly, project: ProjectConfig, profiles: ProfileCatalog, data: LineCatalog, verticalPumpIds: ReadonlySet<string> = new Set()): Assembly {
+export function addLineAssemblies(base: Assembly, project: ProjectConfig, profiles: ProfileCatalog, data: LineCatalog, uprightButterfly: ReadonlyMap<string, "both" | "discharge"> = new Map()): Assembly {
   const rows = (project.entities["station-spec"] as SpecEntity).items;
   const components = base.components.filter(c => !c.routing && !c.id.startsWith("spec-")).map(c => structuredClone(c));
   const joints: LineJoint[] = [], endpoints = new Map<string, Array<{ pumpId: string; point: Vec3; axis: Vec3; from: PortRef; port: Port; provisional: boolean }>>();
   const represented = new Set<string>();
   for (const pump of components.filter(c => c.kind === "pump")) {
+    if(pump.inlineConnectionStatus==="pending")continue;
     const circuit = pump.id.startsWith("pump-2-") ? 2 : 1, prefix = circuit === 1 ? "primary" : "secondary";
     const input = project.entities[circuit === 1 ? "system-input" : "system-input-2"] as InputEntity;
     const count = (input.workingPumpCount ?? 0) + (input.reservePumpCount ?? 0);
+    const uprightSide = uprightButterfly.get(pump.equipmentId ?? "");
     if (count <= 0) continue;
     for (const side of ["suction", "discharge"] as const) {
       const port = pump.ports.find(p => p.id === (side === "suction" ? "inlet" : "outlet"));
@@ -249,6 +261,7 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
       const geometries = branchGeometry(entries, data, profiles), branch: Component[] = [];
       let point = port ? world(pump, port.point) : pump.position, axis: Vec3 = port?.axis ? norm(rotate(port.axis, pump.rotation)) : [side === "suction" ? -1 : 1, 0, 0];
       let previous: PortRef = { componentId: pump.id, portId: port.id }, previousPort = port, provisional = port.provisional === true, interrupted = false;
+      let compareInlineMate=pump.inlineConnectionStatus==="reviewed";
       for (const entry of entries) {
         const { row, index, quantity, auxiliary } = entry, role = row.assemblyRole ?? row.option ?? row.position;
         const g = geometries.get(entry)!;
@@ -279,9 +292,22 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
           if (g.equipmentId.startsWith("suction-table:rf-") && row.insertionRequirement?.from.connection === "threaded") [a, b] = [b, a];
         }
         if (side === "suction" && /CheckValve/.test(role)) [a, b] = [b, a];
+        if(compareInlineMate&&!auxiliary&&!/gasket/i.test(role)&&g.kind!=="gasket"){
+          compareInlineMate=false;
+          const mate=g.shape?.kind==="flange"&&g.shape.stampedHash!=="missing"&&a.id==="left"
+            ? {...a,boltHoles:g.shape.boltHoles,boltCircleMm:g.shape.boltCircleMm,boltHoleMm:g.shape.boltHoleMm} : a;
+          const issue=inlineFlangeIssue(port,mate);
+          if(issue){
+            pump.sourceNote+=` ${side==="suction"?"Всасывание":"Напор"} · ${issue}. Ветвь требует проверки.`;
+            provisional=true;
+          }
+        }
         const butterfly = row.option === `${prefix}${side === "discharge" ? "Discharge" : "Suction"}Valve` && /затвор/i.test(row.name);
-        const upright = butterfly && verticalPumpIds.has(pump.equipmentId ?? "");
+        const inlineDischarge = butterfly && uprightSide === "discharge" && side === "discharge";
+        const upright = butterfly && (uprightSide === "both" || inlineDischarge);
         const rollDischargeValve = butterfly && side === "discharge" && !upright;
+        const valvePlacementNote = inlineDischarge ? INLINE_DISCHARGE_UPRIGHT_NOTE
+          : upright ? "Затвор вертикального насоса установлен приводом вверх" : rollDischargeValve ? DISCHARGE_QUARTER_TURN_NOTE : "";
         const suctionPort = pump.ports.find(p => p.id === "inlet");
         const targetUp = rollDischargeValve ? dischargeValveUp(axis, sub(suctionPort ? world(pump, suctionPort.point) : pump.position, point)) : undefined;
         const rotation = mountingRotation(a.axis ? mul(a.axis, -1) : norm(sub(b.point, a.point)), axis, a.up, targetUp);
@@ -291,12 +317,12 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
         const overlap = auxiliary ? 0 : threadedOverlap(previousPort, a);
         const start = auxiliary && !role.endsWith("-looseFlange") ? add(point, [0, 0, 100 + index * 20]) : sub(point, mul(axis, overlap));
         const c: Component = { id, name: row.name, kind: g.kind === "pipe" && g.shape?.kind === "tube" && !g.template ? "pipe" : "equipment", equipmentId: row.equipmentId, sourceKey: `equipment:${row.equipmentId ?? role}`,
-          sourceNote: [g.source, ...(upright ? ["Затвор вертикального насоса установлен приводом вверх"] : rollDischargeValve ? ["Напорный затвор повёрнут на 90° вокруг оси трубы в сторону всасывающего патрубка; монтажные плоскости сохранены"] : []), ...issues].join(". "), position: sub(start, rotate(a.point, rotation)), rotation, hidden: false, locked: false, opacity: 1,
+          sourceNote: [g.source, valvePlacementNote, ...issues].filter(Boolean).join(". "), position: sub(start, rotate(a.point, rotation)), rotation, hidden: false, locked: false, opacity: 1,
           parameters: { length: g.length ?? 1, width: 1, height: 1, diameter: g.shape?.outerMm ?? 1, routeOffset: 0, ...(g.wall ? { wallThickness: g.wall } : {}) }, ports,
           bounds: g.bounds, shape: g.shape, meshUrl: g.meshUrl, cadSource: g.cadSource,
           ...(g.template ? { insertion: { template: g.template, hiddenPieceIds: [] } } : {}),
           line: { version: 1, circuit, pumpId: pump.id, side, role, specPosition: row.position, equipmentId: row.equipmentId, instance: index, quantity, sequence: entry.sequence, fidelity: g.fidelity, length: g.length, issues,
-            ports: auxiliary ? null : [a.id, b.id], baseline: { position: [0, 0, 0], rotation }, geometryRevision: g.revision, auxiliary } };
+            ports: auxiliary ? null : [a.id, b.id], baseline: { position: [0, 0, 0], rotation }, geometryRevision: inlineDischarge ? g.revision + INLINE_DISCHARGE_UPRIGHT_REVISION : g.revision, auxiliary } };
         if (!c.bounds) {
           if (g.shape?.kind === "mesh" && g.shape.meshBounds) c.bounds = transformedBounds(g.shape.meshBounds, g.shape.modelRotation ?? [0,0,0], g.shape.modelPosition ?? [0,0,0]);
           else {

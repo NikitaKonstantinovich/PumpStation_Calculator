@@ -1,4 +1,5 @@
 import { assemblyBounds, type Assembly, type Bounds, type Component, type Port } from "./model";
+import { crvLibraryMountings, crvMounting, crvMountingNotes, crvPorts } from "./crv-mounting";
 import { reviewedOnisLibraryPorts } from "./onis-flow";
 import { preparedPumpCadEntries, preparedPumpCadNote } from "./prepared-pump-cad";
 
@@ -24,8 +25,9 @@ export function parseModelLibrary(raw: unknown): ModelLibrary {
       || typeof row.name !== "string" || typeof row.source !== "string" || !["ready", "pending", "error"].includes(String(row.status))) throw new Error("Некорректная запись библиотеки моделей");
     ids.add(row.id);
     if (row.status === "ready" && (!validBounds(row.bounds) || row.meshUrl !== `/model-assets/model-${row.id}-v1.stl`)) throw new Error(`Некорректная готовая модель: ${row.name}`);
-    const ports = row.status==="ready" && validBounds(row.bounds) ? reviewedOnisLibraryPorts(row.id,row.source,row.bounds) : [];
-    const warnings = strings(row.warnings).filter(w => !ports.length || !w.startsWith("Направление потока MV не подтверждено"));
+    const crv = row.status === "ready" ? crvMounting(row.id) : undefined;
+    const ports = crv ? crvPorts(crv) : row.status==="ready" && validBounds(row.bounds) ? reviewedOnisLibraryPorts(row.id,row.source,row.bounds) : [];
+    const warnings = crv ? crvMountingNotes(crv) : strings(row.warnings).filter(w => !ports.length || !w.startsWith("Направление потока MV не подтверждено"));
     return { id: row.id, name: row.name, source: row.source, sources: strings(row.sources), categories: strings(row.categories), sourceHash: row.id, units: "mm" as const,
       status: row.status as LibraryModel["status"], bounds: validBounds(row.bounds) ? row.bounds : undefined, meshUrl: typeof row.meshUrl === "string" && row.status === "ready" ? row.meshUrl : undefined,
       bytes: typeof row.bytes === "number" && Number.isFinite(row.bytes) && row.bytes > 0 ? row.bytes : undefined,
@@ -55,14 +57,25 @@ export function mergePreparedPumpLibrary(library: ModelLibrary): ModelLibrary {
     const warnings = unique([...(existing?.warnings ?? []), preparedPumpCadNote(entry.scope), ...profile.warnings]);
     if (existing?.status === "ready") {
       // A source shared by multiple executions exposes only ports common to all of them.
-      const ports = pinned.has(profile.sourceHash) ? existing.ports : existing.ports.filter(port => profile.ports.some(candidate =>
-        port.id === candidate.id && JSON.stringify([port.point, port.axis, port.provisional]) === JSON.stringify([candidate.point, candidate.axis, candidate.provisional])));
+      const measuredInline = ["inline_measured_faces", "inline_drawing_matched_faces"].includes(profile.mapping) &&
+        existing.bounds?.every((value, i) => Math.abs(value - profile.bounds[i]) < .05) &&
+        existing.ports.every(port => port.provisional && ["port-a", "port-b"].includes(port.id));
+      const ports = measuredInline ? profile.ports : pinned.has(profile.sourceHash) ? existing.ports :
+        existing.ports.filter(port => profile.ports.some(candidate => port.id === candidate.id &&
+          JSON.stringify([port.point, port.axis, port.provisional]) === JSON.stringify([candidate.point, candidate.axis, candidate.provisional])));
       models.set(profile.sourceHash, { ...existing, searchTerms, categories, sources, warnings, ports });
       continue;
     }
     models.set(profile.sourceHash, { id: profile.sourceHash, sourceHash: profile.sourceHash, name: existing?.name ?? name,
       source: profile.source, sources, categories, searchTerms, units: "mm", status: "ready", bounds: profile.bounds,
       meshUrl: profile.meshUrl, ports: profile.ports, warnings });
+  }
+  for (const row of crvLibraryMountings()) {
+    if (models.get(row.hash)?.status === "ready") continue;
+    models.set(row.hash, { id: row.hash, sourceHash: row.hash, name: row.name, source: row.source, sources: [row.source],
+      categories: ["Насосы", "VANDJORD CRV"], searchTerms: row.article ? [row.article] : [],
+      units: "mm", status: "ready", bounds: row.bounds, meshUrl: `/model-assets/model-${row.hash}-v1.stl`,
+      ports: crvPorts(row), warnings: crvMountingNotes(row) });
   }
   return { version: 1, models: [...models.values()] };
 }

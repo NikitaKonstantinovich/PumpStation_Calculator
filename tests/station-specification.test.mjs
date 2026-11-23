@@ -65,6 +65,27 @@ test("model and count changes update pumps, cabinet, collectors and both hydraul
   assert.ok(role(p, "controlCabinet").equipmentId, "selected cabinet retains its catalog identity");
 });
 
+test("control cabinet dimensions use the reserve count and the highest motor power in combined stations",async()=>{
+  const {controlCabinetDimensions:size}=await load("control-cabinet-dimensions");
+  const small={heightMm:600,widthMm:600}, utilityLarge={heightMm:800,widthMm:800};
+  const fireSmall={heightMm:800,widthMm:600}, fireLarge={heightMm:1000,widthMm:800};
+  for(const point of [0,5.5])assert.deepEqual(size("utility",3,point),small);
+  for(const point of [7.5,15])assert.deepEqual(size("utility",3,point),utilityLarge);
+  for(const point of [6,15.01,null])assert.equal(size("utility",3,point),undefined);
+  assert.equal(size("utility",4,5.5),undefined);
+  assert.equal(size("smart",2,5.5),undefined);
+  for(const stationType of ["fire","combined"]){
+    assert.deepEqual(size(stationType,3,0),fireSmall);
+    assert.deepEqual(size(stationType,3,7.49),fireSmall);
+    assert.deepEqual(size(stationType,3,7.5),fireLarge);
+    assert.deepEqual(size(stationType,3,15),fireLarge);
+  }
+  const p=choose(choose(fixture(),"318",2,1),"217",1,0,true);
+  p.entities["station-settings"].stationType="combined";
+  const pumps=resources.pumps.map(p=>p.id==="318"?{...p,power:5.5}:p.id==="217"?{...p,power:7.5}:p);
+  assert.deepEqual(role(sync(p,{...resources,pumps}),"controlCabinet").cabinetDimensions,fireLarge);
+});
+
 test("combined/jockey circuits update independently and disabling them removes only managed secondary parts", () => {
   for (const stationType of ["combined", "fire"]) {
     const original = fixture();
@@ -226,6 +247,15 @@ test("existing engineering and currency diagnostics affect readiness and exporte
   const badCurrency = assessSpecification(current, undefined, [{ id: "settings/rates/usdRate", tool: "settings", severity: "error", message: "Invalid exchange rate" }]);
   assert.equal(badCurrency.pricesComplete, false);
   assert.ok(badCurrency.findings.some(f => f.category === "price" && f.message === "Invalid exchange rate"));
+});
+
+test("legacy hydraulic velocity diagnostics remain visible without adding readiness blockers",async()=>{
+  const {collectProjectIssues}=await load("diagnostics");
+  const p=fixture();Object.assign(p.entities["station-dn"],{suctionCollectorDn:20,dischargeCollectorDn:20,suctionValveDn:20,dischargeValveDn:20});
+  const current=sync(p),issues=collectProjectIssues(current,resources.pumps,resources.components.collectorCatalog,resources.smartCabinets);
+  const speedIssues=issues.filter(issue=>issue.code==="velocity-exceeded");
+  assert(speedIssues.length>0);assert(speedIssues.every(issue=>issue.severity==="warning"));
+  assert.deepEqual(assessSpecification(current,undefined,issues),assessSpecification(current,undefined,issues.filter(issue=>issue.code!=="velocity-exceeded")));
 });
 
 test("removing catalog prices changes cost completeness without invalidating pump and assembly identities", () => {

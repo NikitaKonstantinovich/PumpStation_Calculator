@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "revision": "square-cabinet-mounts-v1",
+  "cabinets": {
+    "600": {
+      "widthMm": 600,
+      "heightMm": 600,
+      "mountingPoints": [
+        [
+          -279,
+          -279,
+          0
+        ],
+        [
+          -279,
+          279,
+          0
+        ],
+        [
+          279,
+          -279,
+          0
+        ],
+        [
+          279,
+          279,
+          0
+        ]
+      ],
+      "mountingStackMm": 1,
+      "originalSource": "Equipment/Electrical/3D/Шкафы/ШУ600_600_250.SLDPRT",
+      "originalSourceHash": "bd7b3276245bc31f455dd8bc9b5fa7560979ffef518bdeb6234deaa755c4c993",
+      "source": "Equipment/Electrical/3D/Шкафы/PumpStation-600-800-square-v1/cabinet-600x600x250.step",
+      "sourceHash": "a9bf5bf7d8c846b9b0e24591aa68d8d45f1142d03a7ef714afc28d9c2a44b162",
+      "meshUrl": "/model-assets/model-a9bf5bf7d8c846b9b0e24591aa68d8d45f1142d03a7ef714afc28d9c2a44b162-v1.stl",
+      "meshHash": "d73199918fc67c02f1d2a90a096cbec885cf16cd3562f40c981f23275210de74",
+      "bounds": [
+        -300.0,
+        -300.0,
+        0.0,
+        300.0,
+        300.0,
+        266.0
+      ]
+    },
+    "800": {
+      "widthMm": 800,
+      "heightMm": 800,
+      "mountingPoints": [
+        [
+          -379,
+          -379,
+          0
+        ],
+        [
+          -379,
+          379,
+          0
+        ],
+        [
+          379,
+          -379,
+          0
+        ],
+        [
+          379,
+          379,
+          0
+        ]
+      ],
+      "mountingStackMm": 4.2,
+      "spacerThicknessMm": 3,
+      "manufacturerArticle": "R5ST0883",
+      "productUrl": "https://www.dkc.ru/ru/catalog/165/r5st0883/",
+      "cadUrl": "https://cdn.promelec.ru/upload/grab/cdn.etm.ru/ipro/138/r5st0883.step",
+      "originalSourceHash": "bd3d406f9d8cf18b91f8939a2ab131462c32ea4ff68ec320a6c18ca9eda2dd3d",
+      "source": "Equipment/Electrical/3D/Шкафы/PumpStation-600-800-square-v1/cabinet-800x800x300-R5ST0883.step",
+      "sourceHash": "a9f3c4be6cd1ed70f6caa8a7302e90eff5c9a03914b456de27b79d72c6da8253",
+      "meshUrl": "/model-assets/model-a9f3c4be6cd1ed70f6caa8a7302e90eff5c9a03914b456de27b79d72c6da8253-v1.stl",
+      "meshHash": "b75dbbcd439262ae01cda055e8f071a7c975e4a4fb13b985e1d8bae93afb72ad",
+      "bounds": [
+        -400.372711,
+        -405.025476,
+        -0.0,
+        400.0,
+        400.0,
+        308.030434
+      ]
+    }
+  },
+  "stands": {
+    "left": {
+      "componentId": "frame-hardware-stand-left-1800",
+      "source": "Equipment/Electrical/3D/Шкафы/PumpStation-600-800-square-v1/stand-1800-left-cabinet-800x800.step",
+      "sourceHash": "7d125d7c9fe67c3ae0815dc3a768ee5027e2d535a28bb11349554613856f1684",
+      "meshUrl": "/model-assets/model-7d125d7c9fe67c3ae0815dc3a768ee5027e2d535a28bb11349554613856f1684-v1.stl",
+      "meshHash": "a12f02a72610010e69f1bf81e21c8cc4e7c87236a03dfd8abe7e2f2c1d2a3260",
+      "bounds": [
+        -6.0,
+        -6.0,
+        -40.0,
+        398.0,
+        1794.0,
+        0.0
+      ],
+      "heightMm": 1800,
+      "cabinetPoints": [
+        [
+          -6.0,
+          815.0,
+          -24.0
+        ],
+        [
+          -6.0,
+          1573.0,
+          -24.0
+        ]
+      ],
+      "mountingPoints": [
+        [
+          19.5,
+          -6.0,
+          -20.0
+        ],
+        [
+          369.5,
+          -6.0,
+          -20.0
+        ]
+      ],
+      "mountingCenter": [
+        194.5,
+        -6.0,
+        -20.0
+      ],
+      "originalSource": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка левая 1800х400 WD.STEP",
+      "originalSourceHash": "3f3151e8b5d450293363ad0782503b4769edf08b1640f8a1121afcc8b187e2cd"
+    },
+    "right": {
+      "componentId": "frame-hardware-stand-right-1800",
+      "source": "Equipment/Electrical/3D/Шкафы/PumpStation-600-800-square-v1/stand-1800-right-cabinet-800x800.step",
+      "sourceHash": "30f4642d69ca2b65f472fc766b96cc06d59e0e6bffd9387309d0b7773d6bb02e",
+      "meshUrl": "/model-assets/model-30f4642d69ca2b65f472fc766b96cc06d59e0e6bffd9387309d0b7773d6bb02e-v1.stl",
+      "meshHash": "cc8532ee7d6e6183b6b55d04e1189545ba8fe7deb562d6e2147695f49301e3a5",
+      "bounds": [
+        -6.0,
+        -6.0,
+        -3.0,
+        398.0,
+        1794.0,
+        37.0
+      ],
+      "heightMm": 1800,
+      "cabinetPoints": [
+        [
+          -6.0,
+          815.0,
+          21.0
+        ],
+        [
+          -6.0,
+          1573.0,
+          21.0
+        ]
+      ],
+      "mountingPoints": [
+        [
+          19.5,
+          -6.0,
+          17.0
+        ],
+        [
+          369.5,
+          -6.0,
+          17.0
+        ]
+      ],
+      "mountingCenter": [
+        194.5,
+        -6.0,
+        17.0
+      ],
+      "originalSource": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка правая 1800х400 WD.STEP",
+      "originalSourceHash": "1aa20234c0aebd3ef16c8d0ac50396d5e58511a7cfdfbf71c1114ddb0adb5c20"
+    }
+  }
+}

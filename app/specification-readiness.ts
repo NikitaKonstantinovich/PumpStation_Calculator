@@ -4,9 +4,10 @@ import { instrumentCount, separationEnabled } from "./hydraulic-option-config";
 import type { InputEntity, ProjectConfig, SettingsEntity, SpecEntity, SpecItem, SpecOption, SpecTechnicalStatus } from "./project-config";
 import { visibleSpecificationItems } from "./specification-presentation";
 import { pressureCheckWarning } from "./dn-defaults";
-import { secondaryStationEnabled, specificationSourceFingerprint, validStationInput } from "./station-specification";
+import { secondaryStationEnabled, specificationSourceFingerprint, validStationInput } from "./station-input-identity";
 import { installedInsertionPrice } from "./calculated-insertion";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
+import { automaticFrameItem } from "./frame-selection";
 
 export type SpecificationFinding = { id: string; category: "composition" | "technical" | "price"; severity: "error" | "warning"; message: string };
 export type RequiredSpecificationNode = { id: string; label: string; matches: (item: SpecItem) => boolean; quantity?: number; equipmentId?: string };
@@ -18,7 +19,7 @@ export const coreSpecificationHasPrice = (item: SpecItem) => item.technicalStatu
 export const coreSpecificationLineTotal = (item: SpecItem) => item.frameAssembly && item.technicalStatus!=="stale" && Number.isFinite(item.quantity) && item.quantity>0
   ? item.quantity*item.frameAssembly.parts.reduce((sum,p)=>sum+(typeof p.unitPriceRub==="number"&&Number.isFinite(p.unitPriceRub)&&p.unitPriceRub>=0&&Number.isFinite(p.quantity)&&p.quantity>0?p.unitPriceRub*p.quantity:0),0)
   : specificationHasPrice(item) && Number.isFinite(item.quantity) && item.quantity > 0 ? item.price! * item.quantity : 0;
-type ExistingIssue = { id: string; tool: string; severity: "error" | "warning"; message: string; subject?: string };
+type ExistingIssue = { id: string; tool: string; severity: "error" | "warning"; message: string; subject?: string; code?: string };
 
 export function specificationTechnicalStatus(item: SpecItem): SpecTechnicalStatus {
   const checks = [...(item.inletPressureCheck?.checks ?? []), ...(item.dischargePressureCheck?.checks ?? [])];
@@ -38,7 +39,17 @@ export function requiredSpecificationNodes(project: ProjectConfig): RequiredSpec
   role("suctionCollector", "Всасывающий коллектор", 1);
   role("dischargeCollector", "Напорный коллектор", 1);
   role("frame", "Рама насосной установки");
-  role("mountingKit", "Монтажный комплект рамы");
+  const spec = project.entities["station-spec"] as SpecEntity;
+  const manualFrame = spec.items.some(item => item.option === "frame" && !automaticFrameItem(item));
+  const frameParts = manualFrame ? [] : spec.frameCalculation?.parts.filter(part => part.role !== "frame") ?? [];
+  // Calculated frames replace the old lump-sum mounting kit with individual
+  // BOM rows. Check every expected part, including its quantity and identity.
+  if (frameParts.length) for (const part of frameParts) nodes.push({
+    id: `frame-part/${part.id}`, label: `Комплектация рамы: ${part.name}`, quantity: part.quantity,
+    matches: item => item.generatedBy === "station" && item.assemblyRole === part.id &&
+      (!part.componentId || item.equipmentId === part.componentId),
+  });
+  else role("mountingKit", "Крепёж рамы и оборудования");
   role("externalElectrical", "Внешняя электрика станции");
   for (const secondary of [false, ...(secondaryStationEnabled(settings) ? [true] : [])]) {
     const input = project.entities[secondary ? "system-input-2" : "system-input"] as InputEntity;
@@ -83,6 +94,9 @@ export function coreAssessSpecification(project: ProjectConfig, displayedItems?:
   const add = (category: SpecificationFinding["category"], id: string, message: string, severity: SpecificationFinding["severity"] = "warning") => findings.push({ category, id: `spec/readiness/${id}`, message, severity });
   // Reuse established engineering diagnostics; drawings/3D are outside specification readiness.
   for (const issue of existingIssues) {
+    // Velocity limits remain visible in hydraulic diagnostics, but do not make
+    // an otherwise complete specification unfinished.
+    if (issue.code === "velocity-exceeded") continue;
     if (["input", "input2", "chart", "chart2", "dn", "collectors", "components", "cabinet"].includes(issue.tool) || /^(?:sketch|sketch2)\/availability$/.test(issue.id)) {
       add("technical", `condition/${issue.id}`, `${issue.subject ? `${issue.subject}: ` : ""}${issue.message}`, issue.severity);
     } else if (issue.id.startsWith("settings/rates/") || issue.id.startsWith("settings/discounts/")) add("price", `condition/${issue.id}`, issue.message, issue.severity);
@@ -121,8 +135,13 @@ export function coreAssessSpecification(project: ProjectConfig, displayedItems?:
       add("composition",`parts/orphan/${index}`,`${item.name}: отсутствует связанное изделие гидравлического узла.`);
     if (!Number.isFinite(item.quantity) || item.quantity <= 0) add("composition", `item/${index}/quantity`, `${item.name}: количество не определено; стоимость позиции не рассчитана.`);
     const status = specificationTechnicalStatus(item);
+    // A catalogue cabinet with the nearest larger power rating remains a visible
+    // selection warning, but does not make an otherwise complete BOM unfinished.
+    const cabinetPowerWarning = item.option === "controlCabinet" && Boolean(item.equipmentId) && status === "unverified" &&
+      !item.technicalNotes?.length && item.description?.startsWith("Предупреждение: точного ШУ") &&
+      item.description.includes("выбран ближайший больший номинал");
     if (status === "stale") add("composition", `item/${index}/stale`, `${item.name}: соответствие текущей конфигурации не подтверждено.`);
-    if (status !== "ready") add("technical", `item/${index}`, `${item.name}: ${item.technicalNotes?.join(" ") || ({ incomplete: "узел не рассчитан полностью", unverified: "требуется проверка исполнения", stale: "результат требует пересчёта", error: "техническая ошибка" } as const)[status]}.`, status === "error" ? "error" : "warning");
+    if (status !== "ready" && !cabinetPowerWarning) add("technical", `item/${index}`, `${item.name}: ${item.technicalNotes?.join(" ") || ({ incomplete: "узел не рассчитан полностью", unverified: "требуется проверка исполнения", stale: "результат требует пересчёта", error: "техническая ошибка" } as const)[status]}.`, status === "error" ? "error" : "warning");
     if (!specificationHasPrice(item)) add("price", `price/${index}`, `${item.name}: цена не указана или некорректна; в стоимость не включена.`);
   }
   const compositionComplete = !findings.some(finding => finding.category === "composition");

@@ -9,7 +9,7 @@ export type PumpProperties = Record<string, PumpPropertyValue>;
 export type PumpSpatialData = {
   version: 1; units: "mm"; coordinateSystem: "inlet";
   boundsMm: [number | null, number | null, number | null, number | null, number | null, number | null];
-  ports: Array<{ id: "inlet" | "outlet"; point: [number, number, number]; axis: [number, number, number]; source: string }>;
+  ports: Array<{ id: "inlet" | "outlet"; point: [number, number, number]; axis: [number, number, number]; source: string; provisional?: boolean }>;
   source: string; rule: string; issues: string[];
 };
 export type Pump = {
