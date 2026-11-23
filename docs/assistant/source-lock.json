@@ -78,7 +78,7 @@
     "app/specification-order.ts": "c40b7600e8257184790c0a2018654cd6cdb34054073c05afc1645b13360a7377",
     "app/specification-readiness.ts": "b5d88983faf4112023f80dc13fec1857aed90306d216df7c3f8295b4562b3bfb",
     "app/station-hydraulic-ports.ts": "c8e970995e29a81ff440833710d11d42e8f05a133305549298e4fe0eccad4b39",
-    "app/station-input-identity.ts": "8e8962b42bca8816f75d185caea4cefbe70eefee56e75f6fc69ca08f481493d6",
+    "app/station-input-identity.ts": "1db28e929deb8b245ec4d52fb7c3a5eb131f0b615fe87136d442910c4bb17dfc",
     "app/station-insertion-selection.ts": "1dbc9894ca636109a289357a8cde0854d40d3d87dc948a4e77ba1c2dbf71dbf8",
     "app/station-labor.ts": "70a531edd938beceb5aeb81059cba8ea100af42acd549c1482f39fb506c8ce32",
     "app/station-markup.ts": "3c40a4894a3ffcf75aabe574eaa8ed45b2a6b56f25eee3dfa698db214c4e9b11",
