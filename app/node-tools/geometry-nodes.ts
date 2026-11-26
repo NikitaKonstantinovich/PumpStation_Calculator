@@ -1,6 +1,8 @@
 import { makeField, type NodeType } from "../engineering/schema";
 import type { Step } from "../engineering/engine";
-import type { ModelEntity, ProjectConfig } from "../project-config";
+import type { ModelEntity, ProjectConfig, SettingsEntity, SpecEntity } from "../project-config";
+import { removeLegacyFireRelayModels } from "../model-editor/instrument-assemblies";
+import { editorWithoutSeparateCabinet } from "../model-editor/separate-cabinet";
 import type { Pump } from "../pump-catalog";
 import { canUseGeometry } from "../user-types";
 import type { ParameterBinding, ToolContext, Values, View } from "./schema";
@@ -17,6 +19,26 @@ export function executeGeometry(step:Step,v:Values,context:ToolContext):Values|u
   const enabled=v.enabled===true && canUseGeometry(context.role);
   const data=v.data as {project?:ProjectConfig;pumps?:Pump[]}|undefined;
   const view:View={kind:"station-geometry",node:step.id,label:"3D-модель установки",enabled,binding};
-  if(enabled && data?.project && Array.isArray(data.pumps))view.geometry={project:data.project,pumps:data.pumps,model:binding?.value&&typeof binding.value==="object"?binding.value as ModelEntity:{kind:"model",view:{rotation:0,zoom:1}}};
+  if (enabled && data?.project && Array.isArray(data.pumps)) {
+    let model: ModelEntity = binding?.value && typeof binding.value === "object"
+      ? binding.value as ModelEntity : { kind: "model", view: { rotation: 0, zoom: 1 } };
+    // Workspace 2 saves the editor in a graph parameter, outside the station-model
+    // entity decoded by parseProjectConfig. Clean the bound scene before first display.
+    const editor = model.editor;
+    if (editor?.assembly) {
+      const spec = (data.project.entities["station-spec"] as SpecEntity | undefined)?.items;
+      const separate = (data.project.entities["station-settings"] as SettingsEntity | undefined)?.cabinetSeparate === true;
+      const assembly = removeLegacyFireRelayModels(editor.assembly, spec);
+      let cleaned = editor;
+      if (assembly !== editor.assembly) {
+        const selectedId = assembly.components.some(c => c.id === editor.selectedId) ? editor.selectedId : null;
+        cleaned = { ...editor, assembly, selectedId };
+      }
+      cleaned = editorWithoutSeparateCabinet(cleaned, separate, spec);
+      // The graph validates the original parameter binding; the editor consumes the cleaned model.
+      if (cleaned !== editor) model = { ...model, editor: cleaned };
+    }
+    view.geometry = { project: data.project, pumps: data.pumps, model };
+  }
   return {value:view};
 }

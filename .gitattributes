@@ -1,0 +1,22 @@
+# vite.config.ts hashes the raw bytes of the top-level app TypeScript files.
+# Preserve the deployed calculation method ID in fresh checkouts on every OS.
+app/*.ts text eol=crlf
+app/collector-physical-inputs.ts text eol=lf
+app/collector-threaded-outlets.ts text eol=lf
+app/component-insert-calculations.ts text eol=lf
+app/electrical-base-values.ts text eol=lf
+app/electrical-kit-catalog.ts text eol=lf
+app/elevation-insertion-bom.ts text eol=lf
+app/elevation-route.ts text eol=lf
+app/fire-pump-instruments.ts text eol=lf
+app/flange-verification.ts text eol=lf
+app/graph-value.ts text eol=lf
+app/pump-motor-current.ts text eol=lf
+app/pump-orientation.ts text eol=lf
+app/smart-cabinet-mounting.ts text eol=lf
+app/station-electrical-kit.ts text eol=lf
+app/station-elevation-insertions.ts text eol=lf
+app/station-line-geometry.ts text eol=lf
+app/use-incremental-calculation.ts text eol=lf
+# This deployed source has mixed line endings. Retain its exact bytes.
+app/component-insert-3d-server.ts -text !eol whitespace=trailing-space,space-before-tab,cr-at-eol

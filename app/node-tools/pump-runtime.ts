@@ -3,6 +3,7 @@ import { withEvaluationProgram } from "../engineering/runtime";
 import { coreFilterSelectionCatalog, coreReserveCandidates, coreMeasureCandidates, comparePumpCandidates, type PumpSelectionInput } from "../pump-selection";
 import { coreUsablePump, pumpHasNonRoundFlange, PUMP_ROUND_FLANGE_REQUIRED } from "../pump-catalog";
 import { pumpTypeLabel } from "../pump-filters";
+import { isVerticalPump, SECONDARY_VERTICAL_REQUIRED } from "../pump-orientation";
 import { MAX_WORKING_PUMPS } from "../pump-counts";
 import type { CatalogItem, CatalogSnapshot } from "./catalog-schema";
 import { TABLE_COLUMNS, type PumpDataset, type PumpRow, type SelectionProof, type SelectionState } from "./pump-nodes";
@@ -115,7 +116,14 @@ export function validatePumpSelection(data: PumpDataset, value: unknown, binding
     valid = false;
   const row = data.rows.find(row => row.variantId === id);
   const pump = row?.item.pump ?? (id && catalogue?.id === data.snapshotId ? catalogue.items.find(item => item.variantId === id)?.pump : undefined);
-  if (value != null && !proof) message = "Подтверждение выбора повреждено. Выберите исполнение заново";else if (proof?.snapshotId !== data.snapshotId && proof) message = "Выбор относится к другому снимку каталога. Требуется повторное подтверждение";else if (proof && pump && pumpHasNonRoundFlange(pump)) message = PUMP_ROUND_FLANGE_REQUIRED;else if (proof?.requestKey !== data.requestKey && proof) message = "Условия или алгоритм изменились. Требуется повторная проверка выбранного насоса";else if (proof && !row) message = "Выбранное исполнение отсутствует в текущих результатах";else if (proof && (!row?.measured || !row.selectable || !row.candidate?.point)) message = "Для выбранного исполнения нет подтверждённой допустимой рабочей точки";else if (proof && row) {
+  if (value != null && !proof) message = "Подтверждение выбора повреждено. Выберите исполнение заново";
+  else if (proof && proof.snapshotId !== data.snapshotId) message = "Выбор относится к другому снимку каталога. Требуется повторное подтверждение";
+  else if (proof && pump && data.request?.requireVerticalPump && !isVerticalPump(pump)) message = SECONDARY_VERTICAL_REQUIRED;
+  else if (proof && pump && pumpHasNonRoundFlange(pump)) message = PUMP_ROUND_FLANGE_REQUIRED;
+  else if (proof && proof.requestKey !== data.requestKey) message = "Условия или алгоритм изменились. Требуется повторная проверка выбранного насоса";
+  else if (proof && !row) message = "Выбранное исполнение отсутствует в текущих результатах";
+  else if (proof && (!row?.measured || !row.selectable || !row.candidate?.point)) message = "Для выбранного исполнения нет подтверждённой допустимой рабочей точки";
+  else if (proof && row) {
     valid = true;
     message = "Гидравлический выбор подтверждён для текущих условий и снимка каталога";
   }
@@ -358,6 +366,14 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
         next.total = next.rows.length;
         return output(next, step);
       }
+    case "pump.secondaryScope": {
+      const source = dataset(v.candidates);
+      const primary = v.primaryPump as CatalogItem | null;
+      if (!isVerticalPump(primary?.pump)) return output(source, step);
+      const rows = source.rows.filter(row => isVerticalPump(row.item.pump));
+      const request = source.request ? { ...source.request, requireVerticalPump: true } : null;
+      return output({ ...source, rows, total: rows.length, request }, step);
+    }
     case "pump.rank":
       {
         const source = dataset(v.candidates);
@@ -466,7 +482,7 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
             columnsSpec: tableColumns(v),
             total: data.totalGroups ?? groupPumpResults(data.rows).length,
             selection,
-            hint: !data.request ? "Заполните корректные условия подбора" : data.rows.length ? "" : "Подходящих насосов в этом снимке каталога не найдено",
+            hint: !data.request ? "Заполните корректные условия подбора" : data.rows.length ? "" : data.request.requireVerticalPump ? "Подходящих вертикальных насосов для второго контура не найдено" : "Подходящих насосов в этом снимке каталога не найдено",
             issues
           } satisfies View,
           issues

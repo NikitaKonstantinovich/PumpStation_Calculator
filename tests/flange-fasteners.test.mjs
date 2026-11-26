@@ -63,6 +63,24 @@ test("one actual-size set spans two flanges and actual gasket; renderer instance
   assert.deepEqual(rebuildFasteners(a),a);
 });
 
+test("017W uses the specified studs and two nuts and washers in 3D on both regular and last-pump tank joints",()=>{
+  for(const role of ["primary-valve-fasteners-studs","primary-tank-valve-fasteners-studs"]){
+    const assembly=pair(), valve=assembly.components.find(c=>c.id==="gasket");
+    valve.name="Затвор 017W";valve.line.role="primaryDischargeValve";
+    const stud=hardware.items.find(item=>item.kind==="stud"&&item.diameter===16&&item.length>=90);
+    assert.ok(stud);
+    const row={...valve,id:"specified-studs",equipmentId:stud.id,shape:undefined,ports:[],line:{...valve.line,role,quantity:8}};
+    assembly.components.push(row);
+    const group=rebuildFasteners(assembly).components.find(c=>c.fastener);
+    assert.equal(group.fastener.status,"ready",group.fastener.issues.join("; "));
+    assert.equal(group.fastener.hardware.rod.id,stud.id);
+    assert.equal(group.fastener.dimensions.ends,2);
+    const object=fastenerObject(group);
+    assert.deepEqual(object.children.map(mesh=>mesh.count),[8,16,16]);
+    disposeObject(object);
+  }
+});
+
 test("saved DN65 PN16 joint adopts the eight rods in its specification and still verifies both flanges",()=>{
   const a=pair(), faces=a.components.filter(c=>c.shape?.kind==="flange");
   for(const c of faces){

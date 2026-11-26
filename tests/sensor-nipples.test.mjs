@@ -5,10 +5,16 @@ import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 import { importComponentDimensions } from "../scripts/import-collar-dimensions.mjs";
 const { mergeSensorNipples: merge, sensorManagedColumns: columns, SENSOR_FIELDS } = await loadTs(new URL("../app/component-sensor-nipples.ts", import.meta.url));
-const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
+const { makeInsertCatalog: currentInsertCatalog, CONFIRMED_INSERT_ENGINEERING } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
 const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
 const reference = JSON.parse(await readFile(new URL("../data/sensor-nipple-reference.json", import.meta.url), "utf8"));
 const source = JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8"));
+// Reproduce the archived DN15 relay policy and its source audit independently of the current tank fitting.
+const legacyEngineering = { ...CONFIRMED_INSERT_ENGINEERING,
+  sensorNipple: { dn: 15, threadGender: "male", withPlug: true, source: "Archived relay fitting" },
+  sensorNipplePn25Allowance: JSON.parse(await readFile(new URL("../data/sensor-nipple-pn25-policy.json", import.meta.url), "utf8")),
+};
+const makeInsertCatalog = data => currentInsertCatalog(data, legacyEngineering);
 const original = structuredClone(source);
 for (const item of original.items) item.fields = item.fields.filter(field => !columns.includes(field.column));
 const id = "сгоны-резьба-002-r0017";

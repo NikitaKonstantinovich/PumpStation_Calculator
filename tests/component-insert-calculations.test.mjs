@@ -159,20 +159,34 @@ test("missing required end stays incomplete and cannot be replaced by the other 
   }
 });
 
-test("production scope excludes DN15/20/25 flange and collar ends for every material and PN", () => {
+test("only the DN25 PN16 compact pump adapter may use a small flange or collar", () => {
   const catalog = adapter.makeInsertCatalog(source);
   assert.deepEqual(catalog.engineering.flangedEndExclusions.dns, [15, 20, 25]);
   const results = rows(catalog, { dnFrom: 15, dnTo: 200, materials: ["st20", "aisi304"], includeEccentric: true });
   assert.ok(results.length > 0);
   for (const row of results) {
     if ([15, 20, 25].includes(row.dnLarge)) assert.equal(row.leftConnection, "threaded");
+    if (row.dnSmall === 25 && row.rightConnection !== "threaded") {
+      assert.equal(row.dnLarge, 25);
+      assert.equal(row.pn, 16);
+      assert.equal(row.configuration.construction, "compact-threaded");
+      assert.equal(row.withSensorNipple, false);
+      continue;
+    }
     if ([15, 20, 25].includes(row.dnSmall)) assert.equal(row.rightConnection, "threaded");
   }
   const small = rows(catalog, { dnFrom: 15, dnTo: 25, materials: ["st20", "aisi304"] });
-  assert.equal(small.length, 12);
-  assert.ok(small.every(r => r.leftConnection === "threaded" && r.rightConnection === "threaded" && r.dnLarge === r.dnSmall));
+  assert.equal(small.filter(r => r.leftConnection === "threaded" && r.rightConnection === "threaded" && r.dnLarge === r.dnSmall).length, 12);
+  const adapters = small.filter(r => r.rightConnection !== "threaded");
+  assert.equal(adapters.length, 2);
+  const steel = adapters.find(r => r.material === "st20");
+  assert.equal(steel.complete, true, steel.warnings.join("\n"));
+  assert.equal(steel.totalLengthMm, 43);
+  assert.ok(steel.bom.some(row => row.componentId === "st20-ready-bore:25-16" && row.quantity === 1));
+  assert.ok(steel.bom.some(row => row.componentId === "thread-end:dnru-d270-18512" && row.quantity === 1));
+  assert.ok(!steel.bom.some(row => row.kind === "pipe" || row.role.includes("boring")));
   assert.ok(results.some(row => row.dnLarge === 32 && row.dnSmall === 32 && row.leftConnection === "collar"));
-  assert.match(calc.insertCatalogMetadata(catalog).connectionNotes.join(" "), /DN15, DN20, DN25.*только в резьбовом/);
+  assert.match(calc.insertCatalogMetadata(catalog).connectionNotes.join(" "), /DN25 PN16.*фланец–резьба/);
 });
 
 test("threaded inserts require equal DN, preserve straight mixed ends, exclude both reducer geometries", () => {
@@ -360,6 +374,150 @@ test("straight mirror ends collapse, including loose-flange variants, while one 
   assert.equal(rows(catalog).length, 1);
 });
 
+test("DN25 tank connection is available only on straight inserts for both station materials", () => {
+  const catalog = adapter.makeInsertCatalog(source);
+  for (const material of ["st20", "aisi304"]) {
+    const selection = { dnFrom: 50, dnTo: 50, materials: [material] };
+    const tank = rows(catalog, { ...selection, withSensorNipple: true, includeEccentric: true });
+    assert.ok(tank.length > 0);
+    assert.ok(tank.every(row => row.geometry === "straight" && row.dnLarge === row.dnSmall
+      && row.withSensorNipple && row.configuration.sensor.dn === 25 && row.configuration.sensor.orientation === "side"));
+    assert.deepEqual(tank.map(row => row.identityKey),
+      rows(catalog, { ...selection, withSensorNipple: true, includeEccentric: false }).map(row => row.identityKey));
+    for (const includeEccentric of [false, true]) {
+      const ordinary = rows(catalog, { ...selection, withSensorNipple: false, includeEccentric });
+      assert.deepEqual(new Set(ordinary.map(row => row.geometry)), new Set(includeEccentric
+        ? ["straight", "concentric", "eccentric"] : ["straight", "concentric"]));
+      assert.ok(ordinary.every(row => !row.withSensorNipple && !row.configuration.sensor.requested
+        && row.bom.every(part => part.role !== "sensor-nipple")));
+    }
+  }
+});
+
+test("the side outlet for a tank from 50 L adds one DN25 threaded piece and one weld", () => {
+  const catalog = adapter.makeInsertCatalog(source);
+  for (const material of ["st20", "aisi304"]) {
+    const calculate = withSensorNipple => rows(catalog, { materials: [material], withSensorNipple }).find(row =>
+      row.geometry === "straight" && row.pn === 16 && row.leftConnection !== "threaded" && row.rightConnection !== "threaded");
+    const bare = calculate(false), tank = calculate(true);
+    assert.ok(tank.complete, tank.warnings.join(" "));
+    const branch = tank.bom.find(item => item.role === "sensor-nipple");
+    const stock = catalog.parts.find(part => part.id === branch.componentId);
+    const weld = tank.welds.find(item => item.role === "sensor-weld");
+    assert.equal(branch.quantity, 1);
+    assert.equal(stock.dn, 25);
+    assert.equal(stock.thread, '1"');
+    assert.equal(stock.threadGender, "male");
+    assert.equal(tank.configuration.sensor.orientation, "side");
+    assert.equal(tank.configuration.sensor.plug, null);
+    assert.ok(!tank.bom.some(item => item.role === "sensor-plug"));
+    assert.equal(tank.totalLengthMm, bare.totalLengthMm);
+    assert.equal(weld.lengthMm, Math.PI * stock.outerDiameter);
+    near(tank.price - bare.price, stock.price + weld.cost);
+    assert.match(tank.description, /мембранного бака (?:объёмом )?от 50 л/);
+  }
+});
+
+test("DN250 PN25 keeps the pressure of its catalogue takeoff and prefers a sufficient PN when available", () => {
+  const catalog = adapter.makeInsertCatalog(source);
+  const calculate = (withSensorNipple = true) => rows(catalog, { dnFrom: 250, dnTo: 250, materials: ["st20"], withSensorNipple }).find(row => row.pn === 25 && row.geometry === "straight");
+  const bare = calculate(false);
+  const tank = calculate();
+  const outlet = tank.bom.find(part => part.role === "sensor-nipple");
+  const stock = catalog.parts.find(part => part.id === outlet.componentId);
+  assert.equal(stock.pn, 16);
+  assert.equal(tank.complete, true);
+  assert.equal(tank.totalLengthMm, bare.totalLengthMm);
+  near(tank.price - bare.price, stock.price + tank.welds.find(item => item.role === "sensor-weld").cost);
+  const pressure = row => row.assumptions.filter(note => note.code === "tank-nipple-pressure-check");
+  assert.equal(pressure(tank).length, 1);
+  assert.match(pressure(tank)[0].source, /PN сгона 16.*PN вставки 25/);
+  assert.ok(!tank.description.includes(pressure(tank)[0].message));
+  stock.pn = null;
+  const unknown = calculate();
+  assert.equal(unknown.price, tank.price);
+  assert.match(pressure(unknown)[0].source, /PN сгона в каталоге не указан/);
+  const rated = { ...stock, id: "fixture-verified-dn25", pn: 25 };
+  catalog.parts.push(rated);
+  const policy = catalog.engineering.sensorNipple;
+  catalog.engineering = { ...catalog.engineering, sensorNipple: { ...policy, weldOnStubIds: [...policy.weldOnStubIds, rated.id] } };
+  assert.equal(calculate().bom.find(part => part.role === "sensor-nipple").componentId, rated.id);
+  rated.price = null;
+  assert.equal(calculate().bom.find(part => part.role === "sensor-nipple").componentId, stock.id);
+});
+
+test("compact tank inserts keep the purchased body if the outlet fits and use a cut pipe if a known thread blocks it", () => {
+  const catalog = adapter.makeInsertCatalog(source);
+  const calculate = dn => rows(catalog, { dnFrom: dn, dnTo: dn, materials: ["st20"], withSensorNipple: true }).find(row =>
+    row.pn === 16 && row.leftConnection === "threaded" && row.rightConnection === "threaded");
+  for (const dn of [15,20]) {
+    const row = calculate(dn);
+    assert.ok(row.warnings.some(reason => /превышает Ø основы/.test(reason)));
+    assert.equal(row.price, null);
+  }
+  const compact = calculate(25);
+  assert.ok(compact.complete && compact.price > 0);
+  assert.equal(compact.baseLengthMm, 38);
+  assert.equal(compact.totalLengthMm, 76);
+  const acceptedLength = compact.dimensions.find(d => d.name === "Длина основы для компоновки боковой врезки");
+  assert.equal(acceptedLength.value, compact.baseLengthMm);
+  assert.match(acceptedLength.source, /по правилу расчёта вставок со сгоном DN15/i);
+  const body = catalog.parts.find(part => part.id === compact.bom.find(item => item.role === "base").componentId);
+  body.threadLengthMm = 15;
+  const extended = calculate(25);
+  assert.ok(extended.complete, extended.warnings.join(" "));
+  assert.equal(extended.configuration.construction, "pipe-threaded");
+  assert.equal(extended.configuration.axialLeftMm, body.lengthMm);
+  assert.equal(extended.configuration.axialRightMm, body.lengthMm);
+  assert.equal(extended.baseLengthMm, Math.floor(body.outerDiameter) + 1);
+  assert.equal(extended.totalLengthMm, 2 * body.lengthMm + extended.baseLengthMm);
+  assert.equal(extended.bom.find(item => item.role === "base").quantity, extended.baseLengthMm / 1000);
+  assert.equal(extended.bom.filter(item => item.kind === "threadEnd" && item.componentId === body.id)
+    .reduce((sum, item) => sum + item.quantity, 0), 3);
+  near(extended.bom.find(item => item.kind === "painting").quantity, extended.totalLengthMm / 1000);
+  near(insertionPrice({ calculation: extended }), extended.price);
+  catalog.parts.push({ ...body, id: "fixture-long-body", lengthMm: 120 });
+  const longer = calculate(25);
+  assert.ok(longer.complete, "a sufficiently long verified body can carry the tank branch");
+  assert.equal(longer.bom.find(item => item.role === "base").componentId, "fixture-long-body");
+  assert.equal(longer.bom.find(item => item.role === "sensor-nipple").componentId, body.id);
+  assert.ok(longer.dimensions.every(d => d.name !== acceptedLength.name));
+});
+
+test("a cut pipe grows only to the first whole millimetre that clears the centred tank branch", () => {
+  const catalog = fixture();
+  const outlet = part("nipple", 25, 16, { lengthMm: 38, thread: '1"', threadGender: "male" });
+  catalog.parts.push(outlet);
+  catalog.engineering.sensorNipple = { dn: 25, threadGender: "male", withPlug: false, orientation: "side", source: provenance };
+  const length = 34;
+  catalog.standardBolts[0].lengthMm = length;
+  for (const reference of catalog.engineering.boltReferences) {
+    reference.minimumLengthMm = length;
+    reference.standardLengthMm = length;
+  }
+  const calculate = withSensorNipple => rows(catalog, { withSensorNipple })
+    .find(row => row.pn === 16 && row.geometry === "straight" && row.leftConnection === "flanged");
+  const plain = calculate(false), fits = calculate(true);
+  assert.ok(plain.complete && fits.complete);
+  assert.equal(fits.baseLengthMm, plain.baseLengthMm);
+  // Equality is contact, including for integer thread diameters.
+  outlet.outerDiameter = length;
+  const extended = calculate(true);
+  assert.ok(extended.complete, extended.warnings.join(" "));
+  assert.equal(extended.baseLengthMm, length + 1);
+  assert.equal(extended.configuration.baseLengthMm, extended.baseLengthMm);
+  assert.equal(extended.totalLengthMm, plain.totalLengthMm + 1);
+  const pipe = extended.bom.find(item => item.role === "base");
+  const paint = extended.bom.find(item => item.kind === "painting");
+  for (const item of [pipe, paint]) {
+    near(item.quantity, extended.baseLengthMm / 1000);
+    near(item.cost, item.quantity * item.unitPrice);
+  }
+  near(extended.price - plain.price, outlet.price + extended.welds.find(item => item.role === "sensor-weld").cost
+    + (pipe.unitPrice + paint.unitPrice) / 1000);
+  assert.deepEqual(calculate(false), plain);
+});
+
 test("sensor nipple requires complete execution and compatible priced plug; plug adds no weld", () => {
   const catalog = fixture(); catalog.engineering.sensorNipple = { dn: 15, threadGender: "male", withPlug: true, source: provenance };
   catalog.parts.push(part("nipple", 15, 16, { lengthMm: 110, thread: '1/2"', threadGender: "male", price: 44 }));
@@ -439,13 +597,13 @@ test("real source duplicate conflicting price remains one blocked geometry; unma
   assert.ok(unknown.length); assert.ok(unknown.every(row => !row.complete && row.price === null));
 });
 
-test("standard length can resolve missing data while equal candidates preserve ambiguity", () => {
+test("standard length uses the longest applicable table entry and preserves a measured length", () => {
   const withoutAdoption = structuredClone(source);
   for (const item of withoutAdoption.items) item.fields = item.fields.filter(field => !field.column.startsWith("CALC_ANALOG_"));
   const catalog = adapter.makeInsertCatalog(withoutAdoption);
   const ambiguous = catalog.parts.find(part => part.id === "переходы-001-r0057");
-  assert.equal(ambiguous.lengthMm, null);
-  assert.ok(ambiguous.warnings.some(reason => /Проверка длины:.*55.*75/.test(reason)));
+  assert.equal(ambiguous.lengthMm, 75);
+  assert.match(ambiguous.standardLengthSource, /55 \/ 75 мм/);
   const unsupported = catalog.parts.find(part => part.id === "переходы-001-r0006");
   assert.equal(unsupported.lengthMm, 38);
   assert.match(unsupported.standardLengthSource, /проектное решение.*ГОСТ 17378/i);
@@ -490,8 +648,7 @@ test("confirmed scope includes loose flanges in composition and price without ad
   for (const row of pn25) assert.equal(row.complete, row.bom.filter(item => item.componentId === "newkey-din2503:NK-FDh50-4").length === 2);
   const withNipple = rows(catalog, { dnFrom: 50, dnTo: 50, materials: ["aisi304"], withSensorNipple: true });
   assert.ok(withNipple.some(row => row.pn === 16 && row.complete));
-  assert.ok(withNipple.some(row => row.pn === 25 && row.complete));
-  assert.ok(withNipple.filter(row => row.pn === 25).every(row => row.assumptions?.some(item => item.code === "sensor-pn25-pressure")));
+  assert.ok(withNipple.some(row => row.pn === 25 && row.complete && row.price > 0 && row.assumptions?.some(note => note.code === "tank-nipple-pressure-check")));
 });
 
 function buttCollarFixture() {
@@ -701,5 +858,8 @@ test("ready insert thread ends never replace collector sensor sgons", async () =
   const {makeCollectorCatalog}=await loadTs(new URL('../app/collector-catalog.ts',import.meta.url));
   const actual=makeCollectorCatalog(source);
   const previous=makeCollectorCatalog({...source,items:source.items.filter(i=>!i.id.startsWith('thread-end:'))});
-  assert.deepEqual(actual,previous);
+  const outlets=actual.components.filter(part=>part.kind==="threadEnd");
+  assert.ok(outlets.some(part=>part.dn===25));
+  assert.ok(outlets.every(part=>part.threadGender==="male"));
+  assert.deepEqual({...actual,components:actual.components.filter(part=>part.kind!=="threadEnd")},previous);
 });

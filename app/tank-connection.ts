@@ -1,11 +1,15 @@
 import type { AssemblyComponent } from "./suction-catalog";
+import type { SettingsEntity } from "./project-config";
 import pricing from "../data/tank-valve-pricing.json";
 
-export const TANK_LAYOUT_REVISION = "tank-dn20-valve-8l-v3";
+export const TANK_LAYOUT_REVISION = "tank-side-insertion-dn25-v5";
+export const TANK_INSERTION_PORT_ID = "discharge:insertion-tank";
+export function usesTankInsertion(settings: Pick<SettingsEntity, "membraneTank" | "membraneTankVolume">) {
+  return settings.membraneTank && settings.membraneTankVolume >= 50;
+}
 export const TANK_PRICE_REVISION = `tank-valve-price-${pricing.checkedOn}-v1`;
 export const TANK_PUMP_GAP_MM = 200;
 export const tankConnectionDn = () => 20;
-export const TANK_ADAPTER_20_25_ID = "резьбовые-фитинги-002-r0227";
 export const TANK_VALVE_20_ID = "tank-ld-pride-dn20-drain";
 const estimatedPrice = Math.round(pricing.offers.reduce((sum, offer) => sum + offer.priceRub, 0) / pricing.offers.length * 100) / 100;
 const priceSource = `${pricing.basis} ${pricing.method} Проверено ${pricing.checkedOn}: ${pricing.offers.map(offer => `${offer.seller} — ${offer.priceRub} ₽/шт. (${offer.kind}); ${offer.url}`).join("; ")}. Принято ${estimatedPrice} ₽/шт.`;

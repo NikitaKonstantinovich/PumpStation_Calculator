@@ -1,4 +1,4 @@
-"""Add the nine sourced insert flange records and correct the matching B face heights."""
+"""Add sourced insert flange records and correct the matching B face heights."""
 import argparse
 from contextlib import closing
 from datetime import datetime, timezone

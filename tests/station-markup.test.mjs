@@ -43,6 +43,100 @@ test('nested frame stock and welding are included once using complete assembly c
  frame.frameAssembly.parts[0].unitPriceRub=null;assert.equal(calculateStationMarkup(p).costRub,null);
 });
 
+test('actual frame and hydraulic fasteners omit only missing prices and retain their own price findings',()=>{
+ const p=completeAssembly(),spec=p.entities['station-spec'];
+ const extra=(section,name,assemblyRole,quantity,price,id)=>({
+  position:'99',section,name,assemblyRole,equipmentId:id,details:'',unit:'шт.',status:'selected',technicalStatus:'ready',quantity,price
+ });
+ const rows=[
+  extra('frame','Болт М6×35 DIN933','frame/hardware/smart-cabinet-bolt-m6-35',4,null,'smart-cabinet-bolt-m6-35'),
+  extra('frame','Гайка М6 DIN934','frame/hardware/smart-cabinet-nut-m6',4,null,'smart-cabinet-nut-m6'),
+  extra('frame','Шайба увеличенная 6 DIN9021','frame/hardware/smart-cabinet-washer-m6-wide',8,null,'smart-cabinet-washer-m6-wide'),
+  extra('suction','Шпилька М10 для фланцев DN50','primary-valve-fasteners-studs',8,null),
+  extra('discharge','Гайка М10 DIN934','network-fasteners-nuts',16,2.5,'метизы-003-r0107'),
+ ];
+ spec.items.push(...rows);
+ const result=calculateStationMarkup(p);
+ assert.deepEqual(result.issues,[]);assert.equal(result.frameCostRub,1100);assert.equal(result.hydraulicCostRub,814);assert.equal(result.costRub,574.2);
+ const applied=applyStationMarkup(p),findings=coreAssessSpecification(applied).findings;
+ for(const row of rows.filter(r=>r.price==null))assert(findings.some(f=>f.category==='price'&&f.message.includes(row.name)));
+ assert.equal(applied.entities['station-spec'].items.find(i=>i.option==='markup').technicalStatus,'ready');
+ rows[0].price=5;
+ assert.equal(calculateStationMarkup(p).costRub,580.2);
+ for(const edit of [{price:-1},{price:NaN},{price:null,quantity:0},{price:null,technicalStatus:'stale'}]){
+  Object.assign(rows[0],{price:5,quantity:4,technicalStatus:'ready'},edit);
+  assert.equal(calculateStationMarkup(p).costRub,null);
+ }
+});
+
+test('unknown kits, supports, seals, pipe fittings and metal remain blockers even with fastener wording',()=>{
+ for(const [section,name,unit,assemblyRole] of [
+   ['frame','Комплектация креплений рамы — уточнить','компл.','frame/mounting-pending'],
+   ['frame','Крепление корпуса ШУ SMART — уточнить крепёж','компл.','frame/hardware-missing-cabinet'],
+   ['frame','Стойка оцинкованная с болтами М8','шт.','frame/stand-left'],
+   ['suction','Болты для фланцев DN100','компл.','network-fasteners-bolts'],
+   ['discharge','Гайка накидная G1','шт.','union-nut'],
+   ['discharge','Прокладка фланцевая','шт.','valve-gaskets'],
+   ['suction','Шпилька резьбовая М10','м','stock']
+ ]){
+  const p=completeAssembly();
+  p.entities['station-spec'].items.push({section,name,unit,assemblyRole,position:'99',details:'',status:'clarify',quantity:1,price:null});
+  assert.equal(calculateStationMarkup(p).costRub,null,name);
+ }
+});
+
+test('a selected catalogued mounting kit can lack a price; unresolved kit selection or contents still block markup',()=>{
+ const p=completeAssembly(),kit=p.entities['station-spec'].items.find(i=>i.option==='mountingKit');
+ Object.assign(kit,{name:'Комплект крепежа',unit:'компл.',price:null,equipmentId:'catalog-kit',status:'selected',technicalStatus:'ready'});
+ assert.equal(calculateStationMarkup(p).costRub,532.2);
+ kit.price=45;assert.equal(calculateStationMarkup(p).costRub,545.7);kit.price=null;
+ for(const change of [{equipmentId:undefined},{technicalStatus:'incomplete'},{status:'confirmation'},{quantity:0}]){
+  const old={...kit};Object.assign(kit,change);assert.equal(calculateStationMarkup(p).costRub,null);Object.assign(kit,old);
+ }
+ kit.frameAssembly={version:1,parts:[{name:'Шайба М8',unit:'шт.',quantity:4,unitPriceRub:null,source:'fixture'}]};
+ assert.equal(calculateStationMarkup(p).costRub,532.2);
+ kit.frameAssembly.parts[0].quantity=0;assert.equal(calculateStationMarkup(p).costRub,null);kit.frameAssembly.parts[0].quantity=4;
+ kit.frameAssembly.parts.push({name:'Опорная пластина',unit:'шт.',quantity:1,unitPriceRub:null,source:'fixture'});
+ assert.equal(calculateStationMarkup(p).costRub,null);
+});
+
+test('nested frame and historical hydraulic assemblies retain priced materials and their existing rounding rules',()=>{
+ const p=completeAssembly(),items=p.entities['station-spec'].items;
+ const frame=items.find(i=>i.option==='frame');frame.price=null;
+ frame.frameAssembly={version:1,parts:[
+  {name:'Швеллер',quantity:2,unit:'м',unitPriceRub:200,source:'fixture'},
+  {name:'Болт М8×25',quantity:8,unit:'шт.',unitPriceRub:null,source:'fixture'},
+  {name:'Сварка',quantity:3,unit:'м',unitPriceRub:100,source:'fixture'}
+ ]};
+ const child=(name,assemblyRole,quantity,price)=>({name,assemblyRole,quantity,price,unit:'шт.',position:'99',status:'selected',technicalStatus:'ready',details:''});
+ const assembly={version:1,accounting:'assembly',parts:[child('Фланец','product',1,20.333),child('Шпилька М8','joint-fasteners-studs',4,null),child('Гайка М8','joint-fasteners-nuts',8,1)],requiredRoles:['product','joint-fasteners-studs','joint-fasteners-nuts']};
+ const kit={section:'suction',name:'Гидравлический узел',position:'99',quantity:3,price:null,unit:'компл.',status:'clarify',details:'',hydraulicAssembly:assembly};
+ items.push(kit);
+ const result=calculateStationMarkup(p);
+ assert.deepEqual(result.issues,[]);assert.equal(result.frameCostRub,800);assert.equal(result.hydraulicCostRub,858.99);assert.equal(result.costRub,497.7);
+ kit.price=100;assert.equal(calculateStationMarkup(p).costRub,null);kit.price=null;
+ assembly.parts[2].quantity=0;assert.equal(calculateStationMarkup(p).costRub,null);assembly.parts[2].quantity=8;
+ assembly.parts[1].technicalStatus='stale';assert.equal(calculateStationMarkup(p).costRub,null);assembly.parts[1].technicalStatus='ready';
+ assembly.parts[0].price=null;assert.equal(calculateStationMarkup(p).costRub,null);assembly.parts[0].price=20.333;
+ assembly.requiredRoles.push('plug-gasket');assert.equal(calculateStationMarkup(p).costRub,null);assembly.requiredRoles.pop();
+ frame.frameAssembly.parts[0].unitPriceRub=null;assert.equal(calculateStationMarkup(p).costRub,null);
+});
+
+test('flat hydraulic recipes still require each bolt row, matching equipment and correct quantities',()=>{
+ const p=completeAssembly(),items=p.entities['station-spec'].items;
+ const product=items.find(i=>i.option==='primaryCheckValve');
+ product.equipmentId='check';
+ const bolt={...product,option:undefined,assemblyRole:'mount-bolts',equipmentId:'bolt-id',quantity:2,unit:'шт.',name:'Болт М10',price:null};
+ product.hydraulicAssembly={version:1,accounting:'parts',location:'test:check',requiredRoles:['product','mount-bolts'],
+  parts:[{...product,assemblyRole:'product',quantity:1},bolt]};
+ const row={...bolt,assemblyRole:'test:check/mount-bolts',hydraulicPart:{location:'test:check',role:'mount-bolts',option:'primaryCheckValve'},quantity:6};
+ items.push(row);
+ assert.equal(calculateStationMarkup(p).costRub,562.2);
+ row.quantity=2;assert.equal(calculateStationMarkup(p).costRub,null);row.quantity=6;
+ row.equipmentId='wrong';assert.equal(calculateStationMarkup(p).costRub,null);row.equipmentId='bolt-id';
+ items.pop();assert.equal(calculateStationMarkup(p).costRub,null);
+});
+
 test('incomplete prices, stale items, missing fittings and incorrect counts never yield a final markup',()=>{
  const edits=[p=>p.entities['station-spec'].items[1].price=null,p=>p.entities['station-spec'].items[1].price=-1,
   p=>p.entities['station-spec'].items[1].quantity=NaN,p=>p.entities['station-spec'].items[1].technicalStatus='stale',

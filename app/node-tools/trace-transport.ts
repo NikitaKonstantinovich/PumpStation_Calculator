@@ -1,3 +1,4 @@
+import { isEvaluationField } from "./evaluation-copy";
 import type { Trace } from "../engineering/engine";
 
 export type TracePath = (string | number)[];
@@ -20,7 +21,10 @@ function entries(value: object): [string | number, unknown][] {
   const keys: (string | number)[] = Array.isArray(value) ? Array.from({ length: value.length }, (_, i) => i) : Object.keys(value);
   return keys.map(key => {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (descriptor && !Object.hasOwn(descriptor, "value")) throw Error("В трассе недопустимы свойства с обработчиками");
+    if (descriptor && !Object.hasOwn(descriptor, "value")) {
+      if (isEvaluationField(descriptor.get)) return [key, descriptor.get!()];
+      throw Error("В трассе недопустимы свойства с обработчиками");
+    }
     return [key, descriptor?.value];
   });
 }

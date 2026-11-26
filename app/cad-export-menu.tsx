@@ -34,20 +34,22 @@ function CadFormats({ job, canSave, save, label }: {
   </div>;
 }
 
-const componentLabels = { collector: "Коллектор", insertion: "Вставка", "channel-frame": "Швеллерная рама" };
+const componentLabels = { collector: "Коллектор", insertion: "Вставка", frame: "Рама", "channel-frame": "Швеллерная рама" };
 
 function ComponentLine({ row }: { row: CadComponentRow }) {
   const cad = useCadComponentBuild(row);
   const active = cadJobActive(cad.job);
-  const assembled = !!(cad.job?.completed || cad.job?.previousAssembly);
+  const assembled = cad.ready;
+  const status = cad.error || cad.job?.error || cad.exportJob?.exportError ||
+    (cad.busy ? cad.stage : assembled ? cad.exportJob?.status === "partial" ? "Собран с предупреждениями" : "Собран" : cad.stage) || "Ожидает сборки";
   return <tr>
     <th scope="row">{row.name}<small>{componentLabels[row.kind]}</small></th>
     <td>{row.quantity}</td>
-    <td className="cad-components__state"><div role="status">{cad.error || cad.job?.error || cad.exportJob?.exportError || cad.stage || "Ожидает сборки"}
-      {cad.job?.status === "partial" && <small>Пропущено деталей: {cad.job.omissions?.length}</small>}</div></td>
+    <td className="cad-components__state"><div role="status">{status}
+      {cad.ready && cad.exportJob?.status === "partial" && <small>Пропущено деталей: {cad.exportJob.omissions?.length ?? 0}</small>}</div></td>
     <td><button type="button" className="cad-export__action" disabled={!cad.canBuild} aria-busy={active}
       onClick={() => void cad.build()}>{active ? "Идёт сборка…" : assembled ? "Пересобрать" : "Собрать в SOLIDWORKS"}</button></td>
-    <td><CadFormats job={cad.exportJob} canSave={cad.ready && !cad.busy} save={cad.save} label="Экспорт"/></td>
+    <td><CadFormats job={cad.exportJob} canSave={cad.ready && !cad.busy} save={cad.save} label="Экспорт 3D"/></td>
   </tr>;
 }
 
@@ -64,7 +66,7 @@ export function CadComponents() {
     return () => { current = false; };
   }, [components]);
   return <div className="cad-components">
-    {!components.length ? <p>В текущей 3D-модели нет коллекторов, вставок или швеллерных рам.</p> :
+    {!components.length ? <p>В текущей 3D-модели нет рам, коллекторов или вставок.</p> :
       keys?.rows !== components ? <p role="status">Подготовка списка…</p> :
       !keys.hashes.length ? <p role="alert">Не удалось проверить идентификаторы комплектующих.</p> :
       <table>

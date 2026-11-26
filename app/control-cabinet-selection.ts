@@ -2,6 +2,7 @@ import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import type { SettingsEntity, SpecItem } from "./project-config";
 import type { Pump } from "./pump-catalog";
 import type { SmartCabinet } from "./smart-cabinet-types";
+import type { CabinetDimensions } from "./control-cabinet-dimensions";
 
 // currentTotal can be a partial sum; do not present it as the cabinet's complete price.
 export const smartCabinetSpecificationPrice = (cabinet: SmartCabinet) =>
@@ -15,7 +16,8 @@ export function smartCabinetSupportsPower(cabinet: SmartCabinet, power: number) 
 }
 registerOperation("smartCabinetSupportsPower", ["cabinet", "power"], coreSmartCabinetSupportsPower);
 
-export type ControlCabinet = { id:string; type:"bp"|"fp"|"fpj"; application:"utility"|"fire"; brand:string; name:string; pumpCount:number; powerKw:number; startType:string; code:string; weightKg:number; price:number };
+export type ControlCabinet = { id:string; type:"bp"|"fp"|"fpj"; application:"utility"|"fire"; brand:string; name:string; pumpCount:number; powerKw:number; startType:string; code:string; weightKg:number; price:number;
+  cabinetDimensions?:CabinetDimensions; widthMm?:number; heightMm?:number; depthMm?:number };
 const SMART_MAX_PUMP_POWER_KW=7.5;
 export const isAutomaticCabinetSelectionEnabled = (settings:SettingsEntity) => settings.stationType === "utility" || settings.stationType === "fire" || settings.stationType === "smart";
 const cabinetTypeFor = (settings:SettingsEntity):ControlCabinet["type"] => settings.stationType === "fire" && settings.jockeyPump ? "fpj" : settings.stationType === "fire" ? "fp" : "bp";

@@ -15,6 +15,11 @@ const {repairSavedInstrumentSpecification}=await load("saved-instrument-specific
 const sensor=p=>rows(p).find(r=>r.assemblyRole==="discharge:transducer");
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const field=(label,value)=>({column:label,headerPath:[label],value});
+function pressureFixture() {
+  const p = fixture();
+  p.entities["station-settings"].pressureChecksEnabled = true;
+  return p;
+}
 function dataAtBar(bar){
   const h0=bar/.0980665-10;
   return {...resources,pumps:resources.pumps.map(p=>p.id==="318"?{...p,maxHead:h0,curve:[[0,h0],[20,Math.max(0,h0-10)]],selectionFlowRange:[5,20]}:p)};
@@ -53,7 +58,7 @@ test("missing zero-flow data or inlet does not extrapolate or substitute the req
 
 test("enabled pressure calculation selects by duty head plus inlet with an inclusive 160 m boundary",()=>{
   for(const head of [159.999999,160,160.000001,162,200,300]){
-    const p=fixture();p.entities["system-input"].head=head-10;
+    const p=pressureFixture();p.entities["system-input"].head=head-10;
     const next=sync(p,dataAtBar(26)),s=sensor(next),id=head<=160?"station-v11-oni-ppt10-16":"station-v11-oni-ppt10-25";
     assert.equal(s.equipmentId,id);close(s.hydraulicAssembly.requirement.pressureBar,head*.0980665);
     assert.equal(s.hydraulicAssembly.parts.find(p=>p.assemblyRole==="product").price,head<=160?3445.91:3600);
@@ -78,7 +83,7 @@ test("only two ONI variants remain live; legacy or manual transducer pins migrat
   const stale=catalogue.map(i=>({...i,prices:[]}));
   const repaired=pressureTransducerCatalog([...resources.components.items,...stale]).filter(i=>/преобразоват.*давлен/i.test(i.family));
   assert.deepEqual(repaired.map(i=>i.prices[0].amount),[3445.91,3600]);
-  const p=fixture();p.entities["system-input"].head=170;p.entities["station-settings"].hydraulicOptions={products:{"discharge:transducer":"кипиа-003-r0021","discharge:tank":"keep-tank"},sensorSupplyVoltage:48};
+  const p=pressureFixture();p.entities["system-input"].head=170;p.entities["station-settings"].hydraulicOptions={products:{"discharge:transducer":"кипиа-003-r0021","discharge:tank":"keep-tank"},sensorSupplyVoltage:48};
   let next=sync(p,dataAtBar(18)),s=sensor(next);assert.equal(s.equipmentId,"station-v11-oni-ppt10-25");
   assert.equal(s.hydraulicAssembly.candidates.length,2);
   assert.doesNotMatch(JSON.stringify(s),/Не подтверждено питание|Питание шкафа|необходимо подтвердить.*шкаф|supplyVoltage/);
@@ -91,7 +96,7 @@ test("only two ONI variants remain live; legacy or manual transducer pins migrat
 });
 
 test("mode switch uses the maximum active circuit and a zero inlet default",()=>{
-  const p=fixture();p.entities["station-settings"].stationType="combined";choose(p,"318",1,0,true);
+  const p=pressureFixture();p.entities["station-settings"].stationType="combined";choose(p,"318",1,0,true);
   p.entities["system-input"].head=100;p.entities["system-input-2"].head=151;
   let next=sync(p);assert.equal(sensor(next).equipmentId,"station-v11-oni-ppt10-25");close(transducerSelectionPressure(next,resources.pumps).headM,161);
   next.entities["station-settings"].pressureChecksEnabled=false;next=sync(next);assert.equal(sensor(next).equipmentId,"station-v11-oni-ppt10-16");close(transducerSelectionPressure(next,resources.pumps).headM,76);
@@ -166,7 +171,7 @@ test("actual hydraulic option UI shows cabinet supply and operating basis withou
   const source=(await readFile(url,"utf8")).replace('import "./specification-insertions.css";',"");
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll('"react/jsx-runtime"',JSON.stringify(import.meta.resolve("react/jsx-runtime")));
   const {SpecificationHydraulicOption}=await loadTs(url,{[url.href]:compiled});
-  const p=sync(fixture(),dataAtBar(14));
+  const p=sync(pressureFixture(),dataAtBar(14));
   const html=renderToStaticMarkup(createElement(SpecificationHydraulicOption,{item:sensor(p),settings:p.entities["station-settings"],onChange:()=>{}}));
   assert.match(html,/Питание КИП обеспечивается от шкафа управления/);assert.match(html,/Hраб/);assert.match(html,/160 м/);assert.match(html,/ONI/);
   assert.doesNotMatch(html,/<input|<select|Подтверждённое питание|Не подтверждено питание|Питание шкафа вне/);

@@ -41,6 +41,24 @@ test("opened frozen snapshot repairs priced KIP and relays without recalculating
   const opened=parseProjectConfig(JSON.parse(JSON.stringify(next)),true);assert.strictEqual(repair(opened,data),opened);
 });
 
+test("a saved fire station drops the former instrument valve and keeps the purchased bushing and unrelated manual rows", () => {
+  const project = brokenSnapshot();
+  const get = (p, role) => rows(p).find(row => row.assemblyRole === "primary-sensor-" + role);
+  const bush = get(project, "bush");
+  bush.price = 83.45;
+  bush.details = "Над краном вставки";
+  get(project, "seals").quantity = 1.2;
+  const valve = { ...bush, assemblyRole: "primary-sensor-valve", name: "Кран DN15 для реле", price: 650 };
+  rows(project).push(valve, { ...valve, generatedBy: undefined, assemblyRole: undefined, name: "Дополнительный кран" });
+  const repaired = repair(project, data);
+  assert.equal(get(repaired, "valve"), undefined);
+  assert.equal(get(repaired, "bush").price, 83.45);
+  assert.match(get(repaired, "bush").details, /сброса воздуха/i);
+  assert.equal(get(repaired, "relay").quantity, 4);
+  assert.equal(get(repaired, "seals").quantity, .8);
+  assert.equal(rows(repaired).find(row => row.name === "Дополнительный кран").price, 650);
+  assert.strictEqual(repair(repaired, data), repaired);
+});
 test("snapshot repair uses calculated pressure or the confirmed curve peak and preserves saved fitting prices",()=>{
   const p=brokenSnapshot();p.entities["station-settings"].pressureChecksEnabled=true;
   p.entities["system-input"].head=160;p.entities["system-input-2"].head=120;p.entities["station-settings"].inletHead=10;

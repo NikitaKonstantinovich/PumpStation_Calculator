@@ -67,6 +67,84 @@ function secondCircuit(p, { dn = 40, pn = 16, count = 2, connection = "threaded"
   return synchronizeCollectors(p);
 }
 
+test("a floor tank replaces one between-valve fitting on the last active pump only", () => {
+  for (const connection of ["flanged","threaded"]) {
+    const spool = connection === "flanged" ? "between-valves-insertion" : "between-valves-nipple";
+    const size = connection === "flanged" ? 80 : 40;
+    for (const count of [1, 3]) {
+      const p = fixture({count, pumpDn:size, valveDn:size, pumpConnection:connection, connection});
+      for (const [enabled, volume] of [[true,50],[true,8],[true,100],[false,100]]) {
+        Object.assign(p.entities["station-settings"], {membraneTank:enabled, membraneTankVolume:volume});
+        const rows = build(synchronizeCollectors(p));
+        const expected = enabled && volume >= 50 ? 1 : 0;
+        const tankRows = rows.filter(row => row.insertionRequirement?.tankConnection);
+        assert.equal(tankRows.length, expected);
+        if (expected) {
+          assert.equal(tankRows[0].quantity, 1);
+          assert.equal(tankRows[0].pumpPlacement, "last");
+          assert.match(tankRows[0].name, / t$/);
+          assert.match(tankRows[0].details, /боковой сгон DN25/);
+          assert.equal(tankRows[0].price, null, "a plain fitting cannot supply a tank takeoff");
+        }
+        assert.equal(role(rows,`primary-${spool}`)?.quantity ?? 0, count - expected);
+        assert.ok(rows.every(row => row.quantity > 0));
+      }
+    }
+  }
+  const p = secondCircuit(fixture({type:"combined"}), {dn:80,connection:"flanged",count:2});
+  Object.assign(p.entities["station-settings"], {membraneTank:true,membraneTankVolume:80});
+  const rows = build(synchronizeCollectors(p));
+  assert.deepEqual(rows.filter(row => row.insertionRequirement?.tankConnection).map(row => [row.assemblyRole,row.quantity]), [["secondary-tank-between-valves-insertion",1]]);
+  assert.equal(role(rows,"primary-between-valves-insertion").quantity, 3);
+  assert.equal(role(rows,"secondary-between-valves-insertion").quantity, 1);
+});
+
+test("DN25 threaded secondary follows the pump-to-collector order on both lines and puts the tank union only on the branch that needs it", async () => {
+  const {lineEntries} = await loadTs(new URL("../app/model-editor/line-assembly.ts",import.meta.url));
+  const p = secondCircuit(fixture({type:"combined"}), {dn:25, connection:"threaded", count:2});
+  p.entities["system-input-2"].staticHead = 0;
+  Object.assign(p.entities["station-settings"], {membraneTank:true, membraneTankVolume:80, vibrationCompensators:false});
+  const dn = p.entities["station-dn"];
+  dn.secondaryPumpSuctionPort = {...dn.secondaryPumpDischargePort};
+  for (const connection of ["flanged","threaded"]) {
+    dn.secondaryPumpSuctionPort.connection = dn.secondaryPumpDischargePort.connection = connection;
+    const project = fill(p), rows = rowsOf(project);
+    const series = (side,last) => lineEntries(rows,"secondary",side,2,undefined,last)
+      .filter(e=>!e.auxiliary).map(e=>e.row.assemblyRole ?? e.row.option)
+      .filter(key=>/-(?:adapter|pump-nipple|union|between-valves-insertion|between-valves-nipple|valve-union)$/.test(key) || /^secondary(?:Check|Suction|Discharge)Valve$/.test(key));
+    const start = connection === "flanged" ? ["secondary-adapter"] : ["secondary-union","secondary-pump-nipple"];
+    assert.deepEqual(series("suction",true), [...start,"secondarySuctionValve"]);
+    assert.deepEqual(series("discharge",false), [...start,"secondaryCheckValve","secondary-between-valves-nipple","secondaryDischargeValve"]);
+    assert.deepEqual(series("discharge",true), [...start,"secondaryCheckValve","secondary-tank-between-valves-insertion",
+      ...(connection === "flanged" ? ["secondary-tank-valve-union"] : []),"secondaryDischargeValve"]);
+    for (const option of ["secondarySuctionValve","secondaryDischargeValve"])
+      assert.match(rows.find(r=>r.option===option).name,/LD Pride 47\.25/);
+    if (connection === "flanged") {
+      const union = role(rows,"secondary-tank-valve-union");
+      assert.equal(union.equipmentId,"suction-table:union-valtec-25");
+      assert.equal(union.quantity,1);
+      assert.equal(union.pumpPlacement,"last");
+    }
+  }
+});
+
+test("missing 017W bolts use priced studs and two nuts and washers for every regular and last-pump discharging valve", () => {
+  const p = fixture({ pumpDn: 150, valveDn: 150, material: "aisi304" });
+  Object.assign(p.entities["station-settings"], { membraneTank: true, membraneTankVolume: 80 });
+  const db = { ...database, items: database.items.filter(item => !item.fields.some(field => /^Болт /.test(String(field.value)))) };
+  const rows = build(synchronizeCollectors(p), db);
+  for (const [prefix, pumps] of [["primary", 2], ["primary-tank", 1]]) {
+    const joint = kind => role(rows, `${prefix}-valve-fasteners-${kind}`);
+    const studs = joint("studs");
+    assert.match(studs.name, /Шпилька/);
+    assert.equal(studs.quantity, 8 * pumps);
+    assert.ok(studs.price > 0);
+    assert.equal(joint("nuts").quantity, 2 * studs.quantity);
+    assert.equal(joint("washers").quantity, 2 * studs.quantity);
+    assert.equal(joint("bolts"), undefined);
+  }
+});
+
 test("each flanged pump has one separate valve spacer, two spacer flanges and distinct bolt stacks", () => {
   const rows = build(fixture());
   const spacer = role(rows, "primary-between-valves-insertion");
@@ -224,6 +302,7 @@ test("adopted DN65 PN16 loose flange uses eight fasteners per valve on discharge
 test("full workspace automatically fills ECH projects despite false or absent legacy flags", () => {
   for (const flag of [false, undefined]) {
     let p = createProject();
+    p.entities["station-settings"].pressureChecksEnabled = true;
     Object.assign(p.entities["system-input"], { selectedPumpId: "nu-b1879e1e3807d907", selectedPumpModel: "Aquastrong ECH10-30", flowRate: 21, head: 18, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1, calculated: true });
     Object.assign(p.entities["station-dn"], { suctionCollectorDn: 65, dischargeCollectorDn: 65 });
     p.entities["station-spec"].autoHydraulics = flag;
@@ -310,6 +389,7 @@ test("disabling or invalidating the second circuit removes its generated rows", 
 
 test("outlet pressure and instruments use inlet plus pump head, independently for each circuit", () => {
   let p = secondCircuit(fixture({ type: "combined" }), { dn: 80, connection: "flanged" });
+  p.entities["station-settings"].pressureChecksEnabled = true;
   p.entities["system-input"].head = 200; p.entities["system-input-2"].head = 30;
   p = fill(p); let rows = rowsOf(p);
   assert.equal(commonDischargeHead(p), 210);
@@ -383,6 +463,7 @@ test("missing stud sizes remain unresolved with two nuts and washers per require
 
 test("gasket fallback warnings and prices survive discharge pressure changes and reload", () => {
   let p = fixture({ pumpDn: 300, valveDn: 300 });
+  p.entities["station-settings"].pressureChecksEnabled = true;
   p.entities["system-input"].head = 200;
   p = fill(p);
   let gasket = role(rowsOf(p), "primary-check-gaskets");
@@ -419,7 +500,7 @@ test("collector status follows saved catalogue price and clears only the pressur
   const state = p.entities["station-collectors"].discharge;
   state.database = { id: "saved-discharge", code: state.code, price: 12345, calculation: calculateCollector(state.configuration, catalog) };
   state.databaseStatus = "found";
-  p.entities["station-settings"].inletHead = 200;
+  Object.assign(p.entities["station-settings"], { pressureChecksEnabled: true, inletHead: 200 });
   p = fill(p);
   let row = rowsOf(p).find(item => item.option === "dischargeCollector");
   assert.equal(row.price, 12345);
@@ -452,7 +533,16 @@ test("discharge transitions are concentric, while suction retains eccentric tran
   }
 });
 
-test("first fire discharge inserts require sensors only with at least two working pumps; reserve and jockey never trigger the rule", () => {
+test("a threaded fire line with no hydraulic insertion still includes one relay and bushing per pump", () => {
+  const items = build(fixture({ type: "fire", pumpDn: 40, valveDn: 40, pumpConnection: "threaded", connection: "threaded" }));
+  assert.ok(role(items, "primary-between-valves-nipple"));
+  assert.ok(!items.some(row => row.insertionRequirement));
+  assert.equal(role(items, "primary-sensor-relay").quantity, 3);
+  assert.equal(role(items, "primary-sensor-bush").quantity, 3);
+  assert.equal(role(items, "primary-sensor-valve"), undefined);
+});
+
+test("discharge inserts stay plain and fire pump relays follow the working-pump threshold", () => {
   for (const type of ["utility", "fire", "combined"]) for (const working of [1, 2, 3]) for (const reserve of [0, 1, 2]) for (const vibration of [false, true]) for (const pumpDn of [50, 80]) {
     const count = working + reserve;
     let p = fixture({ type, count, pumpDn, valveDn: 80 });
@@ -465,9 +555,11 @@ test("first fire discharge inserts require sensors only with at least two workin
     const required = type !== "utility" && working >= 2;
     const expectedRole = pumpDn !== 80 ? "primary-reducer" : vibration ? "primary-after-vibration-insertion" : "primary-between-valves-insertion";
     assert.equal(primary[0].assemblyRole, expectedRole);
-    assert.equal(primary[0].insertionRequirement.withSensorNipple, required, JSON.stringify({ type, working, reserve, vibration, pumpDn }));
     assert.equal(primary[0].quantity, count);
-    assert.ok(primary.slice(1).every(r => r.insertionRequirement.withSensorNipple === false));
+    assert.ok(primary.every(r => r.insertionRequirement.withSensorNipple === false));
+    assert.deepEqual(generated.filter(r => r.assemblyRole === "primary-sensor-relay").map(r => r.quantity), required ? [count] : []);
+    assert.deepEqual(generated.filter(r => r.assemblyRole === "primary-sensor-bush").map(r => r.quantity), required ? [count] : []);
+    assert.ok(!generated.some(r => /^(primary-sensor-valve|secondary-sensor-)/.test(r.assemblyRole)));
     const secondary = generated.filter(r => r.insertionRequirement && r.assemblyRole.startsWith("secondary-"));
     if (type !== "utility") assert.ok(secondary.length);
     assert.ok(secondary.every(r => r.insertionRequirement.withSensorNipple === false));

@@ -7,7 +7,7 @@ const root=new URL("../",import.meta.url),replacements={};
 for(const path of ["collector-mesh","collector-renderer","insertion-renderer"]){const u=new URL(`app/model-editor/${path}.ts`,root);replacements[u.href]=(await readFile(u,"utf8")).replace('from "three"',`from ${JSON.stringify(import.meta.resolve("three"))}`);}
 const {collectorMetal}=await loadTs(new URL("app/model-editor/collector-mesh.ts",root),replacements);
 const {saddleRings}=await loadTs(new URL("app/model-editor/collector-intersection.ts",root));
-const {buildCollectorTemplate,applyCollectorTemplate}=await loadTs(new URL("app/model-editor/collector-template.ts",root));
+const {buildCollectorTemplate,applyCollectorTemplate,exposeCollectorWeld}=await loadTs(new URL("app/model-editor/collector-template.ts",root));
 const {defaultCollectorMount,resolveCollectorMount,parseCollectorBinding}=await loadTs(new URL("app/model-editor/collector-types.ts",root));
 const {collectorObject,CollectorRenderCache,metalGeometry}=await loadTs(new URL("app/model-editor/collector-renderer.ts",root),replacements);
 const model=await loadTs(new URL("app/model-editor/model.ts",root));
@@ -231,12 +231,12 @@ const steelNipples = [
   ["instrument-kip-2-0", steelDn15, 21.3, "1/2″"],
   ["instrument-tank-0", steelDn20, 26.8, "3/4″"],
 ];
-async function steelNippleFixture() {
+async function steelNippleFixture(configuration = {}) {
   const { makeInsertCatalog } = await loadTs(new URL("app/component-insert-catalog.ts", root));
   const { lineGeometry } = await loadTs(new URL("app/line-geometry-catalog.ts", root));
   const readJson = async path => JSON.parse(await readFile(new URL(path, root), "utf8"));
   const [source, collectorCatalog] = await Promise.all([readJson("public/component-insert-source.json"), readJson("public/collector-catalog.json")]);
-  const catalog = makeInsertCatalog(source), c = fixture().c;
+  const catalog = makeInsertCatalog(source), c = {...fixture().c, ...configuration};
   c.material = "st20";
   c.instrumentPorts = [{ id: "kip-1", dn: 15, state: "occupied", threaded: true }, { id: "kip-2", dn: 15, state: "occupied", threaded: true }, { id: "tank", dn: 20, state: "capped", threaded: true }];
   const calculation = calculateCollector(c, collectorCatalog);
@@ -247,6 +247,30 @@ async function steelNippleFixture() {
   }));
   return { data: { version: 1, revision: "test", items, issues: [] }, card: { configuration: c, calculation, status: "complete" }, collectorCatalog };
 }
+
+test("a steel DN25 outlet uses the purchased blank and exposes plain pipe at the offset insertion weld", async () => {
+  for (const type of ["suction", "discharge"]) {
+    const secondary = {flow:3, working:1, reserve:1, dn:25, connection:"threaded", spacing:400, pn:16};
+    const {card, data, collectorCatalog} = await steelNippleFixture({type, stationType:"fire", jockey:true, dn:125, secondary});
+    const original = buildCollectorTemplate(card, data, [], type);
+    const outlets = original.branches.filter(b => b.circuit === 2);
+    assert.equal(outlets.length, 2, original.issues.join("\n"));
+    for (const outlet of outlets) {
+      assert.equal(outlet.componentId, "thread-end:dnru-d270-18512");
+      close(saddleRings(original.main, outlet).cutLengthMm, 38);
+    }
+    const raw = collectorCatalog.components.find(p => p.kind === "pipe" && p.material === "st20" && p.pn === 16 && p.dn === 25);
+    const portId = outlets[0].portId;
+    const installed = exposeCollectorWeld(original, portId, 10, {connection:"threaded", pipe:{componentId:raw.id, source:raw.source},
+      outerDiameterMm:raw.outerDiameter, innerDiameterMm:raw.innerDiameter});
+    const smooth = installed.branches.find(b => b.portId === portId);
+    assert.equal(smooth.componentId, raw.id);
+    close(smooth.endMm, outlets[0].endMm - 10);
+    close(smooth.blankLengthMm, saddleRings(installed.main, smooth).cutLengthMm);
+    assert.equal(installed.ports.find(p => p.id === portId).connection, "weld");
+    assert.equal(installed.branches.find(b => b.portId === outlets[1].portId).componentId, outlets[1].componentId);
+  }
+});
 
 test("selected steel DN15 and DN20 nipples build 60 mm hollow threaded branches with saddle cuts", async () => {
   const { cadContents } = await loadTs(new URL("app/cad-export.ts", root));

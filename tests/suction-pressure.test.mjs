@@ -19,7 +19,7 @@ const component = (id, fields = { PN: 16 }, family = id) => ({ id, family, catal
 const row = (id, patch = {}) => ({ position: "03.10", name: id, equipmentId: id, section: "suction", details: "Выбрано пользователем", price: 125, quantity: 2, status: "selected", description: "Существующее описание", ...patch });
 function project(head = 200, pn = 16) {
   const p = createProject();
-  p.entities["station-settings"].inletHead = head;
+  Object.assign(p.entities["station-settings"], { pressureChecksEnabled: true, inletHead: head });
   Object.assign(p.entities["system-input"], { flowRate: 50, head: 30, staticHead: 999, workingPumpCount: 1, reservePumpCount: 1, selectedPumpId: "test-pump", calculated: true });
   p.entities["station-dn"].pn = pn;
   return synchronizeCollectors(p);

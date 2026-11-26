@@ -1,5 +1,6 @@
 import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import type { InputEntity, ProjectConfig, SettingsEntity } from "./project-config";
+import { pressureChecksEnabled } from "./pressure-check-policy";
 import { interpolateCurve, type Pump } from "./pump-catalog";
 
 export const INSTRUMENT_PRESSURE_REVISION = "kip-mode-pressure-shutoff-head-v4";
@@ -51,7 +52,7 @@ function curvePressure(project: ProjectConfig, pumps: readonly Pump[] | null | u
 /** Shared policy for collector transducers and each fire-pump branch relay. */
 export function coreDischargeInstrumentPressure(project: ProjectConfig,pumps?:readonly Pump[]|null,circuit?:"primary"|"secondary"):InstrumentPressure {
   const settings=project.entities["station-settings"] as SettingsEntity;
-  if(settings.pressureChecksEnabled===false) return curvePressure(project,pumps,circuit,"peak");
+  if (!pressureChecksEnabled(settings)) return curvePressure(project,pumps,circuit,"peak");
   const activeSecondary=settings.stationType==="combined"||settings.stationType==="fire"&&settings.jockeyPump;
   const inputs=(circuit?[circuit==="primary"?"system-input":"system-input-2"]:["system-input",...(activeSecondary?["system-input-2"]:[])]).map(key=>project.entities[key] as InputEntity);
   const inlet=typeof settings.inletHead==="number"&&Number.isFinite(settings.inletHead)?settings.inletHead:0;

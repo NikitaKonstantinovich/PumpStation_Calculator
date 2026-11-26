@@ -6,19 +6,21 @@ import { supportRows } from "./catalog";
 import { DEFAULT_FRAME_RULES, positive, type Bounds, type Placement } from "./types";
 import type { ChannelInputs, ChannelPump, ChannelRules, ChannelResult, ChannelGeometry, ChannelHole, ChannelMember, ChannelPumpMount } from "./channel-types";
 import { fitVerticalCabinet } from "./vertical-channel-cabinet";
+import { SMART_STAND_MIN_SPAN } from "./smart-cabinet";
 import { cabinetMountPoint } from "./cabinet-pose";
+import { verticalFramePump } from "../pump-orientation";
 
-export const VERTICAL_CHANNEL_REVISION = "vertical-channel-frame-v4";
-export const verticalFramePump = (pump: {type?: string; orientation?: "horizontal" | "vertical"}) =>
-  pump.type === "vertical_multistage" || pump.type === "inline" && pump.orientation !== "horizontal";
+export const VERTICAL_CHANNEL_REVISION = "vertical-channel-frame-v5";
+export { verticalFramePump };
 export const VERTICAL_FRAME_MIN_WIDTH_MM = 500;
-export const roundVerticalFrame = (value: number) => Math.ceil((value - 1e-8) / 50) * 50;
+export const roundVerticalFrameWidth = (value: number) => Math.ceil((value - 1e-8) / 50) * 50;
 const MIN_TERMINAL_GAP = 90;
 const MIN_CABINET_MOTOR_GAP = 100;
 const EPS = .001;
+const mm = (value: number) => Number(value.toFixed(6));
 type Range = [number, number];
 type Cross = { id: string; label: string; start: number; opening: 1 | -1 };
-type Row = { placement: Placement; body: Bounds; motor: Bounds; holes: ChannelHole[]; columns: number[] };
+type Row = { placement: Placement; body: Bounds; motor: Bounds; holes: ChannelHole[]; columns: number[]; centerY?: number };
 const unique = (values: number[]) => [...new Set(values.map(value => Math.round(value * 1000) / 1000))].sort((a,b) => a-b);
 const move = (b: Bounds, x: number, y: number): Bounds => ({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y});
 const overlaps = (a: Bounds, b: Bounds) => a.minX<b.maxX-EPS && b.minX<a.maxX-EPS && a.minY<b.maxY-EPS && b.minY<a.maxY-EPS;
@@ -85,7 +87,6 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
 
   const {width:b,height,web,rootRadius,toeRadius} = profile;
   const flat = (web+rootRadius+b-toeRadius)/2;
-  const seat = (radius: number): Range => [web+rootRadius+radius,b-toeRadius-radius];
   // Extreme crossmembers face outwards, so measure their seats from the open edge.
   const outerFlat = b-flat;
   const outerSeat = (radius: number): Range => [toeRadius+radius,b-web-rootRadius-radius];
@@ -115,30 +116,26 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
     const y = b-flat-suction;
     const holes = m.holes.map((h,j): ChannelHole => ({...h,id:id+"-hole-"+j,owner:id,x:x+h.x,y:y+h.y,face:"top",valid:false,
       clearanceMm:seatClearance(h,m.boltDiameterMm)}));
-    const columns = unique(holes.filter(h => h.y>b-flat+EPS).map(h => h.x));
+    const centerY = p.centerOnFrame ? (Math.min(...holes.map(h=>h.y))+Math.max(...holes.map(h=>h.y)))/2 : undefined;
+    const columns = unique(holes.filter(h => centerY!==undefined || h.y>b-flat+EPS).map(h => h.x));
     const motor = channelBounds(data.motorBounds) ? data.motorBounds : null;
     motorApproximate ||= motor===null;
     rows.push({placement:{id,kind:"pump",equipmentId:p.id,x,y,axisXMm:axis,bounds:move(m.bounds,x,y),
       ...(m.cad?{cad:structuredClone(m.cad)}:{}),...(m.foundationPlate?{foundationPlate:m.foundationPlate}:{}),
       ...(m.datumFromInletMm!==undefined?{datumFromInletMm:m.datumFromInletMm}:{})},
-    body:move(data.bodyBounds!,x,y),motor:move(motor??data.bodyBounds!,x,y),holes,columns});
+    body:move(data.bodyBounds!,x,y),motor:move(motor??data.bodyBounds!,x,y),holes,columns,centerY});
   }
 
   const first = rows[0], last = rows.at(-1)!;
   const firstColumn = first.columns[0], lastColumn = last.columns.at(-1)!;
-  const columnSeat = (row: Row, column: number) => outerSeat(Math.max(...row.holes.filter(h => Math.abs(h.x-column)<EPS && h.y>b-flat+EPS).map(h => h.clearanceMm!)));
+  const columnSeat = (row: Row, column: number) => outerSeat(Math.max(...row.holes.filter(h => Math.abs(h.x-column)<EPS && (row.centerY!==undefined || h.y>b-flat+EPS)).map(h => h.clearanceMm!)));
   const frontSeat = columnSeat(first,firstColumn);
   const backSeat = columnSeat(last,lastColumn);
   // The suction-side bolts must clear the open end of the longitudinal rail.
   const minSuctionX = Math.min(...first.holes.filter(h => h.y<=b-flat+EPS).map(h => h.x-h.clearanceMm!));
-  frontSeat[0] = Math.max(frontSeat[0],firstColumn-minSuctionX);
+  if(first.centerY===undefined) frontSeat[0] = Math.max(frontSeat[0],firstColumn-minSuctionX);
   const minTrailing = Math.max(...last.holes.filter(h => h.y<=b-flat+EPS).map(h => h.x+h.clearanceMm!))-lastColumn;
-  backSeat[0] = Math.max(backSeat[0],minTrailing);
-  if (!intersects(frontSeat)) {
-    issue("first-corner","Крепления первого насоса выходят за торец продольного швеллера.");
-    return result;
-  }
-
+  if(last.centerY===undefined) backSeat[0] = Math.max(backSeat[0],minTrailing);
   const tankColumns = tankMount ? unique(tankMount.holes.map(h => h.x)) : [];
   const acceptedTank = tankInput && tankMount && tankColumns.length===2 && tankMount.holes.length===3 &&
     tankMount.holes.filter(h => Math.abs(h.x-tankColumns[1])<EPS).length===2 ? tankMount : null;
@@ -147,31 +144,55 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
     result.dataStatus = "missing";
   }
 
+  const standColumns = cabinetData ? unique(cabinetData.mounting.holes.map(h => h.x)) : [];
+  const standRows = cabinetData ? unique(cabinetData.mounting.holes.map(h => h.y)) : [];
+  const usableCabinet = cabinetData && standColumns.length===2 && standRows.length===2 ? cabinetData : null;
+  const singleSupport = rows.length===1 && first.columns.length===1;
+  const terminalForStand = !!usableCabinet && !acceptedTank && (rows.length===2 || singleSupport || usableCabinet.smartStands && rows.length===1);
+  const endsAtPump = !acceptedTank && !terminalForStand;
+  const singlePumpEnd = singleSupport && endsAtPump;
+  if (!singlePumpEnd && !intersects(frontSeat)) {
+    issue("first-corner","Крепления первого насоса выходят за торец продольного швеллера.");
+    return result;
+  }
   let firstSeat = clamp(outerFlat,frontSeat);
-  let length = 0;
-  const distinctTerminal = rows.length===2 && !acceptedTank;
-  let lastAtEnd = false;
-  if (!acceptedTank && !distinctTerminal && !(rows.length===1 && first.columns.length===1) && intersects(backSeat)) {
-    const span = lastColumn-firstColumn;
-    const rounded = roundVerticalFrame(Math.max(2*b,span+frontSeat[0]+backSeat[0]));
-    const available = intersection(frontSeat,[rounded-span-backSeat[1],rounded-span-backSeat[0]]);
-    if (intersects(available)) {
-      firstSeat = clamp(outerFlat,available);
-      length = rounded;
-      lastAtEnd = true;
+  let lastEdge = 0;
+  if (endsAtPump) {
+    if (!intersects(backSeat)) {
+      issue("last-corner","Крепления последнего насоса выходят за торец продольного швеллера.");
+      return result;
+    }
+    const lastSeat = clamp(outerFlat,backSeat);
+    if (singlePumpEnd) {
+      // A single bolt column cannot define two opposite frame ends. Support the
+      // near edge of its base, and put the drilled crossmember at the far end.
+      const baseEdge = Math.min(first.placement.bounds!.minX,minSuctionX);
+      const anchorSpan = 2*rules.anchorEndMm+(positive(inputs.foundationHoleMm) ? inputs.foundationHoleMm : EPS);
+      lastEdge = Math.max(2*b,anchorSpan,firstColumn-baseEdge+lastSeat);
+      firstSeat = lastEdge-lastSeat;
+    } else {
+      const span = lastColumn-firstColumn;
+      lastEdge = Math.max(2*b,span+firstSeat+lastSeat);
+      const available = intersection(frontSeat,[lastEdge-span-backSeat[1],lastEdge-span-backSeat[0]]);
+      if (!intersects(available)) {
+        issue("joint","Крайние опоры насоса не помещаются на его монтажной сетке.");
+        return result;
+      }
+      firstSeat = clamp(firstSeat,available);
     }
   }
   const shift = firstSeat-firstColumn;
   const crossRows = rows.map((row,i): Cross[] => row.columns.map((column,j) => {
     const id = row.placement.id+"-support-"+j;
     const label = "Поперечный швеллер насоса "+(i+1)+"."+(j+1);
+    if (endsAtPump && i===rows.length-1 && j===row.columns.length-1) return {id,label,start:lastEdge-b,opening:1};
     if (i===0 && j===0) return {id,label,start:0,opening:-1};
-    if (lastAtEnd && i===rows.length-1 && j===row.columns.length-1) return {id,label,start:length-b,opening:1};
     const opening = j<row.columns.length/2 ? -1 : 1;
     return {id,label,start:column+shift-(opening===1?flat:b-flat),opening};
   }));
-  const pumpEnd = crossRows.at(-1)!.at(-1)!.start+b;
+  const pumpEnd = mm(crossRows.at(-1)!.at(-1)!.start+b);
   const crosses = crossRows.flat();
+  if (singlePumpEnd) crosses.unshift({id:"pump-base-start",label:"Швеллер под краем основания насоса",start:0,opening:-1});
   for (const [i,cross] of crosses.entries()) if (i>0 && cross.start<crosses[i-1].start+b-EPS) {
     issue("joint","Швеллеры насосов пересекаются при заданном межосевом расстоянии.");
     return result;
@@ -184,13 +205,7 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
     row.motor = move(row.motor,shift,0);
     for (const h of row.holes) h.x += shift;
   }
-  for (const [i,row] of rows.entries()) if (rows.slice(i+1).some(other => overlaps(row.body,other.body)))
-    issue("collision","Габариты насосов пересекаются при заданном межосевом расстоянии.");
-
   const standRadius = cabinetData ? Math.max(...cabinetData.mounting.holes.map(h => seatClearance(h,cabinetData.mounting.boltDiameterMm))) : 0;
-  const standColumns = cabinetData ? unique(cabinetData.mounting.holes.map(h => h.x)) : [];
-  const standRows = cabinetData ? unique(cabinetData.mounting.holes.map(h => h.y)) : [];
-  const usableCabinet = cabinetData && standColumns.length===2 && standRows.length===2 ? cabinetData : null;
   const standPitch = standColumns.length===2 ? standColumns[1]-standColumns[0] : 0;
   const gapAt = (left: Cross, right: Cross, fallback: number) => {
     const edges: Range = [left.start+b,right.start];
@@ -204,21 +219,12 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
   };
   const terminalSeat = outerSeat(standRadius);
   let terminalMm: number|null = null;
-  if (distinctTerminal) {
-    length = roundVerticalFrame(pumpEnd+MIN_TERMINAL_GAP+b);
-    if (usableCabinet) {
-      const firstRange = gapBetween(0);
-      if (firstRange.edges) {
-        const minDirect = roundVerticalFrame(Math.max(length,firstRange.range[0]+standPitch+terminalSeat[0]));
-        if (minDirect <= firstRange.range[1]+standPitch+terminalSeat[1]+EPS) length=minDirect;
-      }
-    }
-    terminalMm = length-b-pumpEnd;
-    crosses.push({id:"end",label:"Завершающий поперечный швеллер",start:length-b,opening:1});
-  } else if (!acceptedTank && !lastAtEnd) {
-    length = roundVerticalFrame(Math.max(pumpEnd+b,2*b));
-    crosses.push({id:"end",label:"Торцевой швеллер у последнего насоса",start:length-b,opening:1});
-    issue("end-profile","Добавлен торцевой швеллер, чтобы выдержать шаг длины 50 мм и оставить крепёж на плоской полке.",false);
+  if (terminalForStand) {
+    const firstRange: Range = rows.length===2 ? gapBetween(0).range : [firstSeat,firstSeat];
+    const edge = mm(Math.max(pumpEnd+MIN_TERMINAL_GAP+b,firstRange[0]+standPitch+terminalSeat[0]));
+    const start = edge-b;
+    terminalMm = mm(start-pumpEnd);
+    crosses.push({id:"end",label:"Поперечный швеллер стойки ШУ",start,opening:1});
   }
 
   let tank: ChannelGeometry["tank"];
@@ -226,21 +232,22 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
   let tankNear: Cross|undefined;
   if (acceptedTank && tankInput) {
     const [near,far] = tankColumns;
-    const nearRadius = Math.max(...acceptedTank.holes.filter(h => Math.abs(h.x-near)<EPS).map(h => seatClearance(h,acceptedTank.boltDiameterMm)));
-    const farRadius = Math.max(...acceptedTank.holes.filter(h => Math.abs(h.x-far)<EPS).map(h => seatClearance(h,acceptedTank.boltDiameterMm)));
     const minNear = pumpEnd+rules.verticalTankChannelGapMm;
-    const minPosition = Math.max(minNear+seat(nearRadius)[0]-near,
+    const position = Math.max(minNear+flat-near,
       Math.max(...rows.map(row => row.body.maxX))+(inputs.tankRules?.tankBodyGapMm ?? DEFAULT_FRAME_RULES.tankBodyGapMm)-acceptedTank.bounds.minX);
-    const endSeat = outerSeat(farRadius);
-    length = roundVerticalFrame(minPosition+far+endSeat[0]);
-    const position = clamp(length-far-outerFlat,[Math.max(minPosition,length-far-endSeat[1]),length-far-endSeat[0]]);
-    const bearing = clamp(position+near-minNear,seat(nearRadius));
-    tankNear = {id:"tank-support-0",label:"Швеллер ножки бака со стороны насоса",start:position+near-bearing,opening:1};
-    tankGap = tankNear.start-pumpEnd;
-    crosses.push(tankNear,{id:"tank-support-1",label:"Торцевой швеллер двух ножек бака",start:length-b,opening:1});
+    tankNear = {id:"tank-support-0",label:"Швеллер ножки бака со стороны насоса",start:mm(position+near-flat),opening:1};
+    tankGap = mm(tankNear.start-pumpEnd);
+    crosses.push(tankNear,{id:"tank-support-1",label:"Торцевой швеллер двух ножек бака",start:mm(position+far-flat),opening:1});
     tank = {id:"tank",kind:"tank",equipmentId:tankInput.id,volumeL:tankInput.volumeL,mounting:structuredClone(acceptedTank),x:position,y:0};
   }
 
+  const terminal = crosses.at(-1)!;
+  let length = mm(terminal.start+b);
+  terminal.start = length-b;
+  if (length <= 2*rules.anchorEndMm) {
+    issue("anchor-span","Между торцами рамы недостаточно места для двух рядов крепления к основанию.");
+    return result;
+  }
   const members: ChannelMember[] = [];
   const add = (id: string, name: string, axis: "x"|"y", start: number, end: number, cross: number, opening: 1|-1) =>
     members.push({id,name,axis,start,end,cross,opening,profileCode:profile.code});
@@ -248,7 +255,8 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
   let cabinetAdapter: ChannelGeometry["cabinetAdapter"];
   const standGaps: NonNullable<ChannelGeometry["verticalClearances"]>["standGapsMm"] = [];
   let cabinetMotorGap: number|null = null;
-  let width = Math.max(VERTICAL_FRAME_MIN_WIDTH_MM,...rows.flatMap(row=>row.holes.filter(h=>h.y>b-flat+EPS).map(h=>h.y+h.clearanceMm!+b)));
+  let width = Math.max(VERTICAL_FRAME_MIN_WIDTH_MM,...rows.flatMap(row=>row.holes.map(h=>row.centerY===undefined
+    ? h.y+h.clearanceMm!+b : 2*(b+Math.abs(h.y-row.centerY)+h.clearanceMm!))));
   if (tank) width = Math.max(width,2*(b+Math.max(...tank.mounting.holes.map(h => Math.abs(h.y)+seatClearance(h,tank!.mounting.boltDiameterMm)))));
   let relativeCabinetY = 0;
   if (!inputs.cabinetSeparate && !usableCabinet) {
@@ -257,26 +265,55 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
   } else if (usableCabinet) {
     const end: Range = [length-terminalSeat[1],length-terminalSeat[0]];
     const terminalStand = {range:end,edges:null};
-    const firstStand = rows.length>1 ? gapBetween(0) : {range:[firstSeat,firstSeat] as Range,edges:null};
+    let firstStand = rows.length>1 ? gapBetween(0) : {range:[firstSeat,firstSeat] as Range,edges:null};
     const lastSupport = crossRows.at(-1)!.at(-1)!;
-    const secondStand = rows.length>2 ? gapBetween(1) : distinctTerminal ? terminalStand
+    let secondStand = rows.length>2 ? gapBetween(1) : terminalForStand ? terminalStand
       : tankNear ? gapAt(lastSupport,tankNear,lastSupport.start+(lastSupport.opening===1?flat:b-flat)) : terminalStand;
-    const positions = standPositions(firstStand.range,secondStand.range,standPitch);
+    let positions = standPositions(firstStand.range,secondStand.range,standPitch);
+    if(usableCabinet.smartStands && positions[1]-positions[0]<SMART_STAND_MIN_SPAN){
+      // Keep the pump row in place. Use the existing end crossmember before
+      // adding an outboard support when even the full base is too short.
+      secondStand=terminalStand;
+      positions=standPositions(firstStand.range,secondStand.range,standPitch);
+      if(positions[1]-positions[0]<SMART_STAND_MIN_SPAN){
+        firstStand={range:[firstSeat,firstSeat],edges:null};
+        positions=standPositions(firstStand.range,secondStand.range,standPitch);
+      }
+      if(positions[1]-positions[0]<SMART_STAND_MIN_SPAN){
+        const previousEnd=length;
+        length=mm(Math.max(length+MIN_TERMINAL_GAP+b,firstSeat+standPitch+terminalSeat[0]));
+        terminalMm=mm(length-b-previousEnd);
+        crosses.push({id:"cabinet-end",label:"Торцевой швеллер стойки ШУ",start:length-b,opening:1});
+        secondStand={range:[length-terminalSeat[1],length-terminalSeat[0]],edges:null};
+        positions=standPositions(firstStand.range,secondStand.range,standPitch);
+      }
+    }
     if (positions[1]-positions[0] < 2*standRadius || positions.some(x=>x<standRadius || x>length-standRadius)) {
       issue("stand-placement","На раме недостаточно места для крепления двух стоек ШУ.");
     } else {
       const fitted = fitVerticalCabinet(usableCabinet,positions);
       cabinet = fitted.cabinet;
       cabinetAdapter = fitted.adapter;
-      if (Math.abs(positions[1]-positions[0]-standPitch)>.1 && !cabinetAdapter)
+      if (Math.abs(positions[1]-positions[0]-standPitch)>.1 && !cabinetAdapter && !cabinet.data.cabinetMount)
         issue("cabinet-adapter","Требуется уточнить монтаж ШУ через С-образные профили.");
       relativeCabinetY = -b+flat-standRows[1];
       const body = move(cabinet.data.bodyBounds,cabinet.x,relativeCabinetY);
       width = Math.max(width,2*b-flat+standRows[1]-standRows[0]+standRadius);
       for (const row of rows) {
+        // The nearer hole of the 250 mm SMART foot can share a pump
+        // crossmember. Leave room for both washers on its flange.
+        if(usableCabinet.smartStands)for(const h of row.holes){
+          const dx=Math.min(...positions.map(x=>Math.abs(x-h.x)));
+          const room=(h.clearanceMm??0)+standRadius;
+          if(dx>=room)continue;
+          const required=h.y+Math.sqrt(room*room-dx*dx)-relativeCabinetY-standRows[0];
+          width=Math.max(width,row.centerY===undefined?required:2*(required-row.centerY));
+        }
         const dx = Math.max(0,row.motor.minX-body.maxX,body.minX-row.motor.maxX);
-        if (dx<MIN_CABINET_MOTOR_GAP) width = Math.max(width,
-          row.motor.maxY-body.minY+Math.sqrt(MIN_CABINET_MOTOR_GAP**2-dx**2));
+        if (dx<MIN_CABINET_MOTOR_GAP) {
+          const distance = row.motor.maxY-body.minY+Math.sqrt(MIN_CABINET_MOTOR_GAP**2-dx**2);
+          width = Math.max(width,row.centerY===undefined ? distance : 2*(distance-row.centerY));
+        }
       }
       if (motorApproximate) issue("motor-envelope","Зазор до ШУ проверен по доступному габариту насоса. Размеры двигателя требуют подтверждения.",false);
       for (const [i,stand] of [firstStand,secondStand].entries()) {
@@ -286,7 +323,17 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
     }
   }
 
-  width = roundVerticalFrame(width);
+  width = roundVerticalFrameWidth(width);
+  for(const row of rows) if(row.centerY!==undefined) {
+    const dy=width/2-row.centerY;
+    row.placement.y+=dy;
+    row.placement.bounds=move(row.placement.bounds!,0,dy);
+    row.body=move(row.body,0,dy);
+    row.motor=move(row.motor,0,dy);
+    for(const hole of row.holes) hole.y+=dy;
+  }
+  for (const [i,row] of rows.entries()) if (rows.slice(i+1).some(other => overlaps(row.body,other.body)))
+    issue("collision","Габариты насосов пересекаются при заданном межосевом расстоянии.");
   add("front","Продольный швеллер · всасывание","x",0,length,0,-1);
   add("rear","Продольный швеллер · ШУ","x",0,length,width-b,1);
   for (const cross of crosses) add(cross.id,cross.label,"y",b,width-b,cross.start,cross.opening);

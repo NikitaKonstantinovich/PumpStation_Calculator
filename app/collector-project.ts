@@ -89,17 +89,18 @@ export function coreResolveCollector(recommended: CollectorConfiguration, state:
   for (const [i, circuit] of [result.primary, result.secondary].entries()) if (circuit?.spacingResult && circuit.spacingManual) circuit.spacingResult = manualSpacing(circuit.spacingResult, circuit.spacing, collectorSpacingConfirmed(result, i));
   return result;
 }
-export function syncCollectorSpec(items: SpecItem[], collectors: CollectorsEntity, inletHead?: number | null, catalog?: CollectorCatalog, checkPressure = true): SpecItem[] {
+export function syncCollectorSpec(items: SpecItem[], collectors: CollectorsEntity, inletHead?: number | null, catalog?: CollectorCatalog, checkPressure = true, suctionBom?: CollectorCalculation["bom"]): SpecItem[] {
   let result = checkPressure ? [...items] : items.map(withoutPressureChecks);
   for (const type of ["suction", "discharge"] as const) {
     const state = collectors[type], option = type === "suction" ? "suctionCollector" : "dischargeCollector", legacy = type === "suction" ? "Коллектор подводящий" : "Коллектор напорный";
     const isItem = (item: SpecItem) => item.option === option;
-    const previous = result.find(isItem), saved = state.status !== "stale" && state.status !== "incomplete" && state.databaseStatus === "found" && state.database?.code === state.code && currentCollectorLengthRule(state.database.calculation) && collectorDateValidity(state.database.priceUpdatedAt) !== "expired" ? state.database : null;
+    const previous = result.find(isItem), saved = state.status !== "stale" && state.status !== "incomplete" && state.databaseStatus === "found" && state.database?.code === state.code && currentCollectorLengthRule(state.database.calculation, state.configuration) && collectorDateValidity(state.database.priceUpdatedAt) !== "expired" ? state.database : null;
     const calculated = state.code && state.status === "complete" && state.calculation?.code === state.code ? state.calculation : null;
     const description = saved ? "Есть в базе · выбрано" : calculated ? "Требует подтверждения — сохраните коллектор в базе" : state.status === "stale" ? "Расчёт устарел — выполните расчёт в конструкторе" : "Коллектор отсутствует в базе — выполните расчёт в конструкторе";
     result = result.filter(item => !isItem(item));
     const row: SpecItem = { ...previous, technicalStatus: saved ? "ready" : state.status === "stale" ? "stale" : "unverified", technicalNotes: [], inletPressureCheck: undefined, dischargePressureCheck: undefined, position: type === "suction" ? "03.01" : "04.02", name: legacy, section: type, option, quantity: 1, unit: "шт.", equipmentId: saved?.id, details: state.code ?? "Не заданы параметры коллектора", price: saved?.price ?? calculated?.price ?? null, description, status: saved ? "selected" : calculated ? "confirmation" : "clarify" };
-    result.push(checkPressure && type === "suction" && state.configuration ? withInletPressureChecks(row, collectorPressureChecks(state.configuration, inletHead, catalog)) : row);
+    delete row.elevationCollectorAdjustment;
+    result.push(checkPressure && type === "suction" && state.configuration ? withInletPressureChecks(row, collectorPressureChecks(state.configuration, inletHead, catalog, true, suctionBom)) : row);
   }
   return normalizeSpecificationItems(result);
 }
@@ -135,7 +136,7 @@ export function synchronizeCollectors(project: ProjectConfig, catalog?: Collecto
     const calculationSourceFingerprint = collectorSourceFingerprint(state.calculationSourceFingerprint);
     const sourceChanged = state.sourceFingerprint && collectorSourceFingerprint(state.sourceFingerprint) !== sourceFingerprint;
     const changed = state.configuration && configurationFingerprint(configuration) !== configurationFingerprint(state.configuration);
-    const stale = (state.database && (!currentCollectorLengthRule(state.database.calculation) || collectorDateValidity(state.database.priceUpdatedAt) === "expired")) || state.calculation && (!currentCollectorLengthRule(state.calculation) || state.calculation.flow !== collectorFlow(configuration).flow || !matchesCollectorConfiguration(state.calculation.fingerprint,configuration) || calculationSourceFingerprint !== sourceFingerprint || !collectorCatalogCurrent(state.calculation.catalogVersion, state.currentCatalogVersion, collectorCalculationDate(state)));
+    const stale = (state.database && (!currentCollectorLengthRule(state.database.calculation, state.configuration) || collectorDateValidity(state.database.priceUpdatedAt) === "expired")) || state.calculation && (!currentCollectorLengthRule(state.calculation, configuration) || state.calculation.flow !== collectorFlow(configuration).flow || !matchesCollectorConfiguration(state.calculation.fingerprint,configuration) || calculationSourceFingerprint !== sourceFingerprint || !collectorCatalogCurrent(state.calculation.catalogVersion, state.currentCatalogVersion, collectorCalculationDate(state)));
     const configurationErrors = [...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, catalog)];
     collectors[type] = { ...state, calculation, ...(recommended.baseVersions?{spacing1Manual:state.spacing1Manual??false,spacing2Manual:state.spacing2Manual??false}:{}), spacing1Confirmation:collectorSpacingConfirmed(configuration,0)?state.spacing1Confirmation:undefined, spacing2Confirmation:collectorSpacingConfirmed(configuration,1)?state.spacing2Confirmation:undefined, spacing1:configuration.primary.spacing, spacing2:configuration.secondary?.spacing ?? state.spacing2, dnSource: project.entities["station-dn"] as DnEntity, sourceFingerprint, calculationSourceFingerprint, recommended, configuration, code,
       status: configurationErrors.length ? "incomplete" : stale ? "stale" : state.calculation ? state.calculation.complete ? "complete" : "incomplete" : "uncalculated",

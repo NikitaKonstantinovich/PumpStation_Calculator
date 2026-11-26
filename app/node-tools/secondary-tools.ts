@@ -4,6 +4,7 @@ import { parameterType } from "./compiler";
 import { selectionProofField } from "./pump-nodes";
 import { addVisualizationTool, boundaryType, contourInputView, selectedExports, syncInstrument, visualizationSources } from "./visualization-tools";
 import { connectPumpSpacing } from "./spacing-upgrade";
+import { secondaryOrientationDocument } from "./secondary-pump-orientation";
 import type { ToolDocument, Values } from "./schema";
 
 const field = (key: string, name: string, meaning: string, direction: Field["direction"] = "input", kind: Field["kind"] = "object"): Field => ({ ...makeField(key, name, kind, meaning), direction, required: false });
@@ -97,7 +98,7 @@ export function addSecondaryTools(document: ToolDocument, settingsId: string) {
   doc.secondaryTools = { ...doc.secondaryTools, [settingsId]: tools };
   const originalBottom = Math.max(0, ...rootOf(document).nodes.map(n => n.y));
   for (const [index, id] of Object.values(tools).entries()) Object.assign(rootOf(doc).nodes.find(n => n.id === id)!, { x: settingsNode.x + 480 + index * 470, y: originalBottom + 420 });
-  return { document: doc, id: added.id, diagram: added.diagram, tools };
+  return { document: secondaryOrientationDocument(doc), id: added.id, diagram: added.diagram, tools };
 }
 
 function connectSecondaryDn(doc: ToolDocument, settingsId: string, selectionId: string, ports: { item: string; selection: string; request: string }) {

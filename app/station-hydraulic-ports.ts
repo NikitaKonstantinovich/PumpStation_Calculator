@@ -1,13 +1,14 @@
-import type { ProjectConfig, SettingsEntity } from "./project-config";
+import type { ProjectConfig, SettingsEntity, SpecEntity } from "./project-config";
 import type { CollectorsEntity } from "./collector-project";
 import { hydraulicPortLedger, type HydraulicPort, type HydraulicPortUse, type CollectorInstrumentPort } from "./hydraulic-port-ledger";
 import { instrumentCount } from "./hydraulic-option-config";
 import { collectorNippleRules } from "./base-values";
 import { resolveNippleRule } from "./collector-nipple-rules";
 import type { CollectorConfiguration } from "./collector-calculations";
-import { tankConnectionDn } from "./tank-connection";
+import { tankConnectionDn, TANK_INSERTION_PORT_ID, usesTankInsertion } from "./tank-connection";
 
 export function hydraulicPortLabel(id: string): string {
+  if (id === TANK_INSERTION_PORT_ID) return "крайний насос, боковой сгон DN25 напорной вставки";
   const [side, position] = id.split(":");
   const collector = side === "suction" ? "всасывающий коллектор" : "напорный коллектор";
   if (position === "tank") return `${collector}, отвод бака`;
@@ -32,7 +33,7 @@ export function resolveStationCollectorInstrumentPorts(settings: SettingsEntity,
     // The tank takeoff remains on the collector when the optional tank is off.
     const existing = ports.find(p => p.id === "tank");
     const tank: CollectorInstrumentPort = { ...existing, id: "tank", dn: tankConnectionDn(),
-      state: settings.membraneTank ? "occupied" : "capped", threaded: true,
+      state: settings.membraneTank && !usesTankInsertion(settings) ? "occupied" : "capped", threaded: true,
       ...(existing?.threadPitchMm ? {threadPitchMm:25.4/14} : {}) };
     if(existing)ports[ports.indexOf(existing)]=tank;else ports.push(tank);
   }
@@ -58,7 +59,16 @@ export function stationHydraulicPortLedger(project: ProjectConfig) {
       if(required.state==="occupied"&&required.threaded===false&&/^(kip-\d+|tank)$/.test(required.id))requiredFindings.push(`${side === "suction" ? "Всас" : "Напор"}: отвод ${required.id} задан без резьбы, а выбранное оборудование имеет резьбовое подключение. Подтвердите переходный узел.`);
     }
     for(let i=0;i<instrumentCount(settings);i++){const port=requiredPorts.find(p=>p.id===`kip-${i+1}`);if(!port||port.dn!==15||port.state!=="occupied")requiredFindings.push(`${side === "suction" ? "Всас" : "Напор"}: для комплекта КИП №${i+1} нужен занятый отвод DN15 или отдельно рассчитанный распределительный/переходный узел; параметры сгонов автоматически не меняются.`);}
-    if(side==="discharge"&&settings.membraneTank){const tank=requiredPorts.find(p=>p.id==="tank"),dn=tankConnectionDn();if(!tank||tank.dn!==dn||tank.state!=="occupied")requiredFindings.push(`Напор: баку требуется занятое подключение DN${dn}; ${tank?`задан сгон DN${tank.dn}`:"отвод отсутствует"}. Требуется согласованное подключение или переход.`);}
+    const collectorTank = settings.membraneTank && !usesTankInsertion(settings);
+    if(side==="discharge"&&collectorTank){const tank=requiredPorts.find(p=>p.id==="tank"),dn=tankConnectionDn();if(!tank||tank.dn!==dn||tank.state!=="occupied")requiredFindings.push(`Напор: баку требуется занятое подключение DN${dn}; ${tank?`задан сгон DN${tank.dn}`:"отвод отсутствует"}. Требуется согласованное подключение или переход.`);}
+    if (side === "discharge" && usesTankInsertion(settings)) {
+      const items = (project.entities["station-spec"] as SpecEntity).items;
+      const inserts = items.filter(row => row.section === side && row.insertionRequirement?.tankConnection);
+      const insertion = inserts[0];
+      if (inserts.length === 1 && insertion.quantity === 1 && insertion.pumpPlacement === "last") {
+        add({ side, section: insertion.insertionRequirement!.location, id: TANK_INSERTION_PORT_ID, dn: 25, pn: insertion.insertionRequirement!.pn, connection: "threaded" }, "discharge:tank");
+      } else requiredFindings.push("Для мембранного бака от 50 л требуется одна вставка с боковым сгоном DN25 на напорной линии крайнего насоса.");
+    }
     const base = { side, section: "collector", pn: c.pn };
     for (const i of [1, 2]) add({ ...base, id: `${side}:end-${i}`, dn: c.dn ?? 0, connection: c.connection }, i === 2 && settings.collectorPlugs ? `${side}:plug` : `${side}:network-${i}`, i === 2 && settings.collectorPlugs ? "closure" : "network");
     for (const port of c.instrumentPorts ?? []) {
@@ -67,7 +77,7 @@ export function stationHydraulicPortLedger(project: ProjectConfig) {
         add({ ...base, id, dn: port.dn, connection: "threaded" }, `${id}/reserve-cap`, "closure");
         continue;
       }
-      if (port.state === "open" || !(port.id === "tank" && side === "discharge" && settings.membraneTank || Array.from({ length: instrumentCount(settings) }, (_, i) => `kip-${i + 1}`).includes(port.id))) {
+      if (port.state === "open" || !(port.id === "tank" && side === "discharge" && collectorTank || Array.from({ length: instrumentCount(settings) }, (_, i) => `kip-${i + 1}`).includes(port.id))) {
         ports.push({ ...base, id, dn: port.dn, connection: "threaded" });
         continue;
       }

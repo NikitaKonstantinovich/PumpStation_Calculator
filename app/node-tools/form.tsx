@@ -73,12 +73,12 @@ function Input({
   }
   const messages = issues.filter(i => i.key === b.key);
   if(field.meaning === "projectManualOptions") return <div data-parameter={b.key}><ProjectManualOptionsEditor value={value} disabled={disabled} onChange={next => change(b.key, next)}/>{messages.map(message=><small role="alert" key={message.key}>{message.message}</small>)}</div>;
-  return <label className={"nt-field " + (field.kind === "boolean" ? "nt-toggle" : "")} htmlFor={uid} data-parameter={b.key}>
+  return <label className={"nt-field " + (field.kind === "boolean" ? "nt-toggle" : "")} htmlFor={uid} data-parameter={b.key} title={field.tooltip}>
     <span>{label || field.name}{field.required && <span aria-label="обязательное поле"> *</span>}</span>
     {structured ? <><textarea id={uid} disabled={disabled} value={draft ?? (value == null ? "" : JSON.stringify(value, null, 2))} onChange={e => {
         setDraft(e.target.value);
         validity(validationKey(b), false);
-      }} onBlur={commit} /><DataTree value={value} label={label || field.name} /></> : field.kind === "boolean" || widget === "toggle" ? <input id={uid} type="checkbox" checked={value === true} disabled={disabled} onChange={e => change(b.key, e.target.checked)} /> : field.kind === "enum" || widget === "select" ? <select id={uid} value={value == null ? "" : String(value)} disabled={disabled} onChange={e => change(b.key, e.target.value || null)}><option value="">Выберите…</option>{field.options?.map(v => <option key={v} value={v}>{field.optionNames?.[v] ?? v}</option>)}</select> : <span className="nt-number"><input id={uid} type="text" placeholder={field.meaning === "requestNumber" ? "123-1234-1" : undefined} inputMode={numeric ? "decimal" : undefined} value={draft ?? (value == null ? "" : String(value))} disabled={disabled} onChange={e => {
+      }} onBlur={commit} /><DataTree value={value} label={label || field.name} /></> : field.kind === "boolean" || widget === "toggle" ? <input id={uid} type="checkbox" checked={value === true} disabled={disabled} onChange={e => change(b.key, e.target.checked)} /> : field.kind === "enum" || widget === "select" ? <select id={uid} value={value == null ? "" : String(value)} disabled={disabled} onChange={e => change(b.key, e.target.value || null)}><option value="">Выберите…</option>{field.options?.map(v => <option key={v} value={v}>{field.optionNames?.[v] ?? v}</option>)}</select> : <span className="nt-number"><input id={uid} type="text" aria-describedby={field.tooltip ? uid + "-tip" : undefined} placeholder={field.meaning === "requestNumber" ? "123-1234-1" : undefined} inputMode={numeric ? "decimal" : undefined} value={draft ?? (value == null ? "" : String(value))} disabled={disabled} onChange={e => {
         setDraft(e.target.value);
         validity(validationKey(b), false);
       }} onBlur={commit} onKeyDown={e => {
@@ -87,6 +87,7 @@ function Input({
           e.currentTarget.blur();
         }
       }} />{field.unit && <small>{field.unit}</small>}</span>}
+    {field.tooltip && <span id={uid + "-tip"} hidden>{field.tooltip}</span>}
     {hint && <small>{hint}</small>}{showOrigin && <small className="nt-origin">{b.origin}</small>}
     {(error || messages.length > 0) && <small role="alert">{error || messages.map(m => m.message).join(" · ")}</small>}
   </label>;

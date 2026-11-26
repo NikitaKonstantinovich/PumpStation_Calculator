@@ -2,17 +2,27 @@ import reference from "../data/st20-concentric-reducers.json";
 import type { BindingCatalog } from "./collector-catalog";
 import type { InsertPart } from "./component-insert-calculations";
 
-const reviewedSmallEnds = new Set(["переходы-001-r0047", "переходы-001-r0048", "переходы-001-r0049"]);
+const reviewedSmallEnds = new Map([[60.3, 50], [219.1, 200]]);
+const unlistedEnds = new Set(["530/478", "630/478", "630/570", "720/670"]);
+
+// Keep the original components available to other calculators. Only omit the
+// reviewed executions from standard inserts while the mating DN is unknown.
+export function isUnlistedSteelInsert(part: InsertPart): boolean {
+  return part.kind === "reducer" && part.material === "st20" && part.dnSmall === null
+    && unlistedEnds.has(`${part.outerDiameter}/${part.outerDiameterSmall}`)
+    && reference.rows.some(row => (row.id === part.id || row.sourceId === part.id) && row.dn === part.dn && row.pn === part.pn
+      && row.dims.every((value, index) => value === [part.outerDiameter, part.outerDiameterSmall, part.wallThickness, part.wallThicknessSmall][index]));
+}
 
 /** A persisted adopted length applies only to the exact execution reviewed with it. */
 export function applySt20ReducerProvenance(item: BindingCatalog["items"][number], sourceSha256: string, part: InsertPart) {
-  if (sourceSha256 === reference.sourceSha256 && reviewedSmallEnds.has(item.id) && item.tableId === "переходы-001"
+  if (sourceSha256 === reference.sourceSha256 && item.tableId === "переходы-001"
     && part.kind === "reducer" && part.geometry === "eccentric" && part.material === "st20" && part.dnSmall === null) {
     const exact = reference.rows.find(row => row.sourceId === item.id && row.dn === part.dn && row.pn === part.pn
       && row.dims.every((value, index) => value === [part.outerDiameter, part.outerDiameterSmall, part.wallThickness, part.wallThicknessSmall][index]));
-    if (exact?.dnSmall === 50 && part.outerDiameterSmall === 60.3) {
+    if (exact?.dnSmall && part.outerDiameterSmall !== null && reviewedSmallEnds.get(part.outerDiameterSmall) === exact.dnSmall) {
       part.dnSmall = exact.dnSmall;
-      part.dimensionSources.dnSmall = `ГОСТ 17378-2001, исполнение 1: Ø60,3 соответствует DN50; ${reference.standardUrl}; ${exact.dnSmallSource}`;
+      part.dimensionSources.dnSmall = `ГОСТ 17378-2001, исполнение 1: Ø${part.outerDiameterSmall.toLocaleString("ru-RU")} соответствует DN${exact.dnSmall}; ${reference.standardUrl}; ${exact.dnSmallSource}`;
     }
   }
   if (item.tableId !== reference.id && !item.fields.some(f => f.column === "CALC_ST20_LENGTH_MM")) return;

@@ -12,7 +12,7 @@ const evidence = await json("data/pump-catalog/records.json");
 const byId = new Map(pumps.map(p => [p.id, p]));
 const catalog = await loadTs(new URL("../app/pump-catalog.ts", import.meta.url));
 const { usablePump, interpolateCurve, operatingPoint, pumpCurvePath, cataloguePriceRub, cataloguePurchasePriceRub } = catalog;
-const normalize = p => `${p.manufacturer.toUpperCase()}|${p.model.toUpperCase().replace(/\s/g, "").replace("CHLF(T)", "CHLF").replaceAll(",", ".")}`;
+const normalize = p => `${p.manufacturer.toUpperCase()}|${p.model.toUpperCase().replace(/\s/g, "").replaceAll(",", ".")}`;
 const settings = { usdRate: 85, cnyRate: 13, manufacturerDiscounts: {cnp:45, aquastrong:55, onis:0, vandjord:25, wellmix:35} };
 
 test("migration retains every legacy identity and every legacy field as evidence", () => {
@@ -60,8 +60,35 @@ test("reference source wins for overlapping Q/H, motor power, price and technica
       assert.deepEqual(pump.inlet, technical.inlet);
     }
   }
-  assert.equal(pumps.find(p => p.model === "CHLF15-30").power, 3);
+  assert.equal(pumps.find(p => p.model === "CHLF(T)15-30").power, 3);
   assert.ok(pumps.filter(p => p.series === "EPP").every(p => p.type === "inline"));
+});
+
+test("static CHLF(T) rows retain legacy IDs and use the three-phase standard article and list price", async () => {
+  const { models } = await json("data/pump-catalog/chlft.json");
+  const rows = pumps.filter(p => p.manufacturer === "CNP" && p.series === "CHLF(T)");
+  assert.equal(rows.length, 28);
+  assert.equal(models.length, rows.length);
+  for (const model of models) {
+    const pump = byId.get(String(model.id));
+    const offer = model.offers.find(o => o.phase === 3 && o.temperature === "standard");
+    assert.equal(pump.model, model.model);
+    assert.equal(pump.article, offer.article);
+    assert.equal(pump.execution, offer.article);
+    assert.equal(pump.priceCurrency, "USD");
+    assert.equal(pump.priceKind, "list");
+    assert.equal(pump.price, offer.priceUsd);
+    assert.ok(pump.priceSource.includes(offer.priceCell));
+    assert.deepEqual(pump.curve, model.curve);
+    assert.equal(evidence[pump.id].reviewedCatalog, "data/pump-catalog/chlft.json");
+    assert.equal(evidence[pump.id].cnpPhysicalData, undefined);
+  }
+  const sample = rows.find(p => p.model === "CHLF(T)4-40");
+  assert.equal(sample.article, "CHLFT4-40LSWPC");
+  assert.equal(sample.price, 383.28333333333336);
+  assert.match(sample.priceSource, /CHLF\(T\).*C44/);
+  const large = rows.find(p => p.model === "CHLF(T)20-40");
+  assert.deepEqual(large.curve.find(([flow]) => flow === 20), [20, 46.5]);
 });
 
 test("all usable curves have ordered m³/h coordinates and are drawn without extrapolation", () => {
@@ -168,7 +195,7 @@ test("saved projects retain old choices and accept new-brand ruble specification
   project.entities["station-spec"].items = [{position:"01", name:fresh.model, details:"Test pump", quantity:1, unit:"шт.", price:123, listPrice:fresh.price, priceCurrency:"RUB", equipmentId:fresh.id, section:"pump", status:"selected"}];
   const parsed = parseProjectConfig(JSON.parse(JSON.stringify(project)));
   assert.equal(parsed.entities["system-input"].selectedPumpId, old.id);
-  assert.equal(byId.get(old.id).model, "CHLF15-30");
+  assert.equal(byId.get(old.id).model, "CHLF(T)15-30");
   assert.equal(parsed.entities["station-settings"].manufacturerDiscounts.aquastrong, 42);
   assert.equal(parsed.entities["station-spec"].items[0].priceCurrency, "RUB");
 });

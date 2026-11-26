@@ -70,7 +70,7 @@ def brand(value):
 
 
 def model_key(value):
-    return re.sub(r'\s+', '', str(value).upper()).replace('CHLF(T)', 'CHLF').replace(',', '.')
+    return re.sub(r'\s+', '', str(value).upper()).replace(',', '.')
 
 
 def enrich_cnp_physical(pump, evidence, document):
@@ -176,6 +176,15 @@ def main():
     if len(pumps) != len(baseline):
         raise ValueError('Ambiguous legacy model identities; manual reconciliation needed')
     details = {p['id']: {'legacy': deepcopy(p), 'sources': [], 'fieldSources': {}} for p in baseline}
+    chlft_rows = json.loads(subprocess.check_output(['node', str(FRONTEND / 'scripts/chlft-legacy-pumps.mjs')], encoding='utf-8'))
+    chlft_ids = {p['id'] for p in baseline if p['manufacturer'] == 'CNP' and p['series'] == 'CHLF(T)'}
+    if {p['id'] for p in chlft_rows} != chlft_ids or len(chlft_rows) != len(chlft_ids):
+        raise ValueError('The CHLF(T) catalogue does not match the legacy pump IDs')
+    for p in chlft_rows:
+        if pumps[identity(p)]['id'] != p['id']:
+            raise ValueError(f'CHLF(T) model/ID mismatch: {p["model"]}')
+        pumps[identity(p)] = p
+        details[p['id']]['reviewedCatalog'] = 'data/pump-catalog/chlft.json'
     changes, asset_issues, source_hashes, source_metadata = [], [], {}, {}
     def register(path):
         source_hashes[str(path.relative_to(source)).replace('\\', '/')] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -184,6 +193,9 @@ def main():
     register(source_db)
 
     def apply(record, facts, origin):
+        # The reference imports stainless CHLF. The local CHLF(T) range has cast-iron chambers.
+        if facts['manufacturer'] == 'CNP' and facts['series'] == 'CHLF':
+            return
         facts = {k: v for k, v in facts.items() if present(v)}
         key = identity(facts)
         if key not in pumps:
@@ -371,6 +383,8 @@ def main():
     onis_path = DATA / 'onis-spatial-data.json'
     onis_document = read_json(onis_path) if onis_path.exists() else {}
     for p in result:
+        if p['id'] in chlft_ids:
+            continue
         enrich_cnp_physical(p, details[p['id']], physical_document)
         p.setdefault('medium', 'water')
         p.setdefault('active', True)

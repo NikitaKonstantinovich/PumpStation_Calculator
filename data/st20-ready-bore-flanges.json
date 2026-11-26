@@ -229,6 +229,26 @@
       "vat": "Цена второго ряда по запросу. Расчётная цена по фланцу ряда 1 из базы: фланцы-003-r0055, тот же DN, PN, тип 01, исполнение B и Ст20.",
       "url": "https://detalllidersnab.ru/page145856686.html",
       "priceDate": "2026-11-16"
+    },
+    {
+      "id": "st20-ready-bore:25-16",
+      "name": "Фланец плоский 25-16-01-2-B-Ст.20-IV ГОСТ 33259-2015",
+      "dn": 25,
+      "pn": 16,
+      "material": "Ст20",
+      "compatiblePns": [16],
+      "baselineId": "фланцы-002-r0029",
+      "supportedPipeOuterDiametersMm": [33.5],
+      "insertionOnly": true,
+      "geometryBasis": "ГОСТ 33259-2015, таблицы 2 и 3. Номинальное отверстие 34,5 мм, резьбовой патрубок 33,5 мм.",
+      "supplier": "СоюзМеталл",
+      "supplierProductId": "25-16-01-2-В-Ст20-IV",
+      "price": 284,
+      "priceStatus": "analogue",
+      "priceLabel": "Цена, ₽/шт. (по аналогу)",
+      "vat": "Цена изготовителя по запросу. Для калькуляции взята цена из базы для аналога фланцы-002-r0029 того же DN, PN, материала и исполнения B.",
+      "url": "https://www.sojuzmetall.ru/price-list/?page=8",
+      "priceDate": "2026-11-25"
     }
   ]
 }

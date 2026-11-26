@@ -1,0 +1,12 @@
+{
+  "ost34": "https://uzta74.ru/upload/iblock/1d5/1d55bf95331474d7438e0711ee6330cd.pdf",
+  "ost36": "https://askon-metall.ru/gost/ost-36-22-77.pdf",
+  "rows": [
+    { "dn": 600, "dnSmall": 500, "outer": 630, "outerSmall": 530, "ost34Pn16": 245, "ost34Pn25": 225, "ost34Wall25": 12, "ost36": 500, "ost36Wall16": 10, "ost36Wall25": 12 },
+    { "dn": 700, "dnSmall": 500, "outer": 720, "outerSmall": 530, "ost34Pn16": 450, "ost34Pn25": 450, "ost34Wall25": 10 },
+    { "dn": 700, "dnSmall": 600, "outer": 720, "outerSmall": 630, "ost34Pn16": 215, "ost34Pn25": 235, "ost34Wall25": 12 },
+    { "dn": 800, "dnSmall": 500, "outer": 820, "outerSmall": 530, "ost34Pn16": 690, "ost34Pn25": 680, "ost34Wall25": 12, "ost36": 600, "ost36Wall16": 10, "ost36Wall25": 14 },
+    { "dn": 800, "dnSmall": 600, "outer": 820, "outerSmall": 630, "ost34Pn16": 455, "ost34Pn25": 465, "ost34Wall25": 12, "ost36": 600, "ost36Wall16": 10, "ost36Wall25": 14 },
+    { "dn": 800, "dnSmall": 700, "outer": 820, "outerSmall": 720, "ost34Pn16": 250, "ost34Pn25": 240, "ost34Wall25": 12 }
+  ]
+}

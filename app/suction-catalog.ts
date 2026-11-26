@@ -1,7 +1,12 @@
 // Legacy mating parts are transcribed from the user's PN16 table.
 import { markLegacyNomenclature } from "./component-nomenclature";
 import flangeHardware from "../data/flange-hardware-supplement.json";
+import { derivedFlangeRows } from "./flange-verification";
 export type AssemblyComponent = { tableId?: string; sourceSheet?: string; sourceRow?: number; id: string; catalogId: string; family: string; fields: Array<{ column: string; headerPath: string[]; value: unknown }>; prices: Array<{ label: string; amount: number; currency: string }>; calculatedInsertion?: import("./calculated-insertion").CalculatedInsertion };
+export function withLineFlangeHardware(items: AssemblyComponent[]): AssemblyComponent[] {
+  const additional = flangeHardware.filter(item => !items.some(existing => existing.id === item.id));
+  return derivedFlangeRows(items, [...items, ...additional], "lineHardware");
+}
 export const matingParts = [
   { dn:20, threadDn:15, price:920 }, { dn:25, threadDn:25, price:920 },
   { dn:32, threadDn:32, price:920 }, { dn:40, threadDn:40, price:1300 }, { dn:50, threadDn:50, price:1300 },

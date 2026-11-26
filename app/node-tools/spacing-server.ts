@@ -1,4 +1,4 @@
-import { catalogSnapshot, CatalogError } from "./catalog-server";
+import { pinnedCatalogPumps, CatalogError } from "./catalog-server";
 import { pumpLayout } from "./spacing-nodes";
 import { isStandardPumpSpacingRule, resolvePumpSpacing, standardPumpSpacing, manualSpacing, type PumpLayout } from "../pump-spacing";
 import { applyCollectorSpacingRules, collectorSpacingConfirmed } from "../collector-spacing";
@@ -7,9 +7,11 @@ import type { AppliedBaseValues } from "../base-values";
 
 /** Rebuild from immutable catalogue and base-rule pins. Client evidence is never authoritative. */
 export async function applyVerifiedCollectorSpacing(configuration: CollectorConfiguration, applied?: AppliedBaseValues) {
+  const circuits = [configuration.primary, configuration.secondary];
   const legacy = structuredClone(configuration);
   applyCollectorSpacingRules(legacy, applied?.values);
-  for (const [index, circuit] of [configuration.primary, configuration.secondary].entries()) {
+  const snapshots = new Map<string, Awaited<ReturnType<typeof pinnedCatalogPumps>>>();
+  for (const [index, circuit] of circuits.entries()) {
     if (!circuit) continue;
     const declared = circuit.spacingResult;
     if (!declared) {
@@ -18,9 +20,16 @@ export async function applyVerifiedCollectorSpacing(configuration: CollectorConf
       Object.assign(circuit, index ? legacy.secondary : legacy.primary); continue;
     }
     if (!applied || !declared.layout?.snapshotId) throw new CatalogError("Не закреплены источники межосевого расстояния", 400);
-    const snapshot = await catalogSnapshot(declared.layout.snapshotId), item = snapshot.items.find(row => row.variantId === circuit.pumpId);
-    if (!item) throw new CatalogError("Выбранное исполнение отсутствует в закреплённом снимке", 400);
-    const layout = pumpLayout({ ...item.pump, spacingSnapshotId: snapshot.id }, index ? "secondary" : "primary", (circuit.working ?? 0) + (circuit.reserve ?? 0), declared.layout.orientation);
+    const snapshotId = declared.layout.snapshotId;
+    let pumps = snapshots.get(snapshotId);
+    if (!pumps) {
+      const ids = circuits.flatMap(c => c?.spacingResult?.layout?.snapshotId === snapshotId && c.pumpId ? [c.pumpId] : []);
+      pumps = await pinnedCatalogPumps(snapshotId, ids);
+      snapshots.set(snapshotId, pumps);
+    }
+    const pump = pumps.get(circuit.pumpId ?? "");
+    if (!pump) throw new CatalogError("Выбранное исполнение отсутствует в закреплённом снимке", 400);
+    const layout = pumpLayout({ ...pump, spacingSnapshotId: snapshotId }, index ? "secondary" : "primary", (circuit.working ?? 0) + (circuit.reserve ?? 0), declared.layout.orientation);
     const calculate = isStandardPumpSpacingRule(declared.calculationRule) ? standardPumpSpacing : (input: PumpLayout) => resolvePumpSpacing(input, applied);
     const result = calculate(layout);
     // Recalculate an older automatic spacing without treating it as a manual override.

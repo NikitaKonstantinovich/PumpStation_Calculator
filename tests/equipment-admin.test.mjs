@@ -132,6 +132,11 @@ test('admin catalog uses real categories, durable attachments, access control an
     globalThis.__equipmentAdmin.user={id:'admin',role:'admin'};
     const response=await getCatalog();assert.equal(response.status,200,await response.clone().text());const data=await response.json();
     const source=JSON.parse(await readFile('public/binding-components.json','utf8'));
+    const box=data.rows.find(row=>row.key==='equipment:etm-kit:kup');
+    assert.equal(box.categoryName,'Сборочный комплект электрики');
+    assert.equal(box.values.price,box.values['Розничная цена ЭТМ за единицу продажи, ₽']);
+    assert.equal(box.values['Источник'],'https://www.etm.ru/cat/nn/'+box.values['Код ЭТМ']);
+    assert.ok(box.values.price>0 && !box.incomplete);
     const existingKeys=new Set(data.rows.map(row=>row.key));
     for(const item of source.items)assert.ok(existingKeys.has('equipment:'+item.id),item.id);
     assert.equal(data.rows.filter(row=>row.pump).length,JSON.parse(await readFile('public/pumps.json','utf8')).length);

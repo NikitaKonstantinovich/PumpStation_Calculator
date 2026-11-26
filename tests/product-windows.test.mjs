@@ -60,7 +60,7 @@ test("explicit controls edit preserves user nodes and wires, is idempotent, and 
   assert.equal(connectWorkspaceControls(doc,"settings"),2);assert.equal(connectWorkspaceControls(doc,"settings"),0);
   for(const graph of before.diagrams){const next=doc.diagrams.find(g=>g.id===graph.id);for(const n of graph.nodes)assert(next.nodes.some(x=>x.id===n.id&&x.x===n.x&&x.y===n.y));for(const e of graph.edges)assert(next.edges.some(x=>JSON.stringify(x)===JSON.stringify(e)));}
   const program=compileTools(doc,"pinned"),contexts={settings:{values,defaults,role:"admin"}};
-  const controls=workspaceControls(program,productEvaluator(program,contexts));assert.deepEqual(controls.map(c=>[c.kind,c.binding.value]),[["geometry",false],["pressure",true]]);
+  const controls=workspaceControls(program,productEvaluator(program,contexts));assert.deepEqual(controls.map(c=>[c.kind,c.binding.value]),[["geometry",false],["pressure",false]]);
   assert.equal(program.tools[0].name,"Параметры узла");
   doc.product.controls.geometry.node="settings/missing";assert.throws(()=>compileTools(doc,"bad"),/логический параметр/);
 });
@@ -68,7 +68,7 @@ test("one project state feeds duplicated windows; control writes retain pins, se
   const program=compileTools(controlled(),"pinned"),data=migrateProduct(program,undefined,defaults,{base:"base-v1"},"admin").data;
   Object.assign(data.tools.settings.values,values);data.product.sourceVersions={pump_catalog_v2:"catalog-v7"};
   const evaluate=productEvaluator(program,productContexts(program,data,defaults,"admin"));
-  assert.equal(evaluate("settings"),evaluate("settings"),"same instrument is evaluated once across windows");
+  assert.deepEqual(evaluate("settings"),evaluate("settings"),"duplicate windows receive equivalent results");
   const pressure=workspaceControls(program,evaluate).find(c=>c.kind==="pressure"),next=writeControl(data,pressure,false);
   assert.equal(next.tools.settings.values.pressureChecksEnabled,false);assert.equal(data.tools.settings.values.pressureChecksEnabled,undefined);
   assert.deepEqual(next.product,data.product);assert.equal(next.tools.settings.values["main.flowRate"],20);
@@ -78,6 +78,23 @@ test("one project state feeds duplicated windows; control writes retain pins, se
 });
 test("products without declared capabilities have no controls",()=>{
   const program=compileTools(prepareDocument(initialTools()),"old");assert.deepEqual(workspaceControls(program,()=>{throw Error("must not evaluate");}),[]);
+});
+
+test("old standard pressure switches default off without changing the publication or a saved choice",()=>{
+  const program=compileTools(controlled(),"old"), ref=program.product.controls.pressure;
+  const step=program.plans.settings.steps.find(node=>node.id===ref.node);
+  step.parameter.field.initial=true;
+  const pressure=(value={},base={})=>evaluateProduct(program,"settings",{settings:{values:value,defaults:base,role:"admin"}}).value.pressureChecksEnabled;
+  assert.equal(pressure(),false);
+  assert.equal(pressure({pressureChecksEnabled:true}),true);
+  assert.equal(pressure({pressureChecksEnabled:false},{pressureChecksEnabled:true}),false);
+  assert.equal(pressure({},{pressureChecksEnabled:true}),true);
+  assert.equal(step.parameter.field.initial,true);
+  step.parameter.source={mode:"fixed",value:true};
+  assert.equal(pressure(),true);
+  step.parameter.source={mode:"user"};
+  delete program.product.controls.pressure;
+  assert.equal(pressure(),true);
 });
 
 test("explicit migration imports saved project flags only when graph values are absent",()=>{
@@ -132,7 +149,7 @@ test("only a missing source in the guard predicate defers tool availability",()=
   const context={secondary:{values:{},defaults:{},role:"admin"}};
   assert.equal(toolAvailable(program,"secondary",context),false,"eager callers retain their behavior");
   assert.equal(toolAvailable(program,"secondary",context,new Set()),true,"a missing predicate source is pending");
-   context.secondary.resources={station_catalog:{available:false,components:{items:[]}}};
+  context.secondary.resources={station_catalog:{available:false,components:{catalogs:[],items:[]},collectorCatalog:{version:1,components:[]},baseSettings:{versions:{}}}};
   assert.equal(toolAvailable(program,"secondary",context,new Set(["station_catalog"])),false,"an unrelated unloaded catalog cannot defer the predicate");
   context.secondary.resources.station_catalog.available=true;
   assert.equal(toolAvailable(program,"secondary",context,new Set(["station_catalog"])),true);

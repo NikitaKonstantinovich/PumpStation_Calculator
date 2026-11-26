@@ -13,6 +13,8 @@ const config = (patch = {}) => ({ type: "discharge", dn: 100, pn: 16, material: 
 const two = (patch = {}) => config({ stationType: "combined", secondary: { flow: 10, working: 1, reserve: 0, dn: 50, connection: "threaded", spacing: 400, pn: 16 }, ...patch });
 function fixtureCatalog() {
   const components = [];
+  for (const material of ["st20","aisi304"]) components.push({id: material + "-threadEnd-50", kind:"threadEnd", name:"Резьбовой патрубок DN50", dn:50, pn:16, material,
+    threadGender:"male", lengthMm:47, outerDiameter:60.3, innerDiameter:54.3, price:100, source:"TEST FIXTURE ONLY"});
   const sizes = { 15: [21.3,17.3], 20: [26.9,22.9], 50: [60.3,56.3], 80: [88.9,83.9], 100: [114.3,108.3], 150: [159,153], 250: [273,263] };
   for (const material of ["aisi304", "st20"]) for (const [size, [outerDiameter, innerDiameter]] of Object.entries(sizes)) for (const pn of [10,16,25]) for (const kind of ["pipe", "weldFlange", "looseFlange", "collar", "nipple", "plug"]) {
     components.push({ id: `${material}-${kind}-${size}-${pn}`, name: `${kind} DN${size}`, kind, dn: Number(size), pn, material, threadGender: kind === "plug" ? "female" : undefined, outerDiameter, innerDiameter, price: kind === "pipe" ? 1000 : 100, source: "TEST FIXTURE ONLY" });
@@ -37,7 +39,10 @@ test("05 thread above two inches rejected", () => { assert.equal(collectorCode(c
 test("06 exactly two network flanges and two collars for low pressure stainless", () => { const r=calculateCollector(config(),catalog); assert.equal(r.bom.find(i=>i.role==="end-looseFlange").quantity,2); assert.equal(r.bom.find(i=>i.role==="end-collar").quantity,2); });
 test("07 no network flanges on threaded collector", () => assert.equal(calculateCollector(config({dn:50,connection:"threaded"}),catalog).bom.filter(i=>i.role.startsWith("end-")).length,0));
 test("08 one pump flange per branch including reserve", () => assert.equal(calculateCollector(config(),catalog).bom.find(i=>i.role==="branch1-looseFlange").quantity,3));
-test("09 no flange on threaded secondary", () => assert.equal(calculateCollector(two(),catalog).bom.filter(i=>i.role.startsWith("branch2-")&&i.kind!=="pipe").length,0));
+test("09 threaded secondary uses one purchased outlet per pump", () => {
+  const parts = calculateCollector(two(),catalog).bom.filter(i=>i.role.startsWith("branch2-"));
+  assert.deepEqual(parts.map(p=>[p.kind,p.quantity,p.unit]), [["threadEnd",1,"шт."]]);
+});
 test("10 fasteners excluded from BOM and cost", () => { const r=calculateCollector(config(),catalog); assert.ok(r.bom.every(i=>!/(bolt|nut|washer|болт|гайк|шайб)/i.test(i.name))); near(r.price,r.bom.reduce((sum,i)=>sum+i.cost,0)); const changed=structuredClone(catalog); changed.components.push({id:"bolt",kind:"bolt",price:1e12}); near(calculateCollector(config(),changed).price,r.price); });
 test("11 length uses both pump groups", () => assert.equal(collectorLength(two()),1900));
 test("12 combined alternating flow is max", () => assert.equal(collectorFlow(two()).flow,60));
@@ -67,7 +72,7 @@ test("two active circuits paint each branch group once, including threaded branc
   const paint = result.bom.filter(item => item.kind === "painting");
   assert.equal(paint.length, 3);
   near(paint[0].quantity, 1.9); near(paint[0].cost, 1.9 * 800);
-  near(paint[1].cost, 3 * 0.11215 * 650); near(paint[2].cost, 0.11215 * 450);
+  near(paint[1].cost, 3 * 0.11215 * 650); near(paint[2].cost, 0.047 * 450);
   c.secondary.dn = c.primary.dn; c.secondary.connection = "flanged";
   const sameDn = calculateCollector(c, catalog).bom.filter(item => item.kind === "painting");
   near(sameDn[1].quantity + sameDn[2].quantity, 4 * 0.11215);
@@ -87,6 +92,7 @@ test("painting does not affect stainless, geometry, welds or pressure checks", (
   assert.deepEqual(after.welds, before.welds); assert.deepEqual(after.velocities, before.velocities);
   near(after.price - before.price, before.bom.filter(item => item.kind === "painting").reduce((sum, item) => sum + item.cost, 0));
   const checks = calc.collectorPressureChecks(c, 10, catalog);
+  assert.deepEqual(calc.collectorPressureChecks(c, 10, catalog, true, before.bom), checks);
   assert.equal(checks.length, 1 + before.bom.filter(item => !["painting", "welding"].includes(item.kind)).length);
   assert.ok(checks.every(check => !/окраска/i.test(check.message)));
 });

@@ -9,6 +9,8 @@ import { collectorGeometryKey, defaultCollectorMount, resolveCollectorMount, typ
 import { saddleRings } from "./collector-intersection";
 import tankModels from "../../data/tank-models.json";
 import { steelCollectorNippleLayout } from "../collector-instrument-dimensions";
+import { saddleStartMm } from "../collector-threaded-outlets";
+import type { ElevationInsertionFittings } from "../elevation-insertion-bom";
 
 const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const add=(a:Vec3,b:Vec3):Vec3=>a.map((v,i)=>v+b[i]) as Vec3;
@@ -109,10 +111,15 @@ export function coreBuildCollectorTemplate(card:CollectorCardState, data:LineCat
     for(let j=0;j<n&&j<100;j++) {
       const pump=pumps.filter(p=>p.circuit===index+1)[j],portId=pump?.id??`collector-branch-${index+1}-${j}`,id=`branch-${portId}`;
       const x=pump?.x??(-calc.lengthMm/2+offset+(j+.5)*group.spacing),z=c.eccentric?(mount.eccentricOffsetMm??(t.main&&positive(g?.outerDiameter)?(t.main.outerMm-g.outerDiameter)/2:0)):0;
-      const origin:Vec3=[x,0,z],end=(positive(length)?length:0)+(mount.branchLengthReference==="surface-to-pipe-end"&&t.main?t.main.outerMm/2:0),tip=add(origin,mul(axis,end));
+      const blank = row(`branch${index+1}-pipe`)?.kind === "threadEnd" && positive(g?.length) ? g.length : undefined;
+      const origin:Vec3=[x,0,z];
+      const end = blank && t.main && positive(g?.outerDiameter)
+        ? saddleStartMm(t.main.outerMm, g.outerDiameter, z) + blank
+        : (positive(length)?length:0)+(mount.branchLengthReference==="surface-to-pipe-end"&&t.main?t.main.outerMm/2:0);
+      const tip=add(origin,mul(axis,end));
       const valid=positive(g?.outerDiameter)&&positive(g?.wall)&&g.wall*2<g.outerDiameter&&positive(length);
       if(valid&&t.main&&g.outerDiameter!>t.main.outerMm+1e-6){t.issues.push(`Патрубок ${index+1}.${j+1}: DN${group.dn}, Ø${g.outerDiameter} мм больше коллектора DN${c.dn}, Ø${t.main.outerMm} мм. Седловая врезка невозможна. Исправьте диаметры в конструкторе коллекторов.`);t.pieces.push(piece(id,g.equipmentId,`Патрубок ${index+1}.${j+1}`,tip,axis));}
-      else if(valid)addBranch({id,componentId:g.equipmentId,name:`Патрубок ${index+1}.${j+1}`,role:"branch",portId,circuit:index+1,origin,axis,outerMm:g.outerDiameter!,innerMm:g.outerDiameter!-2*g.wall!,endMm:end,calculatedLengthMm:length!,source:g.source,joint:mount.joint},!c.eccentric||c.type==="suction");
+      else if(valid)addBranch({id,componentId:g.equipmentId,name:`Патрубок ${index+1}.${j+1}`,role:"branch",portId,circuit:index+1,origin,axis,outerMm:g.outerDiameter!,innerMm:g.outerDiameter!-2*g.wall!,endMm:end,calculatedLengthMm:length!,...(blank ? {blankLengthMm:blank} : {}),source:g.source,joint:mount.joint},!c.eccentric||c.type==="suction");
       else {t.issues.push(`${id}: нет длины, OD или стенки выбранной трубы патрубка`);t.pieces.push(piece(id,row(`branch${index+1}-pipe`)?.componentId??id,`Патрубок ${index+1}.${j+1}`,tip,axis));}
       const face=group.connection==="flanged"?flange(id,`branch${index+1}`,group.dn??0,group.pn,g?.outerDiameter??0,tip,axis,`Патрубок ${index+1}.${j+1}`):tip;
       if(group.connection==="threaded")t.issues.push(`${id}: плоскость и глубина резьбового подключения не подтверждены`);
@@ -191,6 +198,38 @@ export function moveCollectorBranchX(t:CollectorTemplate,portId:string,x:number)
   for(const b of copy.branches)if(b.id===root)b.origin[0]+=dx;
   for(const p of copy.pieces)if(p.id===root||p.id.startsWith(root+"-"))p.position[0]+=dx;
   return finishCollectorTemplate(copy);
+}
+/** Extend direct branches by the collector displacement, keeping their terminal fittings seated. */
+export function extendCollectorBranches(t: CollectorTemplate, pumpIds: string[], outwardMm: number): CollectorTemplate {
+  const ids = new Set(pumpIds);
+  const branches = t.branches.filter(b => b.role === "branch" && ids.has(b.portId));
+  if (!branches.length || !(outwardMm > 0)) return t;
+  const shifts = new Map(branches.map(b => [b.portId,mul(b.axis,outwardMm)]));
+  const movedPieces = new Map(branches.flatMap(b => ["weldFlange","looseFlange","collar"].map(role =>
+    [b.id + "-" + role,shifts.get(b.portId)!] as const)));
+  return finishCollectorTemplate({...t,
+    branches:t.branches.map(b => shifts.has(b.portId) ? {...b,endMm:b.endMm+outwardMm,calculatedLengthMm:b.calculatedLengthMm === null ? null : b.calculatedLengthMm+outwardMm} : b),
+    ports:t.ports.map(p => shifts.has(p.id) ? {...p,point:add(p.point,shifts.get(p.id)!)} : p),
+    pieces:t.pieces.map(p => movedPieces.has(p.id) ? {...p,position:add(p.position,movedPieces.get(p.id)!)} : p)});
+}
+
+/** Transfer the branch termination to the armature end of a welded elevation insertion. */
+export function exposeCollectorWeld(t: CollectorTemplate, portId: string, trimMm = 0, fittings?: ElevationInsertionFittings): CollectorTemplate {
+  const branch = t.branches.find(b => b.role === "branch" && b.portId === portId);
+  if (!branch) return t;
+  const root = branch.id;
+  const ends = new Set(["weldFlange", "looseFlange", "collar"].map(kind => root + "-" + kind));
+  if (trimMm < 0 || trimMm > 0 && !(t.main && trimMm < branch.endMm - t.main.outerMm / 2)) return t;
+  const endMm = branch.endMm - trimMm;
+  const tip = add(branch.origin, mul(branch.axis, endMm));
+  const plain = branch.blankLengthMm && fittings?.connection === "threaded" && t.main &&
+    fittings.pipe.componentId && positive(fittings.outerDiameterMm) && positive(fittings.innerDiameterMm)
+    ? { componentId:fittings.pipe.componentId, outerMm:fittings.outerDiameterMm, innerMm:fittings.innerDiameterMm,
+        blankLengthMm:endMm - saddleStartMm(t.main.outerMm, fittings.outerDiameterMm, branch.origin[2]), source:fittings.pipe.source } : {};
+  return finishCollectorTemplate({...t, pieces: t.pieces.filter(p => !ends.has(p.id)),
+    branches: t.branches.map(b => b === branch ? {...b, ...plain, endMm, calculatedLengthMm:b.calculatedLengthMm === null ? null : b.calculatedLengthMm - trimMm} : b),
+    issues: t.issues.filter(issue => !issue.startsWith(root + ":")),
+    ports: t.ports.map(port => port.id === portId ? {...port, point:tip, boreMm:plain.innerMm ?? port.boreMm, connection:"weld", plane:"weld-end", purpose:"weld"} : port)});
 }
 export function applyCollectorTemplate(c:Component,t:CollectorTemplate):Component {
   return {...c,collector:{template:t,hiddenPieceIds:c.collector?.hiddenPieceIds.filter(id=>id==="main"||t.branches.some(b=>b.id===id)||t.pieces.some(p=>p.id===id))??[],selectedPieceId:c.collector?.selectedPieceId,manualGeometry:c.collector?.manualGeometry,pieceOpacities:c.collector?.pieceOpacities},

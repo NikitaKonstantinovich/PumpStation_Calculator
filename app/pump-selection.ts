@@ -2,11 +2,13 @@ import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import { cataloguePurchasePriceRub, operatingPoint, selectionHeadAtFlow, usablePump, type Pump } from "./pump-catalog";
 import { matchesPumpFilters, type PumpFilters } from "./pump-filters";
 import { MAX_WORKING_PUMPS } from "./pump-counts";
+import { isVerticalPump } from "./pump-orientation";
 
 export type PumpSortMode = "distance" | "price";
 export type PumpSelectionInput = {
   /** Explicit node request scope; legacy station callers may omit it. */
   contour?: "main" | "secondary";
+  requireVerticalPump?: boolean;
   flowRate: number;
   head: number;
   staticHead: number;
@@ -53,7 +55,8 @@ export function coreFilterSelectionCatalog(catalogue: readonly Pump[], input: Pu
     input.flowRate <= 0 || input.head <= 0 || input.staticHead < 0 || input.staticHead > input.head ||
     !Number.isInteger(input.workingPumpCount) || input.workingPumpCount < 1 || input.workingPumpCount > MAX_WORKING_PUMPS) return [];
 
-  return catalogue.filter(pump=>usablePump(pump,input.medium)&&matchesPumpFilters(pump,filters));
+  const verticalOnly = input.contour === "secondary" && input.requireVerticalPump === true;
+  return catalogue.filter(pump => (!verticalOnly || isVerticalPump(pump)) && usablePump(pump,input.medium) && matchesPumpFilters(pump,filters));
 }
 export function coreReserveCandidates(catalogue:readonly Pump[],input:PumpSelectionInput,minimum:number) {
   const candidates: Array<Pick<PumpSelectionCandidate,"pump"|"headAtRequestedFlow"|"headReservePercent">>=[];

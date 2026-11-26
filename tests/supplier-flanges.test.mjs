@@ -79,9 +79,6 @@ test("Newkey DN50-32 PN25 pump reducers use approved direct seating without exte
     assert.deepEqual(row.assemblyDecisions.map(decision => decision.depthMm), [15, 13]);
     assert.ok(Math.abs(row.price - ((row.geometry === "concentric" ? 730 : 779) + 2710 + 1847 + row.weldLengthMm / 1000 * 5000)) < 1e-8);
   }
-  const sensor = generateInsertCalculations({ ...request, withSensorNipple: true }, makeInsertCatalog(source)).filter(bothNewkey);
-  assert.ok(sensor.length > 0);
-  assert.ok(sensor.every(row => row.complete && row.price > 0 && row.assumptions?.some(item => item.code === "sensor-pn25-pressure")));
 });
 
 test("changed Newkey thickness/bore blocks a previously complete result", () => {

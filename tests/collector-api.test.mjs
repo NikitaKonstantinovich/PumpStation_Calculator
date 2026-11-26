@@ -41,3 +41,20 @@ test('cancelling a pending retry prevents another request',async()=>{
     await new Promise(resolve=>setTimeout(resolve,20));controller.abort();await rejected;assert.equal(calls,1);
   }finally{globalThis.fetch=original;}
 });
+
+test('a stalled lookup releases its request and reports the timeout without reporting a missing collector', async t => {
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    assert.equal(ms, 15_000);
+    return deadline.signal;
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => {
+    calls++;
+    return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  });
+  const pending = lookupCollector('stalled-fixture', {dn:150}, new AbortController().signal);
+  deadline.abort(new DOMException('Timeout', 'TimeoutError'));
+  await assert.rejects(pending, /Сервер не ответил за 15 секунд/);
+  assert.equal(calls, 1);
+});

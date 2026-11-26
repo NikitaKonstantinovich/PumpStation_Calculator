@@ -15,9 +15,10 @@ export function frameHardwareObject(c:Component):THREE.Group {
  const seat=frameBoltSeat(b);
  add(new THREE.CylinderGeometry(b.diameter/2,b.diameter/2,b.length,16).rotateZ(-Math.PI/2),seat-b.length/2);
  add(new THREE.CylinderGeometry(d.flats/Math.sqrt(3),d.flats/Math.sqrt(3),d.head,6).rotateZ(-Math.PI/2),seat+d.head/2);
- if(b.washer)add(ringGeometry({kind:"tube",lengthMm:b.washer,outerMm:d.washerOuter,innerMm:d.washerInner}),seat-b.washer);
+ const washerOuter=b.washerOuterMm??d.washerOuter;
+ if(b.washer)add(ringGeometry({kind:"tube",lengthMm:b.washer,outerMm:washerOuter,innerMm:d.washerInner}),seat-b.washer);
  if(b.joint==="through"){
-  add(ringGeometry({kind:"tube",lengthMm:b.washer,outerMm:d.washerOuter,innerMm:d.washerInner}),-b.sheet-b.washer);
+  add(ringGeometry({kind:"tube",lengthMm:b.washer,outerMm:washerOuter,innerMm:d.washerInner}),-b.sheet-b.washer);
   const shape=new THREE.Shape(),r=d.flats/Math.sqrt(3);
   for(let i=0;i<6;i++){const a=i*Math.PI/3;if(i)shape.lineTo(r*Math.cos(a),r*Math.sin(a));else shape.moveTo(r,0);}shape.closePath();
   const hole=new THREE.Path();hole.absarc(0,0,b.diameter/2,0,Math.PI*2,true);shape.holes.push(hole);
@@ -37,6 +38,7 @@ export function frameProfileObject(c:Component):THREE.Group {
  // Back web: 2 mm thick, with the same slots as the CAD part.
  const radius=FRAME_PROFILE_SLOT_RADIUS_MM;
  const web=new THREE.Shape();web.moveTo(0,-16);web.lineTo(p.length,-16);web.lineTo(p.length,16);web.lineTo(0,16);web.closePath();
+ for(const h of p.roundHoles??[]){const bore=new THREE.Path();bore.absarc(h.centerMm,0,h.diameterMm/2,0,Math.PI*2,true);web.holes.push(bore);}
  for(const [lo,hi] of frameProfileSlots(p)){const slot=new THREE.Path();slot.moveTo(lo,-radius);slot.absarc(lo,0,radius,-Math.PI/2,-3*Math.PI/2,true);slot.lineTo(hi,radius);slot.absarc(hi,0,radius,Math.PI/2,-Math.PI/2,true);slot.closePath();web.holes.push(slot);}
  // Extrusion Z -> native X; section X -> native Z.
  group.add(new THREE.Mesh(new THREE.ExtrudeGeometry(web,{depth:2,bevelEnabled:false,curveSegments:12}).rotateY(-Math.PI/2).translate(2,0,0),mat));

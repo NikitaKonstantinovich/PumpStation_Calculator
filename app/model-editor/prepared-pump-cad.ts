@@ -1,4 +1,5 @@
 import data from "../../data/prepared-pump-cad-models.json";
+import chlft from "../../data/pump-catalog/chlft.json";
 import horizontal from "../../data/horizontal-frame-mounts.json";
 import mbl from "../../data/onis-mbl-dwg-mounts.json";
 import inline from "../../data/inline-pump-assembly-reviewed.json";
@@ -29,7 +30,33 @@ type Entry = {
   scope: Scope;
   profile: PumpProfile;
 };
-const models = { ...horizontalDrawingModels.models, ...inlineDrawingModels.models, ...data.models, ...horizontal.models, ...mbl.models } as unknown as Readonly<Record<string, Entry>>;
+function chlftCadReferences(prepared: Record<string, Entry>) {
+  const byHash = new Map(Object.values(prepared).filter(entry => entry.manufacturer === "CNP" && entry.scope === "model_reference")
+    .map(entry => [entry.profile.sourceHash, entry]));
+  const references: Record<string, Entry> = {};
+  for (const model of chlft.models) {
+    const template = byHash.get(model.referenceStepHash);
+    if (!template || !template.profile.source.endsWith(`/${model.model}__INLET_ZERO_Z_UP.step`) ||
+        template.frequencyHz !== chlft.source.technical.frequencyHz) continue;
+    const { bounds, warnings } = template.profile;
+    const dimensions = model.dimensions.threePhase;
+    const differentEnvelope = Math.abs(bounds[3] - bounds[0] - dimensions.lengthMm) > 1 ||
+      Math.abs(bounds[5] - bounds[2] - dimensions.heightMm) > 1;
+    for (const offer of model.offers) {
+      if (offer.phase !== 3 || offer.powerKw !== template.powerKw) continue;
+      const id = `CNP:CHLFT:${offer.article}`;
+      references[id] = { manufacturer: "CNP", series: "CHLF(T)", model: model.model, scope: "model_reference",
+        execution: offer.article, article: offer.article, powerKw: offer.powerKw, frequencyHz: template.frequencyHz,
+        profile: { ...template.profile, key: `pump:${id}`, pumpId: id,
+          warnings: differentEnvelope ? [...warnings, "Габариты компоновочного STEP отличаются от каталожного чертежа."] : warnings } };
+    }
+  }
+  return references;
+}
+
+const prepared = data.models as unknown as Record<string, Entry>;
+const models = { ...horizontalDrawingModels.models, ...inlineDrawingModels.models, ...prepared, ...horizontal.models, ...mbl.models,
+  ...chlftCadReferences(prepared) } as unknown as Readonly<Record<string, Entry>>;
 const nonRoundVariantIds = new Set((data as unknown as { nonRoundVariantIds?: string[] }).nonRoundVariantIds ?? []);
 type InlineReview = { variantId: string; manufacturer: string; series: string; designation: string; article: string | null;
   motor: {power_kw: number | null}; cad?: {sourceHash: string; frequencyHz: number; ports?: Port[]; layoutDimensions?: number[]} };

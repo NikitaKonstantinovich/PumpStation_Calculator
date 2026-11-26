@@ -1,4 +1,5 @@
 import { connectCabinetTools } from "./cabinet-connections";
+import { addElectricalKit } from "./specification-work-tool";
 import { connectPumpSpacing } from "./spacing-upgrade";
 import { makeField, type Diagram, type Field, type GraphNode, type NodeType } from "../engineering/schema";
 import { addProductTool, prepareDocument } from "./authoring";
@@ -141,5 +142,6 @@ export function addStationTool(document: ToolDocument, kind: StationToolKind, so
   for (const { from, out, input } of links) nextRoot.edges.push({ from, out, to: added.id, input });
   connectPumpSpacing(doc);
   if (kind === "cabinet" || kind === "specification") connectCabinetTools(doc);
+  if (kind === "specification") doc = addElectricalKit(doc, added.id).document;
   return { document: doc, id: added.id, diagram: added.diagram };
 }

@@ -10,7 +10,10 @@ import type { ChannelInputs, ChannelResult } from "./channel-types";
 import { tankFrameMounting } from "./tank-mountings";
 import { CABINET_MOUNT_REVISION, bentCabinetProfileBoltLength, cabinetBodyForWidth, cabinetFrameWidth } from "./cabinet-mountings";
 import { readCabinetDimensions } from "../control-cabinet-dimensions";
+import { selectedSmartCabinet, SMART_STAND_REVISION } from "./smart-cabinet";
+import { smartBentCabinetParts } from "./smart-cabinet-hardware";
 import { specificationMassParts, frameManagedOptions } from "./specification-mass";
+import { stationElevationInsertions } from "../station-elevation-insertions";
 import { componentField, numeric, componentMass, bindFramePart, pumpFasteners } from "./components";
 import type { ComponentItem } from "../component-database-types";
 import type { InputEntity, SettingsEntity, SpecEntity, SpecItem } from "../project-config";
@@ -21,7 +24,8 @@ import { applyBentFrameThickness, coreFrameConstructionForPumpMass, automaticFra
 import { coreVisibleSpecificationItems } from "../specification-presentation";
 import { DEFAULT_FRAME_RULES, resolveFrameRules, positive, readPumpMountingCad, type Rules, type Part, type PumpInput, type TankInput, type Mounting, type FrameVariant, type Layout, type MassResult, type Issue, type Support, type Eyelet, type FoundationPlate } from "./types";
 import { frameAnchors, frameVariants, supportCount } from "./catalog";
-import { bentFrameTopHalfWidth, layoutFrame, eyeletHoles, supportHoles } from "./layout";
+import { bentFrameTopHalfWidth, bentPumpDepth, layoutFrame, eyeletHoles, supportHoles } from "./layout";
+import { offsetPumpSides } from "./pump-port-elevations";
 import { estimateBentFrame, estimatedFrameMounting, pumpPlan, type FrameEstimate } from "./estimate";
 import type { ChannelEstimate } from "./channel-estimate";
 import { requiredStationMass, stationMass } from "./mass";
@@ -83,7 +87,7 @@ export function beginFrame(work:StationWork,rules:Rules=DEFAULT_FRAME_RULES):Fra
  const base=specificationMassParts(work);
  const maxPumpMassKg=pumps.every(p=>positive(p.massKg))?Math.max(...pumps.map(p=>p.massKg!)):null;
  const result:FrameResult={version:rules.version,status:"incomplete",variant:null,layout:null,parts:[],mass:null,issues:[],liftingApproved:false,rules:structuredClone(rules),sourceFingerprint:JSON.stringify([rules,BENT_FRAME_REVISION,FRAME_SUPPORT_REVISION,CABINET_MOUNT_REVISION,VERTICAL_PLACEMENT_REVISION,
-  ...(pumps.every(verticalFramePump)?[VERTICAL_CHANNEL_REVISION,VERTICAL_FRAME_CONSTRUCTION_REVISION]:[]),inputs,pumps,base,tank,cabinetRow?.equipmentId,cabinetRow?.cabinetDimensions,collectors?.discharge?.configuration,cabinetWidth,...(s.bentFrameThickness==="3"?["bent-3"]:[])])};
+  ...(pumps.every(verticalFramePump)?[VERTICAL_CHANNEL_REVISION,VERTICAL_FRAME_CONSTRUCTION_REVISION]:[]),inputs,pumps,base,tank,cabinetRow?.equipmentId,cabinetRow?.cabinetDimensions,collectors?.discharge?.configuration,cabinetWidth,...(s.bentFrameThickness==="3"?["bent-3"]:[]),...(!s.cabinetSeparate&&selectedSmartCabinet(work)?[SMART_STAND_REVISION,selectedSmartCabinet(work)]:[])])};
  for(const pump of pumps.filter(p=>p.count>0&&p.mounting?.foundationPlate))
   result.issues.push({code:"pump-foundation-plate",message:`${pump.name}: компоновка с отдельно заказываемой плитой ${pump.mounting!.foundationPlate!.type}. Для выпуска рамы подтвердите поставку, массу плиты, крепёж и доступ для монтажа.`,blocking:true});
  if(spec.items.some(row=>row.option==="frame"&&!automaticFrameItem(row)))result.issues.push({code:"manual-frame",message:"Ручная рама сохранена: требуется проверка применимости новой компоновки",blocking:true});
@@ -97,6 +101,17 @@ export function selectFrameConstruction(state:FrameWork):FrameWork {
   return state;
  }
  const thickness=construction.sheetThicknessMm;
+ if(thickness && state.pumps.length===2){
+  const seats=state.pumps.map(p=>{
+   const bolt=pumpFasteners(p.mounting,thickness,1,`pump-${p.circuit}`,state.components).parts[0]?.fastening;
+   return {mounting:p.mounting,liftMm:bolt?.supportLift??bolt?.head??0};
+  });
+  const offsets=offsetPumpSides(state.work.next,state.work.resources.pumps??[],state.work.resources.components??undefined,seats);
+  if(Object.keys(offsets).length){
+   state.pumps=state.pumps.map(p=>p.circuit===2?{...p,centerOnFrame:true}:p);
+   state.result.sourceFingerprint=JSON.stringify([state.result.sourceFingerprint,"center-height-offset-pump",offsets]);
+  }
+ }
  if(!thickness){
   state.channelProfileCode=construction.code;
   if(settings.bentFrameThickness==="3")state.result.issues.push({code:"bent-frame-thickness",message:"Толщина листа 3 мм применяется к гнутой раме. По массе насосов выбран швеллер.",blocking:false});
@@ -121,7 +136,7 @@ export function selectFrameConstruction(state:FrameWork):FrameWork {
  const incompatible=candidates.filter(p=>{
   const mounting=p.mounting!;
   const fastening=pumpFasteners(mounting,thickness,1,`pump-${p.circuit}`,state.components).parts[0]?.fastening;
-  const y=p.type==="vertical_multistage"?-frameBaseValues(state.result.rules.channel).verticalPumpSuctionOffsetMm:0;
+  const y=bentPumpDepth(p,state.result.rules);
   return mounting.holes.some(h=>Math.abs(h.y+y)+Math.max(h.diameterMm??0,fastening?.hole??0,fastening?.headDiameter??0)/2>flatHalf);
  });
  if(incompatible.length){
@@ -144,7 +159,7 @@ export function placeFrame(state:FrameWork):FrameWork {
  if(state.channelProfileCode)return placeChannelFrame(state);
  if(state.result.status==="unsupported")return state;
  const r=state.result,separate=(state.work.next.entities["station-settings"] as SettingsEntity).cabinetSeparate===true;
- const layout=layoutFrame(state.pumps,state.cabinetWidth,state.tank,r.rules,separate);
+ const layout=layoutFrame(state.pumps,state.cabinetWidth,state.tank,r.rules,separate,selectedSmartCabinet(state.work));
  if(state.thicknessMm&&state.pumps.every(verticalFramePump)){
   const incompatibilities=layout.issues.filter(i=>["frame-length","tank-width","stand-placement","pump-count","pump-width"].includes(i.code));
   const flatHalf=bentFrameTopHalfWidth(Math.min(r.rules.widthMm,DEFAULT_FRAME_RULES.widthMm),state.thicknessMm);
@@ -194,10 +209,10 @@ export function frameParts(state:FrameWork):FrameWork {
  if(!l)return state;
  const separate=(state.work.next.entities["station-settings"] as SettingsEntity).cabinetSeparate;
  const planned=readCabinetDimensions((state.work.next.entities["station-spec"] as SpecEntity).items.find(i=>i.option==="controlCabinet"&&i.quantity>0)?.cabinetDimensions);
- const native=planned?cabinetBodyForWidth(planned.widthMm,planned.heightMm).native:undefined;
- const bodyMountKnown=!planned||!!native;
+ const native=planned?cabinetBodyForWidth(planned.widthMm,planned.heightMm,planned.depthMm).native:undefined;
+ const bodyMountKnown=l.smartStands?!!l.cabinetMount:!planned||!!native;
  if(!separate&&!bodyMountKnown)r.issues.push({code:"cabinet-mounting",message:"Крепление корпуса ШУ к стойкам требует точной монтажной схемы.",blocking:true});
- const parts:Part[]=[blank,...plates,...(separate?[]:standHardware(l.profiles,state.cabinetWidth!,bodyMountKnown,bentCabinetProfileBoltLength(native?.mountingStackMm??1)))];
+ const parts:Part[]=[blank,...plates,...(separate?[]:l.smartStands?smartBentCabinetParts(l.cabinetMount,state.components):standHardware(l.profiles,state.cabinetWidth!,bodyMountKnown,bentCabinetProfileBoltLength(native?.mountingStackMm??1)))];
  for(const p of state.pumps){
   const count=(p.mounting?.holes.length??4)*p.count;
   const fasteners=pumpFasteners(p.mounting,v.thicknessMm,count,`pump-${p.circuit}`,state.components);
@@ -221,7 +236,34 @@ export function frameParts(state:FrameWork):FrameWork {
  for(const p of r.parts.filter(p=>!p.componentId))r.issues.push({code:"unbound-component",message:p.name+(p.specified?": размеры заданы; нет каталожных данных цены и массы":": не найдена однозначная каталожная позиция"),blocking:!p.specified});
  return state;
 }
+/** Reattach the current commercial rows to a verified, physically identical route. */
+export function reuseWeighedFrame(input:FrameWork, previous:FrameWork, output:FrameWork):FrameWork {
+ const result = {...input.result,mass:output.result.mass};
+ if (previous.work === output.work) return {...input,result};
+ const project=input.work.next, spec=project.entities["station-spec"] as SpecEntity;
+ const priorRows=(output.work.next.entities["station-spec"] as SpecEntity).items;
+ const rows=spec.items.filter(row=>!row.elevationInsertion).map((row,index)=>{
+  const routed=priorRows[index];
+  const price=row.elevationCollectorAdjustment ? row.elevationCollectorAdjustment.originalPrice : row.price;
+  if (routed.elevationCollectorAdjustment) {
+   const adjustment=routed.elevationCollectorAdjustment;
+   return {...routed,price:price==null || routed.price===null ? null : price-adjustment.removedRub,
+    elevationCollectorAdjustment:{...adjustment,originalPrice:price??null}};
+  }
+  return row.elevationCollectorAdjustment ? {...routed,price} : row;
+ });
+ rows.push(...priorRows.slice(rows.length));
+ const work={...input.work,next:{...project,entities:{...project.entities,"station-spec":{...spec,items:rows,frameCalculation:result}}}};
+ return {...input,work,result,base:specificationMassParts(work)};
+}
 export function weighFrame(state:FrameWork):FrameWork {
+ const spec=state.work.next.entities["station-spec"] as SpecEntity;
+ const placed={...state.work.next,entities:{...state.work.next.entities,"station-spec":{...spec,frameCalculation:state.result}}};
+ const routed=stationElevationInsertions(placed,state.work.resources.pumps,state.work.resources.components);
+ if(routed!==placed){
+  state.work={...state.work,next:routed};
+  state.base=specificationMassParts(state.work);
+ }
  const parts=state.result.issues.some(i=>i.code==="manual-frame")?state.base:[...state.base,...state.result.parts];
  const waterKg=stationCollectorWaterKg(state.work.next,state.work.resources.components?.collectorCatalog);
  state.result.mass=stationMass(parts,requiredStationMass(state.work.next),waterKg);

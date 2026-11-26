@@ -3,6 +3,7 @@ import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 import { addPumpProductFixture } from "./fixtures/pump-product.mjs";
 import { resources as engineering } from "./fixtures/station-specification.mjs";
+import { engineeringStore } from "./fixtures/engineering-store.mjs";
 const base = new URL("../app/", import.meta.url);
 const { initialTools } = await loadTs(new URL("node-tools/factory.ts", base));
 const { prepareDocument } = await loadTs(new URL("node-tools/authoring.ts", base));
@@ -10,6 +11,7 @@ const { addStationTool } = await loadTs(new URL("node-tools/station-tools.ts", b
 const { addVisualizationTool } = await loadTs(new URL("node-tools/visualization-tools.ts", base));
 const { selectedExports, contourInputView } = await loadTs(new URL("node-tools/visualization-tools.ts", base));
 const { addSecondaryTools } = await loadTs(new URL("node-tools/secondary-tools.ts", base));
+const { stationPublicationDocument } = await loadTs(new URL("node-tools/specification-work-tool.ts", base));
 const { compileTools } = await loadTs(new URL("node-tools/compiler.ts", base));
 const { evaluateProduct } = await loadTs(new URL("node-tools/runtime.ts", base));
 const { applyParameterWrites } = await loadTs(new URL("node-tools/form-actions.ts", base));
@@ -40,6 +42,100 @@ function select(program, ctx, tool, variant, node = "selection") {
 }
 function confirmed(f) { const ctx = contexts(f.program); select(f.program, ctx, "pumpFixture", "primary", "checkSelection"); select(f.program, ctx, f.tools.selection, "secondary"); return ctx; }
 
+function orientationResources(ctx) {
+  const horizontal = { type: "horizontal_multistage", manufacturer: "Horizontal", series: "H", price: 1 };
+  const items = [...snapshot.items, item("horizontal-primary", [[0, 30], [60, 20], [100, 10]], horizontal),
+    item("horizontal-secondary", [[0, 50], [5, 40], [10, 20]], horizontal)];
+  for (const context of Object.values(ctx)) context.resources = { ...resources, pump_catalog_v2: { ...snapshot, items } };
+}
+
+test("confirmed primary orientation applies to secondary options, ranking, verification and downstream equipment", () => {
+  const f = fixture(), ctx = contexts(f.program), id = f.tools.selection;
+  orientationResources(ctx);
+  const selection = () => evaluateProduct(f.program, id, ctx);
+  const state = result => result.trace[id + "/selection"].outputs.selection;
+  const rows = result => result.trace[id + "/rank"].outputs.value.rows.map(row => row.variantId);
+  select(f.program, ctx, id, "horizontal-secondary");
+  const savedKey = state(selection()).requestKey;
+  select(f.program, ctx, "pumpFixture", "primary", "checkSelection");
+  const restricted = selection();
+  assert.equal(state(restricted).valid, false);
+  assert.equal(state(restricted).stale, true);
+  assert.match(state(restricted).message, /вертикальн/i);
+  assert.equal(state(restricted).requestKey, savedKey);
+  assert(invalidSelections(restricted, id, ctx[id].values, {}, f.program.plans[id]).length);
+  assert(!rows(restricted).includes("horizontal-secondary"));
+  assert(rows(restricted).includes("inline"));
+  assert(!restricted.trace[id + "/typeField"].outputs.value.options.some(option => option.value === "horizontal_multistage"));
+  assert(!restricted.trace[id + "/manufacturerField"].outputs.value.options.some(option => option.value === "Horizontal"));
+  assert.equal(restricted.trace[id + "/selection"].outputs.value, null);
+  const dn = evaluateProduct(f.program, f.dn, ctx);
+  assert(!dn.value?.project.station.secondaryPumpId);
+  ctx[id].values.manufacturer = "Horizontal";
+  const empty = findView(selection().view, "table");
+  assert.equal(empty.rows.length, 0);
+  assert.match(empty.hint, /вертикальных насосов/i);
+  delete ctx[id].values.manufacturer;
+  select(f.program, ctx, id, "secondary");
+  select(f.program, ctx, "pumpFixture", "horizontal-primary", "checkSelection");
+  assert.equal(state(selection()).valid, true);
+  assert.equal(state(selection()).requestKey, savedKey);
+  assert(rows(selection()).includes("horizontal-secondary"));
+  select(f.program, ctx, id, "horizontal-secondary");
+  ctx.settings.values.stationType = "fire";
+  ctx.settings.values.jockeyPump = true;
+  select(f.program, ctx, "pumpFixture", "primary", "checkSelection");
+  assert(!rows(selection()).includes("horizontal-secondary"));
+});
+
+test("archived secondary graphs and published product copies apply orientation before the result limit and preserve proof keys", async () => {
+  const f = fixture(), doc = structuredClone(f.document), id = f.tools.selection;
+  const root = doc.diagrams.find(g => g.id === doc.product.root);
+  const instrument = doc.types.find(t => t.id === root.nodes.find(n => n.id === id).type);
+  const graph = doc.diagrams.find(g => g.id === instrument.instrument);
+  const scoped = new Set(graph.nodes.filter(n => n.type === "pump.secondaryScope").map(n => n.id));
+  assert(scoped.size > 0);
+  for (const edge of graph.edges.filter(e => scoped.has(e.from))) {
+    const previous = graph.edges.find(e => e.to === edge.from && e.input === "candidates");
+    edge.from = previous.from;
+    edge.out = previous.out;
+  }
+  graph.edges = graph.edges.filter(e => !scoped.has(e.to));
+  graph.nodes = graph.nodes.filter(n => !scoped.has(n.id));
+  root.edges = root.edges.filter(e => e.to !== id || e.input !== "orientationPrimaryPump");
+  const source = doc.types.find(t => t.id === graph.nodes.find(n => n.id === "source").type);
+  for (const type of [source, instrument]) type.fields = type.fields.filter(port => port.key !== "orientationPrimaryPump");
+  doc.types = doc.types.filter(type => type.id !== "pump.secondaryScope");
+  graph.nodes.find(n => n.type === "pump.rank").values.limit = 1;
+  const old = compileTools(doc, f.program.version);
+  const ctx = contexts(old);
+  orientationResources(ctx);
+  select(old, ctx, "pumpFixture", "primary", "checkSelection");
+  const ranked = (program) => evaluateProduct(program, id, ctx).trace[id + "/rank"].outputs.value.rows;
+  assert.equal(ranked(old)[0].variantId, "horizontal-secondary");
+  const upgraded = compileTools(stationPublicationDocument(doc), f.program.version);
+  const [vertical] = ranked(upgraded);
+  assert(vertical && vertical.item.pump.type !== "horizontal_multistage");
+  select(upgraded, ctx, id, vertical.variantId);
+  const proofKey = ctx[id].values.selectedPump.requestKey;
+  assert.equal(evaluateProduct(old, id, ctx).trace[id + "/selection"].outputs.selection.requestKey, proofKey);
+  const store = await engineeringStore();
+  try {
+    const storage = await store.load("node-tools/storage-server");
+    const library = await store.load("node-tools/algorithm-store-server");
+    await storage.initializeAlgorithms();
+    const state = await storage.toolState();
+    const version = await library.saveAlgorithmVersion("pump-station", state.revision, doc, old, "Тест");
+    const copy = await library.createAlgorithm("Копия насосной установки", "Тест", { algorithmId: "pump-station", version });
+    for (const program of [await storage.toolProgram(version), await storage.toolProgram(null, copy)]) {
+      select(program, ctx, "pumpFixture", "primary", "checkSelection");
+      assert.equal(ranked(program)[0].variantId, vertical.variantId);
+    }
+  } finally {
+    store.close();
+  }
+});
+
 test("second-contour command preserves every existing node and edge and is idempotent after roundtrip", () => {
   const f = fixture();
   for (const g of f.before.diagrams) {
@@ -49,7 +145,8 @@ test("second-contour command preserves every existing node and edge and is idemp
   }
   const again = addSecondaryTools(JSON.parse(JSON.stringify(f.document)), "settings");
   assert.deepEqual(JSON.parse(JSON.stringify(again.document)), JSON.parse(JSON.stringify(f.document))); assert.deepEqual(again.tools, f.tools);
-  assert.equal(f.program.tools.length, 10);
+  assert.equal(f.program.tools.filter(t => t.workspaceVisible !== false).length, 10);
+  assert.equal(f.program.tools.filter(t => t.workspaceVisible === false && t.name === "Сборочный комплект электрики").length, 1);
   assert(f.program.product.dependencies[f.dn].includes(f.tools.selection));
   assert(f.program.product.dependencies[f.tools.card].includes(f.tools.chart));
   assert(f.program.product.dependencies[f.tools.card].includes(f.collectors));

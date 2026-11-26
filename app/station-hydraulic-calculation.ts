@@ -156,15 +156,14 @@ export const valveSpecItem=(selection:ValveSelection|null,kind:ValveSelectionKin
   if(circuit.flangeValveBrand==="reon"&&circuit.connection==="flanged"){
     const series=reonValveFamily(kind,circuit.color);
     const article=selection?.item.fields.find(field=>componentFieldLabel(field)==="Артикул")?.value;
-    const customColor=kind==="butterfly"&&circuit.color==="blue";
     const source=selection?.item.fields.find(field=>componentFieldLabel(field)==="Источник")?.value;
-    const color=kind==="butterfly"?(customColor?" · синий корпус":" · красный корпус"):"";
+    const color=kind==="butterfly"?(circuit.color==="blue"?" · синий корпус":" · красный корпус"):"";
     const material=selection?.material?` · ${selection.material}`:"";
     const name=selection?.item.family??(kind==="butterfly"?`Дисковый затвор РЕОН ${series}`:`Обратный клапан РЕОН ${series}`);
     return {position,name,details:`DN${dn} · соединение PN${circuit.pn} · межфланцевое${color}${kind==="butterfly"?" · рукоятка":""}${material}${article?` · ${article}`:""}`,
       quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,selectedPn:circuit.pn,
-      description:selection?`${circuit.title} · ${customColor?"Синий корпус по заказу. Цвет и цену подтверждает поставщик. ":""}${kind==="butterfly"?"По паспорту требуется проверка ответных воротниковых фланцев и их прохода. ":""}${source??""}`:`${circuit.title} · для РЕОН ${series} не подтверждено исполнение DN${dn} PN${circuit.pn}`,
-      section,option,technicalStatus:selection&&!customColor?"ready":"unverified",status:selection?.price?"selected":"clarify"};
+      description:selection?`${circuit.title} · ${kind==="butterfly"?"Сверьте ответные воротниковые фланцы и их проход с паспортом затвора. ":""}${source??""}`:`${circuit.title} · для РЕОН ${series} не подтверждено исполнение DN${dn} PN${circuit.pn}`,
+      section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify"};
   }
   const connectionLabel=circuit.connection==="threaded"?"Резьбовое до 2″":"Фланцевое",colorLabel=selection&&componentColor(selection.item)!==circuit.color?`Подобрано совместимое исполнение другого цвета`:(circuit.color==="red"?"Красное исполнение":"Синее исполнение в приоритете"),typeLabel=kind==="butterfly"?"Затвор дисковый":"Клапан обратный",execution=kind==="butterfly"?(dn<=150?"рукоятка":"редуктор"):circuit.connection==="threaded"?"резьбовой":"фланцевый";
   const material=kind==="check"?(selection?.material??checkValveMaterial(collectorMaterial,circuit.connection)):null,materialDetails=material?` · Материал: ${material}`:"";

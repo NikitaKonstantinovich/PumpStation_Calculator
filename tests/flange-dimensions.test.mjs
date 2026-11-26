@@ -8,7 +8,7 @@ import { importComponentDimensions } from "../scripts/import-collar-dimensions.m
 const { mergeFlangeDimensions: merge, readFlangeDimensions: read, catalogPressures, flangeManagedColumns: columns, acceptedFlangeMaterials, FLANGE_MATERIAL_FIELDS } = await loadTs(new URL("../app/flange-dimensions.ts", import.meta.url));
 const { jointFlangeThickness } = await loadTs(new URL("../app/joint-flange-dimensions.ts", import.meta.url));
 const { selectJointFasteners } = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
-const { makeInsertCatalog, CONFIRMED_INSERT_ENGINEERING } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
+const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
 const { generateInsertCalculations, generateInsertCandidates } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
 const reference = JSON.parse(await readFile(new URL("../data/flange-dimensions.json", import.meta.url), "utf8"));
 const source = JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8"));
@@ -84,11 +84,11 @@ test("accepted PN25 material does not widen bores or waive direct reducer profil
   assert.match(row.bom.find(item => item.role === "left-flanged").source, /Проектная взаимозаменяемость/);
 });
 
-test("148 flange executions get sourced thickness; unapproved large loose PN16/pressed variants remain pending", () => {
+test("149 flange executions get sourced thickness; unapproved large loose PN16/pressed variants remain pending", () => {
   const enriched = merge(original, reference), pressures = catalogPressures(enriched.items);
-  assert.equal(reference.rows.length, 167);
-  assert.equal(reference.rows.filter(row => row.dimensions.thicknessMm).length, 148);
-  assert.equal(enriched.items.filter(item => field(item, "Толщина фланца, мм")).length, 148);
+  assert.equal(reference.rows.length, 168);
+  assert.equal(reference.rows.filter(row => row.dimensions.thicknessMm).length, 149);
+  assert.equal(enriched.items.filter(item => field(item, "Толщина фланца, мм")).length, 149);
   assert.deepEqual(merge(enriched, reference), enriched);
   for (let i = 0; i < enriched.items.length; i++) assert.deepEqual(native(enriched.items[i]), original.items[i]);
   for (const row of reference.rows) {
@@ -187,21 +187,19 @@ test("stainless bolt grip distinguishes DIN PN10 from adopted EN PN16 and includ
   assert.equal(selectJointFasteners(missingDimension, "aisi304", 100, 10, true).length, null);
 });
 
-test("DN15 sensor preserves its real pressure and PN25 warning independently of flange material acceptance", () => {
-  assert.equal(CONFIRMED_INSERT_ENGINEERING.sensorNipple.dn, 15);
-  assert.equal(CONFIRMED_INSERT_ENGINEERING.sensorNipple.withPlug, true);
+test("the DN25 tank branch retains its own PN while the priced assembly keeps the flange PN", () => {
   const rows = generateInsertCalculations({ dnFrom: 100, dnTo: 100, materials: ["st20"], withSensorNipple: true, includeEccentric: false }, makeInsertCatalog(source));
   assert.ok(rows.length);
   for (const row of rows) {
-    assert.equal(row.configuration.sensor.dn, 15);
+    assert.equal(row.configuration.sensor.dn, 25);
+    assert.equal(row.configuration.sensor.orientation, "side");
     assert.match(row.name, / t$/);
-    assert.ok(row.bom.some(part => part.role === "sensor-plug"));
-    if (row.pn === 25) assert.ok(row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
-    else assert.ok(!row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
-    assert.equal(row.dimensions.find(d => d.unit === "бар").value, 16);
-    assert.ok(row.warnings.every(reason => !/Сгон DN15/.test(reason)));
-    if (row.geometry === "straight") assert.ok(row.complete && row.price > 0);
-    assert.ok(row.warnings.every(reason => !reason.includes("Не подтверждены DN и исполнение приварного сгона")));
+    assert.match(row.description, /сгоном DN25/);
+    assert.ok(row.bom.every(part => part.role !== "sensor-plug"));
+    assert.ok(!row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
+    assert.ok(row.complete && row.price > 0);
+    assert.equal(JSON.parse(row.configuration.sensor.part)[4], 16);
+    assert.equal(row.assumptions.filter(item => item.code === "tank-nipple-pressure-check").length, 1);
   }
 });
 

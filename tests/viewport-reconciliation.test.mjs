@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
+import { buildChlftPump } from "../app/chlft-catalog.mjs";
 
 // Run the real scene, controls, geometry and STL loader with a minimal canvas in Node.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -13,7 +14,8 @@ const result = await build({
   stdin: {
     resolveDir: root,
     contents: `export { Scene } from "./app/model-editor/viewport";
-      export { emptyEditor, editComponent, createHistory, execute, undo, redo } from "./app/model-editor/model";
+      export { emptyEditor, editComponent, createHistory, execute, undo, redo, buildAssembly, recoverChlftDrawing } from "./app/model-editor/model";
+      export { createProject } from "./app/project-config";
       export { rebuildFasteners } from "./app/model-editor/flange-fasteners";
       export { Box3, Vector3 } from "three";`,
   },
@@ -43,7 +45,7 @@ const result = await build({
   }],
 });
 const {
-  Scene, emptyEditor, editComponent, createHistory, execute, undo, redo, rebuildFasteners, Box3, Vector3,
+  Scene, emptyEditor, editComponent, createHistory, execute, undo, redo, rebuildFasteners, Box3, Vector3, buildAssembly, recoverChlftDrawing, createProject,
 } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 function mount(t, callbacks = {}) {
@@ -111,6 +113,33 @@ function component(id, kind, patch = {}) {
 }
 
 const assembly = (components, patch = {}) => ({ version: 1, sourceFingerprint: "viewport-test", components, ...patch });
+
+test("the viewport loads the real CHLFT20-20LSWPC mesh on reopening a drawing-only scene", async t => {
+  const catalog = JSON.parse(await readFile(join(root,"data/pump-catalog/chlft.json"),"utf8"));
+  const row = catalog.models.find(r => r.model === "CHLF(T)20-20");
+  const pump = buildChlftPump(row,row.offers.find(o => o.article === "CHLFT20-20LSWPC"),catalog.source);
+  const project = createProject("CHLF(T)20-20");
+  Object.assign(project.entities["system-input"],{selectedPumpId:pump.id,workingPumpCount:2,reservePumpCount:0});
+  const fresh = buildAssembly(project,[pump],{version:1,profiles:{}});
+  const pumps = fresh.components.filter(c => c.kind === "pump");
+  const filename = basename(pumps[0].meshUrl);
+  let raw;
+  try { raw = await readFile(join(process.env.CHLFT_STL_DIR ?? join(root,"public/model-assets"),filename)); }
+  catch (error) { if (process.env.CHLFT_STL_DIR) throw error; return t.skip("Set CHLFT_STL_DIR to the archived normalized STL directory"); }
+  const calls = [], errors = [];
+  t.mock.method(globalThis,"fetch",async url => { calls.push(url); return new Response(raw); });
+  const { scene, update, object } = mount(t,{onAssetError: e=>errors.push(e)});
+  const saved = { ...fresh, components: pumps.map(c=>({...c,meshUrl:undefined,chlftReferenceHash:undefined,position:[80,120,200],locked:true})) };
+  const repaired = recoverChlftDrawing(saved,fresh);
+  update({ ...repaired, components:repaired.components.filter(c=>c.kind === "pump") });
+  await scene.mesh(pumps[0].meshUrl); await setImmediate();
+  assert.deepEqual(calls,[pumps[0].meshUrl]); assert.deepEqual(errors,[]);
+  for (const p of pumps) {
+    const group=object(p.id), mesh=group.children.find(c=>c.isMesh);
+    assert.deepEqual(group.position.toArray(),[80,120,200]);
+    assert.equal(mesh.geometry.attributes.position.count,raw.readUInt32LE(80)*3);
+  }
+});
 
 test("wheel changes the camera immediately and remembers the view only in the browser", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

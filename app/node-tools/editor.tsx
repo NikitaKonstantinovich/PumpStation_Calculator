@@ -1,7 +1,7 @@
 "use client";
 import { addFrameCalculation } from "./frame-upgrade";
 import { addBentFrameProjectSetting } from "./bent-frame-setting";
-import { addLaborCalculation } from "./labor-upgrade";
+import { addElectricalKit, addLaborCalculation } from "./specification-work-tool";
 import { useAppNavigationGuard } from "../app-navigation";
 import { stableBaseJson } from "../base-values";
 
@@ -921,7 +921,13 @@ export function ToolEditor({
             setMessage("Выбор толщины гнутой рамы добавлен. Сохраните версию алгоритма.");
           } catch (e) { setError((e as Error).message); }
         }}>Добавить выбор толщины гнутой рамы</button>}
-        {at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addFrameCalculation(doc,node.id);change(added.document);setMessage("Расчёт рамы подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить или обновить скрытый расчёт рамы</button>}{at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addLaborCalculation(doc,node.id);change(added.document);setMessage("Расчёт трудозатрат подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить скрытый расчёт трудозатрат</button>}{type.parameter ? <ParameterProperties key={type.id + at.path.join("/")} doc={doc} root={root} at={at} type={type} result={viewed} values={dataset === "test" ? lastTest?.dataset.values ?? {} : dataset === "saved" ? stored?.values ?? {} : values} defaults={dataset === "test" ? (lastTest?.result.trace.source?.outputs.context as {
+        {at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <button onClick={()=>{try{const added=addFrameCalculation(doc,node.id);change(added.document);setMessage("Расчёт рамы подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить или обновить скрытый расчёт рамы</button>}{at.graph===root && type.instrument && doc.diagrams.find(g=>g.id===type.instrument)?.nodes.some(n=>doc.types.find(t=>t.id===n.type)?.operation==="spec.finalize") && <><button onClick={()=>{try{const added=addLaborCalculation(doc,node.id);change(added.document);setMessage("Расчёт трудозатрат подключён. Сохраните версию алгоритма.");}catch(e){setError((e as Error).message);}}}>Подключить скрытый расчёт трудозатрат</button>
+          <button onClick={() => {
+            try {
+              change(addElectricalKit(doc, node.id).document);
+              setMessage("Сборочный комплект электрики подключён. Сохраните версию алгоритма.");
+            } catch (e) { setError((e as Error).message); }
+          }}>Подключить сборочный комплект электрики</button></>}{type.parameter ? <ParameterProperties key={type.id + at.path.join("/")} doc={doc} root={root} at={at} type={type} result={viewed} values={dataset === "test" ? lastTest?.dataset.values ?? {} : dataset === "saved" ? stored?.values ?? {} : values} defaults={dataset === "test" ? (lastTest?.result.trace.source?.outputs.context as {
           defaults?: Values;
         })?.defaults ?? defaults : dataset === "saved" ? savedDefaults ?? defaults : defaults} change={change} go={(address, base) => {
           if (base && base !== root) {

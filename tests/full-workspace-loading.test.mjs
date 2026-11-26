@@ -64,16 +64,21 @@ async function workspace(search, options, check) {
     throw new ProjectRequestError("Проект или версия не найдены", options.projectError ?? 404);
   };
   class ProjectSession {
-    constructor(_owner, config, revision) { this.latest = config; this.revision = revision; this.dirty = false; sessions.push(this); }
+    constructor(_owner, config, revision, notify) { this.latest = config; this.revision = revision; this.dirty = options.dirty ?? false; this.notify = notify; sessions.push(this); }
     connect() { return () => {}; }
     dispose() {}
     update(config) { this.latest = config; }
-    async flush() { return !options.flushFailure; }
+    async flush() { calls.push({flush:this.latest.project.id});return !options.flushFailure; }
+    recover(draft) { this.latest=draft.config;this.dirty=true;return true; }
   }
   const program = { version: "engineering-v1", plans: {}, args: {} };
   const dependencies = {
     ...react, Link: "Link", NodeWorkspace: "NodeWorkspace", AppNavigation: "AppNavigation",
     ProjectSession, ProjectRequestError, projectApi, createProject,
+    sameProject:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
+    latestDraft:async(owner,id)=>options.draft && id===saved.project.id ? {
+      owner,project:id,baseRevision:3,config:{...saved,project:{...saved.project,name:options.draft}}
+    } : undefined,
     copyProjectRequest: async request => {
       calls.push({copy:request});
       if(options.copyFailures){options.copyFailures--;throw Error("Временный сбой копирования");}
@@ -135,6 +140,7 @@ async function workspace(search, options, check) {
       find: type => nodes(tree).find(node => node?.type === type),
       text: () => nodes(tree).filter(node => typeof node === "string").join(" "),
       button: label => nodes(tree).find(node => node?.type === "button" && nodes(node.props.children).filter(child => typeof child === "string").join(" ") === label),
+      headerButton: label => nodes(nodes(tree).find(node=>node?.type==="AppNavigation")?.props.header).find(node=>node?.type==="button" && node.props.children===label),
     };
     await settle();
     await check(ui);
@@ -144,6 +150,38 @@ async function workspace(search, options, check) {
     delete globalThis.__workspaceLoadingFixture;
   }
 }
+
+test("reopening a project offers local changes and applies them only when selected", async()=>{
+  await workspace("?view=workspace2&algorithm=pump-station&project=saved-project",{draft:"Локальное название"},async ui=>{
+    assert.equal(ui.find("NodeWorkspace").props.project.project.name,"Сохранённый расчёт");
+    ui.button("Открыть черновик").props.onClick();await ui.settle();
+    assert.equal(ui.find("NodeWorkspace").props.project.project.name,"Локальное название");
+    assert.equal(ui.button("Открыть черновик"),undefined);
+  });
+});
+
+test("opening the same project from the list waits for unfinished saves",async()=>{
+  await workspace("?view=projects&project=saved-project",{dirty:true,flushFailure:true},async ui=>{
+    const reads=ui.calls.filter(call=>call.params==="?id=saved-project").length;
+    ui.button("Открыть проект").props.onClick();await ui.settle();
+    assert.equal(ui.calls.some(call=>call.flush==="saved-project"),true);
+    assert.equal(ui.calls.filter(call=>call.params==="?id=saved-project").length,reads);
+    assert.equal(ui.sessions.length,1);
+  });
+});
+
+test("an unsuccessful save can be retried from another workspace panel",async()=>{
+  await workspace("?view=component-calculator&project=saved-project",{},async ui=>{
+    const session=ui.sessions[0];
+    const label="Повторить сохранение";
+    assert.equal(ui.headerButton(label),undefined);
+    session.dirty=true;session.notify("Есть изменения");await ui.settle();
+    assert.equal(ui.headerButton(label),undefined);
+    session.saveFailed=true;session.notify("Хранилище вернуло ошибку");await ui.settle();
+    ui.headerButton(label).props.onClick();
+    assert.equal(ui.calls.some(call=>call.flush==="saved-project"),true);
+  });
+});
 
 test("missing project redirects to the loaded list; tools and a saved project still open", async () => {
   await workspace("?view=workspace2&algorithm=pump-station&project=PS-NEW", {}, async ui => {

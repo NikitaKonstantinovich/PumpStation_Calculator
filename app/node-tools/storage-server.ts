@@ -6,16 +6,23 @@ import { initialTools } from "./factory";
 import { baseEqual, baseSnapshot, velocityRulesFor, type AppliedBaseValues } from "../base-values";
 import { frameBaseValues } from "../frame-base-values";
 import { laborBaseValues } from "../labor-base-values";
+import { electricalBaseValues } from "../electrical-base-values";
 import { currentBasePublication, resolveBaseVersions } from "../base-values-server";
 import { defaultProjectSettings } from "../default-settings";
-import { evaluatePlan, evaluateProduct, canEditParameter } from "./runtime";
+import { evaluatePlan, evaluateProduct, productEvaluator, canEditParameter } from "./runtime";
+import type { WorkspacePass } from "./incremental-workspace";
+import { publishedProgram } from "./product-execution";
 import { deriveTools } from "./product";
 import { renameFrameDocument, renameFrameProgram } from "./frame-title";
 import { questionnaireDocument } from "./questionnaire";
+import { electricalKitDraft, stationPublicationDocument } from "./specification-work-tool";
+import { secondaryOrientationDocument } from "./secondary-pump-orientation";
 import { productContexts, ownBindings, usesCatalog, invalidSelections, invalidateInactiveSelections } from "./product-state";
 import { catalogSnapshot, catalogVersion } from "./catalog-server";
 import { stationCatalogSnapshot } from "./station-catalog-server";
 import { usesStationCatalog } from "./station-catalog";
+import { verificationFlangeRows } from "../flange-verification";
+import type { AssemblyComponent } from "../suction-catalog";
 import { validateCollectorStateEdit } from "./collector-validation";
 import { verifyCollectorStateRecords } from "./collector-state-server";
 import type { ToolContext, ToolDocument, ToolProgram, Values, WorkspaceData } from "./schema";
@@ -25,7 +32,7 @@ export { ToolError } from "./errors";
 import { DEFAULT_ALGORITHM, algorithmForProject } from "./algorithm-schema";
 import { ensureAlgorithmLibrary, algorithmRow, algorithmInfo, algorithmHistory, algorithmSnapshot, algorithmDocument, checkRevision, saveAlgorithmDraft, saveAlgorithmVersion, restoreAlgorithm } from "./algorithm-store-server";
 const FACTORY = "node-tools-v1";
-const compiledCaches = new WeakMap<ReturnType<typeof db>, Map<string, ToolProgram>>();
+const compiledCaches = new WeakMap<ReturnType<typeof db>, Map<string, Promise<ToolProgram>>>();
 async function stateRow() {
   const row = await db().prepare("SELECT revision,active,draft IS NOT NULL AS has_draft FROM node_tool_state WHERE id=1").first<{
     revision: number;
@@ -51,8 +58,10 @@ export async function toolState(algorithmId = DEFAULT_ALGORITHM) {
   const saved = row.draft ?? await algorithmDocument(algorithmId,row.active);
   const document = JSON.parse(saved) as ToolDocument;
   renameFrameDocument(document);
-  return { revision:row.revision, active:row.active, draft:algorithmId === DEFAULT_ALGORITHM ? questionnaireDocument(document) : document, versions,
-    algorithmId, name:row.name, connected:!!row.connected, hasDraft:!!row.draft_dirty };
+  const questionnaire = algorithmId === DEFAULT_ALGORITHM ? questionnaireDocument(document) : document;
+  const draft = algorithmId === DEFAULT_ALGORITHM ? electricalKitDraft(questionnaire) : questionnaire;
+  return { revision:row.revision, active:row.active, draft, versions,
+    algorithmId, name:row.name, connected:!!row.connected, hasDraft:!!row.draft_dirty || draft !== questionnaire };
 }
 export async function toolProgram(version?: string | null, algorithmId = DEFAULT_ALGORITHM, allowDisconnected = true): Promise<ToolProgram> {
   await initializeAlgorithms();
@@ -67,14 +76,21 @@ export async function toolProgram(version?: string | null, algorithmId = DEFAULT
   }
   const key = JSON.stringify([algorithmId,id]), cached = compiledCache.get(key);
   if (cached) return cached;
-  const saved = await algorithmSnapshot(algorithmId,id);
-  const original = algorithmId === DEFAULT_ALGORITHM ? JSON.parse(saved.document) as ToolDocument : undefined;
-  const document = original && questionnaireDocument(original);
-  const program = {...(document && document !== original ? compileTools(document,id) : JSON.parse(saved.program) as ToolProgram), algorithmId};
-  renameFrameProgram(program);
+  const loading = (async () => {
+    const saved = await algorithmSnapshot(algorithmId,id);
+    const original = JSON.parse(saved.document) as ToolDocument;
+    const document = algorithmId === DEFAULT_ALGORITHM ? stationPublicationDocument(original) : secondaryOrientationDocument(original);
+    const program = {...(document !== original ? compileTools(document,id) : JSON.parse(saved.program) as ToolProgram), algorithmId};
+    renameFrameProgram(program);
+    return publishedProgram(program);
+  })();
   if (compiledCache.size >= 20) compiledCache.delete(compiledCache.keys().next().value!);
-  compiledCache.set(key, program);
-  return program;
+  compiledCache.set(key, loading);
+  try { return await loading; }
+  catch (error) {
+    if (compiledCache.get(key) === loading) compiledCache.delete(key);
+    throw error;
+  }
 }
 export function defaultsFrom(applied: AppliedBaseValues): Values & {baseValues: AppliedBaseValues} {
   const settings = defaultProjectSettings(applied);
@@ -103,7 +119,7 @@ export async function refreshToolStationCatalog(program: ToolProgram, current: A
     versions: { ...current.versions, velocity: publication.id },
     values: { ...current.values, velocity: publication.values.velocity }
   } : current;
-  const preferences = (values: AppliedBaseValues["values"]) => ({...values.preferences, frame: frameBaseValues(values.preferences.frame),labor:laborBaseValues(values.preferences.labor)});
+  const preferences = (values: AppliedBaseValues["values"]) => ({...values.preferences, frame: frameBaseValues(values.preferences.frame),labor:laborBaseValues(values.preferences.labor), electrical: electricalBaseValues(values.preferences.electrical)});
   if (!baseEqual(preferences(current.values), preferences(publication.values))) applied = {
     versions: {...applied.versions, preferences: publication.id},
     values: {...applied.values, preferences: publication.values.preferences}
@@ -201,17 +217,22 @@ export async function toolCommand(body: {
   }
   return toolState(algorithmId);
 }
-export async function toolResources(program: ToolProgram, versions?: Record<string, string>, baseVersions?: Record<string, string>): Promise<{
+export async function toolResources(program: ToolProgram, versions?: Record<string, string>, baseVersions?: Record<string, string>, flangeSnapshots?: WeakMap<AssemblyComponent[], AssemblyComponent[]>, previous?: ToolContext["resources"]): Promise<{
   resources?: ToolContext["resources"];
   sourceVersions: Record<string, string>;
 }> {
   const resources: NonNullable<ToolContext["resources"]> = {}, sourceVersions = {...versions};
   const [pump, station] = await Promise.all([
-    usesCatalog(program) ? catalogSnapshot(versions?.pump_catalog_v2) : undefined,
+    usesCatalog(program) ? catalogSnapshot(versions?.pump_catalog_v2,previous?.pump_catalog_v2) : undefined,
     usesStationCatalog(program) ? stationCatalogSnapshot(versions?.station_catalog, baseVersions) : undefined
   ]);
   if(pump){resources.pump_catalog_v2=pump;sourceVersions.pump_catalog_v2=pump.id;}
-  if(station){resources.station_catalog=station;sourceVersions.station_catalog=station.id;}
+  if (station) {
+    resources.station_catalog = flangeSnapshots ? { ...station, components: {
+      ...station.components, items: verificationFlangeRows(station.components.items, flangeSnapshots),
+    } } : station;
+    sourceVersions.station_catalog = station.id;
+  }
   return { resources, sourceVersions };
 }
 
@@ -254,7 +275,7 @@ async function checkValues(id: string, saved: import("./schema").SavedTool, resu
     if (!canEditParameter(role, b.permission) && JSON.stringify(value) !== JSON.stringify(allowed)) throw new ToolError("Редактирование параметра недоступно · " + b.field.name, 403);
   }
 }
-export async function verifyWorkspace(next: WorkspaceData | undefined, prior: WorkspaceData | undefined, role: UserRole) {
+export async function verifyWorkspace(next: WorkspaceData | undefined, prior: WorkspaceData | undefined, role: UserRole, pass?: WorkspacePass) {
   if (!next) {
     if (prior && role !== "admin") throw new ToolError("Удаление сохранённого состояния инструментов недоступно", 403);
     return;
@@ -262,25 +283,34 @@ export async function verifyWorkspace(next: WorkspaceData | undefined, prior: Wo
   const algorithmId = algorithmForProject(next);
   if(prior && algorithmForProject(prior)!==algorithmId)throw new ToolError("Нельзя изменить продукт существующего проекта. Создайте отдельный проект.",409);
   next.algorithmId=algorithmId;
+  const flangeSnapshots = new WeakMap<AssemblyComponent[], AssemblyComponent[]>();
   if (next.product) {
     const program = await toolProgram(next.product.version,algorithmId);
     next.product.algorithmId = algorithmId;
     if (!program.product) throw new ToolError("Выбрана публикация без общего графа продукта");
+    const previous = pass?.inputs(program,role,next.product);
     const base = await toolDefaults(next.product.baseVersions),
-      sources = await toolResources(program, next.product.sourceVersions, next.product.baseVersions);
-    next.tools = invalidateInactiveSelections(program, next, base.defaults, role, sources.resources).tools;
-    const contexts = productContexts(program, next, base.defaults, role, sources.resources);
+      sources = await toolResources(program, next.product.sourceVersions, next.product.baseVersions, flangeSnapshots,previous?.resources);
+    const before = productContexts(program, next, base.defaults, role, sources.resources);
+    let evaluate = productEvaluator(program, before, previous?.nodes);
+    const normalized = invalidateInactiveSelections(program, next, base.defaults, role, sources.resources, undefined, before, evaluate);
+    if (normalized !== next) {
+      next.tools = normalized.tools;
+      evaluate = productEvaluator(program, productContexts(program, next, base.defaults, role, sources.resources), previous?.nodes);
+    }
     if (usesCatalog(program) && !next.product.sourceVersions?.pump_catalog_v2) throw new ToolError("Закрепите снимок нового каталога");
     if (usesStationCatalog(program) && !next.product.sourceVersions?.station_catalog) throw new ToolError("Закрепите справочники комплектации");
     for (const tool of program.tools.filter(t => t.enabled !== false)) {
       const saved = next.tools[tool.id];
       if (!saved) throw new ToolError("Отсутствует состояние инструмента · " + tool.name);
       if (saved.version !== program.version || JSON.stringify(saved.baseVersions) !== JSON.stringify(next.product.baseVersions) || JSON.stringify(saved.sourceVersions ?? {}) !== JSON.stringify(next.product.sourceVersions ?? {})) throw new ToolError("Связанные инструменты должны использовать единую версию продукта и источников", 409);
-      await checkValues(tool.id, saved, evaluateProduct(program, tool.id, contexts), base.defaults, prior, role, program.plans[tool.id]);
+      await checkValues(tool.id, saved, evaluate(tool.id), base.defaults, prior, role, program.plans[tool.id]);
     }
     for (const [id, saved] of Object.entries(next.tools)) if (!program.tools.some(t => t.id === id && t.enabled !== false) && JSON.stringify(saved) !== JSON.stringify(prior?.tools[id])) throw new ToolError("Архив отключённого инструмента доступен только для чтения · " + id, 403);
     for (const id of Object.keys(prior?.tools ?? {})) if (!next.tools[id]) throw new ToolError("Архив инструмента должен сохраняться в проекте · " + id, 403);
-    return workspaceStationName(program, next, sources.resources, id => evaluateProduct(program, id, contexts));
+    const identity=workspaceStationName(program, next, sources.resources, evaluate);
+    pass?.finish(program,role,next.product,evaluate.snapshot(),sources.resources);
+    return identity;
   }
   for (const [id, saved] of Object.entries(next.tools)) {
     const program = await toolProgram(saved.version,algorithmId);
@@ -288,7 +318,7 @@ export async function verifyWorkspace(next: WorkspaceData | undefined, prior: Wo
     const plan = program.plans[id];
     if (!plan) throw new ToolError("Инструмент отсутствует в выбранной публикации");
     const base = await toolDefaults(saved.baseVersions),
-      sources = await toolResources(program, saved.sourceVersions, saved.baseVersions);
+      sources = await toolResources(program, saved.sourceVersions, saved.baseVersions, flangeSnapshots);
     await checkValues(id, saved, evaluatePlan(plan, {
       values: saved.values,
       defaults: base.defaults,

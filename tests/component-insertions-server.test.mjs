@@ -396,58 +396,58 @@ test("small-DN end exclusions invalidate old previews and prevent direct export 
   } finally { globalThis.__insertionsTest.catalog = previous; }
 });
 
-test("PN25 sensor warning persists through server create/update and shared catalogue; other failures and stale previews stay blocked", async () => {
+test("side-mounted DN25 fittings and their pressure reminders persist at PN16 and PN25", async () => {
   const previous = globalThis.__insertionsTest.catalog;
   try {
     const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
     const catalog = makeInsertCatalog(JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8")));
     globalThis.__insertionsTest.catalog = catalog;
-    const sensorInput = { ...input, dnFrom: 50, dnTo: 50, materials: ["st20", "aisi304"], withSensorNipple: true };
-    const allowance = catalog.engineering.sensorNipplePn25Allowance;
-    delete catalog.engineering.sensorNipplePn25Allowance;
-    const beforeAllowance = await calculate(sensorInput);
-    assert.ok(beforeAllowance.rows.filter(row => row.pn === 25).every(row => !row.exportable));
-    catalog.engineering.sensorNipplePn25Allowance = allowance;
-    const preview = await calculate(sensorInput);
-    assert.equal((await exportRows(beforeAllowance, [preview.rows.find(row => row.pn === 25 && row.exportable).identityKey], { input: sensorInput })).status, 409);
-    const selected = ["st20", "aisi304"].flatMap(material => [16, 25].map(pn => preview.rows.find(row => row.material === material && row.pn === pn && row.geometry === "straight" && row.leftConnection !== "threaded" && row.rightConnection !== "threaded")));
+    const tankInput = { ...input, dnFrom: 50, dnTo: 50, materials: ["st20", "aisi304"], withSensorNipple: true, includeEccentric: true };
+    const preview = await calculate(tankInput);
+    assert.ok(preview.rows.every(row => row.geometry === "straight" && row.dnLarge === row.dnSmall));
+    const selected = ["st20", "aisi304"].map(material => preview.rows.find(row => row.material === material && row.pn === 16 && row.geometry === "straight" && row.leftConnection !== "threaded" && row.rightConnection !== "threaded"));
+    const compact = preview.rows.find(row => row.material === "st20" && row.pn === 16 && row.leftConnection === "threaded" && row.rightConnection === "threaded");
+    assert.equal(compact.totalLengthMm, 94);
+    assert.ok(compact.price > 0);
+    selected.push(compact);
     assert.ok(selected.every(row => row.exportable));
-    const steelNipple = catalog.parts.find(part => part.id === "сгоны-резьба-001-r0005");
-    const originalPrice = steelNipple.price;
-    steelNipple.price = null;
-    const missingPrice = await calculate(sensorInput);
-    const blocked = missingPrice.rows.filter(row => row.material === "st20" && row.pn === 25);
-    assert.ok(blocked.length > 0 && blocked.every(row => !row.exportable));
-    const rejected = await (await exportRows(missingPrice, blocked.map(row => row.identityKey), { input: sensorInput, rows: blocked.map(row => ({ ...row, complete: true, price: 1, warnings: [], assumptions: [] })) })).json();
-    assert.equal(rejected.created, 0); assert.equal(rejected.failed.length, blocked.length);
-    steelNipple.price = originalPrice;
-    const count = sqlite.prepare("SELECT count(*) n FROM component_insertions").get().n;
-    const result = await (await exportRows(preview, selected.map(row => row.identityKey), { input: sensorInput, price: 1, rows: selected.map(row => ({ ...row, assumptions: [] })) })).json();
-    assert.equal(result.created, 4); assert.deepEqual(result.failed, []);
+    const ordinary = await calculate({ ...tankInput, withSensorNipple: false });
+    const obsoleteKeys = ["concentric", "eccentric"].map(geometry => {
+      const reducer = ordinary.rows.find(row => row.geometry === geometry && row.material === "st20" && row.pn === 16 && row.exportable);
+      assert.ok(reducer, geometry);
+      const oldConfiguration = JSON.parse(reducer.identityKey.slice("insert:v1:".length));
+      oldConfiguration.sensor = selected[0].configuration.sensor;
+      return "insert:v1:" + JSON.stringify(oldConfiguration);
+    });
+    const obsolete = await (await exportRows(preview, obsoleteKeys, { input: tankInput })).json();
+    assert.equal(obsolete.created, 0);
+    assert.equal(obsolete.failed.length, obsoleteKeys.length);
+    assert.ok(obsolete.failed.every(item => /отсутствует в текущем серверном расчёте/.test(item.reason)));
+    for (const key of obsoleteKeys) assert.equal(sqlite.prepare("SELECT 1 FROM component_insertions WHERE identity_key=?").get(key), undefined);
+    const highPressure = preview.rows.filter(row => row.pn === 25);
+    assert.deepEqual(new Set(highPressure.map(row => row.material)), new Set(tankInput.materials));
+    assert.ok(highPressure.every(row => row.exportable && row.price > 0 && row.totalLengthMm > 0));
+    selected.push(...highPressure);
+    const result = await (await exportRows(preview, selected.map(row => row.identityKey), { input: tankInput })).json();
+    assert.equal(result.created, selected.length); assert.deepEqual(result.failed, []);
     for (const row of selected) {
       const saved = sqlite.prepare("SELECT * FROM component_insertions WHERE identity_key=?").get(row.identityKey);
       const audit = JSON.parse(saved.calculation_json);
-      assert.equal(saved.cached_price_microunits, Math.round(row.price * 1e6));
-      assert.equal(audit.dimensions.find(d => d.unit === "°C").value, 40);
-      assert.equal(audit.dimensions.find(d => d.unit === "бар").value, row.material === "st20" ? 16 : 20);
-      assert.match(store.savedInsertionComponent(saved).fields.find(field => field.column === "Описание").value, /до \+40 °C/);
       assert.deepEqual(audit.bom, row.bom);
-      assert.deepEqual(audit.assumptions, row.assumptions);
-      const shared = store.savedInsertionComponent(saved);
-      if (row.pn === 25) {
-        assert.equal(audit.assumptions[0].code, "sensor-pn25-pressure");
-        assert.match(shared.fields.find(field => field.column === "Допущения расчёта").value, /при 25 бар не подтверждена/);
-        assert.match(shared.fields.find(field => field.column === "Описание").value, /Предупреждение/);
-        const items = sqlite.prepare("SELECT item_json FROM component_insertion_items WHERE insertion_id=? ORDER BY sort_order").all(saved.id).map(item => JSON.parse(item.item_json));
-        assert.match(items.find(item => item.role === "sensor-nipple").source, /при 25 бар не подтверждена/);
-      } else assert.equal(audit.assumptions, undefined);
+      assert.equal(audit.configuration.sensor.dn, 25);
+      assert.equal(audit.configuration.sensor.orientation, "side");
+      assert.equal(audit.configuration.sensor.plug, null);
+      assert.equal(audit.assumptions.filter(note => note.code === "tank-nipple-pressure-check").length, 1);
+      assert.equal(audit.pn, row.pn);
+      assert.equal(saved.cached_price_microunits, Math.round(row.price * 1e6));
+      assert.match(store.savedInsertionComponent(saved).fields.find(field => field.column === "Описание").value, /мембранного бака (?:объёмом )?от 50 л/);
     }
-    catalog.parts.find(part => part.id === "сгоны-резьба-001-r0005").price += 1;
-    assert.equal((await exportRows(preview, selected.map(row => row.identityKey), { input: sensorInput })).status, 409);
-    const refreshed = await calculate(sensorInput);
-    const repeated = await (await exportRows(refreshed, selected.map(row => row.identityKey), { input: sensorInput })).json();
-    assert.equal(repeated.created, 0); assert.equal(repeated.updated, 4);
-    assert.equal(sqlite.prepare("SELECT count(*) n FROM component_insertions").get().n, count + 4);
+    const nippleId = selected[0].bom.find(part => part.role === "sensor-nipple").componentId;
+    catalog.parts.find(part => part.id === nippleId).price += 1;
+    assert.equal((await exportRows(preview, selected.map(row => row.identityKey), { input: tankInput })).status, 409);
+    const refreshed = await calculate(tankInput);
+    const repeated = await (await exportRows(refreshed, selected.map(row => row.identityKey), { input: tankInput })).json();
+    assert.equal(repeated.created, 0); assert.equal(repeated.updated, selected.length);
   } finally { globalThis.__insertionsTest.catalog = previous; }
 });
 

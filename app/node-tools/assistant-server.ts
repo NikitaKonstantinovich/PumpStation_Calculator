@@ -62,6 +62,7 @@ export async function readSavedNodeWorkspace(data: WorkspaceData, role: UserRole
     station && stationCatalogSnapshot(station, pins.baseVersions).then(snapshot => { resources.station_catalog = snapshot; available.add("station_catalog"); }),
   ]);
   const contexts = productContexts(program, data, defaults, role, resources);
+  const evaluate = productEvaluator(program, contexts);
   return nodeAssistantProject({ program, name, data, available, pendingInput: false,
-    evaluate: productEvaluator(program, contexts), isAvailable: id => toolAvailable(program, id, contexts, available) });
+    evaluate, isAvailable: id => toolAvailable(program, id, contexts, available, evaluate) });
 }

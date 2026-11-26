@@ -12,8 +12,14 @@ export const ANALOG_FIELDS = {
 } as const;
 export const analogColumns: string[] = Object.values(ANALOG_FIELDS).map(([column]) => column);
 export function analogNativeIdentity(item: Item): string {
+  const native = item.fields.filter(field => !field.column.startsWith("CALC_"));
+  // Normalised imports keep the workbook price cell in component_prices only.
+  if (!native.some(field => field.column === "I")) {
+    const prices = item.prices.filter(price => price.sourceColumn === "I" && price.currency === "RUB");
+    if (prices.length === 1) native.push({ column: "I", headerPath: prices[0].label.split(" / "), value: prices[0].amount });
+  }
   return JSON.stringify([item.tableId, item.family, item.sourceRow,
-    item.fields.filter(field => !field.column.startsWith("CALC_")).map(field => [field.column, field.headerPath, field.value]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))]);
+    native.map(field => [field.column, field.headerPath, field.value]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))]);
 }
 const positive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
 

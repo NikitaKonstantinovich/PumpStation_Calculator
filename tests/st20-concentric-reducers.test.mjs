@@ -24,7 +24,7 @@ test("162 ST20 concentric executions persist once without changing any original 
     const part = parts.find(p => p.id === row.id);
     assert.equal(part.material, "st20"); assert.equal(part.geometry, "concentric"); assert.equal(part.pn, row.pn);
     if (row.lengthMm !== null) assert.equal(part.lengthMm, row.lengthMm);
-    else if (part.lengthMm !== null) assert.match(part.standardLengthSource, /допуске до 4 мм/);
+    else if (part.lengthMm !== null) assert.match(part.standardLengthSource, /допуске до 4 мм|ОСТ 34 10\.753-97|ОСТ 36-22-77/);
     assert.equal(part.price, row.price.amount);
     assert.ok(part.source.includes(row.price.source));
   }
@@ -71,7 +71,7 @@ test("concentric insert generation uses standard lengths for missing entries and
   assert.deepEqual(rows.filter(r => r.geometry === "straight"), generateInsertCalculations(input, before));
   const transitions = rows.filter(r => r.geometry === "concentric");
   assert.equal(transitions.length, 51);
-  assert.equal(transitions.filter(r => r.complete).length, 48);
+  assert.ok(transitions.every(r => r.complete));
   const withEccentric = generateInsertCalculations({ ...input, includeEccentric: true }, catalog);
   assert.deepEqual(withEccentric.filter(r => r.geometry !== "eccentric"), rows);
   assert.equal(new Set(withEccentric.map(r => r.selection.slot)).size, withEccentric.length);
@@ -85,9 +85,10 @@ test("concentric insert generation uses standard lengths for missing entries and
   assert.equal(dn80to50.totalLengthMm, 85);
   assert.match(dn80to50.assumptions.find(assumption => assumption.code === "standard-reducer-length").source, /таблица 2.*Ø89\/Ø57/);
   const dn125to100 = transitions.find(r => r.dnLarge === 125 && r.dnSmall === 100 && r.pn === 16);
-  assert.equal(dn125to100.complete, false);
-  assert.equal(dn125to100.baseLengthMm, null);
-  assert.ok(dn125to100.warnings.some(warning => warning.includes("80 / 100 мм")));
+  assert.equal(dn125to100.complete, true);
+  assert.equal(dn125to100.baseLengthMm, 100);
+  assert.equal(dn125to100.totalLengthMm, 110);
+  assert.ok(dn125to100.assumptions.some(a => a.source.includes("80 / 100 мм")));
   const done = transitions.find(r => r.dnLarge === 80 && r.dnSmall === 65 && r.pn === 10);
   assert.equal(done.baseLengthMm, 75); assert.equal(done.totalLengthMm, 85);
   assert.equal(done.name, "Вставка Dn80-Dn65 СТ20");
@@ -112,10 +113,29 @@ test("standard reference length is adopted at 4 mm per end and rejects a larger 
 
 test("equal reducer outside diameters use exact wall pairs to resolve normative lengths", () => {
   const base = catalog.parts.find(part => part.id === "st20-concentric:r0075");
-  for (const [wallThickness, wallThicknessSmall, expected] of [[6, 5, 80], [8, 6, 100], [5, 4, null], [6.3, 6.3, null]]) {
+  for (const [wallThickness, wallThicknessSmall, expected] of [[6, 5, 80], [8, 6, 100], [5, 4, 100], [6.3, 6.3, 100]]) {
     const part = { ...base, lengthMm: null, wallThickness, wallThicknessSmall, dimensionSources: {}, warnings: [] };
     adoptStandardSteelReducerLength(part);
     assert.equal(part.lengthMm, expected);
-    if (expected === null) assert.match(part.warnings.join(" "), /80 \/ 100 мм/);
+    assert.deepEqual(part.warnings, []);
+  }
+});
+
+test("large reducer project lengths use the exact ends and pressure of the applicable welded table", () => {
+  for (const geometry of ["concentric", "eccentric"]) {
+    for (const [dn, dnSmall, pn, expected, standard] of [
+      [600, 500, 25, 500, /ОСТ 36-22-77/], [700, 600, 10, 215, /ОСТ 34 10\.753-97/],
+      [700, 600, 16, 235, /ОСТ 34 10\.753-97/], [800, 500, 16, 690, /ОСТ 34 10\.753-97/],
+      [800, 500, 25, 680, /ОСТ 34 10\.753-97/], [800, 600, 25, 600, /ОСТ 36-22-77/],
+    ]) {
+      const part = catalog.parts.find(p => p.geometry === geometry && p.material === "st20" && p.dn === dn && p.dnSmall === dnSmall && p.pn === pn);
+      assert.equal(part.lengthMm, expected);
+      assert.match(part.standardLengthSource, standard);
+      for (const change of [{ outerDiameterSmall: part.outerDiameterSmall + 1 }, { pn: 40 }, { wallThickness: 4 }]) {
+        const different = { ...part, ...change, lengthMm: null, dimensionSources: {} };
+        adoptStandardSteelReducerLength(different);
+        assert.equal(different.lengthMm, null);
+      }
+    }
   }
 });

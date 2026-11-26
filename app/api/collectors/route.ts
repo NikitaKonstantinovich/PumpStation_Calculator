@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     if (!user) return json({ error: "Требуется вход." }, 401);
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) return json({ error: "Недопустимый источник запроса." }, 403);
-    let body: { action?: string; configuration?: unknown; code?: string };
+    let body: { action?: string; configuration?: unknown; code?: string; knownCatalogVersion?: string };
     try { const text = await request.text(); if (text.length > 20000) return json({ error: "Запрос слишком большой." }, 413); body = JSON.parse(text); } catch { return json({ error: "Некорректный JSON." }, 400); }
     if (!body || !["calculate", "create", "refresh"].includes(body.action ?? "")) return json({ error: "Неизвестное действие." }, 400);
     const rawConfiguration=body.configuration as CollectorConfiguration | undefined;
@@ -77,22 +77,20 @@ export async function POST(request: Request) {
       const errors = raw && raw.primary && typeof raw.primary === "object" && (raw.secondary === null || typeof raw.secondary === "object") ? configurationWarnings(raw as CollectorConfiguration) : [];
       return json({ error: errors.length ? errors.join("\n") : "Некорректная конфигурация: проверьте DN, соединения, PN и количество насосов." }, 400);
     }
-    const manualPumps = !canEditAllSettings(user.role) && [configuration.primary,configuration.secondary].some(circuit=>circuit?.pumpId?.startsWith("manual-")) ? (await readManualPumps()).map(record=>record.pump) : undefined;
+    const manualIds = [configuration.primary, configuration.secondary].map(circuit => circuit?.pumpId)
+      .filter((id): id is string => typeof id === "string" && id.startsWith("manual-"));
+    const manualPumps = !canEditAllSettings(user.role) && manualIds.length
+      ? (await readManualPumps(manualIds)).map(record => record.pump) : undefined;
     const accessError = collectorAccessError(configuration, user.role, applied, manualPumps);
     if (accessError) return json({ error: accessError }, 403);
     const catalog = applyBaseTariffs(await currentCollectorCatalog(),applied), calculation = calculateCollector(configuration, catalog), code = collectorCode(configuration)!;
-    if (body.action === "calculate") return json({ calculation, catalog });
+    const responseCatalog = body.knownCatalogVersion === catalog.version ? {} : { catalog };
+    if (body.action === "calculate") return json({ calculation, ...responseCatalog });
     if (!calculation.complete || calculation.price === null) return json({ error: "Расчёт неполный", calculation }, 422);
     if (body.code !== code) return json({ error: "Код не соответствует конфигурации." }, 400);
     const storageCode=collectorStorageCode(configuration)!,previous = await findExecution(configuration);
     if (body.action === "create" && previous) return json({ error: "Коллектор уже есть в базе.", collector: mapRow(previous) }, 409);
     if (body.action === "refresh" && !previous) return json({ error: "Коллектор не найден." }, 404);
-    // Code does not encode all engineering parameters (e.g. separate circuit PN).
-    // Never silently overwrite a different physical assembly sharing that code.
-    if (previous) {
-      const saved = mapRow(previous).configuration;
-      if (!sameExecution(saved,configuration)) return json({ error: "Этот код уже занят другим исполнением PN/соединений/отводов КИП. Проверьте сохранённую конфигурацию." }, 409);
-    }
     const id = previous?.id ?? crypto.randomUUID(), timestamp = new Date().toISOString(), database = db(), micro = (v: number) => Math.round(v * 1_000_000);
     const statements = previous ? [database.prepare("UPDATE collectors SET configuration_json=?,calculation_json=?,cached_price_microunits=?,weld_length_mm=?,weld_cost_microunits=?,price_updated_at=? WHERE id=?").bind(JSON.stringify(configuration), JSON.stringify(calculation), micro(calculation.price), calculation.weldLengthMm, micro(calculation.weldCost), timestamp, id), database.prepare("DELETE FROM collector_items WHERE collector_id=?").bind(id)] : [database.prepare("INSERT INTO collectors (id,code,type,configuration_json,calculation_json,cached_price_microunits,weld_length_mm,weld_cost_microunits,source,created_by_user_id,price_updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id, storageCode, configuration.type, JSON.stringify(configuration), JSON.stringify(calculation), micro(calculation.price), calculation.weldLengthMm, micro(calculation.weldCost), "Конструктор коллекторов", user.id, timestamp)];
     for (const [index, item] of calculation.bom.entries()) statements.push(database.prepare("INSERT INTO collector_items (collector_id,role,component_source_id,name,kind,quantity,unit,unit_price_microunits,cost_microunits,source,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id, item.role, item.componentId, item.name, item.kind, item.quantity, item.unit, micro(item.unitPrice!), micro(item.cost!), item.source, index));
@@ -100,6 +98,10 @@ export async function POST(request: Request) {
       if (!previous && await find(storageCode)) return json({ error: "Коллектор уже создан. Обновите сведения из базы." }, 409);
       throw error;
     }
-    return json({ collector: mapRow((await findExecution(configuration))!), catalog }, previous ? 200 : 201);
+    const collector: SavedCollector = {
+      id, code, configuration, calculation: { ...calculation, code }, price: micro(calculation.price) / 1_000_000,
+      priceUpdatedAt: timestamp, source: previous?.source ?? "Конструктор коллекторов",
+    };
+    return json({ collector, ...responseCatalog }, previous ? 200 : 201);
   } catch (error) { if(error instanceof BaseValuesError || error instanceof CatalogError)return json({error:error.message},error.status); console.error("Collector operation failed", error); return json({ error: "Не удалось выполнить операцию с базой коллекторов. Проверьте миграцию 0005." }, 503); }
 }

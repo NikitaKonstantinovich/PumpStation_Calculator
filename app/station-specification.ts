@@ -8,13 +8,15 @@ import type { InputEntity, ProjectConfig, SettingsEntity, SpecEntity, SpecItem, 
 import type { ComponentsDatabase } from "./component-database-types";
 import type { SmartCabinet } from "./smart-cabinet-types";
 import { cataloguePurchasePriceRub, type Pump } from "./pump-catalog";
+import { isVerticalPump, SECONDARY_VERTICAL_REQUIRED } from "./pump-orientation";
 import { projectControlCabinetItem, type ControlCabinet } from "./control-cabinet-selection";
-import { CABINET_SIZES, cabinetDimensionsLabel, controlCabinetDimensions, effectiveCabinetSize } from "./control-cabinet-dimensions";
+import { CABINET_SIZES, cabinetDimensionsLabel, effectiveCabinetSize, projectCabinetDimensions, readCabinetDimensions } from "./control-cabinet-dimensions";
 import { synchronizeCollectors } from "./collector-project";
 import { normalizeSpecificationItems, replaceSpecificationRole } from "./specification-items";
 import { automaticFrameItem, frameSpecificationItem, projectFrameSelection } from "./frame-selection";
 import { applyProjectManualOptions } from "./project-manual-options";
 import { applyStationMarkup } from "./station-markup";
+import { stationElevationInsertions } from "./station-elevation-insertions";
 
 export { secondaryStationEnabled, validStationInput, specificationSourceFingerprint } from "./station-input-identity";
 
@@ -46,7 +48,15 @@ export function corePreparePumpRows(project: ProjectConfig, resources: StationSp
   const settings = project.entities["station-settings"] as SettingsEntity;
   const spec = project.entities["station-spec"] as SpecEntity;
   const secondary = secondaryStationEnabled(settings);
-  const primary = project.entities["system-input"] as InputEntity, second = project.entities["system-input-2"] as InputEntity;
+  const primary = project.entities["system-input"] as InputEntity;
+  let second = project.entities["system-input-2"] as InputEntity;
+  const verticalSecondRequired = secondary && validStationInput(primary) && isVerticalPump(resources.pumps?.find(pump => pump.id === primary.selectedPumpId));
+  const secondPump = verticalSecondRequired && resources.pumps?.find(pump => pump.id === second.selectedPumpId);
+  if (secondPump && !isVerticalPump(secondPump)) {
+    second = { ...second, selectedPumpId: undefined, selectedPumpModel: undefined };
+    project = { ...project, station: { ...project.station, secondaryPumpId: undefined, secondaryPumpModel: undefined },
+      entities: { ...project.entities, "system-input-2": second } };
+  }
   const reasons: string[] = [];
   let items = secondary ? spec.items : spec.items.filter(item => !item.assemblyRole?.startsWith("secondary-") &&
     !["secondaryPump", "secondarySuctionValve", "secondaryDischargeValve", "secondaryCheckValve"].includes(item.option ?? ""));
@@ -66,13 +76,13 @@ export function corePreparePumpRows(project: ProjectConfig, resources: StationSp
       reservePumpCount: valid ? input.reservePumpCount : undefined, totalPumpCount: total,
     });
     if (!active) { items = replaceSpecificationRole(items, option); continue; }
-    const issue = !valid ? `Контур ${isSecond ? 2 : 1}: задайте корректную рабочую точку и количество насосов.` : !input.selectedPumpId ? `Контур ${isSecond ? 2 : 1}: насос не выбран.` :
+    const issue = !valid ? `Контур ${isSecond ? 2 : 1}: задайте корректную рабочую точку и количество насосов.` : !input.selectedPumpId ? (isSecond && verticalSecondRequired ? SECONDARY_VERTICAL_REQUIRED : `Контур ${isSecond ? 2 : 1}: насос не выбран.`) :
       !resources.pumps ? "Каталог насосов недоступен; выбранное оборудование не проверено." : !pump ? `Контур ${isSecond ? 2 : 1}: выбранный насос отсутствует в каталоге.` : null;
     if (issue) reasons.push(issue);
     if (!input.selectedPumpId) { items = replaceSpecificationRole(items, option); continue; }
     const row: SpecItem = { position: isSecond ? "02" : "01", option, section: "pump", generatedBy: "station", equipmentId: input.selectedPumpId,
       name: pump ? `Насос ${model}` : `Насос контура ${isSecond ? 2 : 1}`, quantity: total ?? 0, unit: "шт.",
-      details: pump ? `${pump.power ?? "Мощность не указана"} кВт · ${pump.series} · ${input.workingPumpCount ?? "?"} раб. + ${input.reservePumpCount ?? "?"} рез.` : "Исполнение не проверено",
+      details: pump ? `${pump.power ?? "Мощность не указана"} кВт · ${pump.series === "CHLF(T)" && pump.article ? pump.article : pump.series} · ${input.workingPumpCount ?? "?"} раб. + ${input.reservePumpCount ?? "?"} рез.` : "Исполнение не проверено",
       price: !issue && pump ? cataloguePurchasePriceRub(pump, settings) : null,
       listPrice: pump?.price, priceCurrency: pump?.priceCurrency, manufacturer: pump?.manufacturer,
       description: isSecond ? "Насос второго контура" : "Рабочие и резервные насосы", status: issue ? "clarify" : "selected",
@@ -82,7 +92,7 @@ export function corePreparePumpRows(project: ProjectConfig, resources: StationSp
 
   return {project,resources,primary,second,secondary,settings,spec,station,entities,reasons,items};
 }
-type PumpRows = ReturnType<typeof corePreparePumpRows>;
+type PumpRows = ReturnType<typeof corePreparePumpRows> & { eligibleSmartCabinets?: SmartCabinet[] };
 export function coreStationCabinetRows(batch:PumpRows) {
   return applyCabinetSelection(batch,cabinetSelectionReady(batch),batch.settings.stationType==="smart"?batch.resources.smartCabinets!==null:batch.resources.cabinets!==null);
 }
@@ -98,22 +108,31 @@ export function coreApplyCabinetSelection(batch:PumpRows,cabinetReady:boolean,ca
   const cabinetFingerprint = cabinetSourceFingerprint(project);
   const size = effectiveCabinetSize(settings);
   const requestedDimensions = size && CABINET_SIZES[size];
+  const primaryCount = (primary.workingPumpCount ?? 0) + (primary.reservePumpCount ?? 0);
+  const count = primaryCount + (secondary ? (second.workingPumpCount ?? 0) + (second.reservePumpCount ?? 0) : 0);
+  const secondaryPower = secondary ? resources.pumps?.find(p => p.id === second.selectedPumpId)?.power : undefined;
+  const power = secondary ? pump?.power != null && secondaryPower != null ? Math.max(pump.power, secondaryPower) : null : pump?.power ?? null;
+  const placement = (id?: string) => projectCabinetDimensions(settings, count, power, id, resources);
   // Explicit manual selections survive. Their applicability must be rechecked after a motor/type change.
   if (previousCabinet && previousCabinet.generatedBy !== "station") {
-    if (!cabinetReady || previousCabinet.sourceFingerprint !== cabinetFingerprint) {
-      items = replaceSpecificationRole(items, "controlCabinet", { ...stale(previousCabinet, "Ручной шкаф: проверьте применимость к текущим насосам и габаритам из опросного листа."), price: previousCabinet.price });
+    let manual = previousCabinet;
+    if (cabinetReady && catalogAvailable && previousCabinet.quantity > 0 && (!readCabinetDimensions(manual.cabinetDimensions) || manual.cabinetPlacementNote)) {
+      const choice = requestedDimensions ? { size:requestedDimensions, note:undefined } : placement(manual.equipmentId);
+      manual = { ...manual, cabinetDimensions:choice.size, cabinetPlacementNote:[`Корпус ${cabinetDimensionsLabel(choice.size)}`, choice.note].filter(Boolean).join(" · ") };
     }
+    if (!cabinetReady || previousCabinet.sourceFingerprint !== cabinetFingerprint) {
+      manual = { ...stale(manual, "Ручной шкаф: проверьте применимость к текущим насосам и габаритам из опросного листа."), price: manual.price };
+    }
+    if (manual !== previousCabinet) items = replaceSpecificationRole(items, "controlCabinet", manual);
   } else if (cabinetReady && catalogAvailable && pump) {
-    const count = primary.workingPumpCount! + primary.reservePumpCount!;
-    const row = projectControlCabinetItem(resources.cabinets ?? [], resources.smartCabinets ?? [], settings, pump, count);
-    const secondaryPower = secondary ? resources.pumps?.find(p => p.id === second.selectedPumpId)?.power : undefined;
-    const power = secondary ? pump.power != null && secondaryPower != null ? Math.max(pump.power, secondaryPower) : null : pump.power;
-    const standard = controlCabinetDimensions(settings.stationType, count, power);
-    const cabinetDimensions = requestedDimensions || standard;
-    const needsConfirmation = requestedDimensions && (requestedDimensions.heightMm !== standard?.heightMm || requestedDimensions.widthMm !== standard?.widthMm);
+    const row = projectControlCabinetItem(resources.cabinets ?? [], batch.eligibleSmartCabinets ?? resources.smartCabinets ?? [], settings, pump, primaryCount);
+    const selection = placement(row.equipmentId);
+    const needsConfirmation = requestedDimensions && (requestedDimensions.heightMm !== selection.size.heightMm || requestedDimensions.widthMm !== selection.size.widthMm);
+    const cabinetDimensions = needsConfirmation ? requestedDimensions : selection.size;
+    const placementNote = requestedDimensions ? undefined : selection.note;
     const jockeyUnchecked = settings.stationType === "fire" && settings.jockeyPump;
     items = replaceSpecificationRole(items, "controlCabinet", { ...row, option: "controlCabinet", generatedBy: "station", sourceFingerprint: cabinetFingerprint,
-      ...(cabinetDimensions ? { cabinetDimensions, details: `${row.details} · Корпус ${cabinetDimensions.heightMm}×${cabinetDimensions.widthMm} мм (В×Ш)` } : {}),
+      cabinetDimensions, details: [row.details, `Корпус ${cabinetDimensions.heightMm}×${cabinetDimensions.widthMm} мм (В×Ш)`, placementNote].filter(Boolean).join(" · "),
       ...(needsConfirmation ? { name: "Шкаф управления", equipmentId: undefined, price: null, status: "clarify" as const,
         details: "Корпус " + cabinetDimensionsLabel(requestedDimensions) } : {}),
       technicalStatus: row.status === "selected" && !jockeyUnchecked && !needsConfirmation ? "ready" : "unverified",
@@ -173,7 +192,7 @@ export function coreStationOptions(work:StationWork):StationWork {
 export function coreFinalizeStation(work:StationWork):ProjectConfig {
   const {original:project,cabinetReady,resources,reasons}=work;
   const primary=project.entities["system-input"] as InputEntity,second=project.entities["system-input-2"] as InputEntity;
-  let next=work.next;
+  let next="frameResult" in work ? work.next : stationElevationInsertions(work.next,resources.pumps,resources.components);
   const nextSpec = next.entities["station-spec"] as SpecEntity;
   const items = nextSpec.items.map(item => {
     const hydraulic = item.generatedBy === "hydraulic-options" || ["membraneTank", "pressureTransducer", "collectorPlugs", "isolatingValves"].includes(item.option ?? "") || item.generatedBy === "suction-line" || item.generatedBy === "discharge-line" || valveRoles.has(item.option as SpecOption);

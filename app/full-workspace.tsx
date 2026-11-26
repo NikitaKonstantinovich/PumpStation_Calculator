@@ -8,8 +8,8 @@ import { migrateProduct } from "./node-tools/product-state";
 import { toolSourceDependencies } from "./node-tools/workspace-sources";
 import { loadProgram } from "./engineering/client";
 import { currentPublication, INITIAL_VERSION, setBrowserPublication } from "./engineering/runtime";
-import { ProjectRequestError, ProjectSession, projectApi, type ProjectCard, type ProjectFile } from "./project-session";
-import { mergeProjectChanges } from "./project-merge";
+import { ProjectRequestError, ProjectSession, latestDraft, projectApi, type LocalProjectDraft, type ProjectCard, type ProjectFile } from "./project-session";
+import { mergeProjectChanges, sameProject } from "./project-merge";
 import { ProjectHistory } from "./project-history";
 import { resetComponentsDatabase } from "./allowed-pump-tools";
 import { AppSettings } from "./app-settings";
@@ -81,14 +81,16 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
   const [activeSession,setActiveSession]=useState<ProjectSession|null>(null);
   const [conflicted,setConflicted]=useState(false);
   const [projectDirty,setProjectDirty]=useState(false);
-  const activate=useCallback((user:AccountUser,project:ProjectConfig,revision:number,freeze:boolean)=>{
+  const [projectSaveFailed,setProjectSaveFailed]=useState(false);
+  const [draftOffer,setDraftOffer]=useState<{session:ProjectSession;draft:LocalProjectDraft}|null>(null);
+  const activate=useCallback((user:AccountUser,project:ProjectConfig,revision:number,freeze:boolean,offerDraft=true)=>{
     session.current?.dispose();
     if (freeze && (project.entities["station-spec"] as SpecEntity).items.some(item => item.insertionAssembly)) resetComponentsDatabase();
     if(libraryVersion.current && !project.project.modelLibraryVersion){
       project={...project,project:{...project.project,modelLibraryVersion:libraryVersion.current}};
     }
     const active=new ProjectSession(user.id,project,revision,
-      message=>{if(session.current===active){setSaveMessage(message);setConflicted(active.blocked);setProjectDirty(active.dirty);}},
+      message=>{if(session.current===active){setSaveMessage(message);setConflicted(active.blocked);setProjectDirty(active.dirty);setProjectSaveFailed(active.saveFailed);}},
       card=>setProjects(cards=>[card,...cards.filter(other=>other.id!==card.id)]),
       (next,previous)=>{
         if(session.current!==active)return;
@@ -99,12 +101,25 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
           return merged.conflicts.length?current:merged.config;
         });
       },next=>parseAccessibleProject(next,user.role));
-    session.current=active;setActiveSession(active);setConflicted(false);setProjectDirty(active.dirty); setConfig(project);
-    hydrated.current=true;setProjectLoadError("");setAccessNotice("");
+    session.current=active;setActiveSession(active);setConflicted(false);setProjectDirty(active.dirty);setProjectSaveFailed(false);setConfig(project);
+    hydrated.current=true;setProjectLoadError("");setAccessNotice("");setDraftOffer(null);
     setSaveMessage(revision?"Сохранено на сервере":"Есть изменения");
+    if(revision && offerDraft)void latestDraft(user.id,project.project.id).then(draft=>{
+      if(session.current!==active || active.dirty || !draft || draft.owner!==user.id || draft.project!==project.project.id || draft.config.project.id!==project.project.id)return;
+      const checked=parseAccessibleProject(draft.config,user.role);
+      if(!sameProject(checked,active.latest))setDraftOffer({session:active,draft:{...draft,config:checked}});
+    }).catch(()=>{});
     return active;
   },[]);
   useEffect(()=>activeSession?.connect(),[activeSession]);
+  const restoreDraft=()=>{
+    if(!draftOffer || session.current!==draftOffer.session)return;
+    const {session:active,draft}=draftOffer;
+    if(active.recover(draft)){
+      setConfig(active.latest);
+      setDraftOffer(null);
+    }
+  };
   const [view,setView] = useState<AppView>(() => requestedView(typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null));
   const [algorithmId,setAlgorithmId]=useState(()=>typeof window!=="undefined"?new URLSearchParams(window.location.search).get("algorithm")??DEFAULT_ALGORITHM:DEFAULT_ALGORITHM);
   const [algorithmName,setAlgorithmName]=useState("Насосная установка");
@@ -225,10 +240,12 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
     } catch(error){window.alert(error instanceof Error?error.message:"Не удалось открыть проект");}
   };
   const rename = () => { const name=window.prompt("Название проекта",config.project.name)?.trim();if(name)updateConfig(current=>({...current,project:{...current.project,name}})); };
-  const openById=async(id:string):Promise<void>=>{
-    if(!account || !beginOpening("Открываем сохранённый проект",PROJECT_OPEN_STEPS,()=>void openById(id)))return;
+  const openById=async(id:string,replaceDraft=false):Promise<void>=>{
+    if(!account || !beginOpening("Открываем сохранённый проект",PROJECT_OPEN_STEPS,()=>void openById(id,replaceDraft)))return;
     try{
-    if(session.current?.latest.project.id!==id && session.current && !await session.current.flush())throw new Error("Сначала сохраните текущий проект или сохраните конфликт как копию.");
+    const current=session.current;
+    const reloadConflict=replaceDraft && current?.latest.project.id===id && current.blocked;
+    if(current?.dirty && !reloadConflict && !await current.flush())throw new Error("Сначала сохраните текущий проект или сохраните конфликт как копию.");
     openingStep(1);
     const file=await projectApi<ProjectFile>("?id="+encodeURIComponent(id));
     const loaded=parseAccessibleProject(file.config,role);
@@ -236,7 +253,7 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
     const program=await loadProgram(loaded.project.graphVersion??INITIAL_VERSION);
     openingStep(3);await paintLoadingStep();
     setBrowserPublication(program);loaded.project.graphVersion=program.version;
-    activate(account,loaded,file.revision,true);
+    activate(account,loaded,file.revision,true,!reloadConflict);
     const params=new URLSearchParams({project:id});
     setAccessNotice("");
     if(loaded.workspace2){const id=algorithmForProject(loaded.workspace2);setAlgorithmId(id);setView("workspace2");params.set("view","workspace2");params.set("algorithm",id);}else {setView("projects");params.set("view","projects");}
@@ -244,7 +261,7 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
     }catch(error){openingFailed(error);}finally{finishOpening();}
   };
   const openStoredProject=(card:StoredProject)=>{void openById(card.id).catch(error=>window.alert(error.message));};
-  const reloadFromDatabase=()=>{void openById(config.project.id).catch(error=>setAccessNotice(error.message));};
+  const reloadFromDatabase=()=>{void openById(config.project.id,true).catch(error=>setAccessNotice(error.message));};
   const saveConflictCopy=()=>{
     const original=session.current;
     if(!account || !original)return;
@@ -267,7 +284,9 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
   const header = <>
       <Link prefetch={false} className="brand" href="/"><span className="brand__mark">PS</span><span><b>Pump Station</b><small>Calculator</small></span></Link>
       {activeSession && <div className="app-header__project"><small>{config.project.copyOf ? "КОПИЯ ПРОЕКТА" : "ТЕКУЩИЙ ПРОЕКТ"}</small>{config.project.autoName ? <span>{config.project.name}</span> : <button onClick={rename}>{config.project.name} <span>✎</span></button>}</div>}
-      <div className="app-header__actions"><span className="save-state" role="status"><i style={{background:saveMessage==="Сохранено на сервере"?"#48a96a":conflicted?"#d75a57":"#d29b44"}}/>{saveMessage}</span><button className="avatar" onClick={()=>{setSidebar(true)}} title={account.name}>{initials(account.name)}</button><AssistantMenu userId={account.id} context={activeSession && config.workspace2 ? {projectId:config.project.id} : undefined} getWorkspace={view === "workspace2" ? async signal => assistantContextRef.current?.(signal) : undefined}/></div>
+      <div className="app-header__actions"><span className="save-state" role="status"><i style={{background:saveMessage==="Сохранено на сервере"?"#48a96a":conflicted?"#d75a57":"#d29b44"}}/>{saveMessage}</span>
+        {activeSession && projectDirty && projectSaveFailed && !conflicted && <button className="button" onClick={()=>void activeSession.flush()}>Повторить сохранение</button>}
+        <button className="avatar" onClick={()=>{setSidebar(true)}} title={account.name}>{initials(account.name)}</button><AssistantMenu userId={account.id} context={activeSession && config.workspace2 ? {projectId:config.project.id} : undefined} getWorkspace={view === "workspace2" ? async signal => assistantContextRef.current?.(signal) : undefined}/></div>
   </>;
   const openAlgorithmEditor=(id:string)=>{setAlgorithmId(id);setView("node-editor");const params=new URLSearchParams({view:"node-editor",algorithm:id});if(session.current)params.set("project",session.current.latest.project.id);window.history.pushState({},"","/?"+params);};
   const openAlgorithmProduct=async(id:string,name:string):Promise<void>=>{
@@ -343,6 +362,7 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
       let revision:number;
       try {
         ({revision}=await projectApi<{revision:number}>("",{config:next,operation,baseRevision:0}));
+        if(!Number.isSafeInteger(revision) || revision<1)throw new ProjectRequestError("Хранилище не подтвердило ревизию проекта.",0);
       } catch(error) {
         if(error instanceof ProjectRequestError && error.status>=400 && error.status<500)creation.request=undefined;
         throw error;
@@ -417,6 +437,11 @@ export default function Home({account, onAccountChange}: {account: AccountUser; 
   };
   return <AppNavigation account={account} view={view} open={sidebar} setOpen={setSidebar} buttonRef={menuButton} header={header} navigate={navigateView} navigateAlgorithm={(id,name)=>void openAlgorithmProduct(id,name)} activeAlgorithm={algorithmId} projectCount={projects.length} settings={()=>setSettingsOpen(true)} logout={logout}>
     {accessNotice && <p className="access-note" role="status">{accessNotice}</p>}
+    {draftOffer && <section className="access-note" aria-label="Локальный черновик проекта">
+      <p role="status">На этом устройстве остались несохранённые изменения проекта.</p>
+      <button className="button" disabled={projectDirty} onClick={restoreDraft}>Открыть черновик</button>
+      <button className="button" onClick={()=>setDraftOffer(null)}>Продолжить с версией из базы</button>
+    </section>}
     {projectLoadError && view!=="workspace2" && <p className="access-note" role="status">Не удалось открыть проект по ссылке: {projectLoadError}. Выберите сохранённый проект или создайте новый.</p>}
     <input ref={fileInput} className="visually-hidden" type="file" accept="application/json,.json" onChange={openFile}/>
     {historyVisible&&activeSession&&<ProjectHistory session={activeSession} onClose={()=>setHistoryVisible(false)} onOpen={openById}/>}

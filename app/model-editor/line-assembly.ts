@@ -1,9 +1,10 @@
-import type { ProjectConfig, SpecEntity, SpecItem, InputEntity } from "../project-config";
+import type { ProjectConfig, SpecEntity, SpecItem, InputEntity, SettingsEntity } from "../project-config";
 import type { Assembly, Component, Port, PortRef, ProfileCatalog, Vec3 } from "./model";
 import { pipeThreadDesignation, type LineCatalog, type LineGeometry, type LineJoint } from "./line-types";
-import { applyCollectorTemplate, moveCollectorBranchX } from "./collector-template";
-import { occupyInsertionSensor } from "./insertion-template";
+import { applyCollectorTemplate, exposeCollectorWeld, extendCollectorBranches, moveCollectorBranchX } from "./collector-template";
+import { elevationComponent } from "./elevation-template";
 import { pumpMatingFlangeTemplate } from "../pump-mating-flange";
+import { usesTankInsertion } from "../tank-connection";
 
 const add = (a: Vec3, b: Vec3): Vec3 => a.map((v, i) => v + b[i]) as Vec3;
 const sub = (a: Vec3, b: Vec3): Vec3 => a.map((v, i) => v - b[i]) as Vec3;
@@ -55,27 +56,33 @@ export function dischargeValveUp(axis: Vec3, towardSuction: Vec3): Vec3 {
 }
 
 type Entry = { row: SpecItem; sequence: number; index: number; quantity: number; auxiliary: boolean };
+function branchRole(row: SpecItem, prefix: string) {
+  const role = row.assemblyRole?.slice(prefix.length + 1);
+  return role?.replace(/^tank-/, "");
+}
 /** Assembly roles are emitted by suction/discharge/vibration rules; no equipment is reselected here. */
-export function lineEntries(rows: SpecItem[], prefix: string, side: "suction" | "discharge", count: number, data?: LineCatalog): Entry[] {
+export function lineEntries(rows: SpecItem[], prefix: string, side: "suction" | "discharge", count: number, data?: LineCatalog, lastPump = false): Entry[] {
   const entries: Entry[] = [];
+  const matching = rows.filter(row => !row.pumpPlacement || (row.pumpPlacement === "last") === lastPump);
+  const perPump = (row: SpecItem) => row.quantity / (row.pumpPlacement === "last" ? 1 : row.pumpPlacement === "except-last" ? count - 1 : count);
   const order: Record<string, number> = { "pump-gasket": 1, "vibration-pump-gasket": 1, "vibration-compensator": 4, "vibration-insertion-gasket": 6,
     "pump-flange": 9, "adapter-flange": 9, "after-vibration-insertion-flange": 9, "union": 12, "adapter": 12, "insertion": 12, "pump-insertion": 12, "after-vibration-insertion": 12, "pump-nipple": 15,
     "insertion-reducer-gasket": 17, "reducer-small-flange": 18, "reducer": 20, "reducer-large-flange": 22, "check-flange": 24, "valve-flange": side === "suction" ? 24 : 85,
     "mixed-first-insertion-from-flange": 9, "mixed-first-insertion": 12, "mixed-first-insertion-to-flange": 15,
     "mixed-joint-gasket": 17, "mixed-second-insertion-from-flange": 18, "mixed-second-insertion": 20, "mixed-second-insertion-to-flange": 22,
-    "between-valves-insertion": 55, "between-valves-nipple": 55 };
-  const threadedFirst = rows.some(row => row.section === side && row.assemblyRole?.startsWith(`${prefix}-`) &&
+    "between-valves-insertion": 55, "between-valves-nipple": 55, "valve-union": 65 };
+  const threadedFirst = matching.some(row => row.section === side && row.assemblyRole?.startsWith(`${prefix}-`) &&
     row.equipmentId?.startsWith("suction-table:rf-") && row.insertionRequirement?.from.connection === "threaded");
   const butterfly = rows.some(row => row.section === side && row.option === `${prefix}${side === "suction" ? "SuctionValve" : "DischargeValve"}` && /затвор|017W/i.test(row.name));
-  for (const row of rows) {
-    if (row.section !== side || row.quantity <= 0) continue;
-    const option = row.option ?? "", role = row.assemblyRole?.replace(`${prefix}-`, "");
+  for (const row of matching) {
+    if (row.section !== side || row.quantity <= 0 || row.elevationInsertion) continue;
+    const option = row.option ?? "", role = branchRole(row, prefix);
     if (butterfly && role === "valve-gaskets") continue;
     const valve = option === `${prefix}${side === "suction" ? "SuctionValve" : "DischargeValve"}`;
     const check = side === "discharge" && option === `${prefix}CheckValve`;
     if (valve || check) { entries.push({ row, sequence: check ? 35 : 75, index: 0, quantity: row.quantity / count, auxiliary: false }); continue; }
     if (!row.assemblyRole?.startsWith(`${prefix}-`) || /flax|error/.test(role ?? "") || role?.startsWith("sensor-")) continue;
-    const qty = row.quantity / count;
+    const qty = perPump(row);
     if (!Number.isInteger(qty) || qty < 1) { entries.push({ row, sequence: 95, index: 0, quantity: qty, auxiliary: true }); continue; }
     if (/fasteners|limit-switch/.test(role!)) { entries.push({ row, sequence: 95, index: 0, quantity: qty, auxiliary: true }); continue; }
     for (let index = 0; index < qty; index++) {
@@ -93,12 +100,12 @@ export function lineEntries(rows: SpecItem[], prefix: string, side: "suction" | 
   for (const entry of entries) {
     const template = entry.row.equipmentId && data?.items[entry.row.equipmentId]?.template;
     if (!template) continue;
-    const role = entry.row.assemblyRole?.replace(`${prefix}-`, "");
+    const role = branchRole(entry.row, prefix);
     const roots = role === "between-valves-insertion" ? ["between-valves-flanges"] : role === "after-vibration-insertion" ? ["after-vibration-insertion-flange", "after-vibration-insertion-flanges"] : role === "reducer" ? ["reducer-small-flange", "reducer-large-flange", "pump-flange", "check-flange", "valve-flange"] : ["pump-flange", "check-flange", "valve-flange", "adapter-flange"];
     const amounts = new Map<string, number>();
     for (const piece of template.geometry.pieces) amounts.set(piece.componentId, (amounts.get(piece.componentId) ?? 0) + 1);
-    for (const row of rows) if (row.section === side && row.equipmentId && roots.some(r => row.assemblyRole?.startsWith(`${prefix}-${r}-`))) {
-      const n = Math.min(amounts.get(row.equipmentId) ?? 0, row.quantity / count);
+    for (const row of matching) if (row.section === side && row.equipmentId && row.assemblyRole?.startsWith(`${prefix}-`) && roots.some(r => branchRole(row, prefix)?.startsWith(`${r}-`))) {
+      const n = Math.min(amounts.get(row.equipmentId) ?? 0, perPump(row));
       covered.set(row, n); amounts.set(row.equipmentId, (amounts.get(row.equipmentId) ?? 0) - n);
     }
   }
@@ -203,7 +210,7 @@ function branchGeometry(entries: Entry[], data: LineCatalog, profiles: ProfileCa
 }
 
 function reverseEnd(entry: Entry, prefix: string) {
-  const role = entry.row.assemblyRole?.replace(`${prefix}-`, "") ?? "";
+  const role = branchRole(entry.row, prefix) ?? "";
   if (/^(between-valves-flanges|after-vibration-insertion-flanges)-/.test(role)) return entry.index === 1;
   if (/^(adapter|after-vibration-insertion)-flange-/.test(role)) return entry.sequence === 15;
   return /^(check-flange|valve-flange|reducer-large-flange)-/.test(role);
@@ -244,10 +251,14 @@ function threadedOverlap(a?: Port, b?: Port): number {
 
 export function addLineAssemblies(base: Assembly, project: ProjectConfig, profiles: ProfileCatalog, data: LineCatalog, uprightButterfly: ReadonlyMap<string, "both" | "discharge"> = new Map()): Assembly {
   const rows = (project.entities["station-spec"] as SpecEntity).items;
+  const settings = project.entities["station-settings"] as SettingsEntity | undefined;
+  const needsTankInsertion = !!settings && usesTankInsertion(settings);
   const components = base.components.filter(c => !c.routing && !c.id.startsWith("spec-")).map(c => structuredClone(c));
   const joints: LineJoint[] = [], endpoints = new Map<string, Array<{ pumpId: string; point: Vec3; axis: Vec3; from: PortRef; port: Port; provisional: boolean }>>();
   const represented = new Set<string>();
-  for (const pump of components.filter(c => c.kind === "pump")) {
+  const pumps = components.filter(c => c.kind === "pump");
+  const lastByCircuit = new Map(pumps.map(pump => [pump.id.startsWith("pump-2-") ? 2 : 1,pump]));
+  for (const pump of pumps) {
     if(pump.inlineConnectionStatus==="pending")continue;
     const circuit = pump.id.startsWith("pump-2-") ? 2 : 1, prefix = circuit === 1 ? "primary" : "secondary";
     const input = project.entities[circuit === 1 ? "system-input" : "system-input-2"] as InputEntity;
@@ -257,7 +268,7 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
     for (const side of ["suction", "discharge"] as const) {
       const port = pump.ports.find(p => p.id === (side === "suction" ? "inlet" : "outlet"));
       if (!port?.axis || Math.abs(Math.hypot(...port.axis) - 1) > 1e-6) continue;
-      const entries = lineEntries(rows, prefix, side, count, data);
+      const entries = lineEntries(rows, prefix, side, count, data, pump === lastByCircuit.get(circuit));
       const geometries = branchGeometry(entries, data, profiles), branch: Component[] = [];
       let point = port ? world(pump, port.point) : pump.position, axis: Vec3 = port?.axis ? norm(rotate(port.axis, pump.rotation)) : [side === "suction" ? -1 : 1, 0, 0];
       let previous: PortRef = { componentId: pump.id, portId: port.id }, previousPort = port, provisional = port.provisional === true, interrupted = false;
@@ -273,11 +284,6 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
             g.issues = [...installed.issues, ...installed.warnings];
           }
         }
-        if (g.template && row.insertionAssembly?.sensorConnection === "fire-pressure-switch") {
-          g.template = occupyInsertionSensor(g.template);
-          g.issues = g.issues.filter(issue => !issue.includes("подключение занято заглушкой"));
-          for (const port of g.ports) if (port.id === "sensor") { port.occupiedBy = "fire-pressure-switch"; port.thread = "G1/2"; }
-        }
         const id = `line-${pump.id}-${side}-${role}-${index}`;
         const ports = g.ports.length >= 2 ? g.ports : [{ id: "left", point: [0, 0, 0] as Vec3, axis: [-1, 0, 0] as Vec3, provisional: true }, { id: "right", point: [0, 0, 0] as Vec3, axis: [1, 0, 0] as Vec3, provisional: true }];
         let a = ports.find(p => p.id === "left" || p.id === "inlet" || p.id === "large-end") ?? ports[0];
@@ -290,6 +296,7 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
         } else {
           if (g.kind === "reducer" || /reducer$/.test(role) || ["collar", "weldFlange"].includes(g.kind ?? "") && reverseEnd(entry, prefix)) [a, b] = [b, a];
           if (g.equipmentId.startsWith("suction-table:rf-") && row.insertionRequirement?.from.connection === "threaded") [a, b] = [b, a];
+          if (branchRole(row, prefix) === "valve-union" && a.gender === "male") [a, b] = [b, a];
         }
         if (side === "suction" && /CheckValve/.test(role)) [a, b] = [b, a];
         if(compareInlineMate&&!auxiliary&&!/gasket/i.test(role)&&g.kind!=="gasket"){
@@ -309,8 +316,19 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
         const valvePlacementNote = inlineDischarge ? INLINE_DISCHARGE_UPRIGHT_NOTE
           : upright ? "Затвор вертикального насоса установлен приводом вверх" : rollDischargeValve ? DISCHARGE_QUARTER_TURN_NOTE : "";
         const suctionPort = pump.ports.find(p => p.id === "inlet");
-        const targetUp = rollDischargeValve ? dischargeValveUp(axis, sub(suctionPort ? world(pump, suctionPort.point) : pump.position, point)) : undefined;
-        const rotation = mountingRotation(a.axis ? mul(a.axis, -1) : norm(sub(b.point, a.point)), axis, a.up, targetUp);
+        const tankInsert = needsTankInsertion && side === "discharge" && row.pumpPlacement === "last"
+          && row.insertionRequirement?.tankConnection && row.insertionRequirement.purpose === "between-valves"
+          && g.template?.geometry.kind === "straight" && a.dn !== undefined && a.dn === b.dn;
+        const tankPort = tankInsert ? ports.find(p => p.id === "tank" && p.dn === 25) : undefined;
+        const rowAxis = sub(pump.position, pumps[0].position);
+        const towardTank: Vec3 = Math.hypot(rowAxis[0],rowAxis[1]) > .001 ? [rowAxis[0],rowAxis[1],0] : [0,1,0];
+        const targetUp = tankPort ? towardTank : rollDischargeValve ? dischargeValveUp(axis, sub(suctionPort ? world(pump, suctionPort.point) : pump.position, point)) : undefined;
+        const rotation = mountingRotation(a.axis ? mul(a.axis, -1) : norm(sub(b.point, a.point)), axis, tankPort?.axis ?? a.up, targetUp);
+        if (tankPort) {
+          tankPort.occupiedBy = "tank";
+          const savedPort = g.template?.geometry.ports.find(p => p.id === tankPort.id);
+          if (savedPort) savedPort.occupiedBy = "tank";
+        }
         const issues = [...g.issues, ...(row.status !== "selected" ? [row.description || row.details] : [])].filter(Boolean);
         if (auxiliary) issues.push("Положение вспомогательной детали/крепежа не подтверждено; показано отдельно от размерной цепи");
         if (quantity !== 1) issues.push(`Количество на ветвь: ${quantity}. Группа требует размещения отдельных элементов по сверловке`);
@@ -359,6 +377,8 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
   }
   for (const [id, ends] of endpoints) {
     let collector = components.find(c => c.id === id); if (!collector) continue;
+    const elevationRows = rows.filter(row => row.elevationInsertion && id === "collector-" + row.elevationInsertion.side);
+    const insertionRow = (pumpId: string) => elevationRows.find(row => row.elevationInsertion!.pumpIds.includes(pumpId));
     const collectorPorts = collector.ports;
     const jointsAtCollector = ends.map(end => {
       const local = collectorPorts.find(p => p.id === end.pumpId);
@@ -375,12 +395,48 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
       if (collector.collector) {
         let template = collector.collector.template;
         for (const end of jointsAtCollector) template = moveCollectorBranchX(template, end.pumpId, local.point[0] + dot(sub(end.point, first.point), longitudinal));
+        const adjustment = rows.find(row => row.option === (id === "collector-suction" ? "suctionCollector" : "dischargeCollector"))?.elevationCollectorAdjustment;
+        const outward = adjustment?.outwardMm ?? 0;
+        if (outward > 0 && Number.isFinite(outward)) {
+          const ids = adjustment?.directPumpIds ?? [];
+          const axis = norm(rotate(local.axis, collector.rotation));
+          if (Math.abs(axis[2]) < 1e-5 && ids.every(pumpId => template.branches.some(b => b.portId === pumpId && dot(b.axis,local.axis!) > .99999))) {
+            collector.position = sub(collector.position,mul(axis,outward));
+            template = extendCollectorBranches(template,ids,outward);
+          } else template.issues.push("Не удалось вынести коллектор по оси горизонтальных патрубков.");
+        }
+        for (const end of jointsAtCollector) {
+          const insertion = insertionRow(end.pumpId)?.elevationInsertion;
+          if (insertion && !insertion.route.issue) template = exposeCollectorWeld(template, end.pumpId, insertion.stubTrimMm, insertion.fittings);
+        }
         collector = applyCollectorTemplate(collector, template);
         components[components.findIndex(c => c.id === id)] = collector;
       }
     }
     collector.autoPose = { position: [...collector.position], rotation: [...collector.rotation], parametersKey: JSON.stringify(collector.parameters) };
     for (const end of jointsAtCollector) {
+      const row = insertionRow(end.pumpId);
+      if (row?.elevationInsertion) {
+        represented.add(`${row.section}:${row.position}`);
+        const stub = collector.ports.find(p => p.id === end.pumpId);
+        const issue = row.elevationInsertion.route.issue;
+        if (issue || !stub?.axis || stub.connection !== "weld") {
+          const message = issue || "Не определён сварной торец патрубка для вставки.";
+          collector.sourceNote += "\n" + message;
+          if (collector.collector && !collector.collector.template.issues.includes(message)) collector.collector.template.issues.push(message);
+          continue;
+        }
+        const axis = norm(rotate(stub.axis,collector.rotation));
+        const inserted = elevationComponent(end.pumpId,row,end.port,data,world(collector,stub.point),mountingRotation([1,0,0],axis));
+        if (!inserted) continue;
+        const terminal = inserted.ports.find(p => p.id === "armature")!;
+        const thread = terminal.connection === "threaded";
+        const overlap = thread ? Math.max(0,row.elevationInsertion.fittings.endLengthMm! - row.elevationInsertion.route.endLengthMm) : 0;
+        components.push(inserted);
+        joints.push({id:`${inserted.id}-stub`,a:{componentId:id,portId:end.pumpId},b:{componentId:inserted.id,portId:"collector"},kind:"seat",overlap:0,provisional:true},
+          {id:`${inserted.id}-armature`,a:end.from,b:{componentId:inserted.id,portId:"armature"},kind:thread?"thread":"face",overlap,provisional:true,...(overlap ? {axialThreadFit:true} : {})});
+        continue;
+      }
       const thread = end.port.connection === "threaded" || end.local?.connection === "threaded";
       joints.push({ id: `line-end-${id}-${end.pumpId}`, a: end.from, b: { componentId: id, portId: end.pumpId },
         provisional: end.provisional || end.local?.provisional !== false || thread && !end.overlap, kind: thread ? "thread" : "face", overlap: end.overlap,

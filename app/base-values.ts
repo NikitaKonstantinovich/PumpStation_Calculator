@@ -10,6 +10,7 @@ import { CHANNEL_PAINTING_PROFILES, isChannelPaintingRate, type ChannelPaintingR
 import { validateThreadCuttingRates, type ThreadCuttingRate } from "./thread-cutting";
 import { validateFrameBaseValues, type FrameBaseValues } from "./frame-base-values";
 import { validateLaborBaseValues, type LaborBaseValues } from "./labor-base-values";
+import { validateElectricalBaseValues, type ElectricalBaseValues } from "./electrical-base-values";
 import { validateAssemblyMarkupCoefficient } from "./markup-base-values";
 
 export const BASE_SECTIONS = ["financial", "spacing", "welding", "velocity", "painting", "preferences"] as const;
@@ -25,7 +26,7 @@ export type BaseValues = {
   welding: { aisi304: number; st20: number; date: string; note: string; threadCutting?: ThreadCuttingRate[] };
   velocity: VelocityRule[] | VelocitySettings;
   painting: Array<(PipePaintingRate & { date: string; note: string })|ChannelPaintingRate>;
-  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; collectorNipples?: CollectorNippleConfiguration; frame?: FrameBaseValues; labor?: LaborBaseValues; markupCoefficient?: number; cabinetSize?: CabinetSize };
+  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; collectorNipples?: CollectorNippleConfiguration; frame?: FrameBaseValues; labor?: LaborBaseValues; electrical?: ElectricalBaseValues; markupCoefficient?: number; cabinetSize?: CabinetSize };
 };
 export type BaseVersions = Record<BaseSection, string>;
 export type SplitBaseValues = BaseValues & { velocity: VelocitySettings };
@@ -129,6 +130,7 @@ export function validateBaseValues(raw: unknown): string[] {
   errors.push(...validateCollectorNippleRules(v.preferences.collectorNipples));
   errors.push(...validateFrameBaseValues(v.preferences.frame));
   errors.push(...validateLaborBaseValues(v.preferences.labor));
+  errors.push(...validateElectricalBaseValues(v.preferences.electrical));
   errors.push(...validateAssemblyMarkupCoefficient(v.preferences.markupCoefficient));
   const pref = new Set<string>();
   for (const r of v.preferences.rules) { const key = `${r.stationType}:${r.side}:${r.role}`; if (pref.has(key) || !["all","utility","fire","combined","smart"].includes(r.stationType) || !["suction","discharge"].includes(r.side) || !["tank","transducer","plug","separator"].includes(r.role) || !Array.isArray(r.productIds) || new Set(r.productIds).size !== r.productIds.length || r.productIds.some(id => typeof id !== "string" || !id.trim())) errors.push(`Некорректное предпочтение ${key}.`); pref.add(key); }

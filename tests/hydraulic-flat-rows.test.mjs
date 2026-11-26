@@ -45,11 +45,11 @@ test("missing, duplicate or wrong-count accessories are detected as composition 
   }
 });
 
-test("tank valve, reducer, hose and mounting hardware have their own quantities and prices",()=>{
+test("tank valve, hose and mounting hardware have their own quantities and prices",()=>{
   const p=fixture();Object.assign(p.entities["station-settings"],{membraneTank:true,membraneTankVolume:100});const next=sync(p),m=main(next,"discharge:tank");
   assert.equal(m.price,m.hydraulicAssembly.parts.find(p=>p.assemblyRole==="product").price);
-  assert.equal(child(next,m.assemblyRole,"tank-diameter-transition").price,90.89);assert.equal(child(next,m.assemblyRole,"tank-hose").price,2350.94);
-  assert.equal(child(next,m.assemblyRole,"tank-thread-seals").quantity,.3);assert.equal(child(next,m.assemblyRole,"tank-mount-bolts").quantity,3);assert.equal(child(next,m.assemblyRole,"tank-mount-washers").quantity,6);
+  assert.equal(child(next,m.assemblyRole,"tank-diameter-transition"),undefined);assert.equal(child(next,m.assemblyRole,"tank-hose").price,2350.94);
+  assert.equal(child(next,m.assemblyRole,"tank-thread-seals").quantity,.2);assert.equal(child(next,m.assemblyRole,"tank-mount-bolts").quantity,3);assert.equal(child(next,m.assemblyRole,"tank-mount-washers").quantity,6);
   next.entities["station-settings"].membraneTank=false;
   assert.ok(!visibleSpecificationItems(next.entities["station-spec"],next.entities["station-settings"]).some(r=>r.assemblyRole===m.assemblyRole||r.hydraulicPart?.location===m.assemblyRole));
   assert.ok(!group(sync(next),m.assemblyRole).length);

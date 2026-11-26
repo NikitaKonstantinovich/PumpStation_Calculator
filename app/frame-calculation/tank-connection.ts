@@ -1,13 +1,14 @@
 import type {StationWork} from "../station-specification";
 import type {SettingsEntity, SpecEntity, SpecItem} from "../project-config";
 import {componentField,componentPrice} from "./components";
-import {tankValve20,TANK_VALVE_20_ID} from "../tank-connection";
+import {tankValve20,TANK_VALVE_20_ID,TANK_INSERTION_PORT_ID} from "../tank-connection";
 
 /** Applied only by the new frame graph. Historical algorithms retain their own hookup. */
 export function frameTankConnection(work:StationWork):StationWork {
   const settings=work.next.entities["station-settings"] as SettingsEntity;
   if(!settings.membraneTank||![50,80,100].includes(settings.membraneTankVolume??0))return work;
   const spec=work.next.entities["station-spec"] as SpecEntity,items=work.resources.components?.items??[];
+  if (spec.items.some(row => row.option === "membraneTank" && row.hydraulicAssembly?.ports.includes(TANK_INSERTION_PORT_ID))) return work;
   const definitions=[
     {role:"tank-diameter-transition",key:"adapter-25f-20m",name:"Переход у бака DN25 ВР → DN20 НР",description:"Бак G1 НР → переход G1 ВР / G3/4 НР → подводка DN20"},
     {role:"tank-hose",key:"hose-20mf",name:"Гибкая подводка DN20 НР–ВР",description:"Переход у бака → накидная гайка G3/4 ВР → подводка DN20 → G3/4 НР → кран DN20"},

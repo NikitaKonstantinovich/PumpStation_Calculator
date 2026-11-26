@@ -1,0 +1,63 @@
+{
+  "supplier": "ЭТР24",
+  "brand": "Крепдил",
+  "checked": "2026-11-25",
+  "basis": "Розничная цена за 1 шт.",
+  "currency": "RUB",
+  "offers": [
+    {
+      "name": "Болт М6×16 DIN933 Ц 8.8",
+      "article": "DIN933-М6х16-8.8",
+      "rubPerPiece": 1.96,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/bolty-din-933-iso-4017-s-shestigrannoy-golovkoy-i-polnoy-rezboy3374-i/7993144-bolt-din-933-m6kh16-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Болт М6×20 DIN933 Ц 8.8",
+      "article": "DIN933-М6х20-8.8",
+      "rubPerPiece": 2.26,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/bolty-din-933-iso-4017-s-shestigrannoy-golovkoy-i-polnoy-rezboy3374-i/6305645-bolt-din-933-m6kh20-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Болт М6×25 DIN933 Ц 8.8",
+      "article": "HIS-DIN933-М6х25-8.8",
+      "rubPerPiece": 2.23,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/bolty-din-933-iso-4017-s-shestigrannoy-golovkoy-i-polnoy-rezboy3374-i/4529420-bolt-din-933-m6kh25-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Болт М6×30 DIN933 Ц 8.8",
+      "article": "DIN933-М6х30-8.8",
+      "rubPerPiece": 2.32,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/bolty-din-933-iso-4017-s-shestigrannoy-golovkoy-i-polnoy-rezboy3374-i/2274840-bolt-din-933-m6kh30-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Болт М6×35 DIN933 Ц 8.8",
+      "article": "DIN933-М6х35-8.8",
+      "rubPerPiece": 2.54,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/bolty-din-933-iso-4017-s-shestigrannoy-golovkoy-i-polnoy-rezboy3374-i/2152160-bolt-din-933-m6kh35-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Болт М6×40 DIN933 Ц 8.8",
+      "article": "DIN933-М6х40-8.8",
+      "rubPerPiece": 3,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/bolty3305-i/bolty-din-iso3323-i/9146460-bolt-din-933-m6kh40-polnaya-rezba-shestigrannaya-golova-klass-prochnosti-8-8-pokrytie-tsink/"
+    },
+    {
+      "name": "Шайба плоская 6 DIN125 A Ц",
+      "article": "DIN125-6",
+      "rubPerPiece": 0.27,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/shayby3305-i/shayby-din-iso3347-i/shayby-din-125-iso-7089-ploskie3348-i/3468416-shayba-din-125-6-ploskaya-pokrytie-tsink/"
+    },
+    {
+      "name": "Шайба увеличенная 6 DIN9021 Ц",
+      "article": "DIN9021-6",
+      "rubPerPiece": 0.55,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/shayby3305-i/shayby-din-iso3347-i/1557657-shayba-din-9021-6-uvelichennaya-pokrytie-tsink/"
+    },
+    {
+      "name": "Гайка М6 DIN934 Ц",
+      "article": "DIN934-М6-8",
+      "rubPerPiece": 0.38,
+      "url": "https://etr24.ru/catalog/metizy-i-stroitelnyy-krepezh/metricheskiy-i-dyuymovyy-krepezh1700-i/gayki3305-i/gayki-din-iso3306-i/gayki-din-934-shestigrannye3316-i/5121834-gayka-din-934-m6-shestigrannaya-klass-prochnosti-8-pokrytie-tsink/"
+    }
+  ]
+}

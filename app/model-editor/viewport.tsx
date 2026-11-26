@@ -8,6 +8,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { drilledFrameGeometry } from "./frame-renderer";
+import { chlftDisplayGeometry } from "./chlft-renderer";
+import { hasChlftDrawing, isChlftComponent } from "./chlft-layout";
 import { componentObject, componentRenderState, disposeObject, material, sameComponentGeometry, setMaterialOpacity, updateComponentAppearance, vector, type ComponentRenderState } from "./geometry";
 import { assemblyBounds, distance, parseCameraView, rotate, worldPoint, type Assembly, type CameraView, type Component, type Vec3, type EditorState } from "./model";
 import { noteCameraMotion } from "../project-autosave";
@@ -360,7 +362,7 @@ class Scene {
       this.objects.set(c.id, group);
       this.rendered.set(group, next);
       this.root.add(group);
-      if (c.meshUrl) this.loadMesh(c, group);
+      if (c.meshUrl && (!isChlftComponent(c) || hasChlftDrawing(c))) this.loadMesh(c, group);
       if (c.collector || c.insertion || c.shape?.kind === "mesh" || c.shape?.stampedHash) this.loadInsertionMeshes(c, group);
     }
     for (const id of removed) this.removeComponent(id, this.objects.get(id)!);
@@ -442,11 +444,15 @@ class Scene {
   }
   loadMesh(c: Component, object: THREE.Group) {
     this.loadAsset(c.id, object, c.meshUrl!, (geometry, current) => {
+      const display = isChlftComponent(current) ? chlftDisplayGeometry(current, geometry) :
+        current.frameDrilling ? drilledFrameGeometry(geometry,current.frameDrilling) : geometry.clone();
+      if (!display) throw new Error("CHLF(T) STEP does not match this execution");
       for (const child of [...object.children]) { object.remove(child); disposeObject(child); }
       const finish = material({ ...current, opacity: 1 });
       setMaterialOpacity(finish, current.opacity);
-      object.add(new THREE.Mesh(current.frameDrilling ? drilledFrameGeometry(geometry,current.frameDrilling) : geometry.clone(), finish)); this.highlight(); this.requestSnap();
-    }, current => `${current.name}: не удалось загрузить CAD-копию; показаны габариты.`);
+      object.add(new THREE.Mesh(display, finish)); this.highlight(); this.requestSnap();
+    }, current => isChlftComponent(current) ? `${current.name}: не удалось загрузить или проверить STEP выбранного типоразмера.`
+      : `${current.name}: не удалось загрузить CAD-копию; показаны габариты.`);
   }
   loadInsertionMeshes(c: Component, object: THREE.Group) {
     const pieces = c.collector?.template.pieces ?? c.insertion?.template.geometry.pieces ?? (c.shape ? [{ id: "line-body", name: c.name, shape: c.shape }] : []);

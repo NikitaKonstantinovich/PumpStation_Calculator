@@ -50,6 +50,7 @@ export type InstalledInsertion = { snapshot: CalculatedInsertion; sensorConnecti
  * replaces its reserve cap; the removed cap is neither bought nor drawn. */
 export function installedInsertionBom(assembly: InstalledInsertion, checkPressure = true) {
   const calculation = assembly.snapshot.calculation;
+  if (!Array.isArray(calculation.bom)) return [];
   const parts = pumpMatingFlangeBom(assembly, calculation.bom.filter(row => assembly.sensorConnection !== "fire-pressure-switch" || row.role !== "sensor-plug"));
   const assumption = !checkPressure && calculation.assumptions?.find(item => item.code === "sensor-pn25-pressure");
   if (!assumption) return parts;
@@ -69,7 +70,7 @@ export function installedInsertionPrice(assembly: InstalledInsertion): number | 
 export function insertionPhysicalKey(config: InsertConfiguration) {
   const end = (side: InsertConfiguration["left"]) => [side.connection, side.part, side.looseFlange];
   return JSON.stringify([config.version, config.dnLarge, config.dnSmall, config.pn, config.material, config.geometry, config.base,
-    end(config.left), end(config.right), [config.sensor.requested, config.sensor.dn, config.sensor.gender, config.sensor.part, config.sensor.plug],
+    end(config.left), end(config.right), [config.sensor.requested, config.sensor.dn, config.sensor.gender, config.sensor.part, config.sensor.plug, ...(config.sensor.orientation ? [config.sensor.orientation] : [])],
     config.baseLengthMm, config.axialLeftMm, config.axialRightMm,
     config.extension ? [config.extension.side, config.extension.part, config.extension.lengthMm] : null,
     (config.flangeBores ?? []).map(bore => [bore.side, bore.targetBoreMm]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);

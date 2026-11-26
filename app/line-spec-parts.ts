@@ -4,7 +4,7 @@ import type { AssemblyComponent } from "./suction-catalog";
 import fastenerReference from "./suction-fasteners.json";
 import { jointFlangeThickness } from "./joint-flange-dimensions";
 import { selectGasket, selectFlax, gasketPressures, sealingName, sealingPrice } from "./sealing-selection";
-import { selectAutomaticStationInsertion, selectStationInsertion, type InsertionRequirement } from "./station-insertion-selection";
+import { stationLineInsertionDesign, selectAutomaticStationInsertion, selectStationInsertion, type InsertionRequirement } from "./station-insertion-selection";
 import { insertionPrice } from "./calculated-insertion";
 import { jointFastenerLength, minimumStandardBoltLength } from "./joint-fastener-length";
 import { insertionEndThickness, pumpFlangeReference } from "./line-joint-stack";
@@ -17,7 +17,7 @@ export const itemName = (item?:AssemblyComponent) => item ? String(field(item,/^
 
 // Thickness is the sum of all elements captured by this set of bolts.
 // null means dimensions are missing; no bolt length may be guessed.
-export type JointStack = { gaskets: number; thickness: number | null; flangeThickness?: number | null; holes?: number; fastener?: "bolt" | "stud"; source?: string; allowance?: string };
+export type JointStack = { gaskets: number; thickness: number | null; flangeThickness?: number | null; holes?: number; fastener?: "bolt" | "stud"; allowStudFallback?: boolean; source?: string; allowance?: string };
 /** Shared by station valve hardware and insert pipe sizing. Keeps the same catalogue selection. */
 export function selectJointFasteners(database: { items: AssemblyComponent[] }, material: CollectorConfiguration["material"], size: number, pn: number, wafer: boolean | JointStack = false, collarComponentId?: string, weldFlangeComponentId?: string) {
   const reference = fastenerReference.find(row => row.dn === size && row.pn === pn);
@@ -26,22 +26,28 @@ export function selectJointFasteners(database: { items: AssemblyComponent[] }, m
   const hardware = database.items.filter(item => item.catalogId === "метизы" && number(field(item, /^Диаметр резьбы, мм$/i)) === diameter);
   const nut = hardware.find(item => /^Гайка /i.test(itemName(item))), washer = hardware.find(item => /^Шайба /i.test(itemName(item)));
   const nutWidth = number(nut && field(nut, /^Ширина, мм$/i)), washerWidth = number(washer && field(washer, /^Ширина, мм$/i));
-  const stack: JointStack = typeof wafer === "object" ? wafer : { gaskets: wafer ? 0 : 1, thickness: wafer ? reference.wafer017WLength : 0 };
-  const ends = stack.fastener === "stud" ? 2 : 1;
+  const requested: JointStack = typeof wafer === "object" ? wafer : { gaskets: wafer ? 0 : 1, thickness: wafer ? reference.wafer017WLength : 0 };
   // An explicit grip changes thickness, not the confirmed drilling pattern.
   const flange = jointFlangeThickness(database, material, size, pn, collarComponentId, weldFlangeComponentId);
   const legacySteel = !weldFlangeComponentId && !flange?.found && material === "st20";
-  const flangeThickness = stack.flangeThickness === undefined ? (legacySteel ? 2 * reference.steelFlangeThickness : flange?.thicknessMm ?? null) : stack.flangeThickness;
-  const length = flangeThickness !== null && nutWidth && washerWidth && stack.thickness !== null
-    ? jointFastenerLength(flangeThickness + stack.thickness + stack.gaskets * 2, nutWidth, washerWidth, ends) : null;
-  const kind = stack.fastener === "stud" ? /^Шпилька /i : /^Болт /i;
+  const flangeThickness = requested.flangeThickness === undefined ? (legacySteel ? 2 * reference.steelFlangeThickness : flange?.thicknessMm ?? null) : requested.flangeThickness;
+  const grip = flangeThickness !== null && requested.thickness !== null ? flangeThickness + requested.thickness + requested.gaskets * 2 : null;
   const lengthField = /^Длина (?:болта|шпильки), мм$/i;
-  const minimumLength = length === null || stack.fastener === "stud" ? length : minimumStandardBoltLength(length);
-  const bolt = minimumLength !== null ? hardware.filter(item => {
-    const available = number(field(item, lengthField));
-    return kind.test(itemName(item)) && available !== null && available >= minimumLength;
-  })
-    .sort((a, b) => number(field(a, lengthField))! - number(field(b, lengthField))!)[0] : undefined;
+  const pick = (fastener: "bolt" | "stud") => {
+    const ends = fastener === "stud" ? 2 : 1;
+    const length = grip !== null && nutWidth && washerWidth ? jointFastenerLength(grip, nutWidth, washerWidth, ends) : null;
+    const minimumLength = length !== null && fastener === "bolt" ? minimumStandardBoltLength(length) : length;
+    const kind = fastener === "stud" ? /^Шпилька /i : /^Болт /i;
+    const bolt = minimumLength !== null ? hardware.filter(item => {
+      const available = number(field(item, lengthField));
+      return kind.test(itemName(item)) && available !== null && available >= minimumLength;
+    }).sort((a, b) => number(field(a, lengthField))! - number(field(b, lengthField))!)[0] : undefined;
+    return { ends, length, bolt };
+  };
+  const first = pick(requested.fastener ?? "bolt");
+  const useStud = requested.allowStudFallback && requested.fastener !== "stud" && first.length !== null && !first.bolt;
+  const stack: JointStack = useStud ? { ...requested, fastener: "stud" } : requested;
+  const { ends, length, bolt } = useStud ? pick("stud") : first;
   const standardLength = bolt ? number(field(bolt, lengthField)) : null;
   const boltShortfall = length !== null && standardLength !== null && standardLength < length
     ? `Недобор длины болта ${Number((length - standardLength).toFixed(9))} мм принят по проектному допуску до 2 мм от 16.11.2026` : null;
@@ -49,11 +55,10 @@ export function selectJointFasteners(database: { items: AssemblyComponent[] }, m
   return { reference: holes ? { ...reference, holes } : reference, diameter, nut, washer, nutWidth, washerWidth, stack, ends, flangeThickness, length, bolt,
     standardLength, boltShortfall,
     warnings: legacySteel || stack.flangeThickness !== undefined ? [] : flange?.warnings ?? [], flangeDimensions: flange?.dimensions ?? [],
-    source: [stack.source ?? reference.source, flange?.source, boltShortfall].filter(Boolean).join("; ") };
+    source: [stack.source ?? reference.source, flange?.source, boltShortfall, useStud && "Для 017W при отсутствии подходящего болта подбирается каталожная шпилька с двумя гайками, двумя шайбами и выступом резьбы 5 мм с каждого конца."].filter(Boolean).join("; ") };
 }
-export function lineSpecParts(rows: SpecItem[], section: "suction" | "discharge", fingerprint: string, collector: CollectorConfiguration, database: { items: AssemblyComponent[] }, catalog: CollectorCatalog, designs: DnEntity["insertionDesigns"] = {}, firstSensorCircuits: readonly string[] = [], automaticInsertions = false, checkPressure = true) {
+export function lineSpecParts(rows: SpecItem[], section: "suction" | "discharge", fingerprint: string, collector: CollectorConfiguration, database: { items: AssemblyComponent[] }, catalog: CollectorCatalog, designs: DnEntity["insertionDesigns"] = {}, automaticInsertions = false, checkPressure = true) {
   const reducerGeometry: "concentric" | "eccentric" = section === "discharge" ? "concentric" : "eccentric";
-  const sensorPending = new Set(section === "discharge" ? firstSensorCircuits : []);
   const add=(role:string,name:string,quantity:number,details:string,item?:AssemblyComponent,unit="шт.",fixedPrice?:number,description="",status?:SpecItem["status"])=>{
     const amount=fixedPrice??price(item);
     const row: SpecItem = {position:`${section === "suction" ? "03" : "04"}.${String(30+rows.length).padStart(2,"0")}`,name,quantity:Number(quantity.toFixed(3)),unit,details,price:amount,equipmentId:item?.id,description:description || (item ? `База комплектующих: ${item.id}` : "Точное исполнение или цена отсутствуют в базе — требуется уточнение"),section,technicalStatus:role.endsWith("-error")?"error":status&&status!=="selected"?"unverified":item||fixedPrice!==undefined?"ready":"unverified",status:status??(amount===null?"clarify":"selected"),generatedBy:section === "suction" ? "suction-line" : "discharge-line",assemblyRole:role,sourceFingerprint:fingerprint};
@@ -99,19 +104,18 @@ export function lineSpecParts(rows: SpecItem[], section: "suction" | "discharge"
     add(`${role}-nuts`,nut?itemName(nut):`Гайка М${diameter}`,count * ends,details,nut,"шт.",undefined,source);
     add(`${role}-washers`,washer?itemName(washer):`Шайба М${diameter}`,count * ends,details,washer,"шт.",undefined,source);
   };
-  const insertion=(role:string,name:string,count:number,details:string,need:{fromDn:number;toDn:number;fromConnection:ValveConnection;toConnection:ValveConnection;pn:number;purpose:InsertionRequirement["purpose"]},fallback?:AssemblyComponent)=>{
+  const insertion=(role:string,name:string,count:number,details:string,need:{fromDn:number;toDn:number;fromConnection:ValveConnection;toConnection:ValveConnection;pn:number;purpose:InsertionRequirement["purpose"];tankConnection?:boolean},fallback?:AssemblyComponent)=>{
     const connection=(dn:number,value:ValveConnection)=>value==="threaded"?"threaded":flangeKinds(collector.material,dn,need.pn).includes("collar")?"collar":"flanged";
     const location=`${section}:${role}`;
-    // Insertions are emitted in mounting order, away from each pump. Consume
-    // the sensor requirement once per circuit, even when its product is missing.
-    const prefix = role.split("-")[0];
-    const withSensorNipple = sensorPending.delete(prefix);
     const requirement:InsertionRequirement={location,purpose:need.purpose,material:collector.material,pn:need.pn,
       from:{dn:need.fromDn,connection:connection(need.fromDn,need.fromConnection)},to:{dn:need.toDn,connection:connection(need.toDn,need.toConnection)},
-      geometry:need.fromDn===need.toDn?"straight":reducerGeometry,withSensorNipple,checkPressure,design:automaticInsertions?undefined:designs[location]};
+      geometry:need.fromDn===need.toDn?"straight":reducerGeometry,withSensorNipple:!!need.tankConnection,checkPressure,
+      ...(need.tankConnection ? {tankConnection:true} : {}),
+      design:automaticInsertions?undefined:stationLineInsertionDesign(location, designs[location], need.tankConnection)};
     const selected=automaticInsertions ? selectAutomaticStationInsertion(database.items,requirement) : selectStationInsertion(database.items,requirement);
     const item=selected.item??(automaticInsertions?undefined:fallback);
-    const row=add(role,selected.item?.family??name,count,`${details} · ${requirement.geometry === "straight" ? "прямая" : requirement.geometry === "concentric" ? "концентрическая" : "эксцентрическая"} вставка · ${withSensorNipple ? "со сгоном DN15 под реле давления" : "без сгона"}`,item,"шт.",undefined,selected.explanation,"clarify");
+    const nipple = need.tankConnection ? "боковой сгон DN25 для мембранного бака от 50 л · крайний насос" : "без сгона";
+    const row=add(role,selected.item?.family??name,count,`${details} · ${requirement.geometry === "straight" ? "прямая" : requirement.geometry === "concentric" ? "концентрическая" : "эксцентрическая"} вставка · ${nipple}`,item,"шт.",undefined,selected.explanation,"clarify");
     row.insertionRequirement=requirement;
     row.technicalStatus=selected.technicalStatus;
     row.technicalNotes=selected.findings.map(f=>f.message);

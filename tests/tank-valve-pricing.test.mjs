@@ -38,7 +38,14 @@ test("a catalogued DN20 price overrides the estimate; unknown prices remain miss
   }
 });
 
-test("frame-mounted tanks respect catalog price overrides and include the estimate source",()=>{
+test("a floor tank on the side insertion keeps its DN25 valve and hose through the frame calculation",()=>{
+  const p=fixture();Object.assign(p.entities["station-settings"],{membraneTank:true,membraneTankVolume:50});
+  const work={next:sync(p),resources};
+  assert.equal(valve(work.next).equipmentId,"шаровые-краны-001-r0195");
+  assert.strictEqual(frameTankConnection(work),work);
+});
+
+test("legacy frame tank assemblies respect catalogue price overrides and include the estimate source",()=>{
   for(const volume of [50,80,100]){
     const next=calculate();next.entities["station-settings"].membraneTankVolume=volume;
     const fallback=frameTankConnection({next,resources});

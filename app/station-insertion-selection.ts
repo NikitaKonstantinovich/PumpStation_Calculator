@@ -1,5 +1,5 @@
-import type { InsertCalculation, InsertConfiguration, InsertConnection, InsertGeometry, InsertMaterial } from "./component-insert-calculations";
-import { finitePositive, insertionBomIssues, insertionPhysicalKey, insertionPrice } from "./calculated-insertion";
+import { tankNipplePressureCheck, type InsertCalculation, type InsertConfiguration, type InsertConnection, type InsertGeometry, type InsertMaterial } from "./component-insert-calculations";
+import { finitePositive, insertionBomIssues, insertionPhysicalKey, insertionPrice, type CalculatedInsertion } from "./calculated-insertion";
 import { isLegacyNomenclature, LEGACY_NOMENCLATURE_CATALOG_ID } from "./component-nomenclature";
 import type { AssemblyComponent } from "./suction-catalog";
 import type { SpecTechnicalStatus } from "./project-config";
@@ -12,16 +12,31 @@ export type InsertionRequirement = {
   material: InsertMaterial; pn: number; from: InsertionEnd; to: InsertionEnd;
   geometry: InsertGeometry;
   withSensorNipple?: boolean;
+  tankConnection?: boolean;
   checkPressure?: boolean;
   design?: InsertionDesign;
 };
-export type InsertionFinding = { code: "missing-product" | "missing-price" | "missing-dimensions" | "incompatible" | "engineering-decision" | "incomplete-bom"; message: string };
+export type InsertionFinding = { code: "missing-product" | "missing-price" | "missing-dimensions" | "incompatible" | "engineering-decision" | "incomplete-bom" | "tank-nipple-pressure-check"; message: string };
 export type InsertionSelection = { item?: AssemblyComponent; reversed: boolean; exact: boolean; technicalStatus: SpecTechnicalStatus; findings: InsertionFinding[]; explanation: string; candidates: string[] };
 const finding = (code: InsertionFinding["code"], message: string): InsertionFinding => ({ code, message });
 const missingPrice = () => finding("missing-price", "В сохранённой ревизии нет подтверждённой цены готовой вставки.");
-const threadGender = (physical: string | null | undefined) => {
-  try { const value: unknown = JSON.parse(physical ?? "null"); return Array.isArray(value) ? value[16] : null; } catch { return null; }
+const physicalPart = (physical: string | null | undefined): unknown[] => {
+  try { const value: unknown = JSON.parse(physical ?? "null"); return Array.isArray(value) ? value : []; } catch { return []; }
 };
+const threadGender = (physical: string | null | undefined) => {
+  const gender = physicalPart(physical)[16];
+  return typeof gender === "string" ? gender : null;
+};
+function isStraightTankInsertion(configuration?: InsertConfiguration): boolean {
+  if (configuration?.geometry !== "straight" || configuration.dnSmall !== configuration.dnLarge) return false;
+  const sensor = configuration.sensor;
+  if (!sensor?.requested || sensor.dn !== 25 || sensor.gender !== "male" || sensor.orientation !== "side" || sensor.plug !== null) return false;
+  const part = physicalPart(sensor.part);
+  return (part[0] === "nipple" || part[0] === "threadEnd") && part[2] === 25 && part[16] === "male";
+}
+
+export const insertionOutletDescription = (r: InsertionRequirement) => r.tankConnection
+  ? "с боковым сгоном DN25 для мембранного бака объёмом от 50 л" : "без сгона";
 const end = (c: InsertCalculation, side: "left" | "right"): InsertionEnd => ({
   dn: side === "left" ? c.dnLarge : c.dnSmall ?? c.dnLarge,
   connection: side === "left" ? c.leftConnection : c.rightConnection,
@@ -32,17 +47,29 @@ const sameEnd = (actual: InsertionEnd, required: InsertionEnd, checkThread: bool
   (!checkThread || actual.connection !== "threaded" || Boolean(required.thread && required.gender && actual.thread === required.thread && actual.gender === required.gender));
 
 /** Direction always runs away from the pump; a reducer's stored left side is its larger DN. */
-export function insertionOrientations(item: AssemblyComponent, r: InsertionRequirement): boolean[] {
+export function insertionOrientations(item: Pick<AssemblyComponent, "calculatedInsertion">, r: InsertionRequirement): boolean[] {
   const c = item.calculatedInsertion?.calculation;
   if (!c?.configuration || c.material !== r.material || c.pn !== r.pn || c.geometry !== r.geometry) return [];
-  if (r.withSensorNipple !== undefined && (c.withSensorNipple !== r.withSensorNipple || c.configuration.sensor?.requested !== r.withSensorNipple)) return [];
-  if (r.withSensorNipple && c.configuration.sensor?.dn !== 15) return [];
-  if (r.purpose === "between-valves" && (c.geometry !== "straight" || c.leftConnection === "threaded" || c.rightConnection === "threaded")) return [];
+  const tank = r.tankConnection === true;
+  if (tank !== (r.withSensorNipple === true) || c.withSensorNipple !== tank || c.configuration.sensor?.requested !== tank) return [];
+  if (tank && (r.purpose !== "between-valves" || !r.location?.startsWith("discharge:") ||
+    c.dnLarge !== c.dnSmall || !isStraightTankInsertion(c.configuration))) return [];
+  if (r.purpose === "between-valves") {
+    const threaded = c.leftConnection === "threaded" || c.rightConnection === "threaded";
+    if (c.geometry !== "straight" || (threaded && !(tank && [end(c, "left"), end(c, "right")].every(e => e.connection === "threaded" && e.gender === "male")))) return [];
+  }
   if (!["between-valves", "pump-transition", "after-vibration"].includes(r.purpose) || !r.location) return [];
   return [false, true].filter(reversed => sameEnd(end(c, reversed ? "right" : "left"), r.from, false) && sameEnd(end(c, reversed ? "left" : "right"), r.to, false));
 }
 export function insertionDesign(c: InsertCalculation): InsertionDesign | undefined {
   return finitePositive(c.totalLengthMm) ? { configuration: c.configuration, totalLengthMm: c.totalLengthMm, threadLeft: c.threadLeft, threadRight: c.threadRight } : undefined;
+}
+
+/** Preserve body and end choices on ordinary lines when reopening a former relay design. */
+export function stationLineInsertionDesign(location: string, design?: InsertionDesign, tankConnection = false): InsertionDesign | undefined {
+  if (tankConnection) return location.startsWith("discharge:") && isStraightTankInsertion(design?.configuration) ? design : undefined;
+  if (!design?.configuration?.sensor?.requested) return design;
+  return { ...design, configuration: { ...design.configuration, sensor: { requested: false, dn: null, gender: null, part: null, plug: null } } };
 }
 
 // Revision numbers belong to one product. Compare publication dates across products.
@@ -54,9 +81,23 @@ export function latestInsertionFirst(a: AssemblyComponent, b: AssemblyComponent)
 function technicalFindings(c: InsertCalculation, checkPressure = true): InsertionFinding[] {
   const findings = insertionBomIssues(c).map(message => finding("incomplete-bom", message));
   if (!c.complete) findings.push(finding("engineering-decision", `Расчёт вставки не завершён. ${(c.warnings ?? []).join("; ")}`));
-  const assumptions = c.assumptions?.filter(a => a.code !== "standard-reducer-length" && (checkPressure || a.code !== "sensor-pn25-pressure"));
+  const assumptions = c.assumptions?.filter(a => a.code !== "standard-reducer-length" && a.code !== "flange-nominal-fit" &&
+    a.code !== "tank-nipple-pressure-check" && (checkPressure || a.code !== "sensor-pn25-pressure"));
   if (assumptions?.length) findings.push(finding("engineering-decision", assumptions.map(a => `${a.message} Основание: ${a.source}`).join("; ")));
   return findings;
+}
+
+function publishedInsertionNotes(snapshot: CalculatedInsertion): InsertionFinding[] {
+  const notes: InsertionFinding[] = [];
+  const c = snapshot.calculation;
+  if (isStraightTankInsertion(c.configuration)) {
+    const pressure = c.assumptions?.find(a => a.code === "tank-nipple-pressure-check") ??
+      tankNipplePressureCheck(c.bom?.find(part => part.role === "sensor-nipple")?.name ?? "Боковой сгон DN25",
+        physicalPart(c.configuration.sensor.part)[4], c.pn);
+    notes.push(finding("tank-nipple-pressure-check", `${pressure.message} ${pressure.source}`));
+  }
+  if (insertionPrice(snapshot) === null) notes.push(missingPrice());
+  return notes;
 }
 
 export function selectStationInsertion(items: AssemblyComponent[], r: InsertionRequirement): InsertionSelection {
@@ -80,12 +121,11 @@ export function selectStationInsertion(items: AssemblyComponent[], r: InsertionR
   const selected = exact[0];
   if (!selected) return { reversed: false, exact: false, technicalStatus: "unverified", candidates: [...new Set(candidates.map(c => c.item.id))],
     findings: [...(missing ? [finding("missing-dimensions", "Не подтверждены монтажная длина, геометрия концов и состав вставки для этого места. Выберите исполнение в спецификации.")] : []),
-      ...(!candidates.length ? [finding("missing-product", `Нет расчётного изделия с требуемыми материалом, PN, обоими DN, соединениями и геометрией${r.withSensorNipple === undefined ? "" : r.withSensorNipple ? ", со сгоном DN15 под реле давления" : ", без сгона"}.`)] : missing ? [] : [finding("incompatible", "Расчётные вставки не соответствуют подтверждённой длине, соединениям, сгону или конфигурации.")])],
+      ...(!candidates.length ? [finding("missing-product", `Нет расчётного изделия ${insertionOutletDescription(r)} с требуемыми материалом, PN, обоими DN, соединениями и геометрией.`)] : missing ? [] : [finding("incompatible", "Расчётные вставки не соответствуют подтверждённой длине, соединениям, сгону или конфигурации.")])],
     explanation: "Точное рассчитанное исполнение не выбрано." };
   const s = selected.item.calculatedInsertion!, findings = technicalFindings(s.calculation, r.checkPressure);
   const ready = !findings.length;
-  if (insertionPrice(s) === null) findings.push(missingPrice());
-  return { ...selected, exact: ready, candidates: [...new Set(exact.map(c => c.item.id))], findings,
+  return { ...selected, exact: ready, candidates: [...new Set(exact.map(c => c.item.id))], findings: [...findings, ...publishedInsertionNotes(s)],
     technicalStatus: ready ? "ready" : "incomplete",
     explanation: `Выбрана последняя выгруженная вставка для этого исполнения, ревизия ${s.revision}. ${selected.reversed ? "Правый конец обращён к насосу." : "Левый конец обращён к насосу."}` };
 }
@@ -98,16 +138,13 @@ function matchesThread(actual: InsertionEnd, required: InsertionEnd): boolean {
 
 function automaticFindings(c: InsertCalculation, checkPressure: boolean | undefined): InsertionFinding[] {
   const findings = technicalFindings(c, checkPressure);
-  const { baseLengthMm, axialLeftMm, axialRightMm, sensor, extension } = c.configuration;
+  const { baseLengthMm, axialLeftMm, axialRightMm, extension } = c.configuration;
   if (!finitePositive(c.totalLengthMm) || !finitePositive(baseLengthMm) || c.baseLengthMm !== baseLengthMm ||
     axialLeftMm == null || axialRightMm == null || !Number.isFinite(axialLeftMm + axialRightMm) ||
     Math.abs(c.totalLengthMm - (baseLengthMm + axialLeftMm + axialRightMm)) >= .001) {
     findings.push(finding("missing-dimensions", "У расчётной вставки не подтверждена монтажная длина или размеры концов."));
   }
   if (extension || c.extension) findings.push(finding("incompatible", "В каталоге сохранено устаревшее исполнение вставки с удлиняющей трубой."));
-  if (c.withSensorNipple && (!sensor?.part || sensor.dn !== 15 || sensor.gender !== "male")) {
-    findings.push(finding("incompatible", "В расчёте не подтверждён сгон DN15 с наружной резьбой для подключения реле давления."));
-  }
   return findings;
 }
 
@@ -124,13 +161,13 @@ export function selectAutomaticStationInsertion(items: AssemblyComponent[], r: I
   const selected = eligible[0];
   if (!selected) return {
     reversed: false, exact: false, technicalStatus: "unverified", candidates: candidates.map(candidate => candidate.item.id),
-    findings: candidates[0]?.findings ?? [finding("missing-product", `В каталоге нет расчётной вставки с требуемыми материалом, PN, DN, соединениями и геометрией${r.withSensorNipple === undefined ? "" : r.withSensorNipple ? ", со сгоном DN15 под реле давления" : ", без сгона"}.`)],
+    findings: candidates[0]?.findings ?? [finding("missing-product", `В каталоге нет расчётной вставки ${insertionOutletDescription(r)} с требуемыми материалом, PN, DN, соединениями и геометрией.`)],
     explanation: "Автоматический подбор не нашёл подходящего расчётного исполнения вставки.",
   };
   const snapshot = selected.item.calculatedInsertion!;
   return {
     item: selected.item, reversed: selected.reversed, exact: true, technicalStatus: "ready",
-    candidates: eligible.map(candidate => candidate.item.id), findings: insertionPrice(snapshot) === null ? [missingPrice()] : [],
+    candidates: eligible.map(candidate => candidate.item.id), findings: publishedInsertionNotes(snapshot),
     explanation: `Вставка подобрана автоматически по параметрам соединения, ревизия ${snapshot.revision}. ${selected.reversed ? "Правый конец обращён к насосу." : "Левый конец обращён к насосу."}`,
   };
 }

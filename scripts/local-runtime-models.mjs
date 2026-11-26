@@ -5,7 +5,7 @@ import {basename,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','square-cabinet-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json','stamped-loose-flanges.json','onis-mbl-dwg-mounts.json','inline-pump-drawing-models.json','horizontal-pump-drawing-models.json'];
+const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','square-cabinet-models.json','smart-cabinet-bodies.json','smart-cabinet-stand-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json','stamped-loose-flanges.json','onis-mbl-dwg-mounts.json','inline-pump-drawing-models.json','horizontal-pump-drawing-models.json'];
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha256=/^[a-f0-9]{64}$/;
 const assetName=/^(?:model-[a-f0-9]{64}-v1|stamped-[a-f0-9]{64})\.stl$/;

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadTs } from "./load-ts.mjs";
 import { calculations, catalog, component, generateInsertCalculations, requirement, insertionDesign, selectStationInsertion } from "./fixtures/station-insertions.mjs";
 import { load, resources, fixture, sync, rows, choose, parseProjectConfig } from "./fixtures/station-specification.mjs";
 const { lineSpecParts, selectJointFasteners } = await load("line-spec-parts");
@@ -52,26 +56,23 @@ test("missing BOM roles, partial costs and engineering assumptions remain incomp
   const item = component(c); item.calculatedInsertion.calculation.assumptions = [{ code: "sensor-pn25-pressure", message: "TEST pressure decision", source: "TEST" }];
   assert.equal(selectStationInsertion([item], req).technicalStatus, "incomplete");
 });
-test("disabled station pressure checks omit only the reviewed PN25 sensor pressure assumption", () => {
-  const calculated = generateInsertCalculations({ dnFrom: 80, dnTo: 80, materials: ["st20"], withSensorNipple: true, includeEccentric: false }, catalog)
-    .find(c => c.complete && c.pn === 25 && c.geometry === "straight" && c.leftConnection === "flanged" && c.rightConnection === "flanged");
+test("a saved DN15 relay fitting is excluded from ordinary lines and tank outlets in both pressure modes", () => {
+  const calculated = structuredClone(valid("st20", 25));
+  calculated.withSensorNipple = true;
+  calculated.configuration.sensor = { requested:true, dn:15, gender:"male", part:JSON.stringify(["nipple", "st20", 15]), plug:"legacy DN15 plug" };
   const item = component(calculated);
-  const assumption = calculated.assumptions.find(a => a.code === "sensor-pn25-pressure");
-  const generate = (checkPressure, pn = 25) => {
+  const generate = (checkPressure) => {
     const rows = [];
-    const parts = lineSpecParts(rows, "discharge", "test", { material: "st20" }, { items: [item] }, resources.components.collectorCatalog, {}, ["primary"], true, checkPressure);
-    return parts.insertion("primary-between-valves-insertion", "Вставка", 1, "DN80", { fromDn: 80, toDn: 80, fromConnection: "flanged", toConnection: "flanged", pn, purpose: "between-valves" });
+    const parts = lineSpecParts(rows, "discharge", "test", { material: "st20" }, { items: [item] }, resources.components.collectorCatalog, {}, true, checkPressure);
+    return parts.insertion("primary-between-valves-insertion", "Вставка", 1, "DN80", { fromDn: 80, toDn: 80, fromConnection: "flanged", toConnection: "flanged", pn: 25, purpose: "between-valves" });
   };
-  assert.ok(generate(true).technicalNotes.some(note => note.includes(assumption.message)));
-  const selected = generate(false);
-  assert.equal(selected.equipmentId, item.id);
-  assert.equal(selected.technicalStatus, "ready");
-  assert.equal(generate(false, 16).equipmentId, undefined);
-  const exported = specificationExportRows([selected], [{ title: "Обвязка", sections: [{ id: "discharge" }] }]);
-  assert.ok(!exported.some(row => row.cells.some(cell => String(cell).includes(assumption.message))));
-  assert.ok(item.calculatedInsertion.calculation.bom.find(part => part.role === "sensor-nipple").source.includes(assumption.message));
-  item.calculatedInsertion.calculation.assumptions.push({ code: "flange-nominal-fit", message: "Проверить посадку фланца", source: "TEST" });
-  assert.ok(generate(false).technicalNotes.some(note => note.includes("Проверить посадку фланца")));
+  for (const checkPressure of [true, false]) {
+    const row = generate(checkPressure);
+    assert.equal(row.insertionRequirement.withSensorNipple, false);
+    assert.equal(row.equipmentId, undefined);
+    assert.equal(row.price, null);
+    assert.equal(selectStationInsertion([item], { ...requirement(calculated, false, "between-valves"), location:"discharge:primary-tank-between-valves-insertion", tankConnection:true, withSensorNipple:true, checkPressure }).item, undefined);
+  }
 });
 test("reopening a saved project restores the latest published unit price and counts three inserts once", async () => {
   const { refreshSavedSpecificationInsertions } = await load("saved-insertion-specification");
@@ -96,6 +97,37 @@ test("reopening a saved project restores the latest published unit price and cou
   assert.equal(restored.entities["station-spec"].items[1], unrelated);
   assert.equal(project.entities["station-spec"].items[0].price, null);
   assert.equal(refreshSavedSpecificationInsertions(restored,[latest]), restored);
+});
+test("a legacy fire insertion is replaced by its plain equivalent at the catalog price", async () => {
+  const { refreshSavedSpecificationInsertions: refresh } = await load("saved-insertion-specification");
+  const plain = valid("st20");
+  const old = structuredClone(plain);
+  old.withSensorNipple = true;
+  old.configuration.sensor = { requested:true, dn:15, gender:"male", part:JSON.stringify(["nipple", "st20", 15]), plug:"legacy DN15 plug" };
+  const oldItem = component(old, "old");
+  const plainItem = component(plain, "plain");
+  const req = { ...requirement(old), withSensorNipple: true };
+  const p = fixture();
+  p.entities["station-settings"].stationType = "fire";
+  p.entities["station-dn"].insertionDesigns = { [req.location]: req.design };
+  const oldRow = { position: "04.04", quantity: 3, section: "discharge", generatedBy: "discharge-line", assemblyRole: "primary-after-vibration-insertion",
+    name: old.name, details: "Со сгоном под реле", price: old.price, equipmentId: oldItem.id, status: "selected", technicalStatus: "ready",
+    insertionRequirement: req, insertionAssembly: { snapshot: oldItem.calculatedInsertion, accounting: "assembly", reversed: false, sensorConnection: "fire-pressure-switch" } };
+  p.entities["station-spec"].items = [oldRow];
+  const unresolved = refresh(p, [oldItem]);
+  assert.equal(rows(unresolved)[0].price, null);
+  assert.equal(rows(unresolved)[0].insertionAssembly, undefined);
+  assert.equal(rows(unresolved)[0].insertionRequirement.withSensorNipple, false);
+  for (const start of [p, unresolved]) {
+    const latest = refresh(start, [oldItem, plainItem]);
+    const [row] = rows(latest);
+    assert.equal(row.equipmentId, plainItem.id);
+    assert.equal(row.insertionAssembly.sensorConnection, undefined);
+    assert.equal(row.insertionRequirement.withSensorNipple, false);
+    assert.equal(specificationLineTotal(row), 3 * plain.price);
+    assert.strictEqual(refresh(latest, [oldItem, plainItem]), latest);
+  }
+  assert.equal(oldRow.insertionRequirement.withSensorNipple, true);
 });
 test("both lines, circuits and vibration modes count the supplied BOM once and preserve external joints", () => {
   for (const material of ["st20", "aisi304"]) for (const pn of [16, 25]) for (const section of ["suction", "discharge"]) for (const prefix of ["primary", "secondary"]) for (const vibration of [false, true]) {
@@ -253,19 +285,197 @@ test("a sourced compensator thickness and the selected insert define only their 
   assert.equal(equipmentFlangeThickness({...own,fields:own.fields.slice(0,2)}),null);
 });
 
-test("station sensor policy filters candidates and rejects a saved incompatible execution", async () => {
-  const { insertionOrientations } = await load("station-insertion-selection");
-  const { generateInsertCalculations, catalog } = await import("./fixtures/station-insertions.mjs");
-  const c = generateInsertCalculations({ dnFrom: 80, dnTo: 80, materials: ["st20"], withSensorNipple: true, includeEccentric: false }, catalog).find(c => c.complete && c.pn === 16 && c.geometry === "concentric");
+test("only the discharge tank branch accepts a side-facing DN25 male outlet in automatic and manual selection", async () => {
+  const { insertionOrientations, selectAutomaticStationInsertion, stationLineInsertionDesign } = await load("station-insertion-selection");
+  const c = generateInsertCalculations({ dnFrom: 80, dnTo: 80, materials: ["st20"], withSensorNipple: true, includeEccentric: false }, catalog).find(c => c.complete && c.pn === 16 && c.geometry === "straight");
   assert.ok(c);
-  const item = component(c), req = { ...requirement(c), withSensorNipple: true };
-  assert.equal(selectStationInsertion([item], req).item.id, item.id);
-  assert.ok(insertionOrientations(item, req).length);
-  assert.deepEqual(insertionOrientations(item, { ...req, withSensorNipple: false }), []);
-  assert.equal(selectStationInsertion([item], { ...req, withSensorNipple: false }).item, undefined);
-  assert.equal(selectStationInsertion([item], { ...req, geometry: "eccentric" }).item, undefined);
-  const invalid = component(c); invalid.calculatedInsertion.calculation.configuration.sensor.dn = 20;
-  assert.deepEqual(insertionOrientations(invalid, req), []);
-  const plain = component(valid());
-  assert.equal(selectStationInsertion([plain], { ...requirement(plain.calculatedInsertion.calculation), withSensorNipple: true }).item, undefined);
+  const item = component(c), req = { ...requirement(c, false, "between-valves"), location:"discharge:primary-tank-between-valves-insertion", withSensorNipple:true, tankConnection:true };
+  for (const select of [selectStationInsertion, selectAutomaticStationInsertion]) {
+    assert.equal(select([item], req).item?.id, item.id);
+    for (const patch of [{ location:"suction:primary-tank-between-valves-insertion" }, { purpose:"after-vibration" }, { purpose:"pump-transition" }, { tankConnection:undefined }, { withSensorNipple:undefined }, { geometry:"eccentric" }])
+      assert.equal(select([item], { ...req, ...patch }).item, undefined);
+    assert.equal(select([item], { ...req, tankConnection:false, withSensorNipple:false }).item, undefined);
+  }
+  for (const patch of [{ dn:15 }, { gender:"female" }, { orientation:undefined }, { plug:"cap" }, { part:null }]) {
+    const invalid = component(c); Object.assign(invalid.calculatedInsertion.calculation.configuration.sensor, patch);
+    assert.deepEqual(insertionOrientations(invalid, req), []);
+  }
+  const wrongPart = component(c), sensor = wrongPart.calculatedInsertion.calculation.configuration.sensor;
+  const identity = JSON.parse(sensor.part); identity[2] = 15; sensor.part = JSON.stringify(identity);
+  assert.deepEqual(insertionOrientations(wrongPart, req), []);
+  const plain = valid();
+  assert.equal(stationLineInsertionDesign(req.location, insertionDesign(plain), true), undefined);
+  assert.equal(stationLineInsertionDesign(req.location, req.design, true), req.design);
+  assert.equal(stationLineInsertionDesign(req.location, req.design).configuration.sensor.requested, false);
+  assert.deepEqual(insertionOrientations(component(plain), req), []);
+  for (const geometry of ["concentric", "eccentric"]) {
+    const obsolete = structuredClone(valid("st20", 16, geometry));
+    obsolete.withSensorNipple = true;
+    obsolete.configuration.sensor = structuredClone(c.configuration.sensor);
+    const reducer = component(obsolete);
+    const need = { ...req, ...requirement(obsolete, false, "between-valves"), location:req.location };
+    assert.equal(stationLineInsertionDesign(req.location, need.design, true), undefined);
+    for (const select of [selectStationInsertion, selectAutomaticStationInsertion]) {
+      assert.deepEqual(select([reducer], need).candidates, []);
+      assert.deepEqual(select([reducer], { ...need, purpose:"pump-transition" }).candidates, []);
+    }
+    // Even a stale straight label cannot turn an unequal-DN reducer into a valve spacer.
+    obsolete.geometry = obsolete.configuration.geometry = "straight";
+    assert.deepEqual(insertionOrientations(component(obsolete), { ...need, geometry:"straight" }), []);
+    assert.equal(stationLineInsertionDesign(req.location, insertionDesign(obsolete), true), undefined);
+  }
+});
+
+test("a DN250 PN25 tank insertion remains selected and priced with a single nonblocking PN reminder", async () => {
+  const { selectAutomaticStationInsertion } = await load("station-insertion-selection");
+  const { specificationItemPresentation } = await load("specification-presentation");
+  const { specificationTechnicalStatus } = await load("specification-readiness");
+  const c = generateInsertCalculations({dnFrom:250, dnTo:250, materials:["st20"], withSensorNipple:true, includeEccentric:false}, catalog)
+    .find(row => row.pn === 25 && row.leftConnection === "flanged" && row.rightConnection === "flanged");
+  assert.ok(c?.complete && c.price > 0);
+  assert.deepEqual(c.assumptions.map(a => a.code), ["tank-nipple-pressure-check"]);
+  assert.equal(c.machining, undefined);
+  assert.deepEqual(c.dimensions.filter(d => d.name.includes("без расточки")).map(d => d.value), [273,273]);
+  assert.doesNotMatch(c.description, /проверить посадку/i);
+  const item = component(c), role = "primary-tank-between-valves-insertion", location = "discharge:" + role;
+  const archived = component(c, "archived");
+  archived.calculatedInsertion.calculation.assumptions = [{code:"flange-nominal-fit", message:"Historical flange fit text", source:"Saved decision"}];
+  for (const checkPressure of [true,false]) {
+    const req = {...requirement(c,false,"between-valves"), location, tankConnection:true, withSensorNipple:true, checkPressure};
+    for (const select of [selectStationInsertion, selectAutomaticStationInsertion]) {
+      const selection = select([item], req);
+      assert.equal(selection.item?.id, item.id);
+      assert.equal(selection.exact, true);
+      assert.deepEqual(selection.findings.map(f => f.code), ["tank-nipple-pressure-check"]);
+      const historical = select([archived], req);
+      assert.equal(historical.technicalStatus, "ready");
+      assert.equal(historical.findings.length, 1);
+      assert.match(historical.findings[0].message, /PN сгона 16/);
+      assert.doesNotMatch(historical.findings[0].message, /Historical flange fit text/);
+    }
+    const output = [], parts = lineSpecParts(output,"discharge","test",{material:"st20"},{items:[item]},resources.components.collectorCatalog,{},true,checkPressure);
+    const row = parts.insertion(role,c.name,1,"DN250",{fromDn:250,toDn:250,fromConnection:"flanged",toConnection:"flanged",pn:25,purpose:"between-valves",tankConnection:true});
+    assert.equal(row.status, "selected"); assert.equal(specificationTechnicalStatus(row), "ready");
+    assert.equal(specificationLineTotal(row), c.price);
+    assert.equal(row.technicalNotes.length, 1);
+    const display = specificationItemPresentation(row);
+    assert.equal(display.hasWarning, true); assert.equal(display.severity, "warning");
+    assert.match(display.warningText, /PN сгона 16/); assert.match(display.warningText, /PN вставки 25/);
+  }
+});
+
+test("a loaded tank insertion retains its design, quantity and published DN25 price across refresh", async () => {
+  const { refreshSavedSpecificationInsertions: refresh } = await load("saved-insertion-specification");
+  const c = generateInsertCalculations({ dnFrom:80, dnTo:80, materials:["st20"], withSensorNipple:true, includeEccentric:false }, catalog)
+    .find(c => c.complete && c.pn === 16 && c.geometry === "straight" && c.leftConnection === "flanged" && c.rightConnection === "flanged");
+  assert.ok(c);
+  const item = component(c), req = { ...requirement(c, false, "between-valves"), location:"discharge:primary-tank-between-valves-insertion", withSensorNipple:true, tankConnection:true };
+  const project = fixture();
+  Object.assign(project.entities["station-settings"], {membraneTank:true, membraneTankVolume:50});
+  project.entities["station-spec"].items = [{ position:"04.04", quantity:1, section:"discharge", generatedBy:"discharge-line", name:c.name, details:"Бак 50 л",
+    price:null, status:"clarify", insertionRequirement:req, insertionAssembly:{snapshot:item.calculatedInsertion,accounting:"assembly",reversed:false} }];
+  const restored = refresh(project,[item]), [row] = rows(restored);
+  assert.equal(row.equipmentId, item.id); assert.equal(row.price, c.price); assert.equal(row.quantity, 1);
+  assert.equal(row.insertionRequirement.tankConnection, true); assert.equal(row.insertionAssembly.snapshot.calculation.configuration.sensor.dn, 25);
+  assert.equal(refresh(restored,[item]), restored);
+
+  const archived = structuredClone(item);
+  delete archived.calculatedInsertion.calculation.bom;
+  delete archived.calculatedInsertion.calculation.assumptions;
+  const selected = selectStationInsertion([archived], req);
+  assert.equal(selected.technicalStatus, "incomplete");
+  assert.equal(selected.exact, false);
+  assert.ok(selected.findings.some(f => f.code === "incomplete-bom"));
+  const pnNote = selected.findings.find(f => f.code === "tank-nipple-pressure-check")?.message;
+  assert.match(pnNote, /PN сгона 16/);
+  assert.match(pnNote, /PN вставки 16/);
+  const reopened = structuredClone(restored);
+  rows(reopened)[0].insertionAssembly.snapshot = archived.calculatedInsertion;
+  const [incomplete] = rows(refresh(reopened,[archived]));
+  assert.equal(incomplete.technicalStatus, "incomplete");
+  assert.equal(incomplete.price, null);
+  assert.ok(incomplete.technicalNotes.some(note => note.includes("вложенного состава")));
+  assert.ok(incomplete.technicalNotes.includes(pnNote));
+  const url = new URL("../app/specification-insertions.tsx", import.meta.url);
+  const source = (await readFile(url,"utf8")).replace('import "./specification-insertions.css";',"");
+  const { SpecificationInsertion } = await loadTs(url,{[url.href]:source});
+  const html = renderToStaticMarkup(createElement(SpecificationInsertion,{item:incomplete,automatic:true}));
+  assert.match(html, /Исполнение и состав вставки/);
+  assert.match(html, /<ul><\/ul>/);
+  const csv = specificationCsv(specificationExportRows([incomplete],[{title:"Напор",sections:[{id:"discharge"}]}]));
+  assert.match(csv, /вложенного состава/);
+  assert.ok(csv.includes(pnNote));
+});
+
+test("CDM32 and flanged CDM1 produce priced DN25 pump adapters, ball valves and measured offsets on both sides", async () => {
+  const {calculateCollector} = await load("collector-calculations");
+  const {insertionOrientations, selectAutomaticStationInsertion} = await load("station-insertion-selection");
+  let project = choose(fixture(), "9", 1, 0, true);
+  Object.assign(project.entities["station-settings"], {stationType:"fire", jockeyPump:true, membraneTank:true,
+    membraneTankVolume:100, vibrationCompensators:false});
+  project = sync(project);
+  const published = new Map();
+  for (const row of rows(project).filter(r => r.insertionRequirement)) {
+    const req = row.insertionRequirement;
+    const candidates = generateInsertCalculations({dnFrom:Math.min(req.from.dn,req.to.dn),dnTo:Math.max(req.from.dn,req.to.dn),
+      materials:[req.material],withSensorNipple:req.withSensorNipple === true,includeEccentric:req.geometry === "eccentric"},catalog);
+    const selected = candidates.find(c => c.complete && insertionOrientations(component(c),req).length);
+    assert.ok(selected, req.location);
+    if (!published.has(selected.identityKey)) published.set(selected.identityKey,component(selected,req.location));
+    (project.entities["station-dn"].insertionDesigns ??= {})[req.location] = insertionDesign(selected);
+  }
+  const data = {...resources,components:{...resources.components,items:[...resources.components.items,...published.values()]}};
+  project = sync(project,data);
+  for (const side of ["suction","discharge"]) {
+    const card = project.entities["station-collectors"][side];
+    card.calculation = calculateCollector(card.configuration, data.components.collectorCatalog);
+    assert.ok(card.calculation.complete,card.calculation.warnings.join("\n"));
+    Object.assign(card,{calculationConfirmedAt:new Date().toISOString(),calculationSourceFingerprint:card.sourceFingerprint,
+      currentCatalogVersion:card.calculation.catalogVersion,status:"complete"});
+  }
+  project = sync(project,data);
+  for (const side of ["suction","discharge"]) {
+    const line = rows(project).filter(r=>r.section === side);
+    const adapter = line.find(r=>r.assemblyRole === "secondary-adapter");
+    assert.equal(adapter.insertionAssembly.snapshot.calculation.totalLengthMm,43);
+    assert.equal(selectAutomaticStationInsertion(data.components.items,adapter.insertionRequirement).item.id,adapter.equipmentId);
+    assert.equal(adapter.technicalStatus,"ready");
+    assert.match(line.find(r=>r.option === (side === "suction" ? "secondarySuctionValve" : "secondaryDischargeValve")).name,/LD Pride 47\.25/);
+    const offset = line.find(r=>r.elevationInsertion);
+    assert.equal(offset.elevationInsertion.route.deltaZMm,-30);
+    assert.ok(offset.price>0,offset.technicalNotes?.join("\n"));
+    assert.equal(offset.elevationInsertion.parts.find(p=>p.role==="threadEnd").quantity,1);
+    const installed = line.find(r=>r.elevationCollectorAdjustment).elevationCollectorAdjustment.bom;
+    assert.ok(installed.find(b=>b.role==="branch2-weld-stub").quantity>0);
+    assert.ok(installed.every(b=>b.componentId!=="thread-end:dnru-d270-18512"));
+  }
+  const tank = rows(project).find(r=>r.insertionRequirement?.tankConnection);
+  assert.equal(tank.technicalStatus,"ready");
+  assert.equal(tank.quantity,1);
+});
+
+test("a published tank insert is priced once after calculation and reload, then removed when the option is turned off", async () => {
+  const { insertionOrientations } = await load("station-insertion-selection");
+  const tankRows = p => rows(p).filter(row => row.insertionRequirement?.tankConnection);
+  let project = fixture();
+  Object.assign(project.entities["station-settings"], { membraneTank:true, membraneTankVolume:50 });
+  project = sync(project);
+  const req = tankRows(project)[0].insertionRequirement;
+  const candidates = generateInsertCalculations({dnFrom:req.from.dn, dnTo:req.from.dn, materials:[req.material], withSensorNipple:true, includeEccentric:false}, catalog);
+  const insert = candidates.find(c => c.complete && insertionOrientations(component(c), req).length);
+  assert.ok(insert, JSON.stringify(req));
+  const published = component(insert, "published-tank");
+  const data = { ...resources, components:{...resources.components, items:[...resources.components.items, published]} };
+  (project.entities["station-dn"].insertionDesigns ??= {})[req.location] = insertionDesign(insert);
+  project = sync(project, data);
+  for (const current of [project, sync(parseProjectConfig(JSON.parse(JSON.stringify(project))), data)]) {
+    const selected = rows(current).filter(r => r.equipmentId === published.id);
+    assert.equal(selected.length, 1); assert.equal(selected[0].pumpPlacement, "last"); assert.equal(selected[0].quantity, 1);
+    assert.equal(specificationLineTotal(selected[0]), insert.price);
+    assert.equal(tankRows(current)[0], selected[0]);
+  }
+  project.entities["station-settings"].membraneTank = false;
+  project = sync(project, data);
+  assert.equal(tankRows(project).length, 0);
+  assert.ok(!rows(project).some(r => r.equipmentId === published.id));
 });

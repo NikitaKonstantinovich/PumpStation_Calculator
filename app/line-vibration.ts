@@ -42,6 +42,10 @@ export function selectVibrationCompensator(items: AssemblyComponent[], dn: numbe
     })[0];
 }
 
+export function selectThreadedUnion(items: AssemblyComponent[], dn: number, pn: number) {
+  return items.find(item => item.id === `suction-table:union-valtec-${dn}` && (componentPressureLimit(item)?.bar ?? 0) >= pn);
+}
+
 export function selectStraightThreadedNipple(items: AssemblyComponent[], dn: number, pn: number) {
   return items.find(item => item.catalogId === "резьбовые-фитинги" && /Ниппель (?:прямой )?латунный НР\/НР/i.test(item.family) &&
     itemDn(item) === dn && (componentPressureLimit(item)?.bar ?? Infinity) >= pn);
@@ -221,7 +225,7 @@ export function addPumpConnectionAssembly(args: Assembly & { vibration: boolean;
     addPumpInsertionJoint(args, insertion);
   };
   if (p.connection === "threaded" && connection === "threaded") {
-    const part = suctionCatalogItems.find(item => item.id === `suction-table:union-valtec-${v}` && (componentPressureLimit(item)?.bar ?? 0) >= pn);
+    const part = selectThreadedUnion(suctionCatalogItems, v, pn);
     add(`${prefix}-union`, part?.family ?? `Сгон разъёмный (американка) НР/ВР DN${v}`, count,
       `${title} · DN${v} · PN${pn} · НР к патрубку насоса, ВР к ниппелю`, part);
     const nipple = selectStraightThreadedNipple(database.items, v, pn);

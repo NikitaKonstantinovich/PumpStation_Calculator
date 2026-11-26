@@ -75,17 +75,18 @@ function resolve(step: Step, values: Values): CollectorNodeResult {
     const calculation = previous.calculation;
     const errors = [...new Set([...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, currentCatalog)])];
     const saved = previous.database;
-    const databaseValid = saved && saved.code === code && physicalIdentity(saved.configuration) === physicalIdentity(configuration) && currentCollectorLengthRule(saved.calculation) && saved.calculation.complete;
+    const sameRecord = saved && saved.code === code && physicalIdentity(saved.configuration) === physicalIdentity(configuration);
+    const databaseValid = sameRecord && currentCollectorLengthRule(saved.calculation, configuration) && saved.calculation.complete;
     const matchesSaved = saved && collectorDateValidity(saved.priceUpdatedAt) === "current" ? matchesCollectorPricingConfiguration : matchesCollectorConfiguration;
     const databaseCurrent = databaseValid && matchesSaved(configurationFingerprint(saved.configuration), configuration) && matchesSaved(saved.calculation.fingerprint, configuration) && currentCatalog && collectorCatalogCurrent(saved.calculation.catalogVersion, currentCatalog.version, saved.priceUpdatedAt);
-    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation) || calculation.flow !== collectorFlow(configuration).flow || !matchesCalculation(calculation.fingerprint, configuration) || collectorSourceFingerprint(previous.calculationSourceFingerprint) !== sourceFingerprint || !collectorCatalogCurrent(calculation.catalogVersion, currentCatalog?.version, collectorCalculationDate(previous))) || databaseValid && !databaseCurrent);
+    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation, configuration) || calculation.flow !== collectorFlow(configuration).flow || !matchesCalculation(calculation.fingerprint, configuration) || collectorSourceFingerprint(previous.calculationSourceFingerprint) !== sourceFingerprint || !collectorCatalogCurrent(calculation.catalogVersion, currentCatalog?.version, collectorCalculationDate(previous))) || sameRecord && !databaseCurrent);
     entity[type] = { ...previous, recommended, configuration, code, sourceFingerprint, dnSource: r.project.entities["station-dn"] as DnEntity,
       currentCatalogVersion: currentCatalog?.version,
       spacing1: configuration.primary.spacing, spacing2: configuration.secondary?.spacing ?? previous.spacing2,
       spacing1Confirmation: collectorSpacingConfirmed(configuration, 0) ? previous.spacing1Confirmation : undefined,
       spacing2Confirmation: collectorSpacingConfirmed(configuration, 1) ? previous.spacing2Confirmation : undefined,
       status: errors.length ? "incomplete" : stale ? "stale" : calculation ? calculation.complete ? "complete" : "incomplete" : "uncalculated",
-      ...((errors.length || changed || sourceChanged || previous.code !== code || saved && !databaseValid) ? { database: null, databaseStatus: "unchecked" as const, databaseError: undefined } : {}),
+      ...((errors.length || changed || sourceChanged || previous.code !== code || saved && !sameRecord) ? { database: null, databaseStatus: "unchecked" as const, databaseError: undefined } : {}),
     };
     issues.push(...errors.map(message => issue(step, `${type === "suction" ? "Всасывающий" : "Напорный"} коллектор · ${message}`, type)));
     if (stale) issues.push(issue(step, `${type === "suction" ? "Всасывающий" : "Напорный"} коллектор · расчёт устарел`, type));
@@ -111,18 +112,20 @@ export function executeCollectorOperation(step: Step, v: Values, context: ToolCo
         const preview = v.calculations as CollectorCalculations | undefined;
         const issues = [...resolved.issues];
         const entity = { ...resolved.entity };
+        let suctionBom: NonNullable<CollectorCalculations["suction"]>["bom"] | undefined;
         for (const type of types) {
           const c = entity[type], p = preview?.[type];
           if (!p || !c.configuration || !matchesCollectorConfiguration(p.fingerprint, c.configuration) || p.catalogVersion !== resolved.catalog?.version || c.status === "stale") {
             entity[type] = { ...c, status: c.calculation ? "stale" : "incomplete", database: null, databaseStatus: "unchecked" };
             issues.push(issue(step, "Подключите актуальный расчёт состава и стоимости коллекторов", type));
-          } else if (c.calculation) {
+          } else {
+            if (type === "suction") suctionBom = p.bom;
             // Cached arithmetic is not authoritative: only this node's current calculation is exported.
-            entity[type] = { ...c, calculation: p, status: p.complete ? "complete" : "incomplete" };
+            if (c.calculation) entity[type] = { ...c, calculation: p, status: p.complete ? "complete" : "incomplete" };
           }
         }
         const settings = resolved.project.entities["station-settings"] as SettingsEntity, spec = resolved.project.entities["station-spec"];
-        const project = { ...resolved.project, entities: { ...resolved.project.entities, "station-collectors": entity, ...(spec?.kind === "spec" ? { "station-spec": { ...spec, items: syncCollectorSpec(spec.items, entity, settings.inletHead, resolved.catalog ?? undefined, pressureChecksEnabled(settings)) } } : {}) } };
+        const project = { ...resolved.project, entities: { ...resolved.project.entities, "station-collectors": entity, ...(spec?.kind === "spec" ? { "station-spec": { ...spec, items: syncCollectorSpec(spec.items, entity, settings.inletHead, resolved.catalog ?? undefined, pressureChecksEnabled(settings), suctionBom) } } : {}) } };
         const result: CollectorNodeResult = { ...resolved, project, entity, issues };
         return { result, issues };
       }

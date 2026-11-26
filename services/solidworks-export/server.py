@@ -21,7 +21,7 @@ import uuid
 import zipfile
 from functools import lru_cache
 
-MAX_BYTES = 16_000_000
+MAX_BYTES = 64_000_000
 ACTIVE = {"queued", "building"}
 HERE = Path(__file__).resolve().parent
 
@@ -110,6 +110,41 @@ def stale_source(folder):
     return None
 
 
+def snapshot_files(folder):
+    snapshot = folder / "snapshot"
+    if not (snapshot / "PumpStation.SLDASM").is_file():
+        raise ValueError("Файл сохранённой сборки отсутствует")
+    result = {}
+    for path in sorted(snapshot.rglob("*")):
+        if path.is_symlink() or path.resolve() != path.absolute():
+            raise ValueError("Зависимость сохранённой сборки находится вне снимка")
+        if path.is_file():
+            stat = path.stat()
+            if not stat.st_size:
+                raise ValueError("Пустая зависимость сохранённой сборки")
+            result[path.relative_to(snapshot).as_posix()] = source_hash(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+    return result
+
+
+def seal_snapshot(folder):
+    index = json.dumps(dict(version=1, files=snapshot_files(folder)), sort_keys=True, ensure_ascii=False).encode()
+    (folder / "snapshot-index.json").write_bytes(index)
+    return hashlib.sha256(index).hexdigest()
+
+
+def snapshot_problem(folder, expected):
+    if not expected:  # Legacy jobs retain their existing export contract.
+        return None
+    try:
+        index = (folder / "snapshot-index.json").read_bytes()
+        manifest = json.loads(index)
+        if hashlib.sha256(index).hexdigest() == expected and manifest["version"] == 1 and manifest["files"] == snapshot_files(folder):
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return "Сохранённая CAD-сборка или её зависимости изменились. Повторите сборку."
+
+
 def validate_transform(t):
     if not isinstance(t, list) or len(t) != 16 or any(type(x) not in (int, float) or not math.isfinite(x) or abs(x) > 10000 for x in t):
         raise ValueError("Некорректная матрица детали")
@@ -123,23 +158,24 @@ def validate_transform(t):
         raise ValueError("Зеркальная система координат не поддерживается")
 
 
-COMPONENT_PROJECT = re.compile(r"cad-component/(collector|insertion|channel-frame)/([0-9a-f]{64})")
-REUSABLE_COMPONENTS = {"collector", "insertion"}
+COMPONENT_PROJECT = re.compile(r"cad-component/(collector|insertion|channel-frame|frame)/([0-9a-f]{64})")
+REUSABLE_COMPONENTS = {"collector", "insertion", "channel-frame", "frame"}
+
+
+def component_pose(transform, datum=None):
+    if datum is None:
+        return transform
+    def inverse_rotate(vector):
+        return [sum(a*b for a, b in zip(vector, datum[start:start+3])) for start in (0, 3, 6)]
+    origin = [n-datum[9+i] for i, n in enumerate(transform[9:12])]
+    return [n for start in (0, 3, 6) for n in inverse_rotate(transform[start:start+3])] + inverse_rotate(origin) + [1, 0, 0, 0]
 
 
 def component_layout(kind, instances, datum=None):
-    def local(transform):
-        if datum is None:
-            return transform
-        def inverse_rotate(vector):
-            return [sum(a*b for a, b in zip(vector, datum[start:start+3])) for start in (0, 3, 6)]
-        origin = [n-datum[9+i] for i, n in enumerate(transform[9:12])]
-        return [n for start in (0, 3, 6) for n in inverse_rotate(transform[start:start+3])] + inverse_rotate(origin)
-
     # Match real CAD documents and their placements, independent of project IDs and station position.
     layout = sorted((json.dumps([
         part["documentKey"], part["detailName"], part.get("appearance"),
-        [int(round(n*100_000_000)) for n in local(part["transform"])[:12]],
+        [int(round(n*100_000_000)) for n in component_pose(part["transform"], datum)[:12]],
     ], ensure_ascii=False), part["id"]) for part in instances)
     signature = hashlib.sha256(json.dumps([1, kind, [part[0] for part in layout]], ensure_ascii=False).encode()).hexdigest()
     return signature, [part[1] for part in layout]
@@ -163,6 +199,7 @@ def validate(payload):
         raise ValueError("Допускается от 1 до 30000 физических деталей")
     ids = set()
     owners = {}
+    owner_parts = {}
     for p in parts:
         if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not 1 <= len(p["id"]) <= 1000 or p["id"] in ids or p["id"].startswith("subassembly:"):
             raise ValueError("Повторный или некорректный ID детали")
@@ -176,15 +213,52 @@ def validate(payload):
                 raise ValueError("Комплектующее должно строиться в собственной системе координат")
             if not isinstance(owner,dict) or not isinstance(owner.get("id"),str) or not 1<=len(owner["id"])<=240 or not isinstance(owner.get("name"),str) or not 1<=len(owner["name"])<=1000:
                 raise ValueError("Некорректная подсборка")
-            if owner.get("kind") not in (None, "collector", "insertion", "channel-frame"):
+            if owner.get("kind") not in (None, *REUSABLE_COMPONENTS):
                 raise ValueError("Неизвестный тип подсборки")
             validate_transform(owner.get("transform"))
             if owner["id"] in owners and owner!=owners[owner["id"]]:
                 raise ValueError("Несогласованная база подсборки")
             owners[owner["id"]]=owner
+            owner_parts.setdefault(owner["id"], set()).add(p["id"])
     if not isinstance(m.get("warnings"), list) or len(m["warnings"]) > 10000 or any(not isinstance(w, str) or len(w) > 20000 for w in m["warnings"]):
         raise ValueError("Некорректные примечания")
+    builds = payload.get("componentBuilds", [])
+    if not isinstance(builds, list) or len(builds) > len(owners) or component and builds:
+        raise ValueError("Некорректный план сборки комплектующих")
+    planned_owners, planned_keys = set(), set()
+    for build in builds:
+        if not isinstance(build, dict) or build.get("kind") not in REUSABLE_COMPONENTS or not isinstance(build.get("name"), str) or not 1 <= len(build["name"]) <= 1000:
+            raise ValueError("Некорректное комплектующее в плане сборки")
+        key = build.get("snapshotKey")
+        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key) or (build["kind"], key) in planned_keys:
+            raise ValueError("Повторное или некорректное определение комплектующего")
+        planned_keys.add((build["kind"], key))
+        if not isinstance(build.get("instances"), list):
+            raise ValueError("Не указан состав комплектующего")
+        child = component_payload(build, "validate-component")
+        validate(child)
+        occurrences = build.get("occurrences")
+        if not isinstance(occurrences, list) or not occurrences:
+            raise ValueError("Не указаны экземпляры комплектующего")
+        for occurrence in occurrences:
+            if not isinstance(occurrence, dict) or occurrence.get("id") not in owners or occurrence["id"] in planned_owners:
+                raise ValueError("Некорректный или повторный экземпляр комплектующего")
+            owner = owners[occurrence["id"]]
+            part_ids = occurrence.get("partIds")
+            if (owner.get("kind") != build["kind"] or not isinstance(part_ids, list) or
+                len(part_ids) != len(build["instances"]) or any(not isinstance(part_id, str) for part_id in part_ids) or
+                len(set(part_ids)) != len(part_ids) or
+                set(part_ids) != owner_parts[owner["id"]]):
+                raise ValueError("Состав экземпляра комплектующего не совпадает с проектом")
+            planned_owners.add(owner["id"])
     return payload
+
+
+def component_payload(build, request_id):
+    return dict(requestId=request_id, snapshotKey=build["snapshotKey"], manifest=dict(
+        version=1, projectId=f'cad-component/{build["kind"]}/{build["snapshotKey"]}', projectName=build["name"],
+        coordinates="right-handed-z-up-mm", transformConvention="solidworks-row-axes-metres",
+        instances=build["instances"], warnings=build.get("warnings", [])))
 
 
 class Jobs:
@@ -253,6 +327,113 @@ class Jobs:
                 job = {**job, "previousAssembly": self.checked(self.expire_job_artifacts(json.loads(previous[0]), time.time()))}
         return job
 
+    def component_job(self, owner, build, request_id, prepared):
+        project = f'cad-component/{build["kind"]}/{build["snapshotKey"]}'
+        with self.lock:
+            rows = self.db.execute("SELECT body FROM jobs WHERE owner=? AND project=? ORDER BY rowid DESC", (owner, project)).fetchall()
+            candidates = [json.loads(row[0]) for row in rows]
+            active = next((item for item in candidates if item["status"] in ACTIVE), None)
+            if active:
+                return active
+            for item in candidates:
+                if (item["status"] in READY and not self.checked(item).get("staleReason") and
+                    not self.partial_recovered(item, build, prepared) and self.component_references(item, build, prepared)):
+                    return item
+            # Dependencies run in this same single-worker queue, without a future
+            # that would be waiting behind the currently executing parent.
+            return self.submit(owner, component_payload(build, request_id), enqueue=False)
+
+    def partial_recovered(self, child, build, prepared):
+        if child["status"] != "partial":
+            return False
+        try:
+            omitted = {part["id"] for part in read_json(self.state / child["id"] / "resolved.json")["omissions"]}
+            piece_ids = [part["id"] for part in build["instances"]]
+            return any(target in prepared["instances"] for occurrence in build["occurrences"]
+                       for source, target in zip(piece_ids, occurrence["partIds"], strict=True) if source in omitted)
+        except (OSError, ValueError, TypeError, KeyError):
+            return True
+
+    def component_references(self, child, build, prepared):
+        folder = self.state / child["id"]
+        if child["status"] not in READY or self.checked(child).get("staleReason"):
+            return []
+        try:
+            old_prepared = read_json(folder / "resolved.json")
+            old = old_prepared["instances"]
+            verified = [part["id"] for part in read_json(folder / "verification.json")["instances"]]
+            old_by_id = {part["id"]: part for part in old}
+            piece_ids = [part["id"] for part in build["instances"]]
+            old_omissions = {part["id"]: part for part in old_prepared.get("omissions", [])}
+            omission_data = lambda rows: sorted((part["id"], part["code"], part["reason"]) for part in rows)
+            # A prepared partial component is reusable only for exactly the same
+            # unavailable inputs. Native import/insert omissions always get a retry.
+            if (len(old_by_id) != len(old) or sorted(old_by_id) != sorted(verified) or
+                set(piece_ids) != set(old_by_id) | set(old_omissions) or set(old_by_id) & set(old_omissions) or
+                omission_data(child.get("omissions", [])) != omission_data(old_prepared.get("omissions", [])) or
+                (folder / "runner-omissions.json").exists() and read_json(folder / "runner-omissions.json")):
+                return []
+            if not child.get("nativeSnapshotHash"):
+                child["nativeSnapshotHash"] = seal_snapshot(folder)
+                self.save(child)
+            targets, target_omissions = prepared["instances"], prepared["omissions"]
+            cached = []
+            for occurrence in build["occurrences"]:
+                target_ids = occurrence["partIds"]
+                mapping = dict(zip(piece_ids, target_ids, strict=True))
+                if ({target for target in target_ids if target in targets} != {mapping[source] for source in old_by_id} or
+                    any(target_omissions.get(mapping[source], {}).get("code") != omitted["code"] or
+                        target_omissions.get(mapping[source], {}).get("reason") != omitted["reason"]
+                        for source, omitted in old_omissions.items())):
+                    continue
+                for piece_id, source in old_by_id.items():
+                    target = targets[mapping[piece_id]]
+                    owner = target.get("subassembly")
+                    if not owner or owner["id"] != occurrence["id"] or owner.get("kind") != build["kind"]:
+                        break
+                    pose = component_pose(target["transform"], owner["transform"])
+                    if (source["documentKey"] != target["documentKey"] or source.get("appearance") != target.get("appearance") or
+                        any(source.get(key) != target.get(key) for key in ("sourceHash", "configuration", "material", "standard", "strengthClass", "coating")) or
+                        source["detailName"] != target["detailName"] or
+                        any(abs(a-b) > 1e-7 for a, b in zip(source["transform"][:12], pose[:12], strict=True))):
+                        break
+                else:
+                    cached.append(dict(id=occurrence["id"], path=str(folder / "snapshot" / "PumpStation.SLDASM"),
+                                       references={source: mapping[source] for source in old_by_id}))
+            return cached
+        except (OSError, ValueError, TypeError, KeyError):
+            return []
+
+    def build_components(self, owner, job, builds, resolved):
+        cached = []
+        job["componentBuilds"] = []
+        prepared = dict(instances={part["id"]: part for part in resolved["instances"]},
+                        omissions={part["id"]: part for part in resolved["omissions"]})
+        for index, build in enumerate(builds):
+            job.update(stage=f'Подготовка комплектующего {index+1} из {len(builds)}: {build["name"]}')
+            self.save(job)
+            try:
+                child = self.component_job(owner, build, f'auto-{job["id"]}-{index}', prepared)
+                if child["status"] == "queued":
+                    self.run(child, self.state / child["id"], owner)
+                    child = self.get(child["id"], owner)
+                entries = self.component_references(child, build, prepared)
+                cached += entries
+                summary = {key: child[key] for key in ("id", "projectId", "snapshotKey", "status", "completed", "total")}
+                summary.update(kind=build["kind"], name=build["name"], occurrences=[item["id"] for item in build["occurrences"]],
+                               reusedOccurrences=[entry["id"] for entry in entries])
+                if child.get("error"):
+                    summary["error"] = child["error"]
+            except (ValueError, OSError) as error:
+                summary = dict(kind=build["kind"], name=build["name"], snapshotKey=build["snapshotKey"], status="failed", error=str(error))
+            job["componentBuilds"].append(summary)
+            if summary["status"] != "completed":
+                job["warnings"] = list(dict.fromkeys(job["warnings"] + [f'{build["name"]}: комплектующее не собрано полностью; доступные детали проверяются в сборке проекта.']))
+            self.save(job)
+            if self.halted:
+                raise RuntimeError("Очередь остановлена после тайм-аута SOLIDWORKS.")
+        return cached
+
     def reusable_components(self, owner, requested, resolved):
         groups = {}
         for part in resolved:
@@ -276,10 +457,16 @@ class Jobs:
             if not path.is_file() or stale_source(folder):
                 continue
             try:
+                cached_job = self.get(row[0], owner)
+                if cached_job and (cached_job["status"] != "completed" or self.checked(cached_job).get("staleReason")):
+                    continue
                 old = read_json(folder / "resolved.json")["instances"]
                 verified = {p["id"] for p in read_json(folder / "verification.json")["instances"]}
                 old_signature, source_ids = component_layout(group["kind"], old)
                 if old_signature == signature and set(source_ids) == verified:
+                    if cached_job and not cached_job.get("nativeSnapshotHash"):
+                        cached_job["nativeSnapshotHash"] = seal_snapshot(folder)
+                        self.save(cached_job)
                     cached.append(dict(id=group_id, path=str(path), references=dict(zip(source_ids, target_ids, strict=True))))
             except (OSError, ValueError, TypeError, KeyError):
                 # An unavailable cached snapshot falls back to ordinary generation.
@@ -346,7 +533,7 @@ class Jobs:
             self.db.execute("UPDATE jobs SET body=? WHERE id=?", (json.dumps(job, ensure_ascii=False), job["id"]))
             self.db.commit()
 
-    def submit(self, owner, payload):
+    def submit(self, owner, payload, *, enqueue=True):
         validate(payload)
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         with self.lock:
@@ -357,13 +544,13 @@ class Jobs:
                 return self.expire_job_artifacts(json.loads(previous[1]), time.time())
             project = payload["manifest"]["projectId"]
             active = self.project_status(owner, project) if COMPONENT_PROJECT.fullmatch(project) else self.latest(owner, project)
-            if active and (active["status"] in ACTIVE or "queued" in active.get("artifacts", {}).values() or
-                           "queued" in active.get("previousAssembly", {}).get("artifacts", {}).values()):
+            if active and (active["status"] in ACTIVE or enqueue and ("queued" in active.get("artifacts", {}).values() or
+                           "queued" in active.get("previousAssembly", {}).get("artifacts", {}).values())):
                 raise ValueError("Для этого проекта уже формируется 3D-файл. Дождитесь завершения.")
             if self.halted:
                 raise ValueError("Исполнитель остановлен после тайм-аута. Требуется проверка SOLIDWORKS администратором.")
             queued = [json.loads(r[0]) for r in self.db.execute("SELECT body FROM jobs").fetchall()]
-            if sum(j["status"] in ACTIVE for j in queued) >= 20:
+            if enqueue and sum(j["status"] in ACTIVE for j in queued) >= 20:
                 raise ValueError("Очередь заполнена. Повторите позже.")
             job = dict(id=str(uuid.uuid4()), projectId=payload["manifest"]["projectId"], snapshotKey=payload["snapshotKey"], status="queued",
                        artifacts={}, omissions=[],
@@ -374,7 +561,8 @@ class Jobs:
             (folder / "request.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             self.db.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?)", (job["id"], owner, job["projectId"], payload["requestId"], digest, json.dumps(job, ensure_ascii=False)))
             self.db.commit()
-            self.executor.submit(self.run, job, folder, owner)
+            if enqueue:
+                self.executor.submit(self.run, job, folder, owner)
             return job.copy()
 
     def command(self, command, folder, name):
@@ -402,25 +590,35 @@ class Jobs:
 
     def run(self, job, folder, owner):
         signature = None
+        # A parent can claim an already queued standalone job inline. Its old
+        # executor callback must then be a no-op, rather than running COM twice.
+        with self.lock:
+            current = self.get(job["id"], owner)
+            if not current or current["status"] != "queued":
+                return
+            job = current
+            job.update(status="building", stage="Проверка исходных моделей и подготовка деталей")
+            self.save(job)
         try:
             if self.halted:
                 raise RuntimeError("Очередь остановлена после тайм-аута SOLIDWORKS.")
-            job.update(status="building", stage="Проверка исходных моделей и подготовка деталей")
-            self.save(job)
             self.command([self.python, str(HERE / "prepare.py"), "--root", str(self.root), "--job", str(folder)], folder, "prepare")
             resolved = read_json(folder / "resolved.json")
             job["warnings"] = list(dict.fromkeys(job["warnings"] + resolved.get("warnings", [])))
-            request = read_json(folder / "request.json")["manifest"]
+            payload = read_json(folder / "request.json")
+            request = payload["manifest"]
             instances = {part["id"]: part for part in request["instances"]}
             self.record_omissions(job, resolved["omissions"], instances)
-            if not resolved["instances"]:
-                raise ValueError("Ни одного физического элемента собрать не удалось.")
             component = COMPONENT_PROJECT.fullmatch(job["projectId"])
             if component is None:
-                reused = self.reusable_components(owner, request["instances"], resolved["instances"])
+                reused = self.build_components(owner, job, payload.get("componentBuilds", []), resolved)
+                covered = {item["id"] for item in reused}
+                reused += [item for item in self.reusable_components(owner, request["instances"], resolved["instances"]) if item["id"] not in covered]
                 if reused:
                     resolved["cachedSubassemblies"] = reused
                     (folder / "resolved.json").write_text(json.dumps(resolved, ensure_ascii=False), encoding="utf-8")
+            if not resolved["instances"]:
+                raise ValueError("Ни одного физического элемента собрать не удалось.")
             job.update(stage="Сборка в SOLIDWORKS и проверка положений")
             self.save(job)
             try:
@@ -433,6 +631,7 @@ class Jobs:
             omitted = [p["id"] for p in job["omissions"]]
             if not included or sorted(included + omitted) != sorted(instances):
                 raise RuntimeError("Состав готовой сборки не совпадает со снимком и отчётом.")
+            job["nativeSnapshotHash"] = seal_snapshot(folder)
             job.update(completed=len(included), status="partial" if omitted else "completed",
                        stage="Сборка готова с предупреждениями" if omitted else "Сборка готова")
             diagnostics = folder / "import-diagnostics.json"
@@ -445,6 +644,8 @@ class Jobs:
                     job["stage"] = "Сборка готова; есть замечания к исходным CAD-моделям"
             report = {key: job[key] for key in ("id", "projectId", "snapshotKey", "createdAt", "total", "completed", "omissions", "warnings")}
             report["excluded"] = len(omitted)
+            if job.get("componentBuilds"):
+                report["componentBuilds"] = job["componentBuilds"]
             reuse_report = folder / "reused-components.json"
             if reuse_report.is_file():
                 job["reusedComponents"] = report["reusedComponents"] = read_json(reuse_report)
@@ -480,7 +681,8 @@ class Jobs:
             except (OSError, ValueError, KeyError, TypeError):
                 pass
         if job and job.get("snapshotKey") and job["status"] in READY:
-            reason = stale_source(self.state / job["id"])
+            folder = self.state / job["id"]
+            reason = stale_source(folder) or snapshot_problem(folder, job.get("nativeSnapshotHash"))
             if reason:
                 return {**job, "staleReason": reason}
         return job
@@ -557,6 +759,9 @@ class Jobs:
         folder = self.state / job_id
         error = None
         try:
+            current = self.checked(self.get(job_id, owner))
+            if not current or current["status"] not in READY or current.get("staleReason"):
+                raise ValueError("Нужна актуальная готовая сборка")
             if fmt in ("edrawings", "edrawings-exe"):
                 self.ensure_easm(owner, job_id, folder)
                 if fmt == "edrawings-exe":

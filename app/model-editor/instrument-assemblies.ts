@@ -4,8 +4,7 @@ import type { ProjectConfig, SettingsEntity, SpecEntity, SpecItem } from "../pro
 import { pressureChecksEnabled } from "../pressure-check-policy";
 import type { Assembly, Bounds, Port, Vec3 } from "./model";
 import { composeValvePose, relativePose } from "./valve-controls";
-import { FIRE_INSERTION_INSTRUMENTS_REVISION } from "../fire-insertion-instruments";
-import { occupyInsertionSensor } from "./insertion-template";
+import { isPumpRelayPart } from "./specification-models";
 
 export const INSTRUMENT_MOUNT_REVISION = mounts.revision + "-kip1-suction-kip2-discharge";
 const VERTICAL_DISCHARGE_REVISION = INSTRUMENT_MOUNT_REVISION + "-vertical-discharge-180";
@@ -25,18 +24,48 @@ export function parseInstrumentMount(value: unknown): InstrumentMount | undefine
     position: [...v.position], rotation: [...v.rotation], specPosition: v.specPosition, ...(v.manual === true ? { manual: true } : {}), ...(v.kind ? { kind: v.kind } : {}) };
 }
 
+export const RETIRED_FIRE_INSERTION = "retired-fire-relay-insertion";
+// These exact legacy labels also identify the old staging copies when a saved
+// scene opens with a renumbered specification or before its rows are loaded.
+const legacyStagedRelayName = / · (?:сгон вставки|над краном вставки|напорная вставка)(?: · [\d.]+)?$/;
+/** Preserve the saved placement of a superseded hydraulic insertion until its
+ * replacement is selected. Never publish the old nipple as the new product. */
+export function removeLegacyFireRelayModels(assembly: Assembly, rows: SpecItem[] = []): Assembly {
+  const legacyRows = rows.filter(r => r.section === "discharge" && r.insertionRequirement?.withSensorNipple && !r.insertionRequirement.tankConnection);
+  const staged = [...rows.filter(isPumpRelayPart), ...legacyRows].filter(r => r.equipmentId)
+    .map(r => ({prefix: `spec-${r.position}-equipment:${r.equipmentId}-`, name: r.name}));
+  const parents = new Set<string>(), removed = new Set<string>();
+  for (const c of assembly.components) {
+    if (c.instrumentMount?.kind === "fire-insertion") {
+      removed.add(c.id);
+      parents.add(c.instrumentMount.parentId);
+    } else if (c.id.startsWith("spec-") && c.equipmentId && c.sourceKey === `equipment:${c.equipmentId}` &&
+        (legacyStagedRelayName.test(c.name) || staged.some(r => c.id.startsWith(r.prefix) && c.name.startsWith(r.name + " · ")))) {
+      removed.add(c.id);
+    }
+    if (c.line?.side === "discharge" && c.line.circuit === 1 && (c.ports?.some(p => p.occupiedBy === "fire-pressure-switch") ||
+        legacyRows.some(r => r.assemblyRole === c.line!.role && r.equipmentId === c.equipmentId))) parents.add(c.id);
+  }
+  if (!parents.size && !removed.size) return assembly;
+  const components = assembly.components.flatMap(c => {
+    if (removed.has(c.id) || c.fastener?.members.some(id => parents.has(id))) return [];
+    if (!parents.has(c.id) || !c.line) return [c];
+    const note = "Для напорной линии требуется актуальная вставка без сгона под реле.";
+    return [{ ...c, name: "Напорная вставка", sourceNote: note, equipmentId: undefined, sourceKey: undefined,
+      meshUrl: undefined, cadSource: undefined, insertion: undefined, bounds: undefined, shape: { kind: "marker" as const },
+      ports: [], line: { ...c.line, equipmentId: undefined, length: null, ports: null, manualGeometry: undefined,
+        fidelity: "missing" as const, issues: [note], geometryRevision: RETIRED_FIRE_INSERTION } }];
+  });
+  const obsolete = (id: string) => removed.has(id) || parents.has(id);
+  return { ...assembly, components, lineJoints: assembly.lineJoints?.filter(j => !obsolete(j.a.componentId) && !obsolete(j.b.componentId)) };
+}
+
 /** Every part is bound to the free end of the actual collector sgon. Length,
  * position and XYZ rotation changes therefore move the whole KIP assembly. */
 export function followInstrumentAssemblies(assembly: Assembly, editedId?: string): Assembly {
-  // A retained manual insertion may come from a saved scene with a reserve cap.
-  const prepared = assembly.components.map(c => {
-    if (!c.insertion || !assembly.components.some(child => child.instrumentMount?.kind === "fire-insertion" && child.instrumentMount.parentId === c.id)) return c;
-    const template = occupyInsertionSensor(c.insertion.template);
-    return { ...c, ports: template.geometry.ports, insertion: { ...c.insertion, template } };
-  });
-  return { ...assembly, components: prepared.map(c => {
+  return { ...assembly, components: assembly.components.map(c => {
     if (!c.instrumentMount) return c;
-    const binding = c.instrumentMount, parent = prepared.find(p => p.id === binding.parentId && (binding.kind === "fire-insertion" ? p.insertion : p.collector));
+    const binding = c.instrumentMount, parent = assembly.components.find(p => p.collector && p.id === binding.parentId);
     const port = parent?.ports.find(p => p.id === binding.portId);
     if (!parent || !port) return { ...c, orphaned: true };
     const anchor = composeValvePose(parent, { position: port.point, rotation: [0, 0, 0] });
@@ -80,6 +109,7 @@ type Part = { role: Role; row: SpecItem; quantity: number };
  * The DIN connector is geometry belonging to the transducer, not another SKU. */
 export function addInstrumentAssemblies(assembly: Assembly, project: ProjectConfig, verticalDischarge = false): Assembly {
   const rows = (project.entities["station-spec"] as SpecEntity).items;
+  assembly = removeLegacyFireRelayModels(assembly, rows);
   const checkPressure = pressureChecksEnabled(project.entities["station-settings"] as SettingsEntity);
   const components = assembly.components.filter(c => !c.instrumentMount), joints = (assembly.lineJoints ?? []).filter(j => !j.id.startsWith("kip-joint-"));
   const adopted = new Map<string, number>();
@@ -163,49 +193,6 @@ export function addInstrumentAssemblies(assembly: Assembly, project: ProjectConf
       joint("bush", "outlet", side === "suction" ? "relay" : "transducer", "inlet", 8);
     }
     collector.collector.template.issues = [...new Set(collector.collector.template.issues)];
-  }
-  // Insertion instruments use the main upper port: no gauge and no side
-  // adapter. The relay follows the sensor port of its own pump-line insertion.
-  for (const original of [...components]) {
-    if (!original.insertion || original.line?.side !== "discharge") continue;
-    const row = rows.find(r => r.position === original.line!.specPosition && r.equipmentId === original.equipmentId && r.insertionAssembly?.sensorConnection === "fire-pressure-switch");
-    if (!row || !original.ports.some(p => p.id === "sensor" && p.dn === 15 && p.gender === "male")) continue;
-    const parent = { ...original, line: { ...original.line, issues: [...original.line.issues] } };
-    components[components.indexOf(original)] = parent;
-    const prefix = row.assemblyRole!.split("-")[0];
-    const poses: Partial<Record<Role, { position: Vec3; rotation: Vec3 }>> = {
-      valve: { position: [0, 0, 14.5], rotation: [0, 90, 0] },
-      bush: { position: [0, 0, 51], rotation: [0, 90, 0] },
-      relay: { position: [-20, 18, 102.5], rotation: [90, 0, 0] },
-    };
-    const refs = new Map<Role, string>();
-    for (const role of ["valve", "bush", "relay"] as const) {
-      const part = rows.find(r => r.section === "discharge" && r.assemblyRole === `${prefix}-sensor-${role}` && r.quantity >= row.quantity);
-      const compatible = role === "valve" ? part?.equipmentId === "шаровые-краны-002-r0203" : role === "bush" ? part?.equipmentId === INSTRUMENT_SIDE_FITTINGS.bush : /^кипиа-002-r001[3-6]$/.test(part?.equipmentId ?? "");
-      if (!part || !compatible) {
-        if (role !== "relay" || checkPressure || part?.equipmentId) {
-          parent.line.issues.push(`Узел реле на вставке: ${role === "valve" ? "кран" : role === "bush" ? "футорка" : "реле"} не подобран или не имеет CAD-профиля.`);
-        }
-        break;
-      }
-      const asset = mounts.assets[role], bounds = asset.bounds as Bounds, componentId = `${parent.id}-sensor-${role}`;
-      const binding: InstrumentMount = { version: 1, kind: "fire-insertion", parentId: parent.id, portId: "sensor", role, specPosition: part.position,
-        revision: FIRE_INSERTION_INSTRUMENTS_REVISION, ...poses[role]! };
-      components.push({ id: componentId, name: `${part.name} · ${parent.line.pumpId}`, kind: "equipment", equipmentId: part.equipmentId,
-        sourceKey: `equipment:${part.equipmentId}`, sourceNote: "Сгон напорной вставки → кран LD Pride → футорка G1/2 НР–G1/4 ВР → реле сверху. Номинальная посадка по изображениям пользователя 01.11.2026; глубины навинчивания предварительные.",
-        position: [0, 0, 0], rotation: [0, 0, 0], hidden: false, locked: false, opacity: 1, bounds, meshUrl: asset.meshUrl,
-        cadSource: { path: asset.source, hash: asset.sourceHash }, ports: structuredClone(asset.ports) as Port[], instrumentMount: binding,
-        parameters: { length: bounds[3] - bounds[0], width: bounds[4] - bounds[1], height: bounds[5] - bounds[2], diameter: 1, routeOffset: 0 } });
-      refs.set(role, componentId);
-      // The line ID itself identifies the physical branch. Staging copies for
-      // this specification row are consumed independently of catalogue IDs.
-      consume(part, row.quantity - 1);
-    }
-    parent.sourceNote = [parent.sourceNote, ...parent.line.issues.filter(i => i.startsWith("Узел реле"))].join(". ");
-    for (const [from, port, to, overlap] of [["insertion", "sensor", "valve", 10], ["valve", "gauge", "bush", 11], ["bush", "outlet", "relay", 8]] as const) {
-      const first = from === "insertion" ? parent.id : refs.get(from), second = refs.get(to);
-      if (first && second) joints.push({ id: `kip-joint-fire-${parent.id}-${to}`, a: { componentId: first, portId: port }, b: { componentId: second, portId: "inlet" }, kind: "thread", overlap, provisional: true });
-    }
   }
   // Replace only the adopted automatic instances. Unsupported or additional
   // equipment stays visible in the staging area; manually added CAD is retained.

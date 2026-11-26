@@ -7,29 +7,52 @@ import type {ProjectCard,ProjectFile} from "./project-types";
 export type {ProjectCard,ProjectFile} from "./project-types";
 type Receipt = {revision:number};
 type Pending = {config:ProjectConfig; baseRevision:number; operation:string};
-type Draft = {key:string; project:string; owner:string; config:ProjectConfig; baseRevision:number; pending?:Pending; time:number};
+export type LocalProjectDraft = {key:string; project:string; owner:string; config:ProjectConfig; baseRevision:number; pending?:Pending; conflicted?:boolean; time:number};
+const REVISION_CONFLICT = "project_revision_conflict";
 export class ProjectRequestError extends Error {
-  constructor(message:string, readonly status:number) { super(message); }
+  constructor(message:string, readonly status:number, readonly code?:string) { super(message); }
 }
+const isRevisionConflict = (error:unknown) => error instanceof ProjectRequestError && error.status===409 && error.code===REVISION_CONFLICT;
 export async function projectApi<T>(params="",body?:unknown,method=body?"PUT":"GET"):Promise<T> {
-  const response=await fetch("/api/projects"+params,{method,cache:"no-store",headers:{"X-Engineering-Version":currentPublication().version,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
-  const data=await response.json();
-  if(!response.ok) throw new ProjectRequestError(data.error??"Ошибка хранилища проектов",response.status);
+  let response:Response;
+  try {
+    response=await fetch("/api/projects"+params,{method,cache:"no-store",signal:AbortSignal.timeout(90000),headers:{"X-Engineering-Version":currentPublication().version,...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+  } catch {
+    throw new ProjectRequestError("Нет связи с хранилищем проектов. Повторите запрос.",0);
+  }
+  const data=await response.json().catch(()=>null);
+  if(!response.ok) {
+    const message=typeof data?.error==="string"?data.error:`Хранилище проектов вернуло ошибку HTTP ${response.status}.`;
+    throw new ProjectRequestError(message,response.status,typeof data?.code==="string"?data.code:undefined);
+  }
+  if(!data || typeof data!=="object")throw new ProjectRequestError("Хранилище проектов вернуло неожиданный ответ.",0);
   return data;
 }
 let database:Promise<IDBDatabase>|undefined;
 function drafts() {
-  return database??=new Promise<IDBDatabase>((resolve,reject)=>{
+  if (database) return database;
+  const opening = new Promise<IDBDatabase>((resolve,reject)=>{
     const req=indexedDB.open("psc-project-drafts-v1",2);
+    let blocked=false;
+    req.onblocked=()=>{blocked=true;reject(Error("Хранилище черновиков занято другой вкладкой."));};
     req.onupgradeneeded=()=>{
       const store=req.result.objectStoreNames.contains("drafts")?req.transaction!.objectStore("drafts"):req.result.createObjectStore("drafts",{keyPath:"key"});
-      store.createIndex("ownerTime",["owner","time"]);
-      store.createIndex("projectTime",["owner","project","time"]);
+      if(!store.indexNames.contains("ownerTime"))store.createIndex("ownerTime",["owner","time"]);
+      if(!store.indexNames.contains("projectTime"))store.createIndex("projectTime",["owner","project","time"]);
     };
-    req.onsuccess=()=>resolve(req.result); req.onerror=()=>{database=undefined;reject(req.error);};
+    req.onsuccess=()=>{
+      const db=req.result;
+      if(blocked){db.close();return;}
+      db.onversionchange=()=>{db.close();if(database===opening)database=undefined;};
+      resolve(db);
+    };
+    req.onerror=()=>reject(req.error);
   });
+  database=opening;
+  void opening.catch(()=>{if(database===opening)database=undefined;});
+  return opening;
 }
-async function writeDraft(key:string,row?:Draft) {
+async function writeDraft(key:string,row?:LocalProjectDraft) {
   const db=await drafts();
   await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction("drafts","readwrite"),store=tx.objectStore("drafts");
@@ -37,7 +60,7 @@ async function writeDraft(key:string,row?:Draft) {
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
   });
 }
-async function removeRecoveredDraft(draft:Draft) {
+async function removeRecoveredDraft(draft:LocalProjectDraft) {
   const db=await drafts();
   await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction("drafts","readwrite"),store=tx.objectStore("drafts"),req=store.get(draft.key);
@@ -45,13 +68,16 @@ async function removeRecoveredDraft(draft:Draft) {
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);
   });
 }
-export async function latestDraft(owner:string,id?:string):Promise<Draft|undefined> {
+export async function latestDraft(owner:string,id?:string):Promise<LocalProjectDraft|undefined> {
   const db=await drafts();
   return new Promise((resolve,reject)=>{
-    const store=db.transaction("drafts").objectStore("drafts");
+    const tx=db.transaction("drafts");
+    const store=tx.objectStore("drafts");
     const prefix=id?[owner,id]:[owner];
     const req=store.index(id?"projectTime":"ownerTime").openCursor(IDBKeyRange.bound([...prefix,0],[...prefix,Number.MAX_SAFE_INTEGER]),"prev");
-    req.onsuccess=()=>resolve(req.result?.value as Draft|undefined);req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>resolve(req.result?.value as LocalProjectDraft|undefined);
+    req.onerror=()=>reject(req.error);
+    tx.onabort=()=>reject(tx.error);
   });
 }
 export class ProjectSession {
@@ -62,12 +88,13 @@ export class ProjectSession {
   private since=0;
   private timer?:ReturnType<typeof setTimeout>;
   private flight?:Promise<boolean>;
-  private recovered?:Draft;
+  private recovered?:LocalProjectDraft;
   private forkSource?:ProjectSession;
   private channel?:BroadcastChannel;
   private disconnect?:()=>void;
   private stopped=false;
   blocked=false;
+  saveFailed=false;
   constructor(readonly owner:string, config:ProjectConfig, public revision:number,
     private notify:(message:string)=>void, private saved:(card:ProjectCard)=>void,
     private changed:(config:ProjectConfig,previous:ProjectConfig)=>void=()=>{},
@@ -75,9 +102,16 @@ export class ProjectSession {
     this.latest=config;this.acknowledged=revision?config:null;
     this.key=JSON.stringify([owner,config.project.id,crypto.randomUUID()]);
   }
-  recover(draft:Draft) {
-    this.recovered=draft; this.revision=draft.baseRevision;this.pending=draft.pending;
-    this.acknowledged=null;this.update(draft.config);
+  recover(draft:LocalProjectDraft):boolean {
+    if(this.stopped || this.dirty || draft.owner!==this.owner || draft.project!==this.latest.project.id || draft.config.project.id!==draft.project)return false;
+    this.recovered=draft;
+    if(draft.conflicted || draft.baseRevision!==this.revision){
+      this.retainConflict(draft.config,"На сервере есть другая версия проекта. Черновик открыт. Его можно сохранить как копию.");
+    }else{
+      this.pending=draft.pending;
+      this.update(draft.config);
+    }
+    return true;
   }
   get dirty() {return !sameProject(this.acknowledged,this.latest) || Boolean(this.pending);}
   connect() {
@@ -109,14 +143,14 @@ export class ProjectSession {
     this.disconnect?.();this.disconnect=undefined;
     this.channel?.close();this.channel=undefined;
   }
-  retainConflict(config:ProjectConfig) {
-    this.latest=config;this.blocked=true;this.pending=undefined;clearTimeout(this.timer);
+  retainConflict(config:ProjectConfig,message="Одновременно изменён один и тот же параметр. Откройте версию из базы или сохраните свои изменения как копию.") {
+    this.latest=config;this.blocked=true;this.saveFailed=false;this.pending=undefined;clearTimeout(this.timer);
     void this.draft().catch(()=>{});
-    this.notify("Одновременно изменён один и тот же параметр. Откройте версию из базы или сохраните свои изменения как копию.");
+    this.notify(message);
   }
   retireAfterCopy(source:ProjectSession) {this.forkSource=source;}
   private draft() {
-    const row={key:this.key,owner:this.owner,project:this.latest.project.id,config:this.latest,baseRevision:this.revision,pending:this.pending,time:Date.now()};
+    const row={key:this.key,owner:this.owner,project:this.latest.project.id,config:this.latest,baseRevision:this.revision,pending:this.pending,conflicted:this.blocked,time:Date.now()};
     return writeDraft(this.key,this.dirty?row:undefined);
   }
   update(config:ProjectConfig) {
@@ -124,7 +158,7 @@ export class ProjectSession {
     if(config.project.id!==this.latest.project.id) throw new Error("Смена ID в открытом проекте");
     this.latest=config;
     if(!this.dirty) {clearTimeout(this.timer);return;}
-    void this.draft().catch(()=>this.notify("Локальный черновик недоступен. Можно экспортировать JSON."));
+    void this.draft().catch(()=>{if(!this.stopped && this.dirty)this.notify("Локальный черновик недоступен. Можно экспортировать JSON.");});
     if(this.blocked) return;
     this.notify("Есть изменения");
     this.since ||= Date.now();
@@ -168,10 +202,10 @@ export class ProjectSession {
     const file=await projectApi<ProjectFile>("?id="+encodeURIComponent(this.latest.project.id));
     if(this.stopped || file.revision<=this.revision)return;
     file.config=this.validate(file.config);
-    if(!this.acknowledged)throw new ProjectRequestError("Не удалось сопоставить версии проекта. Откройте версию из базы или сохраните копию.",409);
+    if(!this.acknowledged)throw new ProjectRequestError("Не удалось сопоставить версии проекта. Откройте версию из базы или сохраните копию.",409,REVISION_CONFLICT);
     const previous=this.latest;
     const merged=mergeProjectChanges(this.acknowledged,previous,file.config);
-    if(merged.conflicts.length)throw new ProjectRequestError("Один и тот же параметр изменён в нескольких окнах. Откройте версию из базы или сохраните свои изменения как копию.",409);
+    if(merged.conflicts.length)throw new ProjectRequestError("Один и тот же параметр изменён в нескольких окнах. Откройте версию из базы или сохраните свои изменения как копию.",409,REVISION_CONFLICT);
     this.revision=file.revision;this.acknowledged=file.config;
     this.latest=sameProject(merged.config,file.config)?file.config:merged.config;
     this.saved(file);
@@ -188,11 +222,14 @@ export class ProjectSession {
       let retries=0;
       while(!this.stopped && !this.blocked && (save && this.dirty || this.pending)) {
         const request=this.pending??={config:this.latest,baseRevision:this.revision,operation:crypto.randomUUID()};
-        void this.draft().catch(()=>{});this.notify("Сохранение…");
+        this.saveFailed=false;void this.draft().catch(()=>{});this.notify("Сохранение…");
         let revision:number;
-        try {({revision}=await projectApi<Receipt>("",request));}
+        try {
+          ({revision}=await projectApi<Receipt>("",request));
+          if(!Number.isSafeInteger(revision) || revision<1)throw new ProjectRequestError("Хранилище не подтвердило ревизию проекта.",0);
+        }
         catch(error) {
-          if(!(error instanceof ProjectRequestError) || error.status!==409 || retries++>=3)throw error;
+          if(!isRevisionConflict(error) || retries++>=3)throw error;
           this.pending=undefined;
           await this.readLatest();
           continue;
@@ -202,7 +239,8 @@ export class ProjectSession {
         this.channel?.postMessage({type:"saved",revision});
         // A replay can acknowledge an older revision than another window has
         // already saved. Re-read before sending any edits made during the PUT.
-        await this.readLatest();
+        try {await this.readLatest();}
+        catch(error){if(this.dirty || isRevisionConflict(error))throw error;}
       }
       if(this.stopped || this.blocked)return false;
       if(this.dirty){this.update(this.latest);return true;}
@@ -210,12 +248,14 @@ export class ProjectSession {
       this.recovered=undefined;
       if(this.forkSource){
         await writeDraft(this.forkSource.key).catch(()=>{});
+        if(this.forkSource.recovered)await removeRecoveredDraft(this.forkSource.recovered).catch(()=>{});
         this.forkSource=undefined;
       }
-      this.notify("Сохранено на сервере");
+      this.saveFailed=false;this.notify("Сохранено на сервере");
       return true;
     } catch(error) {
-      this.blocked=error instanceof ProjectRequestError && error.status===409;
+      this.blocked=isRevisionConflict(error);
+      this.saveFailed=!this.blocked && this.dirty && (this.saveFailed || save || !!this.pending);
       // Retry ambiguous network outcomes with the same operation ID.
       if(error instanceof ProjectRequestError && error.status>=400 && error.status<500 && !this.blocked) this.pending=undefined;
       const local=await this.draft().then(()=>true,()=>false);

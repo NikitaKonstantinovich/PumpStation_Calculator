@@ -16,15 +16,15 @@ import { selectJointFasteners } from "./line-spec-parts";
 import { minimumStandardBoltLength } from "./joint-fastener-length";
 import fastenerReference from "./suction-fasteners.json";
 import sensorNipples from "../data/sensor-nipple-reference.json";
-import sensorNipplePn25Policy from "../data/sensor-nipple-pn25-policy.json";
 import { SENSOR_FIELDS, sensorManagedColumns, sensorNippleReferenceFor, adoptedSensorPressure } from "./component-sensor-nipples";
 import { collectorInstrumentDimensions } from "./collector-instrument-dimensions";
 import cadDimensions from "../data/component-cad-dimensions.json";
+import kompasSteelDimensions from "../data/st20-kompas-cad-dimensions.json";
 import reducerSeatingApprovals from "../data/insert-reducer-seating-approvals.json";
 import analogDimensions from "../data/insert-analog-dimensions.json";
 import { applyInsertAnalogLengths } from "./component-insert-analogs";
-import { CAD_COLUMNS, readCadDimensions } from "./component-cad-dimensions";
-import { applySt20ReducerProvenance } from "./component-st20-reducers";
+import { readCadDimensions } from "./component-cad-dimensions";
+import { applySt20ReducerProvenance, isUnlistedSteelInsert } from "./component-st20-reducers";
 import { deduplicateInsertParts, UNCONFIRMED_INSERT_ENGINEERING, type InsertCatalog, type InsertConnection, type InsertEngineering, type InsertMaterial, type InsertPart, type InsertPartKind, type InsertSensorPlug, type InsertStandardBolt } from "./component-insert-calculations";
 
 type Item = BindingCatalog["items"][number];
@@ -40,22 +40,25 @@ const fieldValue = (item: Item, pattern: RegExp) => numeric(findField(item, patt
 const materialOf = (item: Item): InsertMaterial | null => /AISI\s*304/i.test(item.family) ? "aisi304" : /(?:сталь|ст[.\s]*)\s*20/i.test(item.family) ? "st20" : null;
 
 const connectionKinds: InsertConnection[] = ["flanged", "collar", "threaded"];
+// The equipment catalogue also publishes measured steel STEP dimensions in D1.
+const steelCadDimensions = { ...kompasSteelDimensions, rows: [...cadDimensions.rows, ...kompasSteelDimensions.rows] };
 /** Confirmed in the user's engineering clarification; unrelated unknowns stay unresolved. */
 export const CONFIRMED_INSERT_ENGINEERING: InsertEngineering = {
   ...UNCONFIRMED_INSERT_ENGINEERING,
-  sensorNipplePn25Allowance: sensorNipplePn25Policy as InsertEngineering["sensorNipplePn25Allowance"],
   variantSelection: { source: "Решение пользователя 26.10.2026: по одному исполнению для DN, PN, материала, геометрии и сгона; разные соединения отдельно. По возможности используются комплектующие исходной базы, недостающие данные принимаются из аналогов. Полный расчёт имеет приоритет; среди полных вариантов предпочтительна исходная база." },
   compactThreaded: { source: "Решения пользователя 29.10.2026: готовые приварные резьбовые концы обоих материалов, только одинаковый DN до 2 дюймов; компактная сборка без дополнительной трубы. Норма стыкового соединения наследует принятую методику воротников 2πD; зазор не прибавляется.", weldFactor: 2 },
   flangeBoring: flangeBoringPolicy as InsertEngineering["flangeBoring"],
   reducerSeatingApprovals: reducerSeatingApprovals.rows as InsertEngineering["reducerSeatingApprovals"],
   reducerReadyBoreSeating: reducerSeatingApprovals.readyBorePolicy,
-  flangedEndExclusions: { dns: [15, 20, 25], source: "Уточнение пользователя 26.10.2026: DN15, DN20 и DN25 не используются во фланцевом исполнении вставок. Исключены приварные фланцы и воротники со свободным фланцем на каждом конце; резьбовые концы сохраняются при наличии подтверждённых деталей." },
+  flangedEndExclusions: { dns: [15, 20, 25], compactPumpAdapter:{dn:25, pn:16}, source: "Для DN15, DN20 и DN25 принято резьбовое исполнение. Для обвязки насоса с фланцем DN25 PN16 и резьбовой арматурой применяется компактная прямая вставка фланец–резьба без бокового сгона." },
   collarSelections: collarDimensions.insertSelections as InsertEngineering["collarSelections"],
   collarAssembly: collarDimensions.assembly,
   weldOuterDiameterTolerance: { exclusiveLimitMm: 4, source: "Решение пользователя 16.11.2026: при расчёте сварных стыков вставки допускается разница наружных диаметров менее 4 мм." },
   connectionPairs: connectionKinds.flatMap(left => connectionKinds.map(right => ({ left, right, source: "Уточнение пользователя 04.10.2026: все возможные сочетания; резьба не более 2 дюймов" }))),
   looseFlangeInBom: { include: true, source: "Уточнение пользователя 14.11.2026: свободные фланцы входят в состав и стоимость вставки, как у коллекторов, и не оплачиваются повторно отдельными строками станции. Они не добавляют осевую длину или сварной шов." },
-  sensorNipple: { dn: 15, threadGender: "male", withPlug: true, source: "Уточнение пользователя 05.10.2026: приварной сгон DN15 для реле давления с заглушкой; стандартная наружная резьба 1/2 дюйма; длина сгона не требуется для расчёта, стоимость за штуку" },
+  sensorNipple: { dn: 25, threadGender: "male", orientation: "side",
+    weldOnStubIds: ["thread-end:dnru-d270-18512", "thread-end:newkey-nk-ne25-4"],
+    source: "Для мембранного бака от 50 л нужна одна прямая вставка с боковым приварным сгоном DN25 между обратным и запорным клапанами на напорной линии крайнего насоса." },
   straightLength: { model: "017W-line-spec", basis: "standard-bolt", source: "Уточнение пользователя 05.10.2026: длину трубы определять тем же подбором крепежа 017W по DN/PN/материалу, что в обвязке; selectJointFasteners в line-spec-parts.ts; полная длина выбранного каталожного болта" },
   flangeAssembly: { faceOffsetMm: 5, clearanceFactor: 1.1, fastenerModels: ["017W-line-spec", "010C-line-spec"], source: "Уточнение пользователя 05.10.2026: торец основы не доходит до наружной плоскости каждого приварного фланца на 5 мм; уточнение 26.10.2026: только для прямых вставок внутренний зазор между фланцами не менее 1,1 × max(полная длина крепежа затвора 017W, обратного клапана 010C); подбор крепежа из обвязки" },
 
@@ -90,7 +93,8 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
     const price = item.prices.find(price => price.currency === "RUB" && /(?:^|\/)\s*Цена(?:,|\s|$)/i.test(price.label) && (kind === "pipe" ? /₽\s*\/м|руб.*\/м/i.test(price.label) : !/\/кг|\/м(?:\.|\b)/i.test(price.label)));
     const dimensionSources: Record<string, string> = {};
     const dimension = (key: string, pattern: RegExp) => {
-      const field = findField(item, pattern), value = numeric(field?.value);
+      const field = item.fields.find(field => !field.column.startsWith("CALC_CAD_") && pattern.test(field.headerPath.at(-1) ?? ""));
+      const value = numeric(field?.value);
       const collarSource = kind === "collar" && field && [COLLAR_COLUMNS.length, COLLAR_COLUMNS.thickness, COLLAR_COLUMNS.diameter].some(column => column === field.column) ? findField(item, /^Источник размеров воротника$/i)?.value : null;
       const explicitSource = collarSource ?? (key === "lengthMm" ? findField(item, /^Источник длины$/i)?.value : kind === "threadEnd" ? findField(item, /^Источник размеров$/i)?.value : null);
       if (value !== null) dimensionSources[key] = explicitSource ? String(explicitSource) : source(item, field);
@@ -135,6 +139,7 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
     if (acceptedMaterials) part.source += `; ${acceptedMaterials.materials}; ${acceptedMaterials.source}`;
     if (kind === "threadEnd") {
       part.origin = "supplement";
+      part.threadLengthMm = dimension("threadLengthMm", /^Длина резьбы, мм$/i);
       part.source += `; ${findField(item, /^Источник размеров$/i)?.value ?? ""}; цена: ${findField(item, /^Источник цены$/i)?.value ?? ""}; ${findField(item, /^Дата проверки$/i)?.value ?? ""}`;
       if (price?.label.includes("по аналогу")) part.source += `; ${findField(item, /^Примечание$/i)?.value ?? ""}`;
     }
@@ -237,10 +242,8 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       else { part.lengthMm = null; delete part.dimensionSources.lengthMm; part.warnings.push("Нормативная длина перехода устарела: изменились исходная книга или физические размеры; требуется повторная проверка ГОСТ"); }
     }
     if (part.kind === "reducer" && item.fields.some(field => field.column.startsWith("CALC_CAD_"))) {
-      const cad = readCadDimensions(item, data.source.sha256, cadDimensions);
+      const cad = readCadDimensions(item, data.source.sha256, material === "st20" ? steelCadDimensions : cadDimensions);
       for (const key of ["cylindricalLengthLargeMm", "cylindricalLengthSmallMm"] as const) {
-        // Never let unverified persisted CAD values pass through the generic cell reader.
-        if (item.fields.some(field => field.column === CAD_COLUMNS[key])) { part[key] = null; delete part.dimensionSources[key]; }
         if (cad.dimensions[key] !== undefined) { part[key] = cad.dimensions[key]; part.dimensionSources[key] = cad.source; }
       }
       if (cad.dimensions.lengthMm !== undefined && (part.lengthMm === null || part.lengthMm === cad.dimensions.lengthMm)) {
@@ -268,6 +271,7 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
   }
   applyInsertAnalogLengths(parts, data, analogDimensions);
   for (const part of parts) {
+    if (data.source.sha256 === standards.sourceSha256 && isUnlistedSteelInsert(part)) part.excludedFromStandardInserts = true;
     if (!part.warnings.length && data.source.sha256 === standards.sourceSha256) adoptStandardSteelReducerLength(part);
     const reason = unresolvedLengths.get(part);
     if (part.lengthMm === null && reason) part.warnings.push(reason);
@@ -303,17 +307,22 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       const reference = fastenerReference.find(row => row.dn === part.dn && row.pn === part.pn);
       const check = model === "010C-line-spec", label = check ? "010C" : "017W";
       const collarSelection = effectiveEngineering.collarSelections?.find(rule => rule.dn === part.dn && rule.material === part.material && rule.insertPns.includes(part.pn!));
-      const selected = selectJointFasteners(data, part.material, part.dn, part.pn!, check ? { gaskets: 2, thickness: reference?.wafer010CLength ?? null, fastener: "stud", source: reference?.checkValveSource } : true, collarSelection?.componentId, endPartId);
+      const selected = selectJointFasteners(data, part.material, part.dn, part.pn!,
+        check ? { gaskets: 2, thickness: reference?.wafer010CLength ?? null, fastener: "stud", source: reference?.checkValveSource }
+          : { gaskets: 0, thickness: reference?.wafer017WLength ?? null, allowStudFallback: true },
+        collarSelection?.componentId, endPartId);
       if (!selected) return [];
+      const stud = selected.stack.fastener === "stud";
       const warnings: string[] = [...selected.warnings];
       if (selected.flangeThickness === null) warnings.push(`Подбор крепежа ${label} из обвязки: нет суммарной толщины фланцев ${part.material === "aisi304" ? "AISI304" : "СТ20"} DN${part.dn} PN${part.pn}`);
       if (selected.stack.thickness === null) warnings.push(`Подбор крепежа ${label} из обвязки: нет длины корпуса DN${part.dn} PN${part.pn}`);
       if (!selected.nutWidth) warnings.push(`Нет осевого размера гайки М${selected.diameter} в каталоге крепежа`);
       if (!selected.washerWidth) warnings.push(`Нет толщины шайбы М${selected.diameter} в каталоге крепежа`);
-      if (selected.length !== null && !selected.bolt) warnings.push(`Нет ${check ? "стандартной шпильки" : "стандартного болта"} М${selected.diameter} длиной не менее ${selected.length} мм в каталоге крепежа`);
-      const provenance = `${effectiveEngineering.straightLength!.source}; ${label}: ${selected.source}; гаек ${selected.ends} × ${selected.nut?.id ?? "не найдена"}; шайб ${selected.ends} × ${selected.washer?.id ?? "не найдена"}; ${check ? "шпилька" : "болт"} ${selected.bolt?.id ?? "не найден"}`;
+      if (selected.length !== null && !selected.bolt) warnings.push(`Нет ${stud ? "стандартной шпильки" : "стандартного болта"} М${selected.diameter} длиной не менее ${selected.length} мм в каталоге крепежа`);
+      const provenance = `${effectiveEngineering.straightLength!.source}; ${label}: ${selected.source}; гаек ${selected.ends} × ${selected.nut?.id ?? "не найдена"}; шайб ${selected.ends} × ${selected.washer?.id ?? "не найдена"}; ${stud ? "шпилька" : "болт"} ${selected.bolt?.id ?? "не найден"}`;
       const dimensionValues: Array<[string, number | null]> = [[`${label}: суммарная толщина двух фланцев`, selected.flangeThickness], [`${label}: длина корпуса для подбора крепежа`, selected.stack.thickness], [`${label}: суммарная толщина прокладок`, selected.stack.gaskets * 2], [`${label}: осевой размер гайки`, selected.nutWidth], [`${label}: толщина шайбы`, selected.washerWidth], [`${label}: суммарный выступ резьбы`, selected.ends * 5]];
       return [{ dn: part.dn, pn: part.pn!, material: part.material, model, threadDiameterMm: selected.diameter,
+        ...(stud ? { fastener: "stud" as const } : {}),
         ...(endPartId ? { endPartId } : {}),
         minimumLengthMm: selected.length, standardLengthMm: selected.standardLength, componentId: selected.bolt?.id ?? null, source: provenance, warnings,
         dimensions: [...dimensionValues.map(([name, value]) => ({ name, value, unit: "мм" as const, source: provenance })), ...selected.flangeDimensions] }];

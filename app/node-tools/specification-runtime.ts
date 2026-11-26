@@ -9,10 +9,12 @@ import { coreVisibleSpecificationItems } from "../specification-presentation";
 import { coreAssessSpecification } from "../specification-readiness";
 import { normalizeSpecificationItems } from "../specification-items";
 import type { Pump } from "../pump-catalog";
+import type { SmartCabinet } from "../smart-cabinet-types";
 import type { Diagnostic, ToolContext, Values } from "./schema";
 import type { SpecificationData, SpecificationManualRow, SpecificationResult } from "./specification-nodes";
 import { applySpecificationNotices } from "./specification-notices";
 import { componentMassData } from "./component-masses";
+import { applyElectricalKit } from "../station-electrical-kit";
 
 const primitiveProgram = { version: "node-specification-primitives", plans: {}, args: {} };
 const pure = <T,>(run: () => T): T => withEvaluationProgram(primitiveProgram, run);
@@ -89,15 +91,17 @@ export function executeSpecificationOperation(step: Step, values: Values, _conte
       case "spec.pumps": return { batch: prepare(step, values) };
       case "spec.cabinet": {
         let b = values.batch as Batch | null;
+        let eligibleSmartCabinets: SmartCabinet[] | undefined;
         const configured = values.configured as CabinetResult | null;
         if (b && b.settings.stationType === "smart" && step.links.some(link => link.input === "configured")) {
           const candidate = configured?.cabinet;
           const canonical = b.resources.smartCabinets?.find(c => c.id === candidate?.id);
           const matches = configured?.fingerprint === cabinetSourceKey(b.project) && configured.status === "ready" && !!canonical && JSON.stringify(canonical) === JSON.stringify(candidate);
           const message = configured?.message || "Конфигуратор ШУ не подтвердил шкаф для текущих насосов и справочников.";
-          b = { ...b, resources: { ...b.resources, smartCabinets: matches ? [canonical!] : [] }, nodeIssues: [...b.nodeIssues, ...(!matches ? [{ node: step.id, key: "configured", severity: "warning" as const, message }] : [])] };
+          eligibleSmartCabinets = matches ? [canonical!] : [];
+          b = { ...b, nodeIssues: [...b.nodeIssues, ...(!matches ? [{ node: step.id, key: "configured", severity: "warning" as const, message }] : [])] };
         }
-        return { value: b ? { ...coreStationCabinetRows(b), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null };
+        return { value: b ? { ...coreStationCabinetRows({ ...b, eligibleSmartCabinets }), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null };
       }
       case "spec.frame": { const b = values.batch as CabinetBatch | null; return { work: b ? { ...coreStationFrameRows(b), nodeIssues: b.nodeIssues, manualRows: b.manualRows } : null }; }
       case "spec.lines": { const work = values.work as Work | null; return { value: work ? coreStationLines(work) : null }; }
@@ -109,6 +113,7 @@ export function executeSpecificationOperation(step: Step, values: Values, _conte
         return { value: { ...work, next: coreRefreshSuctionSpecification(work.next, components, true, pumps, true) } };
       }
       case "spec.options": { const work = values.work as Work | null; return { value: work ? coreStationOptions(work) : null }; }
+      case "electrical.selectKit": return { value: values.work ? applyElectricalKit(values.work as Work) : null };
       case "spec.finalize": { const work = values.work as Work | null; return { result: work ? { project: coreFinalizeStation(work), pumps: work.resources.pumps ?? [], resources: work.resources, issues: work.nodeIssues, manualRows: work.manualRows } satisfies Result : null }; }
       case "spec.readiness": {
         const specification = data(values.result);

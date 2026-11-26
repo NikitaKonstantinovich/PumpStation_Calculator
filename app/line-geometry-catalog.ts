@@ -126,7 +126,7 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   const reon = reonModels.rows.find(model => model.series === reonSeries && model.dn === result.dn);
   if (reon) {
     result.valveModels = [{
-      drive: reon.drive, series: reon.series, source: `${reonModels.source} • ${reon.series} DN${reon.dn}`,
+      drive: reon.drive, series: reon.series, source: `${reonModels.source} • ${"modelSeries" in reon ? `${reon.modelSeries} для ${reon.series}` : reon.series} DN${reon.dn}`,
       cadSource: {path: reon.source, hash: reon.sourceHash}, length: reon.length, catalogLength: reon.catalogLength,
       shape: {kind: "mesh", meshUrl: reon.meshUrl, modelHash: reon.sourceHash, meshBounds: reon.bounds as Bounds,
         modelPosition: reon.position as Vec3, modelRotation: reon.rotation as Vec3},

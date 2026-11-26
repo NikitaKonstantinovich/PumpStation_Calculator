@@ -277,6 +277,8 @@ class ContractTests(unittest.TestCase):
                     (folder/"resolved.json").write_text(json.dumps(dict(instances=parts,omissions=[])))
                     (folder/"sources.json").write_text("{}")
                 elif stage=="solidworks":
+                    (folder/"snapshot").mkdir()
+                    (folder/"snapshot/PumpStation.SLDASM").write_bytes(b"verified native fixture")
                     (folder/"verification.json").write_text(json.dumps(dict(instances=parts)))
                     (folder/"import-diagnostics.json").write_text(json.dumps([dict(name="Затвор",warning="Поверхностное тело сохранено")]))
         with tempfile.TemporaryDirectory() as temp:
@@ -619,6 +621,186 @@ except ImportError: HAS_OCP = False
 
 @unittest.skipUnless(HAS_OCP, "OCP Python required")
 class GeometryTests(unittest.TestCase):
+    def test_elevation_elbows_are_exported_as_hollow_solids_with_two_matching_weld_faces(self):
+        import math
+        from OCP.BRepCheck import BRepCheck_Analyzer
+        from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+        from OCP.BRepGProp import BRepGProp
+        from OCP.GProp import GProp_GProps
+        from OCP.IFSelect import IFSelect_RetDone
+        from OCP.STEPControl import STEPControl_Reader
+        from OCP.TopAbs import TopAbs_FACE, TopAbs_IN, TopAbs_OUT, TopAbs_SOLID
+        from OCP.TopExp import TopExp_Explorer
+        from OCP.gp import gp_Pnt
+
+        for outer, inner, radius, angle in ((42.4,36.4,48,45), (21.3,17.3,29,7.5), (820,800,1200,22.5)):
+            with self.subTest(outer=outer, angle=angle), tempfile.TemporaryDirectory() as tmp, patch.object(prepare, "library", return_value=[]):
+                folder = Path(tmp)
+                geometry = dict(kind="elbow", outerMm=outer, innerMm=inner, bendRadiusMm=radius, bendAngleDeg=angle)
+                poses = [prepare.IDENTITY, [-1,0,0,0,1,0,0,0,-1,.25,0,.1,1,0,0,0]]
+                instances = [dict(id=str(i), name="Отвод", geometry=geometry, transform=p) for i,p in enumerate(poses)]
+                (folder / "request.json").write_text(json.dumps(dict(manifest=dict(instances=instances))), encoding="utf8")
+                prepare.prepare(folder, folder)
+                resolved = json.loads((folder / "resolved.json").read_bytes())
+                self.assertEqual(resolved["omissions"], [])
+                parts = resolved["instances"]
+                self.assertEqual([part["transform"] for part in parts], poses)
+                self.assertEqual(parts[0]["path"], parts[1]["path"])
+                # SOLIDWORKS 2023 imported a STEP toroidal surface as the long
+                # way around even though OCCT's reader reported the correct volume.
+                exchange = Path(parts[0]["path"]).read_bytes()
+                self.assertNotIn(b"TOROIDAL_SURFACE(", exchange)
+                self.assertIn(b"RATIONAL_B_SPLINE_SURFACE(", exchange)
+                reader = STEPControl_Reader()
+                self.assertEqual(reader.ReadFile(parts[0]["path"]), IFSelect_RetDone)
+                self.assertEqual(reader.TransferRoots(), 1)
+                body = reader.OneShape()
+                self.assertEqual(body.ShapeType(), TopAbs_SOLID)
+                self.assertTrue(BRepCheck_Analyzer(body).IsValid())
+                section = math.pi * (outer**2 - inner**2) / 4
+                radians = math.radians(angle)
+                volume = section * radius * radians
+                properties = GProp_GProps()
+                BRepGProp.VolumeProperties_s(body, properties, 1e-9)
+                self.assertAlmostEqual(properties.Mass(), volume, delta=volume*1e-8)
+
+                # The two annular end faces connect to the pipe at its nominal bore.
+                ends = []
+                faces = TopExp_Explorer(body, TopAbs_FACE)
+                while faces.More():
+                    props = GProp_GProps()
+                    BRepGProp.SurfaceProperties_s(faces.Current(), props, 1e-9)
+                    if math.isclose(props.Mass(), section, rel_tol=1e-8):
+                        ends.append(props.CentreOfMass().Coord())
+                    faces.Next()
+                expected = [(0,0,0), (radius*math.sin(radians), 0, radius*(1-math.cos(radians)))]
+                self.assertEqual(len(ends), 2)
+                for actual, target in zip(sorted(ends), expected):
+                    self.assertLess(math.dist(actual, target), 1e-6)
+                # Probe both sides of each weld face in the wall, along the
+                # outward inlet and outlet normals. The central bore stays open.
+                for center, normal in zip(expected, [(-1,0,0),(math.cos(radians),0,math.sin(radians))]):
+                    for offset, state in [(-0.01, TopAbs_IN), (0.01, TopAbs_OUT)]:
+                        x, y, z = [c + offset*n for c, n in zip(center, normal)]
+                        point = gp_Pnt(x, y + (outer+inner)/4, z)
+                        self.assertEqual(BRepClass3d_SolidClassifier(body, point, 1e-6).State(), state)
+                    self.assertEqual(BRepClass3d_SolidClassifier(body, gp_Pnt(*center), 1e-6).State(), TopAbs_OUT)
+
+    def test_reon_step_keeps_source_placements_and_uses_short_unique_product_names(self):
+        from collections import Counter
+        from io import BytesIO
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+        from OCP.IFSelect import IFSelect_RetDone
+        from OCP.STEPControl import STEPControl_Reader
+        from OCP.StepBasic import StepBasic_Product
+        from OCP.StepRepr import StepRepr_NextAssemblyUsageOccurrence
+        from OCP.TopAbs import TopAbs_SOLID
+        from OCP.TopExp import TopExp_Explorer
+
+        def inspect(path):
+            reader = STEPControl_Reader()
+            self.assertEqual(reader.ReadStream(path.name, BytesIO(path.read_bytes())), IFSelect_RetDone)
+            model = reader.StepModel()
+            names, types = [], Counter()
+            for i in range(1, model.NbEntities()+1):
+                entity = model.Value(i)
+                types[type(entity).__name__] += 1
+                if isinstance(entity, (StepBasic_Product, StepRepr_NextAssemblyUsageOccurrence)):
+                    names.append(entity.Name().ToCString())
+            self.assertGreater(reader.TransferRoots(), 0)
+            bounds = []
+            explorer = TopExp_Explorer(reader.OneShape(), TopAbs_SOLID)
+            while explorer.More():
+                box = Bnd_Box()
+                BRepBndLib.AddOptimal_s(explorer.Current(), box, False, False)
+                bounds.append(tuple(round(v, 5) for v in (*box.CornerMin().Coord(), *box.CornerMax().Coord())))
+                explorer.Next()
+            return types, sorted(bounds), names
+
+        models = prepare.read_catalog(LIBRARY_ROOT, "reon-valve-models.json")
+        row = next(r for r in models["rows"] if r["series"] == "RSV811" and r["dn"] == 100)
+        native = LIBRARY_ROOT / row["source"]
+        if not native.is_file():
+            self.skipTest("Install the REON valve STEP library to compare the source assembly")
+        instance = dict(payload()["manifest"]["instances"][0], geometry=dict(kind="native", hash=row["sourceHash"], source=row["source"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp)
+            (job/"request.json").write_text(json.dumps(dict(manifest=dict(instances=[instance]))), encoding="utf8")
+            prepare.prepare(LIBRARY_ROOT, job)
+            result = json.loads((job/"resolved.json").read_bytes())
+            self.assertFalse(result["omissions"])
+            part, = result["instances"]
+            self.assertEqual((part["sourceFile"], part["sourceHash"], part["transform"]), (row["source"], row["sourceHash"], instance["transform"]))
+            self.assertEqual(json.loads((job/"sources.json").read_bytes()), {str(native):row["sourceHash"]})
+            staged = Path(part["path"])
+            self.assertEqual(staged.parent, job/"inputs")
+            original_types, original_bounds, _ = inspect(native)
+            types, bounds, names = inspect(staged)
+            self.assertEqual(types, original_types)
+            self.assertTrue(bounds)
+            self.assertEqual(bounds, original_bounds)
+            self.assertTrue(names)
+            for name in names:
+                self.assertRegex(name, r"^rv-[0-9a-f]{12}-(part|inst)-[0-9]+$")
+            self.assertEqual(len(names), len(set(names)))
+
+    def test_prepares_both_switches_and_the_registered_layout_plates_in_saved_poses(self):
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+        registry = prepare.read_catalog(LIBRARY_ROOT, "reon-valve-models.json")
+        controls = registry["controls"]
+        assets = [controls["switch"], controls["switch"], *(r["bracket"] for r in controls["rows"] if not r["bracket"].get("source"))]
+        instances = []
+        for i, asset in enumerate(assets):
+            transform = list(prepare.IDENTITY)
+            transform[9] = i / 10
+            instances.append(dict(id=str(i), name=asset["name"], transform=transform, geometry=dict(kind="native", hash=asset["sourceHash"])))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(prepare, "library", return_value=[]):
+            job = Path(tmp)
+            (job/"request.json").write_text(json.dumps(dict(manifest=dict(instances=instances))), encoding="utf8")
+            prepare.prepare(job, job)
+            result = json.loads((job/"resolved.json").read_bytes())
+            self.assertEqual(result["omissions"], [])
+            self.assertEqual(len(result["instances"]), len(instances))
+            self.assertEqual(result["instances"][0]["documentKey"], result["instances"][1]["documentKey"])
+            for part, asset, requested in zip(result["instances"], assets, instances):
+                self.assertEqual(part["origin"], "generated")
+                self.assertEqual(part["transform"], requested["transform"])
+                self.assertTrue(Path(part["path"]).is_file())
+                box = Bnd_Box()
+                BRepBndLib.AddOptimal_s(prepare.generate(part["geometry"]), box, False, False)
+                for actual, expected in zip((*box.CornerMin().Coord(), *box.CornerMax().Coord()), asset["bounds"]):
+                    self.assertAlmostEqual(actual, expected, places=5)
+
+    def test_new_and_saved_insertion_nipples_use_their_bore_and_keep_unresolved_articles_out(self):
+        import math
+        steel, stainless = "сгоны-резьба-001-r0005", "сгоны-резьба-002-r0017"
+        shape = dict(kind="tube", outerMm=21.3, lengthMm=60)
+        old = dict(kind="unavailable", shape=shape)
+        pose = [0,0,1,0,1,0,-1,0,0,.49,.156,.274,1,0,0,0]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(prepare, "library", return_value=[]):
+            job = Path(tmp)
+            for component_only in (True, False):
+                pieces = [] if component_only else [("sensor-nipple", steel, old)]
+                pieces += [(None, steel, old if component_only else dict(shape, kind="insertion-nipple")),
+                           (None, stainless, dict(shape, kind="insertion-nipple", innerMm=16.1)),
+                           ("sensor-nipple", "unknown", old),
+                           ("sensor-nipple", steel, dict(kind="unavailable", shape=dict(shape, outerMm=28)))]
+                instances = [dict(id=str(i), pieceId=piece, name="Сгон", equipmentId=sku, geometry=g, transform=pose)
+                             for i, (piece, sku, g) in enumerate(pieces)]
+                manifest = dict(projectId="cad-component/insertion/example" if component_only else "station", instances=instances)
+                (job/"request.json").write_text(json.dumps(dict(manifest=manifest)), encoding="utf8")
+                prepare.prepare(job, job)
+                result = json.loads((job/"resolved.json").read_bytes())
+                self.assertEqual([p["id"] for p in result["omissions"]], [p["id"] for p in instances[-2:]])
+                self.assertEqual(len(result["instances"]), len(instances)-2)
+                for part in result["instances"]:
+                    bore = 15.7 if part["equipmentId"] == steel else 16.1
+                    self.assertEqual(part["transform"], pose)
+                    self.assertAlmostEqual(part["geometry"]["innerMm"], bore)
+                    self.assertAlmostEqual(self.volume(prepare.generate(part["geometry"])), math.pi/4*60*(21.3**2-bore**2), places=6)
+
     def test_channel_drilling_survives_prepare_canonicalization(self):
         profile=dict(width=40,height=80,flange=7.4,web=4.5,rootRadius=6.5,toeRadius=3.5)
         g=dict(kind="channel-member",profile=profile,member=dict(id="rear",axis="x",opening=1,start=0,end=600,cross=100),
@@ -715,6 +897,32 @@ class GeometryTests(unittest.TestCase):
         for length, slots in ((700, []), (600, [[5.5, 60]]), (800, [[20, 60], [65, 85]])):
             with self.assertRaises(ValueError):
                 prepare.generate(dict(kind="frame-profile", lengthMm=length, slots=slots))
+
+    def test_profile_rivet_seats_cut_the_web_at_the_specified_centers(self):
+        import math
+        from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+        from OCP.TopAbs import TopAbs_IN, TopAbs_OUT
+        from OCP.gp import gp_Pnt
+
+        stock = dict(kind="frame-profile", lengthMm=600, slots=[[20, 50], [90, 120], [370, 400]])
+        holes = [dict(centerMm=z, diameterMm=9) for z in (62, 414)]
+        plain = prepare.generate(stock)
+        drilled = prepare.generate({**stock, "roundHoles": holes})
+        self.assertAlmostEqual(self.volume(plain) - self.volume(drilled), 2 * math.pi * 4.5**2 * 2, places=5)
+        for hole in holes:
+            z = hole["centerMm"]
+            for y, expected in ((0, TopAbs_OUT), (4.6, TopAbs_IN)):
+                self.assertEqual(BRepClass3d_SolidClassifier(drilled, gp_Pnt(1, y, z), 1e-6).State(), expected)
+        for invalid in ([holes[0], holes[0]], [dict(centerMm=60, diameterMm=9)], [dict(centerMm=61, diameterMm=9)],
+                        [dict(centerMm=597, diameterMm=9)], [dict(centerMm=250, diameterMm=35)]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                prepare.generate({**stock, "roundHoles": invalid})
+        # Wider SMART installations use cut lengths rounded up to 50 mm.
+        custom = {**stock, "lengthMm": 950, "roundHoles": holes}
+        self.assertAlmostEqual(self.volume(prepare.generate({**custom, "roundHoles": []})) -
+                               self.volume(prepare.generate(custom)), 2 * math.pi * 4.5**2 * 2, places=5)
+        self.assertAlmostEqual(self.volume(prepare.generate(custom)) - self.volume(drilled),
+                               self.volume(prepare.generate({**stock, "slots": []})) * 350 / 600, places=4)
 
     def test_exact_tube_volume_and_flange_holes(self):
         import math

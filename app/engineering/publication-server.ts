@@ -13,14 +13,21 @@ const defaultProgram: Publication = {
   plans: {},
   args: {}
 };
+// Published versions are append-only. Keep one parsed program per database and
+// still resolve the requested row on every read, including after a rollback.
+const lastPublication = new WeakMap<ReturnType<typeof db>, { id: string; program: Publication }>();
 export async function readProgram(id?: string | null): Promise<Publication> {
   if (id === INITIAL_VERSION) return defaultProgram;
-  const database = db(),
-    query = id ? "SELECT program FROM engineering_versions WHERE id=?" : "SELECT program FROM engineering_versions JOIN engineering_state ON active=engineering_versions.id WHERE engineering_state.id=1";
+  const database = db();
+  const cached = lastPublication.get(database);
+  const select = "SELECT v.id, CASE WHEN v.id = ? THEN '' ELSE v.program END AS program FROM engineering_versions v";
+  const query = id ? select + " WHERE v.id = ?" : select + " JOIN engineering_state s ON v.id = s.active WHERE s.id = 1";
   const statement = database.prepare(query);
   let row;
   try {
-    row = await (id ? statement.bind(id) : statement).first<{
+    const cachedId = cached?.id ?? null;
+    row = await (id ? statement.bind(cachedId, id) : statement.bind(cachedId)).first<{
+      id: string;
       program: string;
     }>();
   } catch (error) {
@@ -28,5 +35,8 @@ export async function readProgram(id?: string | null): Promise<Publication> {
     throw error;
   }
   if (!row) throw new GraphError("Версия инженерного графа отсутствует.", 404);
-  return JSON.parse(row.program) as Publication;
+  if (cached && row.id === cached.id) return cached.program;
+  const program = JSON.parse(row.program) as Publication;
+  lastPublication.set(database, { id: row.id, program });
+  return program;
 }

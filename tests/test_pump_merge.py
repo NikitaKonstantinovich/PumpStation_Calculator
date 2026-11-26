@@ -100,7 +100,7 @@ class MergeTests(unittest.TestCase):
             self.assertTrue(merge.present(value))
 
     def test_model_normalization_does_not_merge_executions(self):
-        self.assertEqual(merge.model_key('CHLF(T)15-30'), merge.model_key('CHLF15-30'))
+        self.assertNotEqual(merge.model_key('CHLF(T)15-30'), merge.model_key('CHLF15-30'))
         self.assertEqual(merge.model_key('CDM 32-3'), merge.model_key('CDM32-3'))
         self.assertNotEqual(merge.model_key('CDM32-3'), merge.model_key('CDMF32-3'))
         self.assertNotEqual(merge.model_key('ECH(M)2-30'), merge.model_key('ECH2-30'))

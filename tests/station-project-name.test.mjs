@@ -62,5 +62,11 @@ test('name resolution respects product and source pins, waits for catalog and ev
   assert.deepEqual(workspaceStationName(program,data,{},evaluate),{needsCatalog:true});
   const resources={pump_catalog_v2:{id:'pinned',items:[{variantId:'main',pump:main},{variantId:'second',pump:second}]}};
   assert.equal(workspaceStationName(program,data,resources,evaluate).name,'Насосная установка совмещенная WENARD FS 3/2 CDM 32-2/CHLF(T) 10-30 - 12-3');
+  resources.pump_catalog_v2.items[0].pump={...main,type:'vertical_multistage'};
+  resources.pump_catalog_v2.items[1].pump={...second,type:'horizontal_multistage'};
+  program.plans.selection.steps.push({id:'selection/check',operation:'pump.select'});
+  const verify=(valid)=>id=>id==='settings'?evaluate(id):{trace:{'selection/check':{outputs:{selection:{valid,variantId:'main'}}}}};
+  assert.doesNotMatch(workspaceStationName(program,data,resources,verify(true)).name,/CHLF/);
+  assert.match(workspaceStationName(program,data,resources,verify(false)).name,/CHLF/);
   program.algorithmId='unrelated';assert.deepEqual(workspaceStationName(program,data,resources,()=>{throw Error('must not evaluate');}),{needsCatalog:false});
 });

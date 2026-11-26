@@ -21,6 +21,11 @@ function fixture({pumpDn=40,pumpConnection="threaded",valveDn=40,valveConnection
   p.entities["station-collectors"].suction.overrides={connection:network,dn:networkDn??(network==="flanged"?100:50)};
   return synchronizeCollectors(p);
 }
+function pressureFixture(options) {
+  const p = fixture(options);
+  p.entities["station-settings"].pressureChecksEnabled = true;
+  return p;
+}
 const build=p=>buildSuctionSpec(p,binding,catalog);
 const byRole=(rows,role)=>rows.find(x=>x.section==="suction"&&x.assemblyRole===role);
 
@@ -148,7 +153,7 @@ test("secondary branches scale independently while common instruments do not dou
 const {refreshSuctionSpecification:refresh}=await loadTs(new URL("../app/station-hydraulic-calculation.ts",import.meta.url));
 test("inlet pressure refreshes collector and each selected part through head/PN changes and save/load",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
-  let p=fixture({pumpDn:65,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"});
+  let p=pressureFixture({pumpDn:65,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"});
   p.entities["station-settings"].inletHead=200;
   p=refresh(synchronizeCollectors(p),db,true);
   const collector=()=>p.entities["station-spec"].items.find(i=>i.option==="suctionCollector");
@@ -177,7 +182,7 @@ test("inlet pressure refreshes collector and each selected part through head/PN 
 });
 
 test("fallback gasket warning and price survive pressure warning removal; changed catalogue rating is rechecked",()=>{
-  let p=fixture({networkDn:150,pumpDn:150,valveDn:150,pumpConnection:"flanged",valveConnection:"flanged",pn:25});
+  let p=pressureFixture({networkDn:150,pumpDn:150,valveDn:150,pumpConnection:"flanged",valveConnection:"flanged",pn:25});
   const items=structuredClone(binding.items);
   // Only a lower PN16 gasket remains for this DN; selection still uses the existing fallback rule.
   const candidates=items.filter(i=>i.catalogId==="прокладки"&&i.fields.some(f=>f.headerPath.at(-1)==="DN"&&Number(f.value)===150));
@@ -207,7 +212,7 @@ test("fallback gasket warning and price survive pressure warning removal; change
 
 test("PN25 common collector retains a warning on actual PN16 equipment in its first circuit",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
-  let p=fixture({type:"combined",pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"});
+  let p=pressureFixture({type:"combined",pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"});
   p.entities["station-settings"].inletHead=200;
   Object.assign(p.entities["system-input-2"],{flowRate:20,head:30,workingPumpCount:1,reservePumpCount:0,calculated:true});
   p.entities["station-dn"].secondaryPn=25;
@@ -223,7 +228,7 @@ test("PN25 common collector retains a warning on actual PN16 equipment in its fi
 test("zero and negative inlet head keep the smallest suction gauge without PN excess warnings",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
   for(const head of [0,-3]) {
-    let p=fixture();p.entities["station-settings"].inletHead=head;
+    let p=pressureFixture();p.entities["station-settings"].inletHead=head;
     p=refresh(synchronizeCollectors(p),db,true);
     assert.ok(p.entities["station-spec"].items.every(i=>!i.inletPressureCheck?.checks.some(c=>c.status==="exceeded")));
     assert.equal(byRole(p.entities["station-spec"].items,"gauge").equipmentId,"кипиа-001-r0005");
@@ -262,7 +267,7 @@ test("common suction mode refreshes network parts and survives project reload wi
 });
 test("station refresh uses corrected DN, auto-refreshes changed counts and is idempotent",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
-  const once=refresh(fixture({pumpDn:25,valveDn:50}),db,true);
+  const once=refresh(pressureFixture({pumpDn:25,valveDn:50}),db,true);
   const rows=once.entities["station-spec"].items;
   assert.match(rows.find(x=>x.option==="primarySuctionValve").name,/DN25/);
   assert.equal(rows.find(x=>x.option==="primarySuctionValve").status,"confirmation");
@@ -292,7 +297,7 @@ test("partially entered nozzle never falls back to calculated DN or a catalogue 
 
 test("inlet head updates enabled pressure checks while the minimum-range suction instruments stay selected",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
-  let p=refresh(fixture(),db,true);
+  let p=refresh(pressureFixture(),db,true);
   assert.equal(byRole(p.entities["station-spec"].items,"gauge").name,"Манометр");
   assert.equal(byRole(p.entities["station-spec"].items,"gauge").status,"confirmation");
   p.entities["station-settings"].inletHead=30;
@@ -325,7 +330,7 @@ test("inlet head updates enabled pressure checks while the minimum-range suction
 
 test("saved specifications using the previous gauge policy refresh to the priced minimum-range gauge",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
-  const p=refresh(fixture(),db,true);
+  const p=refresh(pressureFixture(),db,true);
   for(const row of p.entities["station-spec"].items.filter(x=>x.generatedBy==="suction-line"))row.sourceFingerprint=row.sourceFingerprint.replace("instruments-v2","instruments-v1");
   const old=byRole(p.entities["station-spec"].items,"gauge");
   old.name="Мановакуумметр";old.price=null;old.equipmentId=undefined;
@@ -346,16 +351,16 @@ test("old and invalid saved inlet heads remain unspecified; negative heads survi
 });
 
 test("network flange gaskets retain compatible execution, quantities and max prices",()=>{
-  const rows=build(fixture({networkDn:80,pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"}));
+  const rows=build(pressureFixture({networkDn:80,pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"}));
   for(const role of ["network-gaskets"]) {
     assert.equal(byRole(rows,role).price,32.94);assert.equal(byRole(rows,role).status,"selected");
     assert.match(byRole(rows,role).details,/PN прокладки 10\/16\/25\/40/);
   }
   assert.equal(byRole(rows,"network-gaskets").quantity,2);
   assert.equal(byRole(rows,"network-gaskets").quantity,2);
-  const pn25=build(fixture({networkDn:100,pumpDn:100,valveDn:100,pumpConnection:"flanged",valveConnection:"flanged",pn:25}));
+  const pn25=build(pressureFixture({networkDn:100,pumpDn:100,valveDn:100,pumpConnection:"flanged",valveConnection:"flanged",pn:25}));
   assert.equal(byRole(pn25,"network-gaskets").price,100);
-  const missing=build(fixture({networkDn:200,pumpDn:200,valveDn:200,pumpConnection:"flanged",valveConnection:"flanged",pn:25}));
+  const missing=build(pressureFixture({networkDn:200,pumpDn:200,valveDn:200,pumpConnection:"flanged",valveConnection:"flanged",pn:25}));
   assert.equal(byRole(missing,"network-gaskets").price,800);
   assert.equal(byRole(missing,"network-gaskets").status,"confirmation");
   assert.match(byRole(missing,"network-gaskets").details,/⚠ Предупреждение:.*требуется PN25.*PN40/);
@@ -382,14 +387,14 @@ test("flax is priced in metres for pump branches and common threaded network con
 });
 
 test("nearest lower PN gasket remains priced with a persisted warning; exact matches stay green",()=>{
-  const p=fixture({networkDn:300,pumpDn:300,valveDn:300,pumpConnection:"flanged",valveConnection:"flanged",pn:16});
+  const p=pressureFixture({networkDn:300,pumpDn:300,valveDn:300,pumpConnection:"flanged",valveConnection:"flanged",pn:16});
   const rows=build(p),gasket=byRole(rows,"network-gaskets");
   assert.equal(gasket.price,350);assert.equal(gasket.status,"confirmation");
   assert.match(gasket.description,/PN прокладки ниже требуемого/);
   p.entities["station-spec"].items=replaceSuctionSpec(p.entities["station-spec"].items,rows);
   const loaded=parseProjectConfig(JSON.parse(JSON.stringify(p))).entities["station-spec"].items;
   assert.equal(byRole(loaded,"network-gaskets").status,"confirmation");
-  const exact=byRole(build(fixture({networkDn:80,pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"})),"network-gaskets");
+  const exact=byRole(build(pressureFixture({networkDn:80,pumpDn:80,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"})),"network-gaskets");
   assert.equal(exact.status,"selected");assert.ok(!exact.description.includes("Предупреждение:"));
 });
 
@@ -415,7 +420,7 @@ test("instrument valve uses the specified article, price and station quantities,
 test("missing and stale valve prices refresh even when the saved selection fingerprint is current",()=>{
   const db={items:binding.items,collectorCatalog:catalog};
   for(const price of [null,455.67]) {
-    const saved=refresh(fixture(),db,true);
+    const saved=refresh(pressureFixture(),db,true);
     const old=byRole(saved.entities["station-spec"].items,"instrument-valve");
     old.price=price;old.status="clarify";
     const updated=refresh(saved,db);

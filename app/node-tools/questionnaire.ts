@@ -18,7 +18,7 @@ export function cabinetSizeField() {
 }
 
 // Adapt the built-in settings graph in memory, including pinned publications.
-export function questionnaireDocument(original: ToolDocument): ToolDocument {
+export function questionnaireDocument(original: ToolDocument, addPumpCableLength = true): ToolDocument {
   const tool = deriveTools(original).find(candidate => candidate.id === "settings" &&
     [previousTitle, QUESTIONNAIRE_TITLE].includes(candidate.name));
   if (!tool) return original;
@@ -34,7 +34,7 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
   const record = typeOf(result?.from);
   if (!form || !result || record?.operation !== "object") return original;
 
-  const addField = (field: Field, after: string, permission: "all" | "options", values: Record<string, string | boolean>) => {
+  const addField = (field: Field, after: string, permission: "all" | "options", values: Record<string, string | boolean>, whenChecked = false) => {
     if (parameter(field.key)) return false;
     const anchor = parameter(after);
     const ui = graph.nodes.find(node => node.id === graph.edges.find(edge =>
@@ -56,11 +56,20 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
         edge.input = "child" + (Number(edge.input.slice(5)) + 1);
       }
     }
+    let control = uiId;
+    if (whenChecked) {
+      control = uiId + "_visible";
+      graph.nodes.push({ id: control, type: "ui.condition", name: field.name, x: ui.x + 300, y, values: {} });
+      graph.edges.push({ from: anchor.id, out: "value", to: control, input: "visible" },
+        { from: anchor.id, out: "value", to: field.key, input: "active" },
+        { from: uiId, out: "value", to: control, input: "child" });
+    }
     graph.edges.push(...graph.edges.filter(edge => edge.to === anchor.id && ["values","defaults","role"].includes(edge.input)).map(edge => ({...edge,to:field.key})),
-      {from:field.key,out:"binding",to:uiId,input:"binding"}, {from:uiId,out:"value",to:section.to,input:"child"+index},
+      {from:field.key,out:"binding",to:uiId,input:"binding"}, {from:control,out:"value",to:section.to,input:"child"+index},
       {from:field.key,out:"value",to:result.from,input:field.key});
-    record.fields.push({...field,direction:"input"});
-    record.fields.find(port => port.key === result.out)?.shape?.push(field);
+    const recordField = whenChecked ? { ...field, required: false } : field;
+    record.fields.push({...recordField,direction:"input"});
+    record.fields.find(port => port.key === result.out)?.shape?.push(recordField);
     return true;
   };
 
@@ -72,6 +81,10 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
   const legacy = doc.tools.find(item => item.id === tool.id);
   if (legacy) legacy.name = QUESTIONNAIRE_TITLE;
   const sizeAdded = addField(cabinetSizeField(), "stationType", "all", {widget:"select"});
+  const cableAdded = addPumpCableLength && addField({
+    ...makeField("pumpCableLengthM", "Длина кабеля", "float", "length", "м"), min: Number.MIN_VALUE,
+    required: true, tooltip: "Длина кабеля для подключения одного насоса",
+  }, "cabinetSeparate", "options", { widget: "number" }, true);
   const dendorAdded = addField({ ...makeField("dendorValves", "Арматура Дендор", "boolean", "flag"), initial: false },
     parameter("vibrationCompensators") ? "vibrationCompensators" : "membraneTank", "options",
     {widget:"toggle"});
@@ -82,5 +95,5 @@ export function questionnaireDocument(original: ToolDocument): ToolDocument {
     delete dendorControl.values.hint;
     return doc;
   }
-  return sizeAdded || dendorAdded || tool.name === previousTitle ? doc : original;
+  return sizeAdded || dendorAdded || cableAdded || tool.name === previousTitle ? doc : original;
 }

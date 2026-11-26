@@ -31,7 +31,7 @@ test("DN125-65 PN25 uses original DN65 and ready Newkey DN125, with one row per 
   }
 });
 
-test("old DN125 bore is unchanged and its candidates still require machining; PN25 sensor carries the project pressure warning", () => {
+test("old DN125 bore is unchanged and its candidates still require machining", () => {
   const oldFlange = catalog.parts.find(part => part.id === "фланцы-007-r0142");
   assert.equal(oldFlange.boreDiameterMm, 135);
   assert.equal(oldFlange.thicknessMm, 30);
@@ -39,7 +39,4 @@ test("old DN125 bore is unchanged and its candidates still require machining; PN
     && row.bom.some(item => item.role === "left-flanged" && item.componentId === oldFlange.id));
   assert.ok(oldRows.length > 0);
   assert.ok(oldRows.every(row => !row.complete && row.price === null && row.warnings.some(reason => /Расточка левого фланца/.test(reason))));
-  const sensor = generateInsertCalculations({ ...input, withSensorNipple: true }, catalog).filter(isTarget);
-  assert.equal(sensor.length, 2);
-  assert.ok(sensor.every(row => row.complete && row.price > 0 && row.assumptions?.some(item => item.code === "sensor-pn25-pressure")));
 });

@@ -7,6 +7,7 @@ import { LEGACY_NOMENCLATURE_CATALOG_ID, LEGACY_NOMENCLATURE_LABEL, routeNomencl
 import type { ComponentCatalog, ComponentGroupId, ComponentItem, ComponentsDatabase } from "./component-database-types";
 import { withComponentMasses } from "./component-mass-catalog";
 import { withFramePrices } from "./frame-calculation/catalog-prices";
+import { withElectricalKitCatalog } from "./electrical-kit-catalog";
 export type RawBindingDatabase = BindingCatalog & {
   catalogs: Array<{
     id: string;
@@ -72,7 +73,7 @@ export function assembleComponentDatabase(binding: RawBindingDatabase, control: 
     }] : []
   }));
   const items = withComponentMasses(withFramePrices(pressureTransducerCatalog([...binding.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems, ...savedInsertions, ...controlItems])).map(routeNomenclature));
-  return {
+  return withElectricalKitCatalog({
     collectorCatalog: makeCollectorCatalog(binding),
     catalogs: [...binding.catalogs.map(catalog => ({
       ...catalog,
@@ -91,5 +92,5 @@ export function assembleComponentDatabase(binding: RawBindingDatabase, control: 
       componentRows: items.length,
       pricedComponentRows: items.filter(item => item.prices.length).length
     }
-  };
+  });
 }

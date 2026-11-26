@@ -18,7 +18,8 @@ export function acceptInstrumentFitting(item:SpecItem):SpecItem {
   if(!isAcceptedInstrumentFitting(item))return item;
   const row=withoutPressureChecks(item);
   return {...row,status:typeof row.price==="number"?"selected":"clarify",technicalStatus:"ready",technicalNotes:[],
-    description:"Подключение принято по исходной CAD-сборке и изображениям пользователя: кран → переходник/футорка → прибор."};
+    description:row.generatedBy==="discharge-line" && row.assemblyRole==="primary-sensor-bush" ? row.details :
+      "Подключение принято по исходной CAD-сборке и изображениям пользователя: кран → переходник/футорка → прибор."};
 }
 
 /** Both local KIP assemblies use the same side-port extension, in this order:

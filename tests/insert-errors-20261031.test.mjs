@@ -12,7 +12,7 @@ const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-cata
 const { generateInsertCalculations, generateInsertCandidates } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
 const { planFlangeBoring } = await loadTs(new URL("../app/component-flange-boring.ts", import.meta.url));
 const catalog = makeInsertCatalog(source);
-const rows = generateInsertCalculations({ dnFrom:50, dnTo:400, materials:["aisi304"], withSensorNipple:true, includeEccentric:true }, catalog);
+const rows = generateInsertCalculations({ dnFrom:50, dnTo:400, materials:["aisi304"], withSensorNipple:false, includeEccentric:true }, catalog);
 
 test("DN32 and DN40 select matching weld diameters in compact thread/collar inserts", () => {
   const calculated = generateInsertCalculations({
@@ -56,7 +56,7 @@ test("weld diameter tolerance applies below 4 mm and preserves the source diamet
 
 test("DN50 thread/collar uses a real OD60.3 ready end, retains price and excludes PN25", () => {
   for (const pn of [10,16]) {
-    const row = rows.find(r=>r.dnLarge===50 && r.dnSmall===50 && r.pn===pn && r.leftConnection==="threaded" && r.rightConnection==="collar");
+    const row = generateInsertCalculations({dnFrom:50,dnTo:50,materials:["aisi304"],withSensorNipple:false,includeEccentric:false},catalog).find(r=>r.dnLarge===50 && r.dnSmall===50 && r.pn===pn && r.leftConnection==="threaded" && r.rightConnection==="collar");
     assert.ok(row?.complete); assert.equal(row.totalLengthMm,73);
     assert.ok(row.bom.some(p=>p.componentId==="thread-end:dnru-d270-17412" && p.unitPrice===915));
   }
@@ -64,21 +64,29 @@ test("DN50 thread/collar uses a real OD60.3 ready end, retains price and exclude
   assert.ok(!rows.some(r=>r.pn===25 && r.bom.some(p=>p.componentId==="thread-end:dnru-d270-17412")));
 });
 
-test("nominal fit is a scoped, sourced assumption; undersize and explicit clearance remain blocking", () => {
+test("approved nominal fit records its source without a warning; undersize and explicit clearance remain blocking", () => {
   const input={side:"left",flangeId:"fixture",dn:250,pn:16,material:"aisi304",originalBoreMm:273,baseOuterDiameterMm:273,originalSource:"fixture",baseSource:"fixture"};
   const result=planFlangeBoring(input,policy,[]);
-  assert.equal(result.operation,null); assert.deepEqual(result.warnings,[]); assert.match(result.assumptions[0].message,/проверить при сборке/);
-  for (const patch of [{originalBoreMm:272.9},{dn:300},{material:"st20"},{pn:40}]) assert.ok(planFlangeBoring({...input,...patch},policy,[]).warnings.length);
+  assert.equal(result.operation,null); assert.deepEqual(result.warnings,[]); assert.equal(result.nominalFitSource,policy.nominalFits[0].source);
+  for (const patch of [{originalBoreMm:272.9},{dn:300},{material:"st20",dn:200},{pn:40}]) assert.ok(planFlangeBoring({...input,...patch},policy,[]).warnings.length);
+  for (const dn of [250,300,350,400,450,500,600,700,800]) for (const pn of [10,16,25]) {
+    const steel = planFlangeBoring({...input,material:"st20",dn,pn}, policy, []);
+    assert.deepEqual(steel.warnings, []); assert.equal(steel.operation, null);
+    assert.equal(steel.nominalFitSource,policy.nominalFits[1].source);
+    assert.ok(planFlangeBoring({...input,material:"st20",dn,pn,originalBoreMm:272},policy,[]).warnings.length);
+  }
   assert.ok(planFlangeBoring(input,{...policy,diametralClearanceMm:0.5,clearanceSource:"fixture"},[]).warnings.length);
-  assert.ok(planFlangeBoring(input,{...policy,nominalFit:{...policy.nominalFit,source:""}},[]).warnings.length);
+  assert.ok(planFlangeBoring(input,{...policy,nominalFits:policy.nominalFits.map(rule=>({...rule,source:""}))},[]).warnings.length);
+  const legacy = {...policy,nominalFits:undefined,nominalFit:{...policy.nominalFits[0],dn:250}};
+  assert.equal(planFlangeBoring(input,legacy,[]).operation,null);
 });
 
-test("DN250-125 and DN300-150 calculate both reducer geometries for each PN; pressure exception stays visible", () => {
+test("DN250-125 and DN300-150 calculate both reducer geometries for each PN without a tank nipple", () => {
   for (const dn of [250,300]) for (const pn of [10,16,25]) for (const geometry of ["concentric","eccentric"]) {
     const row=rows.find(r=>r.dnLarge===dn && r.dnSmall===(dn===250?125:150) && r.pn===pn && r.geometry===geometry);
-    assert.ok(row?.complete,JSON.stringify(row?.warnings)); assert.ok(row.price>0);
+    assert.ok(row); assert.ok(row.complete, JSON.stringify(row.warnings)); assert.ok(row.price > 0);
     if (dn===300) { assert.equal(row.baseLengthMm,203); assert.ok(row.assumptions.some(a=>a.code==="reducer-analogue-length")); }
-    if (pn===25) assert.ok(row.assumptions.some(a=>a.code==="sensor-pn25-pressure"));
+    assert.ok(row.bom.every(part => part.role !== "sensor-nipple"));
   }
   const large=rows.filter(r=>r.dnLarge===400 && r.dnSmall===300);
   assert.ok(large.length); assert.ok(large.every(r=>r.baseLengthMm===356));

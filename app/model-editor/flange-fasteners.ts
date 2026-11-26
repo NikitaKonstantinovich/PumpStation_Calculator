@@ -175,12 +175,13 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       const wafer=objects.find(c=>/CheckValve|SuctionValve|DischargeValve/.test(c.line?.role??""));
       const vibration=objects.find(isVibration);
       const check=/CheckValve/.test(wafer?.line?.role??"");
-      const endsCount=check?2:1;
-      const kind=check?"stud":"bolt";
       const branch=objects.find(c=>c.line)?.line;
       const prefix=branch?.circuit===2?"secondary":"primary";
       const role=vibration?(objects.some(c=>c.kind==="pump")?"vibration-pump-fasteners":"vibration-insertion-fasteners"):check?"check-fasteners":wafer?"valve-fasteners":"pump-fasteners";
-      const specParts=parts.filter(c=>c.line?.pumpId===branch?.pumpId&&c.line?.side===branch?.side&&c.line?.role.startsWith(`${prefix}-${role}-`));
+      const specParts=parts.filter(c=>c.line?.pumpId===branch?.pumpId && c.line?.side===branch?.side &&
+        (c.line?.role.startsWith(`${prefix}-${role}-`) || c.line?.role.startsWith(`${prefix}-tank-${role}-`)));
+      const kind=check || specParts.some(c=>c.line?.role.endsWith("-studs")) ? "stud" : "bolt";
+      const endsCount=kind==="stud"?2:1;
       const hardware=assembly.fastenerCatalog.items;
       const choose=(k:HardwareItem["kind"])=>hardware.find(h=>h.kind===k && h.diameter===ref?.boltDiameter && specParts.some(c=>c.equipmentId===h.id));
       const selected=choose(kind);

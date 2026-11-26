@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "cabinets": {
+    "400": {
+      "widthMm": 400,
+      "heightMm": 400,
+      "depthMm": 200,
+      "mountingStackMm": 1,
+      "mountingPoints": [
+        [
+          -167.5,
+          -167.5,
+          0
+        ],
+        [
+          -167.5,
+          167.5,
+          0
+        ],
+        [
+          167.5,
+          -167.5,
+          0
+        ],
+        [
+          167.5,
+          167.5,
+          0
+        ]
+      ],
+      "manufacturerArticle": "TI5-10-N-040-040-020-66",
+      "originalSourceHash": "54a27701b5eaaab6658ef034a02c3e2db261e038095fedb70bec352d09c854e7",
+      "drawingUrl": "https://cdn-01.iek.ru/media/original/2f5b8a7622c3db843c4944756e94d3692373f6dad9188f6bd52fc0f8fcfb7396.pdf",
+      "source": "Equipment/Electrical/3D/IEK-TITAN5-SMART/TI5-10-N-040-040-020-66.step",
+      "sourceHash": "13589f5a60944dbd62b35d3522db1300916159568531f6aeef10876508f6081e",
+      "meshUrl": "/model-assets/model-13589f5a60944dbd62b35d3522db1300916159568531f6aeef10876508f6081e-v1.stl",
+      "meshHash": "3d4488cb888b6354d29ad80c44185bdcb2bf8ffc84b511d9e9e8a130e1f04e88",
+      "bounds": [
+        -200.0,
+        -202.0,
+        0.0,
+        200.0,
+        200.0,
+        204.1
+      ]
+    },
+    "500": {
+      "widthMm": 500,
+      "heightMm": 500,
+      "depthMm": 200,
+      "mountingStackMm": 1,
+      "mountingPoints": [
+        [
+          -217.5,
+          -217.5,
+          0
+        ],
+        [
+          -217.5,
+          217.5,
+          0
+        ],
+        [
+          217.5,
+          -217.5,
+          0
+        ],
+        [
+          217.5,
+          217.5,
+          0
+        ]
+      ],
+      "manufacturerArticle": "TI5-10-N-050-050-020-66",
+      "originalSourceHash": "05ae66921309364553f90e5d88269fdebf244fd20a306934d9760a74e960f92a",
+      "drawingUrl": "https://cdn-01.iek.ru/media/original/2f5b8a7622c3db843c4944756e94d3692373f6dad9188f6bd52fc0f8fcfb7396.pdf",
+      "source": "Equipment/Electrical/3D/IEK-TITAN5-SMART/TI5-10-N-050-050-020-66.step",
+      "sourceHash": "d0b49b492b662ad6680c31e25fc25670a79838d0f2f842f9f056571e926c4163",
+      "meshUrl": "/model-assets/model-d0b49b492b662ad6680c31e25fc25670a79838d0f2f842f9f056571e926c4163-v1.stl",
+      "meshHash": "0d672c2cf1b29e0719c8517ee75e92aa045d8c00b9a7ee924706df36ccd668e4",
+      "bounds": [
+        -250.0,
+        -253.0,
+        -0.4,
+        250.0,
+        250.0,
+        203.7
+      ]
+    }
+  }
+}

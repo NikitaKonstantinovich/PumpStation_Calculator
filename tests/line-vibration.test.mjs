@@ -99,7 +99,7 @@ test("PN-specific prices and pressure checks never borrow a higher execution's r
     assert.equal(selectVibrationCompensator(binding.items, 80, pn, "flanged").price, price);
   }
   const p = fixture();
-  p.entities["station-settings"].inletHead = 200;
+  Object.assign(p.entities["station-settings"], { pressureChecksEnabled: true, inletHead: 200 });
   for (const [side, check] of [["suction", checkSuctionSpecPressure], ["discharge", checkDischargeSpecPressure]]) {
     const rows = check(p, builders[side](p, binding, catalog), binding, catalog);
     const row = role(rows, "primary-vibration-compensator");

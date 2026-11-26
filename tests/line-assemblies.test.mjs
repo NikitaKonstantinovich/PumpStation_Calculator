@@ -55,6 +55,55 @@ for (const side of ["suction", "discharge"]) for (const reversed of [false, true
   });
 }
 
+test("the last discharge branch alone carries the side-facing tank insertion and anchors the floor tank", async () => {
+  const {addTankConnections} = await loadTs(new URL("../app/model-editor/tank-assemblies.ts", import.meta.url));
+  const p = station("9",50,50,"flanged");
+  p.entities["station-spec"].items=[];
+  Object.assign(p.entities["station-settings"],{membraneTank:true,membraneTankVolume:50});
+  const base=build(p), pumps=base.components.filter(c=>c.kind==="pump"),last=pumps.at(-1);
+  const ordinaryId="calculated-insertion:ordinary",tankId="calculated-insertion:tank";
+  const ends=[{id:"left",point:[0,0,0],axis:[-1,0,0],dn:50,connection:"flanged"},{id:"right",point:[120,0,0],axis:[1,0,0],dn:50,connection:"flanged"}];
+  const row={section:"discharge",unit:"шт.",details:"PN16",status:"selected",name:"Вставка",insertionAssembly:{reversed:true}};
+  p.entities["station-spec"].items=[
+    {...row,position:"04.01",pumpPlacement:"except-last",quantity:2,assemblyRole:"primary-between-valves-insertion",equipmentId:ordinaryId},
+    {...row,position:"04.02",pumpPlacement:"last",quantity:1,assemblyRole:"primary-tank-between-valves-insertion",equipmentId:tankId,
+      insertionRequirement:{purpose:"between-valves",tankConnection:true,geometry:"straight",from:{dn:50,connection:"flanged"},to:{dn:50,connection:"flanged"}}},
+    {position:"04.03",section:"discharge",quantity:1,assemblyRole:"discharge:tank",equipmentId:"мембранный-бак-001-r0005",hydraulicAssembly:{parts:[]}},
+  ];
+  const item=(id,ports,kind="straight")=>({equipmentId:id,revision:"1",source:"test",kind:"pipe",length:120,ports,template:{source:{recordId:id},geometry:{kind,ports,pieces:[]}},fidelity:"parametric",issues:[]});
+  const port={id:"tank",point:[60,65,0],axis:[0,1,0],dn:25,connection:"threaded",thread:"G1",gender:"male",purpose:"tank"};
+  const data={...empty,items:{[ordinaryId]:item(ordinaryId,ends),[tankId]:item(tankId,[...ends,port])}};
+  const assembly=addTankConnections(addLineAssemblies(base,p,profiles,data),p);
+  const takeoffs=assembly.components.filter(c=>c.ports.some(port=>port.purpose==="tank"));
+  assert.equal(takeoffs.length,1);
+  const inserted=takeoffs[0],outlet=inserted.ports.find(port=>port.id==="tank");
+  assert.equal(inserted.line.pumpId,last.id);assert.equal(inserted.line.side,"discharge");
+  assert.equal(inserted.line.quantity,1);assert.equal(inserted.line.auxiliary,false);assert.equal(inserted.line.sequence,55);
+  assert.equal(outlet.occupiedBy,"tank");vecClose(model.rotate(outlet.axis,inserted.rotation),[0,1,0]);
+  assert.equal(assembly.components.filter(c=>c.equipmentId===ordinaryId&&c.line.quantity===1&&!c.line.auxiliary).length,2);
+  const tank=assembly.components.find(c=>c.tankMount?.volume===50);
+  assert.equal(tank.tankMount.parentId,inserted.id);assert.equal(tank.tankMount.portId,"tank");assert.ok(!tank.orphaned);
+  assert.equal(port.occupiedBy,undefined);
+  const previous={...inserted,id:"old-ordinary-nipple",locked:true,insertion:undefined,line:{...inserted.line,role:"primary-between-valves-nipple"}};
+  const replaced=model.mergeAssembly({...base,components:[...base.components,previous]},assembly);
+  assert.ok(!replaced.components.some(c=>c.id===previous.id));
+
+  p.entities["station-spec"].items[1].insertionAssembly.reversed=false;
+  const forward=addLineAssemblies(base,p,profiles,data).components.find(c=>c.equipmentId===tankId);
+  vecClose(model.rotate(forward.ports.find(p=>p.id==="tank").axis,forward.rotation),[0,1,0]);
+  const reducerEnds=[ends[0],{...ends[1],dn:32},port];
+  const archive={...data,items:{...data.items,[tankId]:item(tankId,reducerEnds,"concentric")}};
+  const historical=addTankConnections(addLineAssemblies(base,p,profiles,archive),p);
+  const reducer=historical.components.find(c=>c.equipmentId===tankId);
+  assert.equal(reducer.insertion.template.geometry.kind,"concentric");
+  assert.equal(reducer.ports.find(p=>p.id==="tank").occupiedBy,undefined);
+  assert.equal(historical.components.find(c=>c.tankMount?.volume===50).tankMount.parentId,last.id);
+
+  p.entities["station-settings"].membraneTankVolume=8;
+  const smallTank=addLineAssemblies(base,p,profiles,data);
+  assert.ok(!smallTank.components.some(c=>c.ports.some(p=>p.id==="tank"&&p.occupiedBy==="tank")));
+});
+
 test("an unselected mandatory insertion stops the physical chain instead of joining a valve across zero length", () => {
   const p = station("9",50,50,"flanged");
   const row = { position: "03.40", section: "suction", assemblyRole: "primary-adapter", name: "Нет вставки", quantity: 3, unit: "шт.", details: "", status: "clarify",
@@ -216,7 +265,7 @@ test("editor applies an explicit size refresh only after the matching request an
   const end = tool.indexOf("  useEffect(() => {", start + 1);
   assert.ok(requestEffectEnd >= 0 && start > requestEffectEnd && end > start);
   const { apply } = await loadTs(toolUrl, { [toolUrl.href]: `
-    import {execute, mergeAssembly, recoverLostInsertions, recoverInlinePumpModels, recoverPumpConnections, recoverThreadedLineGeometry, recoverInlineDischargeValvePose} from "./model";
+    import {execute, mergeAssembly, recoverChlftDrawing, recoverLostInsertions, recoverInlinePumpModels, recoverPumpConnections, recoverThreadedLineGeometry, recoverInlineDischargeValvePose, recoverMissingCabinet} from "./model";
     export function apply({current, requestedLineRefresh, lineRecoveryKey, lineRequestKey, generated, lineData, spec}) {
       const {editor} = current, profiles = {}, catalogue = [{}], latest = {current};
       const setHistory = () => {}, useEffect = effect => effect();
@@ -230,7 +279,7 @@ test("editor applies an explicit size refresh only after the matching request an
   const editor = { ...model.emptyEditor(), assembly: manual, camera: { position: [10, 12, 13], target: [0, 0, 0] } };
   const entity = { ...p.entities["station-model"], editor };
   const changed = [];
-  const current = { editor, entity, assembly: manual, currentHistory: model.createHistory(manual), onChange: next => changed.push(next) };
+  const current = { project: p, editor, entity, assembly: manual, currentHistory: model.createHistory(manual), onChange: next => changed.push(next) };
   const pending = { key: "current", fingerprint: generated.sourceFingerprint };
   const run = (key, fingerprint, ready) => apply({ current, requestedLineRefresh: { current: { ...pending, fingerprint } }, lineRecoveryKey: {}, lineRequestKey: key, generated,
     lineData: ready ? {} : undefined, spec: p.entities["station-spec"] });
@@ -506,14 +555,22 @@ test("a real selected reducer mounts its small end towards the pump without stre
 
 test("rejected raw reducer lengths do not reappear in the 3D line", async () => {
   const source = await json("../public/component-insert-source.json");
-  const item = source.items.find(item => item.id === "переходы-001-r0075");
   const catalog = makeInsertCatalog(source);
-  assert.equal(catalog.parts.find(part => part.id === item.id).lengthMm, null);
-  const raw = { ...item, fields: [...item.fields, { column: "CALC_INSERT_LENGTH_MM", headerPath: ["Длина, мм"], value: 1 }] };
-  const g = lineGeometry(raw, catalog, { catalog, flanges: {}, models: {} });
-  assert.equal(g.length, null);
-  assert.equal(g.shape, undefined);
-  assert.ok(g.ports.every(port => port.provisional));
+  function geometryWithRawLength(id, expectedCatalogLength) {
+    const item = source.items.find(item => item.id === id);
+    assert.equal(catalog.parts.find(part => part.id === id).lengthMm, expectedCatalogLength);
+    const raw = { ...item, fields: [...item.fields, { column: "CALC_INSERT_LENGTH_MM", headerPath: ["Длина, мм"], value: 1 }] };
+    return lineGeometry(raw, catalog, { catalog, flanges: {}, models: {} });
+  }
+  const adopted = geometryWithRawLength("переходы-001-r0075", 100);
+  assert.equal(adopted.length, 100);
+  assert.equal(adopted.shape.kind, "reducer-outline");
+  assert.equal(adopted.shape.lengthMm, 100);
+
+  const unconfirmed = geometryWithRawLength("переходы-003-r0278", null);
+  assert.equal(unconfirmed.length, null);
+  assert.equal(unconfirmed.shape, undefined);
+  assert.ok(unconfirmed.ports.every(port => port.provisional));
 });
 
 test("catalog eccentric reducers stay flat on top when the small end faces horizontal pump ports", async () => {

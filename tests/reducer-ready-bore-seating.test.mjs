@@ -56,9 +56,9 @@ test("accepted assembly cannot bypass overlapping ends, absent prices or base le
   const short=fixture();short.parts.find(p=>p.kind==="reducer").lengthMm=20;
   assert.ok(reducer(short).warnings.some(w=>/концевые детали перекрываются/.test(w)));
 });
-test("PN25 nipples carry a warning and undersized original flanges still need machining",()=>{
+test("PN25 tank branches complete with a pressure reminder and undersized original flanges still need machining",()=>{
   const rows=generateInsertCalculations({...input,withSensorNipple:true},catalog).filter(row=>row.pn===25);
-  assert.ok(rows.length);assert.ok(rows.every(row=>row.complete&&row.price>0&&row.assumptions?.some(item=>item.code==="sensor-pn25-pressure")));
+  assert.ok(rows.length);assert.ok(rows.every(row=>row.complete&&row.price>0&&row.assumptions.some(note=>note.code==="tank-nipple-pressure-check")));
   const c=fixture();c.engineering.flangeBoring={source:"TEST machining",diametralClearanceMm:null,clearanceSource:null};c.parts.find(p=>p.id==="ext-left").boreDiameterMm=59;
   const row=reducer(c);assert.ok(row.warnings.some(w=>/Расточка/.test(w)));assert.equal(row.price,null);
   assert.ok(!row.assemblyDecisions?.some(d=>d.side==="left"));

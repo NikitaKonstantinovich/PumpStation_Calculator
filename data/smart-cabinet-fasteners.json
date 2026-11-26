@@ -1,0 +1,319 @@
+[
+  {
+    "id": "frame-hardware-rivkle-23301060030",
+    "catalogId": "метизы",
+    "family": "Гайка-заклёпка М6 RIVKLE 23301060030",
+    "fields": [
+      {"column":"Наименование","headerPath":["Наименование"],"value":"Гайка-заклёпка М6 RIVKLE 23301060030"},
+      {"column":"Диаметр резьбы, мм","headerPath":["Диаметр резьбы, мм"],"value":6},
+      {
+        "column":"FRAME_RIVET","headerPath":["FRAME_RIVET"],
+        "value":{
+          "verified":true,"source":"https://media.boellhoff.com/files/pdf13/rivkle-blind-rivet-nuts-and-studs-en-2307.pdf · стр. 22 · 23301060030",
+          "sourceSha256":"14a37a455daa9ba3c05ebcb710dc43643c21b7d0cd50584bbc4a769f031edf47",
+          "threadMm":6,"gripMinMm":0.5,"gripMaxMm":3,"headThicknessMm":1.5,"installedProjectionMm":10,"holeDiameterMm":9,"headDiameterMm":13
+        }
+      }
+    ],
+    "prices": []
+  },
+  {
+    "id": "smart-cabinet-bolt-m6-20",
+    "catalogId": "метизы",
+    "family": "Болт М6×20 DIN933 Ц 8.8",
+    "fields": [
+      {
+        "column": "Наименование",
+        "headerPath": [
+          "Наименование"
+        ],
+        "value": "Болт М6×20 DIN933 Ц 8.8"
+      },
+      {
+        "column": "Диаметр резьбы, мм",
+        "headerPath": [
+          "Диаметр резьбы, мм"
+        ],
+        "value": 6
+      },
+      {
+        "column": "Длина болта, мм",
+        "headerPath": [
+          "Длина болта, мм"
+        ],
+        "value": 20
+      },
+      {
+        "column": "Размер под ключ, мм",
+        "headerPath": [
+          "Размер под ключ, мм"
+        ],
+        "value": 10
+      },
+      {
+        "column": "Высота головки, мм",
+        "headerPath": [
+          "Высота головки, мм"
+        ],
+        "value": 4
+      },
+      {
+        "column": "Шаг резьбы, мм",
+        "headerPath": [
+          "Шаг резьбы, мм"
+        ],
+        "value": 1
+      },
+      {
+        "column": "Масса, кг",
+        "headerPath": [
+          "Масса, кг"
+        ],
+        "value": 0.0058
+      },
+      {
+        "column": "Источник",
+        "headerPath": [
+          "Источник"
+        ],
+        "value": "Superpart, DIN 933, таблица размеров / массы на 1000 шт. https://superpart.com/wp-content/uploads/2023/09/DIN_933.pdf"
+      }
+    ],
+    "prices": []
+  },
+  {
+    "id": "smart-cabinet-bolt-m6-35",
+    "catalogId": "метизы",
+    "family": "Болт М6×35 DIN933 Ц 8.8",
+    "fields": [
+      {
+        "column": "Наименование",
+        "headerPath": [
+          "Наименование"
+        ],
+        "value": "Болт М6×35 DIN933 Ц 8.8"
+      },
+      {
+        "column": "Диаметр резьбы, мм",
+        "headerPath": [
+          "Диаметр резьбы, мм"
+        ],
+        "value": 6
+      },
+      {
+        "column": "Длина болта, мм",
+        "headerPath": [
+          "Длина болта, мм"
+        ],
+        "value": 35
+      },
+      {
+        "column": "Размер под ключ, мм",
+        "headerPath": [
+          "Размер под ключ, мм"
+        ],
+        "value": 10
+      },
+      {
+        "column": "Высота головки, мм",
+        "headerPath": [
+          "Высота головки, мм"
+        ],
+        "value": 4
+      },
+      {
+        "column": "Шаг резьбы, мм",
+        "headerPath": [
+          "Шаг резьбы, мм"
+        ],
+        "value": 1
+      },
+      {
+        "column": "Масса, кг",
+        "headerPath": [
+          "Масса, кг"
+        ],
+        "value": 0.008369999999999999
+      },
+      {
+        "column": "Источник",
+        "headerPath": [
+          "Источник"
+        ],
+        "value": "Superpart, DIN 933, таблица размеров / массы на 1000 шт. https://superpart.com/wp-content/uploads/2023/09/DIN_933.pdf"
+      }
+    ],
+    "prices": []
+  },
+  {
+    "id": "smart-cabinet-washer-m6",
+    "catalogId": "метизы",
+    "family": "Шайба плоская 6 DIN125 A Ц",
+    "fields": [
+      {
+        "column": "Наименование",
+        "headerPath": [
+          "Наименование"
+        ],
+        "value": "Шайба плоская 6 DIN125 A Ц"
+      },
+      {
+        "column": "Диаметр резьбы, мм",
+        "headerPath": [
+          "Диаметр резьбы, мм"
+        ],
+        "value": 6
+      },
+      {
+        "column": "Ширина, мм",
+        "headerPath": [
+          "Ширина, мм"
+        ],
+        "value": 1.6
+      },
+      {
+        "column": "Внутренний диаметр, мм",
+        "headerPath": [
+          "Внутренний диаметр, мм"
+        ],
+        "value": 6.4
+      },
+      {
+        "column": "Наружный диаметр, мм",
+        "headerPath": [
+          "Наружный диаметр, мм"
+        ],
+        "value": 12
+      },
+      {
+        "column": "Масса, кг",
+        "headerPath": [
+          "Масса, кг"
+        ],
+        "value": 0.00102
+      },
+      {
+        "column": "Источник",
+        "headerPath": [
+          "Источник"
+        ],
+        "value": "КРЕПИОН, оцинкованная шайба DIN 125 A М6 (Ø6,4), изделие 4924. https://krepion.ru/tovar/din-125-a-gost-11371-78-m6-6-4-cink-shayba-ploskaya-4924"
+      }
+    ],
+    "prices": []
+  },
+  {
+    "id": "smart-cabinet-washer-m6-wide",
+    "catalogId": "метизы",
+    "family": "Шайба увеличенная 6 DIN9021 Ц",
+    "fields": [
+      {
+        "column": "Наименование",
+        "headerPath": [
+          "Наименование"
+        ],
+        "value": "Шайба увеличенная 6 DIN9021 Ц"
+      },
+      {
+        "column": "Диаметр резьбы, мм",
+        "headerPath": [
+          "Диаметр резьбы, мм"
+        ],
+        "value": 6
+      },
+      {
+        "column": "Ширина, мм",
+        "headerPath": [
+          "Ширина, мм"
+        ],
+        "value": 1.6
+      },
+      {
+        "column": "Внутренний диаметр, мм",
+        "headerPath": [
+          "Внутренний диаметр, мм"
+        ],
+        "value": 6.4
+      },
+      {
+        "column": "Наружный диаметр, мм",
+        "headerPath": [
+          "Наружный диаметр, мм"
+        ],
+        "value": 18
+      },
+      {
+        "column": "Масса, кг",
+        "headerPath": [
+          "Масса, кг"
+        ],
+        "value": 0.00279
+      },
+      {
+        "column": "Источник",
+        "headerPath": [
+          "Источник"
+        ],
+        "value": "Aspen Fasteners, DIN 9021, строка M6. https://www.aspenfasteners.com/content/pdf/Metric_DIN_9021_spec.pdf"
+      }
+    ],
+    "prices": []
+  },
+  {
+    "id": "smart-cabinet-nut-m6",
+    "catalogId": "метизы",
+    "family": "Гайка М6 DIN934 Ц",
+    "fields": [
+      {
+        "column": "Наименование",
+        "headerPath": [
+          "Наименование"
+        ],
+        "value": "Гайка М6 DIN934 Ц"
+      },
+      {
+        "column": "Диаметр резьбы, мм",
+        "headerPath": [
+          "Диаметр резьбы, мм"
+        ],
+        "value": 6
+      },
+      {
+        "column": "Ширина, мм",
+        "headerPath": [
+          "Ширина, мм"
+        ],
+        "value": 5
+      },
+      {
+        "column": "Размер под ключ, мм",
+        "headerPath": [
+          "Размер под ключ, мм"
+        ],
+        "value": 10
+      },
+      {
+        "column": "Шаг резьбы, мм",
+        "headerPath": [
+          "Шаг резьбы, мм"
+        ],
+        "value": 1
+      },
+      {
+        "column": "Масса, кг",
+        "headerPath": [
+          "Масса, кг"
+        ],
+        "value": 0.0025
+      },
+      {
+        "column": "Источник",
+        "headerPath": [
+          "Источник"
+        ],
+        "value": "Aspen Fasteners, DIN 934, строка M6. https://www.aspenfasteners.com/content/pdf/Metric_DIN_934_spec.pdf"
+      }
+    ],
+    "prices": []
+  }
+]

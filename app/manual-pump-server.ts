@@ -12,9 +12,13 @@ export async function ensureManualPumps() {
 type StoredPump = { json: string; revision: number; createdAt: string; updatedAt: string };
 const decode = (row: StoredPump): ManualPumpRecord => ({ pump: JSON.parse(row.json) as Pump, revision: row.revision, createdAt: row.createdAt, updatedAt: row.updatedAt });
 const columns = "pump_json AS json,revision,created_at AS createdAt,updated_at AS updatedAt";
-export async function readManualPumps(): Promise<ManualPumpRecord[]> {
+export async function readManualPumps(ids?: string[]): Promise<ManualPumpRecord[]> {
+  if (ids?.length === 0) return [];
   await ensureManualPumps();
-  const rows = await db().prepare(`SELECT ${columns} FROM manual_pumps ORDER BY updated_at DESC,id`).all<StoredPump>();
+  const query = ids
+    ? db().prepare(`SELECT ${columns} FROM manual_pumps WHERE id IN (${ids.map(() => "?").join(",")}) ORDER BY updated_at DESC,id`).bind(...ids)
+    : db().prepare(`SELECT ${columns} FROM manual_pumps ORDER BY updated_at DESC,id`);
+  const rows = await query.all<StoredPump>();
   return (rows.results ?? []).map(decode);
 }
 export async function saveManualPump(actorId: string, body: { id?: unknown; revision?: unknown; data?: unknown }, update = false): Promise<ManualPumpRecord> {

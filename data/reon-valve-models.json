@@ -6,182 +6,305 @@
       "series": "RSV811",
       "dn": 25,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
-      "meshHash": "b878f5fe28642026263b5385cd17076608f484b4d800dc320271e82f7704a827",
-      "meshUrl": "/model-assets/model-a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
+      "meshHash": "41478a9e68d1036997e5bc9c27987053da661c7e7646a3e526804bbc3d0dc57e",
+      "meshUrl": "/model-assets/model-3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a-v1.stl",
       "bounds": [
-        4.5,
-        -41.52788,
-        -40.0,
-        59.5,
-        114.212522,
-        132.048164
+        -202.150861,
+        -48.852813,
+        -27.5,
+        52.861706,
+        145.277621,
+        36.440457
       ],
-      "length": 32,
+      "length": 35.0,
       "catalogLength": 32,
       "position": [
-        -16,
+        17.5,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        1963.5,
-        1963.5
+        808.82,
+        804.93
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -17.5,
+        17.5
+      ],
+      "sealPlanes": [
+        -19,
+        19
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -17.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            17.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 32,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
-      "meshHash": "b878f5fe28642026263b5385cd17076608f484b4d800dc320271e82f7704a827",
-      "meshUrl": "/model-assets/model-a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
+      "meshHash": "41478a9e68d1036997e5bc9c27987053da661c7e7646a3e526804bbc3d0dc57e",
+      "meshUrl": "/model-assets/model-3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a-v1.stl",
       "bounds": [
-        4.5,
-        -41.52788,
-        -40.0,
-        59.5,
-        114.212522,
-        132.048164
+        -202.150861,
+        -48.852813,
+        -27.5,
+        52.861706,
+        145.277621,
+        36.440457
       ],
-      "length": 32,
+      "length": 35.0,
       "catalogLength": 32,
       "position": [
-        -16,
+        17.5,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        1963.5,
-        1963.5
+        808.82,
+        804.93
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -17.5,
+        17.5
+      ],
+      "sealPlanes": [
+        -19,
+        19
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -17.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            17.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 40,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN40.step",
-      "sourceHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
-      "meshHash": "638c97d2b6053d1e7531958372415ea6911794f106c9f6bb92204c627270e92b",
-      "meshUrl": "/model-assets/model-114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN40.step",
+      "sourceHash": "2a317893bab529abc971396443631c5ef19fb6bd79f0bcfa3ae8e59f86c44fc6",
+      "meshHash": "b673b87d5b4c87a4f62da8d111101c75987604960edec628109b2a928547fe81",
+      "meshUrl": "/model-assets/model-2a317893bab529abc971396443631c5ef19fb6bd79f0bcfa3ae8e59f86c44fc6-v1.stl",
       "bounds": [
-        -174.0,
-        -11.5,
-        -71.0,
-        57.173361,
-        53.5,
-        189.00009
+        -220.236411,
+        -70.068813,
+        -33.6675,
+        38.710111,
+        143.22212,
+        36.440457
       ],
-      "length": 42,
+      "length": 36.18,
       "catalogLength": 37,
       "position": [
-        0,
-        0,
-        0
+        18.09,
+        18.08555,
+        12.428535
       ],
       "rotation": [
-        0,
-        0,
-        -90
+        90,
+        90,
+        0
       ],
       "matingAreas": [
-        3848.45,
-        3848.45
+        671.23,
+        671.23
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -18.09,
+        18.09
+      ],
+      "sealPlanes": [
+        -20,
+        20
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            -18.08555,
+            -12.428535,
+            -18.09
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            -18.08555,
+            -12.428535,
+            18.09
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 50,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN50.step",
-      "sourceHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
-      "meshHash": "ab1c59d82e1f06ea4a01987b4582c6d79a82346f57d77ed97782a09f7028a43a",
-      "meshUrl": "/model-assets/model-1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN50.step",
+      "sourceHash": "7477fdb9558fb71b3b125a7b352af27acd15013c2d140848ac3b9bcb14cec8a3",
+      "meshHash": "003730eaf3645ebe8345e98e094561320638e5ef4d9737838e3c16731d340ee6",
+      "meshUrl": "/model-assets/model-7477fdb9558fb71b3b125a7b352af27acd15013c2d140848ac3b9bcb14cec8a3-v1.stl",
       "bounds": [
-        -174.0,
-        -11.5,
-        -71.0,
-        61.082944,
-        53.5,
-        189.00009
+        -202.150861,
+        -73.739307,
+        -33.5,
+        64.155291,
+        186.305165,
+        36.440457
       ],
-      "length": 42,
+      "length": 43.0,
       "catalogLength": 42,
       "position": [
-        0,
+        21.5,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
-        -90
+        90,
+        90,
+        0
       ],
       "matingAreas": [
-        5541.77,
-        5541.77
+        1597.46,
+        1597.46
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -21.5,
+        21.5
+      ],
+      "sealPlanes": [
+        -22,
+        22
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 65,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN65.step",
-      "sourceHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
-      "meshHash": "2ec1e17d139095b86318a54dc31b63286e3304808c56aa6ab6e2a72e10267130",
-      "meshUrl": "/model-assets/model-41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN65.step",
+      "sourceHash": "0d142081d5db294d91b73c0813dfb972a63b765b8969a94fac06d9e97762c278",
+      "meshHash": "2671f25eabe781fbf4259d32e861a10246a4dc729c684aa6e36d1d34b4ef5a30",
+      "meshUrl": "/model-assets/model-0d142081d5db294d91b73c0813dfb972a63b765b8969a94fac06d9e97762c278-v1.stl",
       "bounds": [
-        -32.5,
-        -46.510219,
-        -76.0,
-        32.5,
-        197.5,
-        197.00009
-      ],
-      "length": 45.0,
-      "catalogLength": 45,
-      "position": [
-        22.5,
-        -22.5,
-        0
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "matingAreas": [
-        7853.98,
-        7853.98
-      ]
-    },
-    {
-      "series": "RSV811",
-      "dn": 80,
-      "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN80.step",
-      "sourceHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
-      "meshHash": "b719aaad406f6d202e60342bfcc4ccd5fabf15830a00d24831162ba0d435d0c3",
-      "meshUrl": "/model-assets/model-289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc-v1.stl",
-      "bounds": [
-        -32.5,
-        -175.0,
-        -98.0,
-        32.5,
-        75.071938,
-        207.00009
+        -202.0,
+        -88.239307,
+        -33.5,
+        70.345598,
+        192.090441,
+        36.440457
       ],
       "length": 46,
       "catalogLength": 45,
@@ -191,96 +314,285 @@
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        10386.89,
-        10386.89
+        2417.32,
+        2417.32
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -23,
+        23
+      ],
+      "sealPlanes": [
+        -24,
+        24
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ]
+    },
+    {
+      "series": "RSV811",
+      "dn": 80,
+      "drive": "handle",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN80.step",
+      "sourceHash": "87db2a9577408f3ee06d63136864e76b5406447cbfd107f25ccc696f51a526cd",
+      "meshHash": "50a334d4fccd77025af374f098d18969e24eea4fad78cc20914af111bb6c5b51",
+      "meshUrl": "/model-assets/model-87db2a9577408f3ee06d63136864e76b5406447cbfd107f25ccc696f51a526cd-v1.stl",
+      "bounds": [
+        -202.0,
+        -95.2,
+        -33.5,
+        72.231563,
+        208.590441,
+        36.440457
+      ],
+      "length": 46,
+      "catalogLength": 45,
+      "position": [
+        23,
+        0,
+        0
+      ],
+      "rotation": [
+        90,
+        90,
+        0
+      ],
+      "matingAreas": [
+        2776.0,
+        2776.0
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -23,
+        23
+      ],
+      "sealPlanes": [
+        -24,
+        24
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 100,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN100.step",
-      "sourceHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
-      "meshHash": "afbeef2895c0bc95197d8eaf7857cd92b51e8e5a5fdc9b1228d2ddac23b25f3f",
-      "meshUrl": "/model-assets/model-eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN100.step",
+      "sourceHash": "dcf48f66fd537e19ae8092ddf7ed951139dc86193501f28030f00da3ea301403",
+      "meshHash": "a7521efca3399a21bfed653c24ac14a4707d8ac8b0f3a87b9cbd741da68ed7fa",
+      "meshUrl": "/model-assets/model-dcf48f66fd537e19ae8092ddf7ed951139dc86193501f28030f00da3ea301403-v1.stl",
       "bounds": [
-        -23.0,
-        -75.0,
-        -106.0,
-        67.0,
-        200.0,
-        244.929029
+        -220.0,
+        -110.45189,
+        -46.0,
+        76.193927,
+        227.472154,
+        49.901268
       ],
-      "length": 50,
+      "length": 52,
       "catalogLength": 52,
       "position": [
-        0,
+        26,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        17671.46,
-        17671.46
+        3332.22,
+        3332.22
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -26,
+        26
+      ],
+      "sealPlanes": [
+        -26.5,
+        26.5
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -26
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            26
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 125,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN125.step",
-      "sourceHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
-      "meshHash": "b77566fdfa285232bacc4258534f92a469bb3b40998eb7e9e6eb9542de4c9632",
-      "meshUrl": "/model-assets/model-013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN125.step",
+      "sourceHash": "25579bf1f7cec9fcbd64c357b1a9107c575b9022d9a19ce5233524f5e86db26c",
+      "meshHash": "1e5ec14365010932b2bb4837f21e4eabcafb66145503f4e79e0eb0383f4ca1f4",
+      "meshUrl": "/model-assets/model-25579bf1f7cec9fcbd64c357b1a9107c575b9022d9a19ce5233524f5e86db26c-v1.stl",
       "bounds": [
-        -45.0,
-        -82.5,
-        -124.0,
-        45.0,
-        200.0,
-        260.929029
+        -243.0,
+        -128.133334,
+        -46.0,
+        93.246299,
+        248.169126,
+        49.901268
       ],
-      "length": 55.0,
+      "length": 56,
       "catalogLength": 55,
       "position": [
-        27.5,
+        28,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        21382.46,
-        21382.46
+        4808.27,
+        4808.27
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -28,
+        28
+      ],
+      "sealPlanes": [
+        -28.5,
+        28.5
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -28
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            28
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 150,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN150.step",
-      "sourceHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
-      "meshHash": "a0580b3b7840befefbbb21fa46bffa97ad8976e041a3d0e9bad0b9359a494b7e",
-      "meshUrl": "/model-assets/model-cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN150.step",
+      "sourceHash": "d7929afd1e70a3fd6cb38e674bbb6bb254ea5ee0bd7ce0a999a23e41f64184cf",
+      "meshHash": "1a7f9a7967966501ffe9644f90426ee4ae9843358a264c24a61dc0e6e41eb449",
+      "meshUrl": "/model-assets/model-d7929afd1e70a3fd6cb38e674bbb6bb254ea5ee0bd7ce0a999a23e41f64184cf-v1.stl",
       "bounds": [
-        -45.0,
-        -95.0,
-        -140.0,
-        45.0,
-        200.0,
-        276.929029
+        -243.0,
+        -142.909525,
+        -46.0,
+        106.246299,
+        261.628462,
+        49.901268
       ],
       "length": 56,
       "catalogLength": 56,
@@ -290,30 +602,69 @@
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        28352.87,
-        28352.87
+        5502.63,
+        5502.63
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -28,
+        28
+      ],
+      "sealPlanes": [
+        -28.5,
+        28.5
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -28
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            28
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 200,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN200.step",
-      "sourceHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
-      "meshHash": "73987dbbfede3ff337083fddc55ed93b4a563befebdfc11dc953bbfa2c7cb199",
-      "meshUrl": "/model-assets/model-b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN200.step",
+      "sourceHash": "9a97bcf4f28853a43a3df81d64ad98c2b64dd0f7c2cb01884bea57feb81cca0b",
+      "meshHash": "8d6de2bcdd6425a4e344636a9c1ba46ea32559795898a776d923b600814e24e1",
+      "meshUrl": "/model-assets/model-9a97bcf4f28853a43a3df81d64ad98c2b64dd0f7c2cb01884bea57feb81cca0b-v1.stl",
       "bounds": [
-        -62.5,
-        -120.0,
-        -170.5,
-        62.5,
-        498.353422,
-        273.134363
+        -312.0,
+        -175.409525,
+        -64.0,
+        132.824857,
+        319.746299,
+        69.852965
       ],
       "length": 60,
       "catalogLength": 61,
@@ -323,30 +674,69 @@
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        45238.93,
-        45238.93
+        6066.46,
+        6066.46
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -30,
+        30
+      ],
+      "sealPlanes": [
+        -31.5,
+        31.5
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -30
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            30
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 250,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN250.step",
-      "sourceHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
-      "meshHash": "9975fe5b5d1f149d73763fc88bc7b71e77ff82842ebccf621f0ce0f1e38fb112",
-      "meshUrl": "/model-assets/model-86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN250.step",
+      "sourceHash": "8e69c922aeb80db2be8f158d8a3a0455680f092da842c9d5fe25545392fcef79",
+      "meshHash": "5b806898443d9fcaa41090fbeb0f961ade98de6ebb8a7b9eb70561bc9e76f714",
+      "meshUrl": "/model-assets/model-8e69c922aeb80db2be8f158d8a3a0455680f092da842c9d5fe25545392fcef79-v1.stl",
       "bounds": [
-        -62.5,
-        -150.0,
-        -206.0,
-        62.5,
-        498.353422,
-        305.634363
+        -167.0,
+        -208.444445,
+        -152.0,
+        160.124212,
+        397.051001,
+        65.0
       ],
       "length": 68,
       "catalogLength": 66,
@@ -356,46 +746,124 @@
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        70685.83,
-        70685.83
+        8722.87,
+        8722.87
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -34,
+        34
+      ],
+      "sealPlanes": [
+        -34.5,
+        34.5
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -34
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            34
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
       "series": "RSV811",
       "dn": 300,
       "drive": "handle",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN300.step",
-      "sourceHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
-      "meshHash": "aad8dbe3216b7ff5032f7e8263876578959be2129d59a048999064812187079d",
-      "meshUrl": "/model-assets/model-87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb-v1.stl",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN300.step",
+      "sourceHash": "8f4a838d8547e70d3b99a2b5f2c6ae42536ed89fa6a6907232528f2e348c8ca1",
+      "meshHash": "d3b6bf74b6ae335c035608b998411b7163b95d5cecc7775f28ceef80485d7962",
+      "meshUrl": "/model-assets/model-8f4a838d8547e70d3b99a2b5f2c6ae42536ed89fa6a6907232528f2e348c8ca1-v1.stl",
       "bounds": [
-        -37.5,
-        -180.0,
-        -240.5,
-        112.5,
-        498.353422,
-        346.134363
+        -186.639677,
+        -239.483122,
+        -152.0,
+        186.639677,
+        434.451001,
+        65.0
       ],
-      "length": 75,
+      "length": 78,
       "catalogLength": 75,
       "position": [
-        0,
+        39,
         0,
         0
       ],
       "rotation": [
-        0,
-        0,
+        90,
+        90,
         0
       ],
       "matingAreas": [
-        101787.6,
-        101787.6
+        9759.34,
+        9759.34
+      ],
+      "modelSeries": "RSV81",
+      "bodyPlanes": [
+        -39,
+        39
+      ],
+      "sealPlanes": [
+        -40,
+        40
+      ],
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -39
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            39
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
       ]
     },
     {
@@ -993,8 +1461,23 @@
       ]
     }
   ],
+  "controlLayouts": {
+    "648cd022f9fd2e5eb5138e94dab2a9c2694b972473021b973fe37a9b12a9c422": {
+      "kind": "reon-limit-switch"
+    },
+    "5a8e057c13bb95cf024a24f32057268a4e0d81de460d232eb082363ffbd4be60": {
+      "kind": "reon-switch-plate",
+      "boltCircleMm": 102,
+      "stemSquareMm": 17
+    },
+    "56e34a7b3dd4a3688caf6c77afddf6d26ebd71130dde04041709abadb60cae5b": {
+      "kind": "reon-switch-plate",
+      "boltCircleMm": 102,
+      "stemSquareMm": 22
+    }
+  },
   "controls": {
-    "revision": "reon-kv-layout-v2",
+    "revision": "reon-kv-rsv81-v4",
     "switch": {
       "name": "Концевой выключатель KZ-8111 РЕОН",
       "sourceHash": "648cd022f9fd2e5eb5138e94dab2a9c2694b972473021b973fe37a9b12a9c422",
@@ -1012,7 +1495,7 @@
     "rows": [
       {
         "dn": 40,
-        "valveHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
+        "valveHash": "2a317893bab529abc971396443631c5ef19fb6bd79f0bcfa3ae8e59f86c44fc6",
         "boltCircle": 50,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn40-80",
@@ -1030,43 +1513,43 @@
           ]
         },
         "bracketPosition": [
-          0,
-          21.0,
-          132
+          -18.08555,
+          90.550653,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -61.5,
-            101.0,
-            159
+            61.91445,
+            117.550653,
+            -61.5
           ],
           [
-            80,
-            -40.5,
-            159
+            -79.58555,
+            117.550653,
+            80.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 50,
-        "valveHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
+        "valveHash": "7477fdb9558fb71b3b125a7b352af27acd15013c2d140848ac3b9bcb14cec8a3",
         "boltCircle": 50,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn40-80",
@@ -1085,42 +1568,42 @@
         },
         "bracketPosition": [
           0,
-          21.0,
-          132
+          133.633699,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -61.5,
-            101.0,
-            159
+            80,
+            160.633699,
+            -61.5
           ],
           [
-            80,
-            -40.5,
-            159
+            -61.5,
+            160.633699,
+            80.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 65,
-        "valveHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
+        "valveHash": "0d142081d5db294d91b73c0813dfb972a63b765b8969a94fac06d9e97762c278",
         "boltCircle": 50,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn40-80",
@@ -1138,43 +1621,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
-          22.5,
-          140
+          0,
+          139.418975,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -61.5,
-            102.5,
-            167
+            80,
+            166.418975,
+            -61.5
           ],
           [
-            80.0,
-            -39.0,
-            167
+            -61.5,
+            166.418975,
+            80.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 80,
-        "valveHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
+        "valveHash": "87db2a9577408f3ee06d63136864e76b5406447cbfd107f25ccc696f51a526cd",
         "boltCircle": 50,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn40-80",
@@ -1192,43 +1675,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
           0,
-          150
+          155.918975,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -61.5,
             80,
-            177
+            182.918975,
+            -61.5
           ],
           [
-            80.0,
             -61.5,
-            177
+            182.918975,
+            80.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 100,
-        "valveHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
+        "valveHash": "dcf48f66fd537e19ae8092ddf7ed951139dc86193501f28030f00da3ea301403",
         "boltCircle": 70,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn100-150",
@@ -1246,43 +1729,43 @@
           ]
         },
         "bracketPosition": [
-          25.0,
           0,
-          165
+          168.628462,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -40.45,
             72,
-            192
+            195.628462,
+            -65.45
           ],
           [
-            97.0,
             -65.45,
-            192
+            195.628462,
+            72.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 125,
-        "valveHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
+        "valveHash": "25579bf1f7cec9fcbd64c357b1a9107c575b9022d9a19ce5233524f5e86db26c",
         "boltCircle": 70,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn100-150",
@@ -1300,43 +1783,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
           0,
-          181
+          184.169126,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -65.45,
             72,
-            208
+            211.169126,
+            -65.45
           ],
           [
-            72.0,
             -65.45,
-            208
+            211.169126,
+            72.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 150,
-        "valveHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
+        "valveHash": "d7929afd1e70a3fd6cb38e674bbb6bb254ea5ee0bd7ce0a999a23e41f64184cf",
         "boltCircle": 70,
         "bracket": {
           "name": "Кронштейн концевых выключателей для REON RSV811 Dn100-150",
@@ -1354,43 +1837,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
           0,
-          197
+          197.628462,
+          0.0
         ],
         "bracketRotation": [
-          90,
           0,
+          -90,
           0
         ],
         "switchPositions": [
           [
-            -65.45,
             72,
-            224
+            224.628462,
+            -65.45
           ],
           [
-            72.0,
             -65.45,
-            224
+            224.628462,
+            72.0
           ]
         ],
         "switchRotations": [
           [
+            -90,
             0,
-            0,
-            -90
+            180
           ],
           [
+            -90,
             0,
-            0,
-            0
+            -90
           ]
         ]
       },
       {
         "dn": 200,
-        "valveHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
+        "valveHash": "9a97bcf4f28853a43a3df81d64ad98c2b64dd0f7c2cb01884bea57feb81cca0b",
         "boltCircle": 102,
         "bracket": {
           "name": "Площадка концевых выключателей РЕОН",
@@ -1407,43 +1890,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
           0,
-          225.5
+          237.746299,
+          0.0
         ],
         "bracketRotation": [
+          -90,
           0,
-          0,
-          0
+          -90
         ],
         "switchPositions": [
           [
-            71.0,
             0,
-            228.5
+            240.746299,
+            71.0
           ],
           [
-            0.0,
             -71.0,
-            228.5
+            240.746299,
+            0.0
           ]
         ],
         "switchRotations": [
           [
-            0,
-            0,
-            90
-          ],
-          [
-            0,
+            -90,
             0,
             0
+          ],
+          [
+            -90,
+            0,
+            -90
           ]
         ]
       },
       {
         "dn": 250,
-        "valveHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
+        "valveHash": "8e69c922aeb80db2be8f158d8a3a0455680f092da842c9d5fe25545392fcef79",
         "boltCircle": 102,
         "bracket": {
           "name": "Площадка концевых выключателей РЕОН",
@@ -1460,43 +1943,43 @@
           ]
         },
         "bracketPosition": [
-          0.0,
           0,
-          258
+          268.051001,
+          0.0
         ],
         "bracketRotation": [
+          -90,
           0,
-          0,
-          0
+          -90
         ],
         "switchPositions": [
           [
-            71.0,
             0,
-            261
+            271.051001,
+            71.0
           ],
           [
-            0.0,
             -71.0,
-            261
+            271.051001,
+            0.0
           ]
         ],
         "switchRotations": [
           [
-            0,
-            0,
-            90
-          ],
-          [
-            0,
+            -90,
             0,
             0
+          ],
+          [
+            -90,
+            0,
+            -90
           ]
         ]
       },
       {
         "dn": 300,
-        "valveHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
+        "valveHash": "8f4a838d8547e70d3b99a2b5f2c6ae42536ed89fa6a6907232528f2e348c8ca1",
         "boltCircle": 102,
         "bracket": {
           "name": "Площадка концевых выключателей РЕОН",
@@ -1513,37 +1996,37 @@
           ]
         },
         "bracketPosition": [
-          37.5,
           0,
-          296.5
+          305.451001,
+          0.0
         ],
         "bracketRotation": [
+          -90,
           0,
-          0,
-          0
+          -90
         ],
         "switchPositions": [
           [
-            108.5,
             0,
-            299.5
+            308.451001,
+            71.0
           ],
           [
-            37.5,
             -71.0,
-            299.5
+            308.451001,
+            0.0
           ]
         ],
         "switchRotations": [
           [
-            0,
-            0,
-            90
-          ],
-          [
-            0,
+            -90,
             0,
             0
+          ],
+          [
+            -90,
+            0,
+            -90
           ]
         ]
       }

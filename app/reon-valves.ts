@@ -41,11 +41,11 @@ const valves = (["red", "blue"] as const).flatMap(color => {
     { DN: `DN${row.dn}`, PN: "PN16", Артикул: row.article, "Материал корпуса": "Серый чугун GG25",
       "Строительная длина, мм": row.length, "Масса, кг": row.mass, Источник: `${check.source}?oid=${row.oid}` }, row.price));
   const butterflies = butterfly.items.map(row => component(reonValveId("butterfly", color, row.dn), "затворы",
-    `Затвор дисковый межфланцевый РЕОН RSV811 DN${row.dn} · ${isBlue ? "синий корпус по заказу" : "красный корпус"}`,
+    `Затвор дисковый межфланцевый РЕОН RSV811 DN${row.dn} · ${isBlue ? "синий" : "красный"} корпус`,
     { DN: `DN${row.dn}`, PN: "PN16", Артикул: row.article, "Материал корпуса": "Высокопрочный чугун GGG40", "Исполнение": "Рукоятка",
       "Строительная длина, мм": row.length, "Масса, кг": row.mass, "Верхний фланец ISO 5211": row.topFlange,
       "Крепление, Ø окружности, мм": row.boltCircle, Источник: `${butterfly.source}?oid=${row.oid}` },
-    isBlue ? null : row.price, "Рукоятка"));
+    row.price, "Рукоятка"));
   return [...checks, ...butterflies];
 });
 

@@ -15,7 +15,7 @@ export function channelFrameSvg(result:ChannelResult):string {
  const line=(x1:number,y1:number,x2:number,y2:number,stroke="#334155",dash="")=>out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" ${dash?`stroke-dasharray="${dash}"`:""}/>`);
  const xy=(x:number,y:number)=>[x0+x*scale,y0+(g.widthMm-y)*scale];
  const rect=(minX:number,minY:number,maxX:number,maxY:number,fill:string,stroke="#334155")=>{const [x,y]=xy(minX,maxY);out.push(`<rect x="${x}" y="${y}" width="${(maxX-minX)*scale}" height="${(maxY-minY)*scale}" fill="${fill}" stroke="${stroke}"/>`);};
- text(35,35,`Рама ${g.profile.name} — ${g.lengthMm} × ${g.widthMm} × ${g.heightMm} мм`,23);
+ text(35,35,`Рама ${g.profile.name} — ${n(g.lengthMm)} × ${g.widthMm} × ${g.heightMm} мм`,23);
  text(35,61,`Компоновочный чертёж. Геометрия: ${result.geometryStatus==="ready"?"построена":"требует уточнения"}.`,14);
  text(x0,90,clearances?"Вид сверху · всасывание внизу":g.cabinet?.side==="suction"?"Вид сверху · ШУ со стороны всасывания":"Вид сверху · задняя сторона / шкаф");
  for(const [i,m] of g.members.entries()){
@@ -47,7 +47,7 @@ export function channelFrameSvg(result:ChannelResult):string {
   }
  }
  for(const h of g.holes){const [x,y]=xy(h.x,h.y),color=!h.valid?"#dc2626":h.face==="bottom"?"#2563eb":"#111827";out.push(`<circle cx="${x}" cy="${y}" r="${Math.max(2,(h.diameterMm??6)*scale/2)}" fill="white" stroke="${color}"/>`);line(x-4,y,x+4,y,color);line(x,y-4,x,y+4,color);}
- const bottom=y0+g.widthMm*scale;line(x0,bottom+72,x0+g.lengthMm*scale,bottom+72);text(x0+g.lengthMm*scale/2-25,bottom+67,g.lengthMm);
+ const bottom=y0+g.widthMm*scale;line(x0,bottom+72,x0+g.lengthMm*scale,bottom+72);text(x0+g.lengthMm*scale/2-25,bottom+67,n(g.lengthMm));
  line(x0-35,y0,x0-35,bottom);text(10,(y0+bottom)/2,g.widthMm);
  const pumpHoles=g.holes.filter(h=>h.owner.startsWith("pump-"));
  if(pumpHoles.length&&g.arrangement!=="vertical"){
@@ -57,7 +57,7 @@ export function channelFrameSvg(result:ChannelResult):string {
  if(clearances){
   const {standGapsMm,standMinimumMm,motorMm,terminalMm,tankMm,tankMinimumMm}=clearances;
   const gaps=standGapsMm.flatMap((pair,i)=>pair?[`стойка ${i+1} · ${n(pair[0])} / ${n(pair[1])} мм`]:[]);
-  text(x0,bottom+96,"Длина и ширина рамы кратны 50 мм. Мин. ширина 500 мм.",12);
+  text(x0,bottom+96,"Длина по наружным граням крайних поперечин. Ширина от 500 мм с шагом 50 мм.",12);
   const lines=[
    ...(gaps.length?[`От оси крепления до соседних швеллеров (мин. ${standMinimumMm} мм) · ${gaps.join(", ")}`]:[]),
    ...(terminalMm!==null?[`Просвет до завершающего швеллера ${n(terminalMm)} мм (мин. 90 мм).`]:[]),

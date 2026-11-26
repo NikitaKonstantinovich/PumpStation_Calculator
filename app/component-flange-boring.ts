@@ -1,7 +1,9 @@
-import type { BindingCatalog } from "./collector-catalog";
+import type { ComponentsDatabase } from "./component-database-types";
 
+type NominalFit = { source: string; material: "aisi304" | "st20"; pns: number[] };
 export type FlangeBoringPolicy = { source: string; diametralClearanceMm: number | null; clearanceSource: string | null;
-  nominalFit?: { source: string; dn: number; material: "aisi304" | "st20"; pns: number[] } };
+  nominalFit?: NominalFit & { dn: number };
+  nominalFits?: Array<NominalFit & { dns: number[] }> };
 export type FlangeBoringRate = { id: string; material: "st20" | "aisi304"; dn: number; pn: number; pricePerPiece: number | null; source: string; warnings: string[] };
 export type FlangeBoringOperation = {
   side: "left" | "right"; flangeId: string; dn: number; pn: number | null;
@@ -13,7 +15,7 @@ const positive = (v: unknown): v is number => typeof v === "number" && Number.is
 const sourced = (v: string | null | undefined) => Boolean(v?.trim());
 
 /** Tariffs are explicit piece services, not pipe painting/welding rates or guessed machining time. */
-export function readFlangeBoringRates(data: BindingCatalog): FlangeBoringRate[] {
+export function readFlangeBoringRates(data: Pick<ComponentsDatabase, "items">): FlangeBoringRate[] {
   return data.items.filter(item => item.catalogId === "работы").flatMap(item => {
     const value = (label: string) => item.fields.find(field => field.headerPath.at(-1) === label)?.value;
     if (value("Назначение") !== "Расточка фланца") return [];
@@ -33,8 +35,7 @@ export function planFlangeBoring(input: {
   originalBoreMm: number | null; baseOuterDiameterMm: number | null; originalSource?: string; baseSource?: string;
 }, policy: FlangeBoringPolicy, rates: FlangeBoringRate[]) {
   const warnings: string[] = [], side = input.side === "left" ? "левого" : "правого";
-  const assumptions: Array<{ code: "flange-nominal-fit"; message: string; source: string }> = [];
-  const result = (operation: FlangeBoringOperation | null) => ({ operation, warnings, assumptions });
+  const result = (operation: FlangeBoringOperation | null, nominalFitSource?: string) => ({ operation, warnings, nominalFitSource });
   if (!sourced(policy.source)) { warnings.push(`Не подтверждено правило расточки ${side} фланца`); return result(null); }
   if (!positive(input.originalBoreMm) || !positive(input.baseOuterDiameterMm) || !sourced(input.originalSource) || !sourced(input.baseSource)) {
     warnings.push(`Нельзя определить расточку ${side} фланца ${input.flangeId}: нужны исходный диаметр отверстия, наружный диаметр основы и их источники`);
@@ -44,11 +45,11 @@ export function planFlangeBoring(input: {
   const confirmedClearance = typeof clearance === "number" && Number.isFinite(clearance) && clearance >= 0 && sourced(policy.clearanceSource);
   // An existing positive fit remains usable until a different clearance is explicitly adopted.
   const target = confirmedClearance ? Number((input.baseOuterDiameterMm + clearance).toFixed(9)) : null;
-  const nominal = policy.nominalFit;
-  if (!confirmedClearance && nominal?.source.trim() && input.dn === nominal.dn && input.material === nominal.material
-    && input.pn !== null && nominal.pns.includes(input.pn) && input.originalBoreMm === input.baseOuterDiameterMm) {
-    assumptions.push({ code: "flange-nominal-fit", message: `Номинальная посадка ${side} фланца DN${input.dn} PN${input.pn}: отверстие и основа Ø${input.originalBoreMm} мм. Расточка не включена; фактическую посадку проверить при сборке.`, source: nominal.source });
-    return result(null);
+  const policies = policy.nominalFits ?? (policy.nominalFit ? [{ ...policy.nominalFit, dns: [policy.nominalFit.dn] }] : []);
+  const nominal = policies.find(rule => rule.dns.includes(input.dn) && rule.material === input.material
+    && input.pn !== null && rule.pns.includes(input.pn) && sourced(rule.source));
+  if (!confirmedClearance && nominal && input.originalBoreMm === input.baseOuterDiameterMm) {
+    return result(null, nominal.source);
   }
   if (target !== null ? input.originalBoreMm >= target : input.originalBoreMm > input.baseOuterDiameterMm) return result(null);
   if (!confirmedClearance) warnings.push(`Расточка ${side} фланца ${input.flangeId} под Ø${input.baseOuterDiameterMm} мм предусмотрена; не заданы диаметральный посадочный зазор и его основание, окончательный диаметр отверстия не определён`);

@@ -19,6 +19,25 @@ const select = (catalogue, mode = "distance", overrides = {}, filters = {}) => b
 const ids = result => result.candidates.map(candidate => candidate.pump.id);
 const close = (actual, expected, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
 
+test("the vertical secondary constraint applies before the display limit and respects the inline installation", () => {
+  const catalogue = [
+    ...Array.from({length:105}, (_,i) => pump("horizontal-" + i, {price:1, type:"horizontal_multistage"})),
+    pump("vertical", {type:"vertical_multistage"}),
+    pump("inline", {type:"inline"}),
+    pump("inline-vertical", {type:"inline", dimensions:{installation_orientation:"vertical"}}),
+    pump("inline-horizontal", {type:"inline", mounting:{orientation:"horizontal"}}),
+    pump("unknown", {type:"unknown"}),
+  ];
+  const second = {contour:"secondary", requireVerticalPump:true};
+  for(const mode of ["price","distance"]){
+    assert.deepEqual(ids(select(catalogue,mode,second)).sort(),["inline","inline-vertical","vertical"]);
+  }
+  assert.deepEqual(ids(select(catalogue,"price",second,{type:"horizontal_multistage"})),[]);
+  assert.equal(select(catalogue,"price",second,{type:"horizontal_multistage"}).selectedPumpId,undefined);
+  assert.ok(ids(select(catalogue,"price",{contour:"main",requireVerticalPump:true})).some(id=>id.startsWith("horizontal-")));
+  assert.ok(ids(select(catalogue,"price",{contour:"secondary"})).some(id=>id.startsWith("horizontal-")));
+});
+
 test("exact match has zero distance and records station flow and head reserve separately", () => {
   const result = select([pump("exact")]);
   const candidate = result.candidates[0];

@@ -501,12 +501,12 @@
         "boltCircleMm": 85,
         "boltHoleDiameterMm": 14,
         "holes": 4,
-        "faceHeightMm": 4,
+        "faceHeightMm": 2,
         "faceDiameterMm": 68
       },
       "source": "ГОСТ 33259-2015, таблица 3, тип 01, ряд 1, DN25, PN16, b=18 мм, dв=33 мм, c1=3 мм; PDF стр. 29; https://www.htpipe.com/d/files/flanges-standard/gost-33259-2015.pdf; размеры типа 01, ряда 1, исполнения B определены геометрией, материал каталога не изменён",
       "reason": "Размеры по полному обозначению ГОСТ 33259, тип 01, ряд 1, B. Марка материала сохраняется отдельно.",
-      "geometrySource": "ГОСТ 33259-2015: тип 01, ряд 1, исполнение B; D/D1/d/n — таблица 3 (PDF стр. 29), D2/h1 — таблица 2 (PDF стр. 15); b включает выступ, рисунок 4 (PDF стр. 28). https://www.htpipe.com/d/files/flanges-standard/gost-33259-2015.pdf; SHA256 be3f9e15b6281d1c0f05ae00ca4706b4073b7410bdbd50165f49677e4bd3325b; проверено 10.11.2026"
+      "geometrySource": "ГОСТ 33259-2015, таблицы 2 и 3, рисунки 3 и 4. Поверхность B имеет выступ D2=68 мм, h=2 мм. https://files.stroyinf.ru/Data2/1/4293762/4293762130.pdf"
     },
     {
       "componentId": "фланцы-002-r0030",
@@ -2369,10 +2369,17 @@
       "dimensions": {
         "thicknessMm": 34,
         "boreDiameterMm": 273,
-        "radialChamferMm": 6
+        "radialChamferMm": 6,
+        "outerDiameterMm": 425,
+        "boltCircleMm": 370,
+        "boltHoleDiameterMm": 30,
+        "holes": 12,
+        "faceHeightMm": 4,
+        "faceDiameterMm": 335
       },
       "source": "ГОСТ 33259-2015, таблица 3, тип 01, ряд 1, DN250, PN25, b=34 мм, dв=273 мм, c1=6 мм; PDF стр. 33; https://www.htpipe.com/d/files/flanges-standard/gost-33259-2015.pdf; размеры типа 01, ряда 1, исполнения B определены геометрией, материал каталога не изменён",
       "reason": "Размеры по полному обозначению ГОСТ 33259, тип 01, ряд 1, B. Марка материала сохраняется отдельно.",
+      "geometrySource": "ГОСТ 33259-2015: тип 01, ряд 1, исполнение B; D/D1/d/n — таблица 3 (PDF стр. 33), D2/h1 — таблица 2 (PDF стр. 20); b включает выступ, рисунок 4 (PDF стр. 28). https://www.htpipe.com/d/files/flanges-standard/gost-33259-2015.pdf; SHA256 be3f9e15b6281d1c0f05ae00ca4706b4073b7410bdbd50165f49677e4bd3325b; проверено 10.11.2026",
       "materialAcceptance": {
         "materials": "AISI304 ↔ 12Х18Н10Т",
         "source": "Решение пользователя 26.10.2026: считать AISI304 и 12Х18Н10Т эквивалентными для фланцев PN25 фланцы-007-r0136…r0152 (DN32–800) в расчёте приложения. Проектная взаимозаменяемость; исходная марка в наименовании, размеры и цена сохраняются. Геометрическую совместимость и допустимое давление проверять отдельно."
@@ -3115,6 +3122,28 @@
       },
       "source": "Каталог FGinox 2026, печатная стр. 176 (PDF стр. 134), I.2PAS16, точный артикул 2PAS16500: D715, b46, K650, 20×Ø33, труба Ø508. Отверстие Ø513,5 по техническому листу серии 2PAS, стр. 3; совпадает с EN1092-1 тип 01/A. Плоская поверхность A/FF без выступа. https://e-supplier.lv/1c/Files/82/82163.pdf; https://www.dkmtools.nl/datasheets/99410600010.pdf",
       "reason": "Проверено 05.11.2026: ISO-посадка, PN16, тип 01/A. Геометрия по точному артикулу изготовителя; плоская поверхность, без выступа. Материал и цена сохранены отдельно."
+    },
+    {
+      "componentId": "st20-ready-bore:25-16",
+      "tableId": "st20-ready-bore-flanges",
+      "family": "Фланцы плоские Сталь 20 — ГОСТ 33259-2015, ряд 2",
+      "name": "Фланец плоский 25-16-01-2-B-Ст.20-IV ГОСТ 33259-2015",
+      "dn": 25,
+      "pn": 16,
+      "standard": "ГОСТ33259-2015:01:2:B",
+      "dimensions": {
+        "thicknessMm": 16,
+        "boreDiameterMm": 34.5,
+        "radialChamferMm": 3,
+        "outerDiameterMm": 115,
+        "boltCircleMm": 85,
+        "boltHoleDiameterMm": 14,
+        "holes": 4,
+        "faceHeightMm": 2,
+        "faceDiameterMm": 68
+      },
+      "source": "ГОСТ 33259-2015, таблицы 2 и 3, рисунки 3 и 4. Тип 01, ряд 2, поверхность B. https://files.stroyinf.ru/Data2/1/4293762/4293762130.pdf",
+      "reason": "Отверстие Ø34,5 мм подходит к покупному резьбовому патрубку Ø33,5 мм. Сверловка и выступ соответствуют ответному фланцу DN25 PN16."
     },
     {
       "componentId": "st20-ready-bore:32-10",

@@ -1,4 +1,5 @@
 import { reonValveItems } from "./reon-valves";
+import { electricalKitCatalog, electricalKitComponents } from "./electrical-kit-catalog";
 import { reonVibrationItems } from "./reon-vibration";
 import { env } from "cloudflare:workers";
 import { db } from "./auth-server";
@@ -91,6 +92,8 @@ async function readCatalog(): Promise<EquipmentCatalog> {
   const componentRows=new Map([...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems,...binding.items].map(item=>[item.id,item]));
   const massRows=withComponentMasses([...componentRows.values()] as ComponentItem[]);
   const componentMasses=new Map(massRows.map(item=>[item.id,componentMassByUnit(item)]));
+  rows.push(...electricalKitComponents.map(item => genericEquipment("equipment", "binding:" + electricalKitCatalog.id, electricalKitCatalog.name,
+    { ...item, price: item.prices[0]?.amount ?? null, priceCurrency: "RUB" })));
   rows.push(...massRows.map(item=>genericEquipment("equipment",`binding:${item.catalogId}`,categoryNames.get(String(item.catalogId)) ?? String(item.catalogId),item)));
   rows.push(...standardCabinets.map(item=>genericEquipment("cabinet","cabinets","Шкафы управления",item)));
   rows.push(...(cabinets.length ? cabinets.map(row=>({...decode(row),items:cabinetItems.filter(item=>item.cabinet_id===row.id).map(decode)})) : electrical.cabinets).map(row=>genericEquipment("control-cabinet","cabinets","Шкафы управления",withComponentMass(row))));

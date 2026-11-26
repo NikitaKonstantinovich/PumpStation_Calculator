@@ -6,6 +6,14 @@ import { insideSurface as inside, surfaceContours, type SurfacePoint as Point } 
 /** Drill each hole at its actual elevation, preserving native outlines,
  * rounded corners, bends and vertical surfaces of the deck and lower feet. */
 export function drilledFrameGeometry(source:THREE.BufferGeometry,drilling:FrameDrilling):THREE.BufferGeometry {
+ if(drilling.normal==="-x"){
+  // A stand's cabinet face points towards -X in its native CAD coordinates.
+  const horizontal=source.clone().rotateZ(-Math.PI/2);
+  try {
+   const holes=drilling.holes.map(h=>({...h,point:[h.point[1],-h.point[0],h.point[2]] as [number,number,number]}));
+   return drilledFrameGeometry(horizontal,{version:1,top:-drilling.top,thickness:drilling.thickness,holes}).rotateZ(Math.PI/2);
+  } finally { horizontal.dispose(); }
+ }
  const raw=source.index?source.toNonIndexed():source.clone(),p=raw.getAttribute("position"),kept:number[]=[];
  const levels=[...new Set([drilling.top,...drilling.holes.map(h=>h.point[1])])].map(top=>({top,bottom:top-drilling.thickness,triangles:[] as Point[][],bottomCount:0}));
  for(let i=0;i<p.count;i+=3){

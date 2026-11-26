@@ -1,6 +1,7 @@
 import type { SpecItem } from "./project-config";
 import type { AssemblyComponent } from "./suction-catalog";
 import { catalogPressures, readFlangeDimensions } from "./flange-dimensions";
+import { verificationFlangeIndex } from "./flange-verification";
 import { installedPumpFlange } from "./pump-mating-flange";
 import { stampedShape } from "./model-editor/stamped-flanges";
 import type { Drilling } from "./pump-vibration-drilling";
@@ -24,7 +25,8 @@ export function insertionPumpDrilling(row: SpecItem, database: { items: Assembly
   const part = c.bom.find(p => p.role === `${side}-${kind === "weldFlange" ? "flanged" : kind}` && p.kind === kind);
   const item = database.items.find(i => i.id === (part?.componentId ?? a.externalFlanges?.from));
   if (!item) return;
-  const pn = catalogPressures(database.items).get(item.id);
+  const pressures = verificationFlangeIndex(database.items)?.pressures ?? catalogPressures(database.items);
+  const pn = pressures.get(item.id);
   if (pn !== c.pn) return;
   const result = readFlangeDimensions(item, pn, flanges, database.source?.sha256), d = result.dimensions;
   if (result.warnings.length) return;

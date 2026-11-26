@@ -23,7 +23,7 @@ export const FRAME_OPERATIONS = FRAME_STAGES.map(([id]) => id);
 export function frameNodeTypes(): NodeType[] {
   return FRAME_STAGES.map(([id, name], i) => ({
     id, name, category: "Рама установки", operation: id, formulas: {},
-    description: "Расчёт по закреплённым исходным данным. Недостающие размеры, массы и неподтверждённый крепёж остаются явными замечаниями." + (i===0 ? " Ширина выбранного шкафа 600/800 мм задаёт шаг стоек 560/760 мм. При отсутствии подходящего размера применяется 600 мм." : ""),
+    description: "Расчёт по закреплённым исходным данным. Недостающие размеры, массы и неподтверждённый крепёж остаются явными замечаниями." + (i===0 ? " Для ШУ SMART используются малые стойки с расстоянием между осями отверстий от 560 мм и монтажная сетка выбранного корпуса. Для остальных шкафов применяются стандартные схемы шириной 600 или 800 мм." : ""),
     fields: [makeField("work", i ? "Данные расчёта рамы" : "Состав до расчёта рамы", "object", i ? "frameCalculationWork" : "stationSpecificationWork"),
       ...(i === 0 ? [{...makeField("rules", "Правила компоновки и подъёма", "object", "frameRules"), initial: structuredClone({...DEFAULT_FRAME_RULES,channel:DEFAULT_CHANNEL_RULES})},
         {...makeField("channelInputs", "Монтажные данные швеллерной рамы", "object", "channelFrameInputs"),initial:{},required:false},

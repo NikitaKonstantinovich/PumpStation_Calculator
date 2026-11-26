@@ -1,7 +1,7 @@
 import { toolAvailable } from "./workspace-controls";
 import { algorithmForProject, DEFAULT_ALGORITHM } from "./algorithm-schema";
 import { accepts } from "../engineering/schema";
-import { evaluateProduct } from "./runtime";
+import { productEvaluator } from "./runtime";
 import type { Evaluation, ProductControls, ToolContext, ToolProgram, Values, WorkspaceData } from "./schema";
 import type { UserRole } from "../user-types";
 import type { CatalogSource } from "./workspace-sources";
@@ -38,10 +38,11 @@ export function migrateProduct(program: ToolProgram, previous: WorkspaceData | u
   }
   const oldVersions = new Set(Object.values(previous?.tools ?? {}).map(t => t.version));
   if (oldVersions.size > 1) messages.push("Прежние инструменты использовали разные версии. Явно применяется единая выбранная публикация продукта; предыдущие версии остаются в истории.");
+  const evaluate = productEvaluator(program, contexts);
   for (const t of program.tools.filter(t => t.enabled !== false)) {
     const values: Values = {},
       before = contexts[t.id].values,
-      bindings = previous || Object.keys(before).length ? ownBindings(evaluateProduct(program, t.id, contexts), t.id) : [];
+      bindings = previous || Object.keys(before).length ? ownBindings(evaluate(t.id), t.id) : [];
     for (const b of bindings) {
       if (!Object.hasOwn(before, b.key)) continue;
       if ((b.mode ?? "user") !== "user") {
@@ -107,13 +108,13 @@ export function suspendedProof(value: unknown): unknown {
   const proof = value as Values;
   return typeof proof.requestKey === "string" && !proof.requestKey.startsWith("inactive:") ? { ...proof, requestKey: "inactive:" + proof.requestKey } : value;
 }
-export function invalidateInactiveContexts(program: ToolProgram, contexts: Record<string, ToolContext>, availableSources?: ReadonlySet<CatalogSource>): Record<string, ToolContext> {
+export function invalidateInactiveContexts(program: ToolProgram, contexts: Record<string, ToolContext>, availableSources?: ReadonlySet<CatalogSource>, evaluate = productEvaluator(program, contexts)): Record<string, ToolContext> {
   let next = contexts;
   for (const tool of program.tools) {
     const plan = program.plans[tool.id];
     if (!plan?.steps.some(s => s.id.startsWith(tool.id + "/") && s.operation === "circuit.guard")) continue;
     let result: Evaluation;
-    try { if(toolAvailable(program,tool.id,contexts,availableSources))continue; result = evaluateProduct(program, tool.id, contexts); } catch { continue; }
+    try { if(toolAvailable(program,tool.id,contexts,availableSources,evaluate))continue; result = evaluate(tool.id); } catch { continue; }
     if (!plan.steps.some(s => s.id.startsWith(tool.id + "/") && s.operation === "circuit.guard" && result.trace[s.id]?.inputs.active === false)) continue;
     for (const b of ownBindings(result, tool.id)) {
       if (b.field.meaning !== "pumpSelectionProof") continue;
@@ -123,8 +124,8 @@ export function invalidateInactiveContexts(program: ToolProgram, contexts: Recor
   }
   return next;
 }
-export function invalidateInactiveSelections(program: ToolProgram, data: WorkspaceData, defaults: Values, role: UserRole, resources?: ToolContext["resources"], availableSources?: ReadonlySet<CatalogSource>): WorkspaceData {
-  const before = productContexts(program, data, defaults, role, resources), after = invalidateInactiveContexts(program, before, availableSources);
+export function invalidateInactiveSelections(program: ToolProgram, data: WorkspaceData, defaults: Values, role: UserRole, resources?: ToolContext["resources"], availableSources?: ReadonlySet<CatalogSource>, before = productContexts(program, data, defaults, role, resources), evaluate = productEvaluator(program, before)): WorkspaceData {
+  const after = invalidateInactiveContexts(program, before, availableSources, evaluate);
   if (after === before) return data;
   return { ...data, tools: Object.fromEntries(Object.entries(data.tools).map(([id, saved]) => [id, after[id] && after[id] !== before[id] ? { ...saved, values: after[id].values } : saved])) };
 }

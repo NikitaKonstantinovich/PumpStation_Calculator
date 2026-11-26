@@ -8,6 +8,7 @@ import { applyHorizontalPumpCadPorts } from "./horizontal-pump-cad";
 import { applyEndSuctionCadPorts, endSuctionDrawing } from "./end-suction-ports";
 import { applyCdmCadPorts } from "./cdm-cad-ports";
 import { requiresInlineConnectionReview } from "./prepared-pump-cad";
+import { chlftExecution, chlftLayout } from "./chlft-layout";
 
 export type PumpGeometryInfo = {
   version: 1;
@@ -51,7 +52,7 @@ export function parsePumpGeometry(raw: unknown): PumpGeometryInfo | undefined {
 
 /** A missing CAD mesh does not discard its measured envelope or port frame.
  * DN, packing dimensions and extra instrument connections are not coordinates. */
-export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?: CrvInlet): { bounds: Bounds; ports: Port[]; info: PumpGeometryInfo; note: string } {
+export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?: CrvInlet): { bounds: Bounds; ports: Port[]; info: PumpGeometryInfo; note: string; chlftReferenceHash?: string } {
   profile = applyMvFlowReview(pump.id, profile);
   if (profile && pump.manufacturer === "CNP" && pump.series === "CDM") profile = applyCdmCadPorts(profile);
   if (profile && pump.type === "horizontal_multistage") profile = applyHorizontalPumpCadPorts(profile);
@@ -59,9 +60,11 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?:
   const dimensions = pump.dimensions ?? {}, issues: string[] = [];
   const sizes = ["length", "width", "height"].map(key => positive(dimensions[`overall_${key}`]) ? dimensions[`overall_${key}`] : null) as PumpGeometryInfo["dimensionsMm"];
   const catalogSpatial = parseCatalogPumpSpatial(pump.spatialData);
+  const chlft = chlftLayout(pump, catalogSpatial, profile);
+  if (chlftExecution(pump.id) && !chlft?.compatible) profile = undefined;
   // A horizontal catalogue drawing supplies a complete pair of faces in its
   // own frame. Do not attach those coordinates to an unreviewed STEP origin.
-  const useHorizontalDrawing = pump.type === "horizontal_multistage" && catalogSpatial &&
+  const useHorizontalDrawing = !chlft?.compatible && pump.type === "horizontal_multistage" && catalogSpatial &&
     !requiredPorts(pump).every(id => usablePort(profile?.ports ?? [], id));
   const measured = !useHorizontalDrawing && validBounds(profile?.bounds);
   const drawing = !catalogSpatial ? pump.type === "end_suction" ? endSuctionDrawing(pump) : pump.type === "horizontal_multistage" ? horizontalPumpDrawing(pump.id) : undefined : undefined;
@@ -106,6 +109,13 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?:
         { id: "outlet", point: [face, 0, 0], axis: [1, 0, 0], provisional: true, source }];
     }
     if (info.envelope === "incomplete") issues.push(`Нет габаритов насоса: ${["длина L", "ширина W", "высота H"].filter((_, i) => info.dimensionsMm[i] === null).join(", ")}. Показан условный контур; неизвестные размеры не являются габаритами насоса.`);
+  }
+  if (chlft) {
+    ports = chlft.ports;
+    const body = measured ? "Компоновочный STEP сверён по габаритам, посадочной плоскости и сетке отверстий." :
+      `STEP типоразмера ${pump.model}. Сетка для показа в сборке привязана к размерам исполнения ${pump.article}, патрубкам и монтажным отверстиям по чертежу. Геометрия двигателя и корпуса справочная.`;
+    return { bounds, ports, info, note: [body, catalogSpatial!.rule, catalogSpatial!.source, ...issues].join(" "),
+      ...(!measured ? { chlftReferenceHash: chlft.sourceHash } : {}) };
   }
   if (isCrv(pump)) {
     const mounting = measured && profile?.meshUrl ? crvMounting(profile.sourceHash) : undefined;

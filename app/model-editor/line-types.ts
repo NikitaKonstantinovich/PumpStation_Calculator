@@ -1,6 +1,6 @@
 import type { Bounds, Component, Port, Vec3 } from "./model";
 import type { InsertionShape, InsertionTemplate } from "./insertion-types";
-import { validShapeThread } from "./insertion-types";
+import { validElbow, validShapeThread } from "./insertion-types";
 import type { FastenerCatalog } from "./fastener-types";
 
 /** Geometry evidence is separate from catalogue selection and from a component's pose. */
@@ -65,10 +65,10 @@ export function parseLineBinding(value: unknown): LineBinding | undefined {
 }
 export function parseLineShape(value: unknown): InsertionShape | undefined {
   const s = obj(value);
-  if (!validShapeThread(s)) return;
-  if (!["tube", "flange", "collar", "reducer-outline", "marker", "mesh", "hex-cap"].includes(String(s.kind))) return;
+  if (!validShapeThread(s) || !validElbow(s)) return;
+  if (!["tube", "elbow", "flange", "collar", "reducer-outline", "marker", "mesh", "hex-cap"].includes(String(s.kind))) return;
   for (const k of ["lengthMm", "outerMm", "innerMm", "smallOuterMm", "smallInnerMm", "lipOuterMm", "lipThicknessMm", "boltCircleMm", "boltHoles", "boltHoleMm"]) if (s[k] !== undefined && (!finite(s[k]) || Number(s[k]) < 0)) return;
-  if (s.kind !== "marker" && s.kind !== "mesh" && !(Number(s.lengthMm) > 0 && Number(s.outerMm) > 0)) return;
+  if (s.kind !== "marker" && s.kind !== "mesh" && s.kind !== "elbow" && !(Number(s.lengthMm) > 0 && Number(s.outerMm) > 0)) return;
   if (s.innerMm !== undefined && Number(s.innerMm) >= Number(s.outerMm)) return;
   if (s.smallInnerMm !== undefined && Number(s.smallInnerMm) >= Number(s.smallOuterMm)) return;
   if (s.boltHoles !== undefined && (!Number.isInteger(s.boltHoles) || Number(s.boltHoles) > 128)) return;

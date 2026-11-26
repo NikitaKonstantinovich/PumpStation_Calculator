@@ -87,6 +87,7 @@ export type ToolDefinition = {
 export type ToolDocument = Document & {
   pumpCardSchema?: number;
   pumpSpacingSchema?: number;
+  electricalKitSchema?: number;
   secondaryTools?: Record<string, { selection: string; chart: string; card: string }>;
   tools: ToolDefinition[];
   product?:{root:string;controls?:ProductControls};

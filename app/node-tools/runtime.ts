@@ -7,7 +7,10 @@ import { SPACING_OPERATIONS, executeSpacingOperation } from "./spacing-nodes";
 import { runPlan, type Step, type Trace, type Plan } from "../engineering/engine";
 import { accepts, type Field } from "../engineering/schema";
 import type { Diagnostic, Evaluation, ParameterBinding, ToolContext, ToolProgram, Values, View } from "./schema";
-import { pruneProductParameters } from "./product";
+import { Calculation, ProductGraph, parameterExecutionPlan, publicationGraph, type Entry } from "./product-execution";
+import type { CalculationSnapshot } from "./product-execution";
+import { consumerEvaluation } from "./evaluation-copy";
+export { parameterExecutionPlan } from "./product-execution";
 import { evaluate } from "../engineering/expression";
 import { PUMP_OPERATIONS } from "./pump-nodes";
 import { executePumpOperation } from "./pump-runtime";
@@ -23,12 +26,9 @@ import { SPECIFICATION_OPERATIONS } from "./specification-nodes";
 import { executeSpecificationOperation } from "./specification-runtime";
 import { canEditAllSettings, canEditProjectOptions, canUseGeometry } from "../user-types";
 export const OPERATIONS = [...CABINET_OPERATIONS, ...FRAME_OPERATIONS, ...LABOR_OPERATIONS, GEOMETRY_OPERATION, "source", "parameter", "object", "merge", "form", "section", "grid", "field", "condition", "message", "check", "save", "engineering.catalog", ...PUMP_OPERATIONS, ...HYDRAULIC_OPERATIONS, ...DETAIL_OPERATIONS, ...DN_OPERATIONS, ...COLLECTOR_OPERATIONS, ...SPECIFICATION_OPERATIONS, ...SPACING_OPERATIONS, ...CIRCUIT_OPERATIONS] as const;
+const knownOperations = new Set<string>(OPERATIONS);
 const list = (v: Values) => Object.keys(v).filter(k => /^child\d+$/.test(k)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5))).map(k => v[k]).filter(Boolean) as View[];
 export const canEditParameter = (role: ToolContext["role"], permission: ParameterBinding["permission"]) => permission === "input" || permission === "options" && canEditProjectOptions(role) || canEditAllSettings(role);
-/** Explicit modes evaluate only their real dependencies; old publications retain their contract. */
-export function parameterExecutionPlan(plan: ToolProgram["plans"][string]): ToolProgram["plans"][string] {
-  return pruneProductParameters(plan);
-}
 const issue = (key: string, node: string, message: string): Diagnostic => ({
   key,
   node,
@@ -198,23 +198,25 @@ function execute(step: Step, v: Values, context: ToolContext): Values {
       }
   }
 }
-export function evaluatePlan(plan: ToolProgram["plans"][string], context: ToolContext, inputs: Values = {}, contexts?: Record<string, ToolContext>): Evaluation {
+type SharedRun = { entry: Entry; calculation: Calculation; fallback: ToolContext };
+export function evaluatePlan(plan: Plan, context: ToolContext, inputs: Values = {}, contexts?: Record<string, ToolContext>, pressureNode?: string, shared?: SharedRun): Evaluation {
   const productPlan = plan as Plan & {
     productRoot?: string;
     toolId?: string;
   };
-  const prepared = parameterExecutionPlan(plan);
+  const prepared = shared?.entry.plan ?? parameterExecutionPlan(plan, pressureNode);
   const ownerContext = (id: string) => {
     if (!productPlan.productRoot) return context;
     const owner = id.split("/")[0];
-    return contexts?.[owner] ?? (owner === productPlan.toolId ? context : {
+    return contexts?.[owner] ?? (owner === productPlan.toolId ? context : shared?.fallback ?? {
       values: {},
       defaults: context.defaults,
       role: context.role,
       resources: context.resources
     });
   };
-  const result = productPlan.productRoot ? runProductPlan(prepared, context, inputs, ownerContext) : runPlan(prepared, {
+  const entry = shared?.entry ?? (productPlan.productRoot ? new ProductGraph().add(prepared, productPlan.toolId ?? "") : undefined);
+  const result = entry ? runProductPlan(entry, context, inputs, ownerContext, shared?.calculation) : runPlan(prepared, {
     context,
     ...inputs
   }, () => {
@@ -244,7 +246,7 @@ export function evaluatePlan(plan: ToolProgram["plans"][string], context: ToolCo
   for (const [id, r] of Object.entries(result.trace)) {
     if (r.outputs.binding) bindings.push(r.outputs.binding as ParameterBinding);
     if (Array.isArray(r.outputs.issues)) issues.push(...(r.outputs.issues as Diagnostic[]));
-    const step = plan.steps.find(s => s.id === id);
+    const step = entry ? entry.steps.get(id)?.step : plan.steps.find(s => s.id === id);
     if (step?.operation === "check" && Array.isArray(r.outputs.value)) issues.push(...(r.outputs.value as Diagnostic[]));
   }
   for (const [id, r] of Object.entries(result.trace)) if (id.endsWith("/result") && Array.isArray(r.inputs.issues)) issues.push(...(r.inputs.issues as Diagnostic[]));
@@ -369,10 +371,10 @@ export function traceNode(trace: Trace, path: string[]) {
 }
 
 /** Lazy port evaluation keeps data outputs independent from unused forms and commands. */
-function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contextFor: (id: string) => ToolContext) {
+function runProductPlan(entry: Entry, context: ToolContext, inputs: Values, contextFor: (id: string) => ToolContext, calculation?: Calculation) {
   const validationIssues: Diagnostic[] = [];
-  const steps = new Map(plan.steps.map(s => [s.id, s])),
-    trace: Trace = Object.create(null),
+  const { plan, steps } = entry;
+  const trace: Trace = Object.create(null),
     done = new Set<string>(),
     running = new Set<string>(),
     operated = new Set<string>();
@@ -388,9 +390,9 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     if (done.has(token)) return record(step.id).inputs[key];
     if (running.has(token)) throw Error("Цикл порта · " + step.id + "." + key);
     running.add(token);
-    const field = step.fields.find(f => f.key === key);
-    if (!field) throw Error("Неизвестный вход · " + step.id + "." + key);
-    const edge = step.links.find(e => e.input === key),
+    const port = steps.get(step.id)?.ports.get(key);
+    if (!port) throw Error("Неизвестный вход · " + step.id + "." + key);
+    const { edge, field } = port,
       r = record(step.id);
     let value: unknown;
     if (/^[^/]+\/source$/.test(step.id) && key === "context") {
@@ -409,14 +411,25 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
       value = output(edge.from, edge.out);
       r.sources[key] = edge.from + "." + edge.out;
     } else {
-      value = Object.hasOwn(step.values, key) ? step.values[key] : field.initial;
-      r.sources[key] = Object.hasOwn(step.values, key) ? "Значение экземпляра" : "По умолчанию";
+      value = port.literal;
+      r.sources[key] = port.supplied ? "Значение экземпляра" : "По умолчанию";
     }
     if (field.direction !== "output" && !accepts(field, value)) validationIssues.push(issue(key, step.id, field.name + " · вход не соответствует типу или диапазону"));
     r.inputs[key] = value;
     done.add(token);
     running.delete(token);
     return value;
+  }
+  function dispatch(step: Step, values: Values) {
+    const own = contextFor(step.id);
+    const calculate = () => {
+      const result = execute(step, values, own);
+      if (result.binding && typeof result.binding === "object") {
+        return { ...result, binding: { ...result.binding, toolId: step.id.split("/")[0] } };
+      }
+      return result;
+    };
+    return calculation ? calculation.reuse(steps.get(step.id)!.operation, own, values, calculate, knownOperations.has(step.operation ?? "") ? step.operation : undefined) : calculate();
   }
   function operation(step: Step) {
     if (operated.has(step.id)) return;
@@ -429,8 +442,7 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     const inactive = step.operation === "circuit.guard" && input(step, "active") !== true;
     const geometryOff = step.operation === GEOMETRY_OPERATION && (input(step,"enabled") !== true || !canUseGeometry(contextFor(step.id).role));
     for (const f of step.fields) if (f.direction !== "output" && (!inactive || f.key === "active") && (!geometryOff || f.key!=="data")) v[f.key] = input(step, f.key);
-    const values = execute(step, v, contextFor(step.id));
-    if (values.binding && typeof values.binding === "object") (values.binding as ParameterBinding).toolId = step.id.split("/")[0];
+    const values = dispatch(step, v);
     Object.assign(r.outputs, values);
     for (const key of Object.keys(values)) r.sources[key] = "Операция · " + step.operation;
     operated.add(step.id);
@@ -441,29 +453,28 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     if (done.has(token)) return record(id).outputs[key];
     if (running.has(token)) throw Error("Цикл порта · " + id + "." + key);
     running.add(token);
-    const step = steps.get(id);
-    if (!step) throw Error("Источник связи отсутствует · " + id);
-    const f = step.fields.find(f => f.key === key);
-    if (!f) throw Error("Источник порта отсутствует · " + id + "." + key);
-    const r = record(id);
+    const node = steps.get(id);
+    if (!node) throw Error("Источник связи отсутствует · " + id);
+    const { step, ports } = node;
+    const port = ports.get(key);
+    if (!port) throw Error("Источник порта отсутствует · " + id + "." + key);
+    const r = record(id), f = port.field;
     let value: unknown;
     if (step.operation === "circuit.guard") {
       // A guard is lazy per output, so a DN dependency never evaluates the table UI.
       const active = input(step, "active") === true;
-      value = active ? input(step, "in_" + key) : f.meaning === "view" ? inactiveCircuitView(step.id) : null;
+      const branch = active ? { active, value: input(step, "in_" + key) } : { active };
+      const select = () => active ? branch.value : f.meaning === "view" ? inactiveCircuitView(id) : null;
+      value = calculation ? calculation.reuse(port, contextFor(id), branch, select, "port") : select();
       r.sources[key] = active ? "Активный второй контур" : "Второй контур отключён";
     } else if (step.operation) {
       operation(step);
       value = r.outputs[key];
-    } else if (step.expressions[key]) {
+    } else if (port.expression) {
       const v: Values = {};
-      const refs = new Set<string>();
-      function visit(expr: import("../engineering/expression").Expr) {
-        if ("input" in expr) refs.add(expr.input);else if ("args" in expr) expr.args.forEach(visit);
-      }
-      visit(step.expressions[key]);
-      for (const ref of refs) v[ref] = input(step, ref);
-      value = evaluate(step.expressions[key], v);
+      for (const ref of port.refs) v[ref] = input(step, ref);
+      const formula = port.expression;
+      value = calculation ? calculation.reuse(port, contextFor(id), v, () => evaluate(formula, v), "port") : evaluate(formula, v);
       r.sources[key] = "Формула узла " + id;
     } else {
       value = input(step, key);
@@ -474,7 +485,7 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     running.delete(token);
     return value;
   }
-  const result = steps.get("result");
+  const result = steps.get("result")?.step;
   if (!result) throw Error("Отсутствует результат продукта");
   for (const field of result.fields) input(result, field.key);
   // Retain editable settings of a suspended tool without evaluating its algorithms.
@@ -485,8 +496,7 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     const dynamicScope = step.links.some(e => e.input === "scope");
     if (dynamicScope) continue;
     const own = contextFor(step.id);
-    const values = execute(step, { values: own.values, defaults: own.defaults, role: own.role, scope: step.values.scope, active: false }, own);
-    if (values.binding) (values.binding as ParameterBinding).toolId = step.id.split("/")[0];
+    const values = dispatch(step, { values: own.values, defaults: own.defaults, role: own.role, scope: step.values.scope, active: false });
     Object.assign(record(step.id).outputs, values);
   }
   return {
@@ -495,14 +505,43 @@ function runProductPlan(plan: Plan, context: ToolContext, inputs: Values, contex
     issues: validationIssues
   };
 }
+/** One context snapshot per recalculation, shared by windows, guard predicates and verification. */
+export function productEvaluator(program: ToolProgram, contexts: Record<string, ToolContext>, previous?: CalculationSnapshot) {
+  const graph = publicationGraph(program);
+  const calculation = new Calculation(previous);
+  const enriched = Object.fromEntries(Object.entries(contexts).map(([id, value]) => [id, { ...value, algorithmVersion: program.version }]));
+  const first = Object.values(enriched)[0];
+  const fallbacks: ToolContext[] = [];
+  const roots = new Map<string, Evaluation>();
+  function run(toolId: string, entry?: Entry) {
+    const plan = program.plans[toolId];
+    if (!plan) throw Error("Инструмент отсутствует в выбранной версии продукта");
+    const context = enriched[toolId] ?? first;
+    if (!context) throw Error("Не задан доверенный контекст продукта");
+    if (!entry || !("productRoot" in plan)) return evaluatePlan(plan, context, {}, enriched, program.product?.controls?.pressure?.node);
+    let fallback = fallbacks.find(v => v.role === context.role && v.defaults === context.defaults && v.resources === context.resources);
+    if (!fallback) {
+      fallback = { values: {}, defaults: context.defaults, role: context.role, resources: context.resources };
+      fallbacks.push(fallback);
+    }
+    return evaluatePlan(plan, context, {}, enriched, undefined, { entry, calculation, fallback });
+  }
+  function read(toolId: string) {
+    let result = roots.get(toolId);
+    if (!result) {
+      result = run(toolId, graph.entries.get(toolId));
+      roots.set(toolId, result);
+    }
+    return consumerEvaluation(result);
+  }
+  function predicate(toolId: string, guard: Step, probe: Plan) {
+    const entry = graph.entries.get(toolId);
+    if (!entry || !("productRoot" in entry.plan)) return evaluatePlan(probe, enriched[toolId], {}, enriched).value;
+    return run(toolId, graph.predicate(entry, guard, probe.steps[probe.steps.length - 1])).value;
+  }
+  return Object.assign(read, { predicate, snapshot: () => calculation.snapshot() });
+}
+
 export function evaluateProduct(program: ToolProgram, toolId: string, contexts: Record<string, ToolContext>): Evaluation {
-  const plan = program.plans[toolId];
-  if (!plan) throw Error("Инструмент отсутствует в выбранной версии продукта");
-  const enriched = Object.fromEntries(Object.entries(contexts).map(([id, value]) => [id, {
-    ...value,
-    algorithmVersion: program.version
-  }]));
-  const context = enriched[toolId] ?? Object.values(enriched)[0];
-  if (!context) throw Error("Не задан доверенный контекст продукта");
-  return evaluatePlan(plan, context, {}, enriched);
+  return productEvaluator(program, contexts)(toolId);
 }

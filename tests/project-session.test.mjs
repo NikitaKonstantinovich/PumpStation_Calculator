@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {loadTs} from './load-ts.mjs';
 
-const {ProjectSession}=await loadTs(new URL('../app/project-session.ts',import.meta.url));
+const {ProjectSession,ProjectRequestError,projectApi}=await loadTs(new URL('../app/project-session.ts',import.meta.url));
 const {mergeProjectChanges,sameProject}=await loadTs(new URL('../app/project-merge.ts',import.meta.url));
 const {noteCameraMotion}=await loadTs(new URL('../app/project-autosave.ts',import.meta.url));
 const base=()=>({schemaVersion:1,project:{id:'station',name:'Станция',createdAt:'2026-11-05',updatedAt:'2026-11-05'},entities:{input:{flow:10,head:20,enabled:false},model:{zoom:1},spec:{items:[{name:'Насос',quantity:2}]}},workspace:{zoom:100,windows:[{id:'input',x:0}]}});
@@ -11,25 +11,31 @@ const edit=(config,change)=>{const next=structuredClone(config);change(next);ret
 // IndexedDB writes are exercised through the session; the transactional adapter
 // is intentionally small because these tests concern version coordination.
 const drafts=new Map();
-globalThis.indexedDB={open(){const request={};queueMicrotask(()=>{request.result={transaction(){const tx={objectStore(){return {put(row){drafts.set(row.key,structuredClone(row));},delete(key){drafts.delete(key);},get(key){const req={};queueMicrotask(()=>{req.result=drafts.get(key);req.onsuccess?.();});return req;}};}};setTimeout(()=>tx.oncomplete?.(),0);return tx;}};request.onsuccess?.();});return request;}};
+let draftDatabase;
+globalThis.indexedDB={open(){const request={};queueMicrotask(()=>{request.result=draftDatabase={close(){},transaction(){const tx={objectStore(){return {put(row){drafts.set(row.key,structuredClone(row));},delete(key){drafts.delete(key);},get(key){const req={};queueMicrotask(()=>{req.result=drafts.get(key);req.onsuccess?.();});return req;}};}};setTimeout(()=>tx.oncomplete?.(),0);return tx;}};request.onsuccess?.();});return request;}};
 
 function server(t,initial=base()) {
   const previous=globalThis.fetch;
   let config=structuredClone(initial),revision=1;
   const receipts=new Map(),writes=[],sessions=[];
-  const api={loseResponse:false,hold:null,reads:0,
+  const api={loseResponse:false,hold:null,rejectWrite:null,rejectRefreshAfterSave:false,reads:0,
     get config(){return config;},get revision(){return revision;},writes,
     remote(change){config=edit(config,change);revision++;},
     session(onChange=()=>{}){const messages=[];const session=new ProjectSession('owner',structuredClone(initial),1,m=>messages.push(m),()=>{},onChange);sessions.push(session);return {session,messages};},
   };
   globalThis.fetch=async(url,options)=>{
     assert.match(String(url),/^\/api\/projects/);
-    if(options.method==='GET'){api.reads++;return Response.json({...config.project,config,revision});}
+    if(options.method==='GET'){
+      api.reads++;
+      if(api.rejectRefreshAfterSave && writes.length)return Response.json({error:'Ошибка чтения'},{status:503});
+      return Response.json({...config.project,config,revision});
+    }
     const request=JSON.parse(options.body);writes.push(request);
     if(api.hold){const hold=api.hold;api.hold=null;await hold;}
+    if(api.rejectWrite)return Response.json(api.rejectWrite,{status:409});
     const receipt=receipts.get(request.operation);
     if(receipt){assert.deepEqual(request,receipt.request,'retries must preserve the exact pending request');return Response.json({revision:receipt.revision});}
-    if(request.baseRevision!==revision)return Response.json({error:'Проект изменён в другой вкладке'},{status:409});
+    if(request.baseRevision!==revision)return Response.json({error:'Проект изменён в другой вкладке',code:'project_revision_conflict'},{status:409});
     config=structuredClone(request.config);revision++;
     receipts.set(request.operation,{request,revision});
     if(api.loseResponse){api.loseResponse=false;throw new TypeError('Connection lost after commit');}
@@ -121,6 +127,75 @@ test('simultaneous edits of the same value are not silently overwritten',async t
   assert.ok([...drafts.values()].some(d=>d.config.entities.input.flow===40));
 });
 
+test('validation and operation conflicts preserve the local draft without freezing future saves',async t=>{
+  const api=server(t),{session,messages}=api.session();
+  for(const error of [{error:'Обновите сведения о коллекторе'}, {error:'ID операции уже использован',code:'project_operation_conflict'}]){
+    api.rejectWrite=error;
+    session.update(edit(session.latest,c=>{c.entities.input.flow+=5;}));
+    const writes=api.writes.length;
+    assert.equal(await session.flush(),false);
+    assert.equal(api.writes.length,writes+1);
+    assert.equal(session.pending,undefined);
+    assert.equal(session.blocked,false);
+    assert.equal(session.dirty,true);
+    assert.equal(session.saveFailed,true);
+    assert.ok(messages.at(-1).includes(error.error));
+  }
+  api.rejectWrite=null;
+  assert.equal(await session.flush(),true);
+  assert.equal(api.config.entities.input.flow,20);
+  assert.equal(session.saveFailed,false);
+});
+
+test('reopening a draft replays its pending write on the saved base and refuses to overwrite a newer revision',async t=>{
+  const api=server(t);
+  const config=edit(api.config,c=>{c.entities.input.flow=32;}),draft={key:'reopened-draft',owner:'owner',project:config.project.id,config,baseRevision:1,time:10,
+    pending:{config,baseRevision:1,operation:crypto.randomUUID()}};
+  drafts.set(draft.key,structuredClone(draft));
+  const first=api.session().session;
+  assert.equal(first.recover(draft),true);
+  assert.equal(await first.flush(),true);
+  assert.deepEqual(api.writes[0],draft.pending);
+  assert.equal(drafts.has(draft.key),false);
+
+  const newer=new ProjectSession('owner',api.config,api.revision,()=>{},()=>{});
+  t.after(()=>newer.dispose());
+  assert.equal(newer.recover({...draft,config:edit(config,c=>{c.entities.input.flow=40;})}),true);
+  assert.equal(newer.blocked,true);
+  assert.equal(newer.revision,api.revision);
+  assert.equal(newer.latest.entities.input.flow,40);
+  assert.equal(await newer.flush(),false);
+  await new Promise(resolve=>setImmediate(resolve));
+  const repeated=[...drafts.values()].find(item=>item.config.entities.input.flow===40 && item.baseRevision===api.revision);
+  assert.equal(repeated.conflicted,true);
+  const reopened=new ProjectSession('owner',api.config,api.revision,()=>{},()=>{});
+  t.after(()=>reopened.dispose());
+  assert.equal(reopened.recover(repeated),true);
+  assert.equal(await reopened.flush(),false);
+  assert.equal(api.config.entities.input.flow,32);
+  assert.equal(api.writes.length,1);
+});
+
+test('non-JSON proxy errors preserve their HTTP status and malformed success is not an acknowledgement',async t=>{
+  const fetch=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=fetch;});
+  globalThis.fetch=async()=>new Response('<h1>Bad Gateway</h1>',{status:502});
+  await assert.rejects(projectApi(),error=>error instanceof ProjectRequestError && error.status===502 && /HTTP 502/.test(error.message));
+  globalThis.fetch=async()=>new Response('unexpected');
+  await assert.rejects(projectApi(),error=>error instanceof ProjectRequestError && error.status===0);
+});
+
+test('a failed refresh after the save receipt does not report the project as unsaved',async t=>{
+  const api=server(t),{session,messages}=api.session();
+  api.rejectRefreshAfterSave=true;
+  session.update(edit(session.latest,c=>{c.entities.input.flow=28;}));
+  assert.equal(await session.flush(),true);
+  assert.equal(api.config.entities.input.flow,28);
+  assert.equal(session.dirty,false);
+  assert.equal(session.saveFailed,false);
+  assert.equal(messages.at(-1),'Сохранено на сервере');
+});
+
 test('a lost save response replays its operation before merging a newer server version',async t=>{
   const api=server(t),{session}=api.session();
   session.update(edit(session.latest,c=>{c.entities.input.flow=30;}));api.loseResponse=true;
@@ -156,4 +231,19 @@ test('broadcast saves update a second window and dispose disconnects it',async t
   b.dispose();const revision=b.revision;
   a.update(edit(a.latest,c=>{c.entities.input.flow=36;}));await a.flush();
   assert.equal(b.revision,revision);
+});
+
+test('an IndexedDB blocked event does not hold up an acknowledged server save',async t=>{
+  const database=globalThis.indexedDB,api=server(t),{session,messages}=api.session();
+  draftDatabase.onversionchange();
+  t.after(()=>{globalThis.indexedDB=database;});
+  globalThis.indexedDB={open(){
+    const request={};
+    queueMicrotask(()=>request.onblocked?.());
+    return request;
+  }};
+  session.update(edit(session.latest,config=>{config.entities.input.flow=33;}));
+  assert.equal(await session.flush(),true);
+  assert.equal(api.config.entities.input.flow,33);
+  assert.equal(messages.at(-1),'Сохранено на сервере');
 });

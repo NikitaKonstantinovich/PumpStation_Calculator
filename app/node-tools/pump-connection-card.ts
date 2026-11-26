@@ -8,9 +8,10 @@ export function pumpConnectionRow(pump:Values,side:'inlet'|'outlet'):string[]{
   const p=obj(pump[side]),dn=p.dn??pump[side==='inlet'?'inletDn':'outletDn'],options=numbers(p.dn_options);
   const size=positive(dn)?`DN ${dn}`:options.length?options.map(n=>`DN ${n}`).join(' / '):'';
   const thread=typeof p.thread_designation==='string'?p.thread_designation:'';
+  const gender=p.threadGender==='female'?'ВР':p.threadGender==='male'?'НР':'';
   const pn=numbers(p.pn_options_bar),pressure=positive(p.pn_nominal_bar)?`PN ${p.pn_nominal_bar}`+(p.pn_status==='owner_accepted_minimum'?` · принято из ${pn.join('/')}`:p.pn_status==='owner_accepted_pump_working_pressure'?' · по решению пользователя':''):
     pn.length?pn.map(n=>`PN ${n}`).join(' / ')+' · исполнение не выбрано':p.pn_status==='not_applicable'?'Не применяется':String(p.pn_designation||'Не опубликован');
-  return [side==='inlet'?'Всасывающий':'Напорный',[size,thread].filter(Boolean).join(' · ')||String(p.connection_designation||'Нет данных'),
+  return [side==='inlet'?'Всасывающий':'Напорный',[size,[thread,gender].filter(Boolean).join(' ')].filter(Boolean).join(' · ')||String(p.connection_designation||'Нет данных'),
     pressure,positive(p.max_working_pressure_bar)?`${p.max_working_pressure_bar} бар`:'Нет данных',
     types[String(p.connection_type)]||String(p.connection_type||'Нет данных'),String(p.connection_standard||p.standard||'Нет данных'),
     positive(p.axis_height_mm)?`${p.axis_height_mm} мм`:'Нет данных'];

@@ -42,7 +42,7 @@ export type PumpDataset = {
   totalGroups?: number;
   issues: string[];
 };
-export const PUMP_OPERATIONS = ["pump.catalog", "pump.request", "pump.filter", "pump.reserve", "pump.measure", "pump.rank", "pump.options", "pump.table", "pump.select", "pump.card", "ui.select", "collection.filter", "collection.sort", "collection.limit", "collection.lookup", "collection.options", "collection.number", "collection.string", "collection.boolean"] as const;
+export const PUMP_OPERATIONS = ["pump.catalog", "pump.request", "pump.filter", "pump.reserve", "pump.measure", "pump.secondaryScope", "pump.rank", "pump.options", "pump.table", "pump.select", "pump.card", "ui.select", "collection.filter", "collection.sort", "collection.limit", "collection.lookup", "collection.options", "collection.number", "collection.string", "collection.boolean"] as const;
 export const TABLE_COLUMNS: Record<string, {
   label: string;
   unit?: string;
@@ -183,6 +183,7 @@ export function pumpNodeTypes(): NodeType[] {
       pump_catalog_v2: "Новая база насосов"
     }
   }, output(dataset("value", "Каталог для подбора")), output(records()), output(text("snapshotId", "Снимок каталога")), diagnostics()]);
+  add("pump.secondaryScope", "Исполнение насосов второго контура", "При вертикальном основном насосе оставляет только вертикальные исполнения второго контура.", [dataset("candidates"), {...record("primaryPump","Насос основного контура","pumpCatalogItem"),required:false}, output(dataset()), output(records()), diagnostics()]);
   add("pump.request", "Условия подбора из настроек", "Читает действующий результат настроек проекта. Статический напор задаётся отдельно; входной напор автоматически не подставляется.", [record("settings", "Результат настроек проекта"), enumeration("contour", "Контур", ["main", "secondary"], ["Основной контур", "Второй контур"], "main"), input("staticHead", "Статический напор", "float", "head", "м", 0), output(requestField("value")), output(input("flowPerPump", "Расход одного рабочего насоса", "float", "flow", "м³/ч")), output(flag("valid", "Условия корректны")), diagnostics()]);
   add("pump.filter", "Фильтрация каталога насосов", "Проверяет активность, среду и Q/H-кривую; применяет строковые фильтры. Пустой фильтр означает «Все».", [dataset("catalog", "Каталог"), requestField(), text("manufacturer", "Производитель"), text("series", "Серия"), text("type", "Тип насоса"), text("search", "Поиск модели"), output(dataset()), output(records()), output(input("count", "Количество", "int", "count", "шт")), diagnostics()]);
   add("pump.reserve", "Проверка напора по характеристике", "Вычисляет напор при расходе Q/n и отбирает кандидатов по минимальному запасу. Применяется существующий алгоритм приложения.", [dataset("candidates", "Отфильтрованный каталог"), input("minimum", "Минимальный запас напора", "float", "percent", "%", -5), output(dataset()), diagnostics()]);

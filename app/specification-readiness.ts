@@ -8,6 +8,8 @@ import { secondaryStationEnabled, specificationSourceFingerprint, validStationIn
 import { installedInsertionPrice } from "./calculated-insertion";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
 import { automaticFrameItem } from "./frame-selection";
+import { FIRE_PUMP_RELAY_SEAL_METRES, needsFirePumpRelays } from "./fire-pump-instruments";
+import { usesTankInsertion } from "./tank-connection";
 
 export type SpecificationFinding = { id: string; category: "composition" | "technical" | "price"; severity: "error" | "warning"; message: string };
 export type RequiredSpecificationNode = { id: string; label: string; matches: (item: SpecItem) => boolean; quantity?: number; equipmentId?: string };
@@ -65,13 +67,17 @@ export function requiredSpecificationNodes(project: ProjectConfig): RequiredSpec
       if (settings.vibrationCompensators) nodes.push({ id: `${prefix}-${side}-vibration`, label: `${title}: виброкомпенсаторы ${side === "suction" ? "всаса" : "напора"}`, quantity: count,
         matches: item => item.generatedBy === `${side}-line` && item.assemblyRole === `${prefix}-vibration-compensator` });
     }
-    if (!secondary && (settings.stationType === "fire" || settings.stationType === "combined") && (input.workingPumpCount ?? 0) >= 2) {
-      for (const [role, name] of [["valve", "кран"], ["bush", "футорка"], ["relay", "реле давления"], ["seals", "уплотнение резьбовых стыков"]]) nodes.push({
-        id: `${prefix}-sensor-${role}`, label: `Напорные вставки пожарных насосов: ${name}`, quantity: count === undefined ? undefined : role === "seals" ? Number((count * .3).toFixed(3)) : count,
+    if (!secondary && needsFirePumpRelays(settings, input)) {
+      for (const [role, name] of [["bush", "футорка"], ["relay", "реле выхода на рабочую точку"], ["seals", "уплотнение резьбовых стыков"]]) nodes.push({
+        id: `${prefix}-sensor-${role}`, label: `Пожарные насосы · ${name}`, quantity: count === undefined ? undefined : role === "seals" ? Number((count * FIRE_PUMP_RELAY_SEAL_METRES).toFixed(3)) : count,
         matches: item => item.generatedBy === "discharge-line" && item.assemblyRole === `${prefix}-sensor-${role}` });
     }
   }
   if (settings.membraneTank) role("membraneTank", "Бак мембранный", 1);
+  if (usesTankInsertion(settings)) nodes.push({
+    id: "tank-insertion", label: "Напорная вставка крайнего насоса с боковым сгоном DN25 для бака", quantity: 1,
+    matches: item => item.generatedBy === "discharge-line" && item.pumpPlacement === "last" && item.insertionRequirement?.tankConnection === true,
+  });
   const pumpTotal = [project.entities["system-input"] as InputEntity, ...(secondaryStationEnabled(settings) ? [project.entities["system-input-2"] as InputEntity] : [])].reduce((sum, input) => sum + (input.workingPumpCount ?? 0) + (input.reservePumpCount ?? 0), 0);
   if (settings.collectorPlugs) role("collectorPlugs", "Заглушки коллекторов", 2);
   if (separationEnabled(settings) && pumpTotal > 1) role("isolatingValves", "Разделительные затворы", 2 * (pumpTotal - 1));

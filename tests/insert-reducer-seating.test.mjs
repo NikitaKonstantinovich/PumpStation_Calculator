@@ -19,19 +19,17 @@ const both = data => generateInsertCalculations(input, data).filter(target);
 test("historical Grossner approvals remain stored but cannot create flange variants where the collector rule requires collars", () => {
   const unapproved = structuredClone(catalog); unapproved.engineering.reducerSeatingApprovals = unapproved.engineering.reducerSeatingApprovals.filter(rule => !rule.id.startsWith("grossner-seating-"));
   const original = structuredClone(catalog.parts);
-  for (const withSensorNipple of [false, true]) {
-    const before = generateInsertCalculations({ ...input, withSensorNipple }, unapproved);
-    const after = generateInsertCalculations({ ...input, withSensorNipple }, catalog);
-    assert.deepEqual(after, before);
-    const lowPressure = after.filter(row => row.dnSmall === 32 && [10, 16].includes(row.pn));
-    assert.ok(lowPressure.length > 0);
-    for (const row of lowPressure) {
-      assert.deepEqual([row.leftConnection, row.rightConnection], ["collar", "collar"]);
-      assert.equal(row.totalLengthMm, 114); assert.ok(row.complete, row.warnings.join("; "));
-      assert.ok(row.bom.every(item => !item.componentId?.startsWith("grossner-en01:")));
-    }
-    assert.equal(new Set(after.map(row => row.identityKey)).size, after.length);
+  const before = generateInsertCalculations(input, unapproved);
+  const after = generateInsertCalculations(input, catalog);
+  assert.deepEqual(after, before);
+  const lowPressure = after.filter(row => row.dnSmall === 32 && [10, 16].includes(row.pn));
+  assert.ok(lowPressure.length > 0);
+  for (const row of lowPressure) {
+    assert.deepEqual([row.leftConnection, row.rightConnection], ["collar", "collar"]);
+    assert.equal(row.totalLengthMm, 114); assert.ok(row.complete, row.warnings.join("; "));
+    assert.ok(row.bom.every(item => !item.componentId?.startsWith("grossner-en01:")));
   }
+  assert.equal(new Set(after.map(row => row.identityKey)).size, after.length);
   assert.deepEqual(catalog.parts, original);
   assert.ok(catalog.engineering.reducerSeatingApprovals.some(rule => rule.id.startsWith("grossner-seating-")));
 });
@@ -69,7 +67,7 @@ test("Newkey PN25 seating completes both reducer geometries without changing the
   assert.equal(after.length, before.length); assert.equal(new Set(after.map(row => row.identityKey)).size, after.length);
 });
 
-test("Newkey approval remains tied to sourced exact geometry and does not waive PN25 nipple pressure", () => {
+test("Newkey approval remains tied to sourced exact geometry", () => {
   const select = c => generateInsertCalculations(input, c).find(row => row.dnSmall === 32 && row.geometry === "concentric" && row.pn === 25 && row.bom.filter(item => item.componentId?.startsWith("newkey-din2503:")).length === 2);
   for (const mutate of [
     c => { c.parts.find(p => p.id === "переходы-005-r0367").lengthMm += 1; },
@@ -85,14 +83,6 @@ test("Newkey approval remains tied to sourced exact geometry and does not waive 
   ]) {
     const changed = structuredClone(catalog); mutate(changed.parts.find(p => p.id === "newkey-din2503:NK-FDh50-4"));
     const row = select(changed); assert.ok(!row.complete && row.price === null);
-  }
-  const sensor = generateInsertCalculations({ ...input, withSensorNipple: true }, catalog).filter(row => row.dnSmall === 32 && row.pn === 25 && row.geometry !== "straight" && row.bom.filter(item => item.componentId?.startsWith("newkey-din2503:")).length === 2);
-  assert.equal(sensor.length, 2);
-  for (const row of sensor) {
-    assert.equal(row.assemblyDecisions.length, 2);
-    assert.equal(row.complete, true); assert.ok(row.price > 0);
-    assert.ok(row.assumptions?.some(item => item.code === "sensor-pn25-pressure"));
-    assert.ok(row.warnings.every(reason => !/профил/.test(reason)));
   }
 });
 

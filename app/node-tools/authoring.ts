@@ -17,6 +17,7 @@ import { collectorNodeTypes } from "./collector-nodes";
 import { specificationNodeTypes } from "./specification-nodes";
 import type { ToolDocument } from "./schema";
 import { connectPumpCardPoints } from "./pump-card-upgrade";
+import { secondaryOrientationDocument } from "./secondary-pump-orientation";
 export function prepareDocument(document: ToolDocument): ToolDocument {
   const doc = structuredClone(upgradeDocument(document));
   const generic = initialTools([]).types.filter(t=>/^(ui\.|data\.|logic\.|command\.)/.test(t.id));
@@ -29,17 +30,20 @@ export function prepareDocument(document: ToolDocument): ToolDocument {
   }
   if (!doc.pumpCardSchema) { connectPumpCardPoints(doc); doc.pumpCardSchema = 1; }
   if (!doc.pumpSpacingSchema) { connectPumpSpacing(doc); doc.pumpSpacingSchema = 1; }
-  return doc;
+  return secondaryOrientationDocument(doc);
 }
-export function addProductTool(document: ToolDocument, name: string): {
+export function addProductTool(document: ToolDocument, name: string, preferredId?: string): {
   document: ToolDocument;
   id: string;
   diagram: string;
 } {
   const doc = prepareDocument(document),
     root = doc.diagrams.find(g => g.id === doc.product!.root)!;
-  const id = "tool_" + crypto.randomUUID().replaceAll("-", "").slice(0, 12),
-    diagram = id + ".graph";
+  let id = preferredId ?? "tool_" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+  const taken = (id: string) => root.nodes.some(n => n.id === id) || doc.diagrams.some(g => g.id === id + ".graph") ||
+    doc.types.some(t => t.id === id + ".graph" || t.id.startsWith(id + ".graph."));
+  for (let suffix = 2; preferredId && taken(id); suffix++) id = preferredId + "_" + suffix;
+  const diagram = id + ".graph";
   const context = makeField("context", "Контекст инструмента", "object", "toolContext");
   const ui = makeField("ui", "Интерфейс", "object", "view"),
     value = makeField("value", "Результат", "object", "record");

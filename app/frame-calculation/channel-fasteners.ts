@@ -3,45 +3,41 @@ import { cabinetStandByHash } from "./cabinet-mountings";
 import profileBolt from "../../data/channel-profile-bolt.json";
 import pumpBolt from "../../data/channel-pump-bolt.json";
 import standardM18 from "../../data/channel-inline-m18.json";
+import frameFasteners from "../../data/frame-fasteners-import.json";
 import type { ComponentItem } from "../component-database-types";
-import type { FrameHardware } from "../model-editor/frame-hardware";
 import type { FrameWork } from "./project";
 import type { Part } from "./types";
 import { positive } from "./types";
-import { componentField as field,componentMass,componentPrice,numeric } from "./components";
+import { componentField as field,componentMass,componentPrice } from "./components";
 import type { ChannelHardwareGroup,ChannelPumpMount } from "./channel-types";
-import { channelRivetData, selectChannelRivet } from "./channel-rivets";
+import { channelRivetData, pricedCabinetBolting, selectChannelRivet, selectChannelBolting } from "./channel-rivets";
 import { cabinetDirection } from "./cabinet-pose";
+import { smartCabinetJoints } from "./smart-cabinet-hardware";
 
 const name=(item:ComponentItem)=>String(field(item,"Наименование")??field(item,"Название")??"");
-const nut8Source="DIN 934 M8, высота 6,5 мм: https://eshop.wuerth.com.mt/hexagon-nut-12";
-const nut10Source="DIN 934 M10, высота 8 мм: https://eshop.wuerth.de/Hexagon-nut-DIN-934-steel-I6I-I8I-zinc-plated-blue-passivated-A2K-NUT-HEX-DIN934-I8I-WS17-A2K-M10/031710.sku/en/US/EUR/";
+const cabinetM8=frameFasteners.items.find(i=>i.id==="frame-hardware-rivkle-23301080030")!;
+
+/** Older catalogues contain the approved BRALO M8 price but no RIVKLE dimensions. */
+function nativeCabinetItems(items:ComponentItem[]):ComponentItem[]{
+ const recorded=items.find(i=>i.id===cabinetM8.id||/\bRIVKLE\s+23301080030\b/i.test(name(i)));
+ if((recorded&&field(recorded,"FRAME_RIVET")!==undefined)||(!recorded&&items.some(i=>channelRivetData(i)?.threadMm===8)))return items;
+ const workbook=items.find(i=>i.id==="метизы-004-r0121"&&i.catalogId==="метизы"&&/закл[её]пка резьбовая [мm]8$/i.test(name(i)));
+ const pinned=recorded&&componentPrice(recorded)!==null?recorded:workbook&&componentPrice(workbook)!==null?workbook:undefined;
+ const rate=componentPrice(pinned)??componentPrice(cabinetM8);
+ const priceSource=pinned===workbook&&pinned?`Каталог проекта ${pinned.id}: цена BRALO М8 той же резьбы; правило из импорта Метизы!H121.`:
+    pinned?`Цена каталога проекта ${pinned.id}`:field(cabinetM8,"Источник цены");
+ const entry:ComponentItem={...cabinetM8,...recorded,
+    fields:[...(recorded?.fields??[]),...cabinetM8.fields.filter(f=>!recorded?.fields.some(s=>s.column===f.column)&&f.column!=="Источник цены"&&(!pinned||f.column!=="FRAME_PRICE_SOURCE")),
+       ...(!field(recorded,"Источник цены")?[{column:"Источник цены",headerPath:["Источник цены"],value:priceSource}]:[])],
+    prices:recorded&&componentPrice(recorded)!==null?recorded.prices:rate!==null?[{label:"Цена, руб./шт.",currency:"RUB",amount:rate}]:[]};
+ return [...items.filter(i=>i!==recorded),entry];
+}
 /** Reserve the real washer/nut envelope before frame extents are rounded. */
 export function channelFastenerRadius(diameter:number|undefined,items:ComponentItem[]=[]):number|undefined{
  const shape=shapes.rows.find(r=>r.d===diameter);
  return shape?Math.max(shape.washerOuter/2,shape.flats/Math.sqrt(3),...items.flatMap(i=>{const r=channelRivetData(i);return r&&r.threadMm===diameter?[r.headDiameterMm/2]:[];})):undefined;
 }
-/** Two flat washers, one nut, and the existing project rule of 5 mm thread reserve. */
-export function selectChannelBolting(items:ComponentItem[],diameter:number,clamp:number,sheet:number){
- const shape=shapes.rows.find(r=>r.d===diameter);
- if(!shape||!positive(clamp)||!positive(sheet))return null;
- const candidates=items.filter(i=>i.catalogId==="метизы"&&numeric(field(i,"Диаметр резьбы, мм"))===diameter);
- const nuts=candidates.filter(i=>/^Гайка М\d+ DIN\s*934/i.test(name(i))),washers=candidates.filter(i=>/^Шайба плоская .*DIN\s*125/i.test(name(i)));
- if(nuts.length!==1||washers.length!==1)return null;
- const nut=nuts[0],washer=washers[0],nutHeight=numeric(field(nut,"Ширина, мм"))??(diameter===8?6.5:diameter===10?8:null),washerHeight=numeric(field(washer,"Ширина, мм"));
- if(!positive(nutHeight)||!positive(washerHeight))return null;
- const minimum=clamp+sheet+2*washerHeight+nutHeight+5;
- const bolts=candidates.flatMap(item=>{
-  if(!/^Болт М\d+[хx×]\d+ DIN\s*933/i.test(name(item)))return [];
-  const length=numeric(field(item,"Длина болта, мм")??field(item,"Длина, мм"));
-  return positive(length)&&length>=minimum?[{item,length}]:[];
- }).sort((a,b)=>a.length-b.length||a.item.id.localeCompare(b.item.id));
- const bolt=bolts[0];if(!bolt)return null;
- const source=`Сквозное крепление: пакет ${clamp}+${sheet} мм, 2 шайбы по ${washerHeight} мм, гайка ${nutHeight} мм, запас резьбы 5 мм; минимум ${minimum.toFixed(2)} мм, выбран болт ${bolt.length} мм. ${!field(nut,"Ширина, мм")?(diameter===8?nut8Source:diameter===10?nut10Source:""):"Размеры гайки и шайб из каталога."}`;
- const hardware:Omit<FrameHardware,"centers">={version:1,joint:"through",diameter,length:bolt.length,clamp,sheet,washer:washerHeight,nut:nutHeight,hole:diameter+2,head:0,headDiameter:Math.max(shape.washerOuter,2*shape.flats/Math.sqrt(3)),tail:nutHeight+washerHeight+5,
-  parts:{bolt:{id:bolt.item.id,name:name(bolt.item)},nut:{id:nut.id,name:name(nut)},washer:{id:washer.id,name:name(washer)}}};
- return {hardware,bolt:bolt.item,nut,washer,source,radius:Math.max(shape.washerOuter/2,shape.flats/Math.sqrt(3))};
-}
+export { selectChannelBolting } from "./channel-rivets";
 
 export function channelFasteners(state:FrameWork):{groups:ChannelHardwareGroup[];parts:Part[]}{
  const g=state.result.channel!.geometry!,groups:ChannelHardwareGroup[]=[],parts=new Map<string,Part>();
@@ -50,20 +46,44 @@ export function channelFasteners(state:FrameWork):{groups:ChannelHardwareGroup[]
   state.result.issues.push(problem);state.result.channel!.issues.push(problem);
   parts.set(`missing-${owner}`,{id:`frame/hardware-missing-${owner}`,name:message,role:"frame-fastener",quantity:1,unit:"компл.",unitMassKg:null,unitPriceRub:null,specified:false,source:message});
  };
- const add=(id:string,label:string,owner:string,points:[number,number,number][],rotation:[number,number,number],d:number,clamp:number,sheet:number,source:string,footprintOwner?:string,joint?:"through")=>{
+ const add=(id:string,label:string,owner:string,points:[number,number,number][],rotation:[number,number,number],d:number,clamp:number,sheet:number,source:string,footprintOwner?:string,joint?:"through",preset?:ReturnType<typeof smartCabinetJoints>["cabinet"|"stand"])=>{
   if(!points.length){issue(owner,`${label}: нет монтажных отверстий`);return;}
-  const items=owner.startsWith("profile-")?[...state.components,profileBolt]:state.components;
+  const cabinetBodyJoint=owner.startsWith("profile-")||owner.startsWith("stand-")&&!g.cabinetAdapter;
+  const catalog=cabinetBodyJoint&&preset===undefined&&d===8?nativeCabinetItems(state.components):state.components;
+  const items=owner.startsWith("profile-")&&!catalog.some(i=>i.id===profileBolt.id)?[...catalog,profileBolt]:catalog;
   const holes=footprintOwner?g.holes.filter(h=>h.owner===footprintOwner):[];
   const fits=(r:number,depth:number)=>!footprintOwner||depth<=g.heightMm-g.profile.flange&&holes.every(h=>{
    const m=g.members.find(m=>m.id===h.memberId);if(!m)return false;
    const cross=m.axis==="x"?h.y:h.x,along=m.axis==="x"?h.x:h.y,offset=m.opening===1?cross-m.cross:m.cross+g.profile.width-cross;
    return offset-r>=g.profile.web+g.profile.rootRadius-.001&&offset+r<=g.profile.width-g.profile.toeRadius+.001&&along-r>=m.start-.001&&along+r<=m.end+.001;
   });
-  const riveted=joint==="through"?null:selectChannelRivet(items,d,clamp,sheet,undefined,fits);
   const referenceBolt=d===8?profileBolt:d===10?pumpBolt:undefined;
-  const selected=riveted??selectChannelBolting(items,d,clamp,sheet)??
+  const nativeDirect=cabinetBodyJoint&&preset===undefined&&d===8&&!g.cabinetAdapter;
+  const fitsNativeSeat=(r:NonNullable<ReturnType<typeof channelRivetData>>)=>!nativeDirect||Math.abs(r.holeDiameterMm-11)<.001&&r.headDiameterMm<=24;
+  const rivetItems=nativeDirect?items.filter(i=>{const r=channelRivetData(i);return !r||fitsNativeSeat(r);}):items;
+  let selected=preset===undefined?(joint==="through"?null:selectChannelRivet(rivetItems,d,clamp,sheet,undefined,fits)):preset;
+  if(!selected&&preset===undefined&&cabinetBodyJoint){
+   const rivets=items.map(channelRivetData).filter(r=>r?.threadMm===d);
+   const incompatible=rivets.length>0&&rivets.every(r=>r&&(sheet<r.gripMinMm||sheet>r.gripMaxMm||!fitsNativeSeat(r)));
+   const a=g.cabinetAdapter,c=g.cabinet;
+   const posts=c?.data.nativeParts?.filter(p=>p.role.startsWith("stand-"))??[];
+   // All six reviewed ordinary posts have an open, 3 mm wall, Ø11 bores and
+   // a clear, flat 12 mm radius behind each axis. Profiles span those posts.
+   const knownPosts=posts.length===2&&posts.every(p=>cabinetStandByHash(p.hash)&&p.rotation.join(",")==="0,180,0");
+   const radius=12;
+   const clear=!!c&&d===8&&knownPosts&&(!a||a.cabinetColumnsMm.every(x=>Math.abs(x-c.x)<=a.widthMm/2-radius&&posts.every(p=>{
+    const offset=c.x-p.position[2];return x+radius<=offset+p.bounds[2]||x-radius>=offset+p.bounds[5];
+   })));
+   if(!incompatible||!clear){
+    issue(owner,`${label}: ${incompatible?"не подтверждены опора шайбы и доступ к обычной гайке с обратной стороны":"не подтверждён подходящий комплект гайки-заклёпки"}`);return;
+   }
+   const fallback=pricedCabinetBolting(items,d,clamp,sheet,{holeMm:11});
+   if(!fallback.kit){issue(owner,label+": "+fallback.issue);return;}
+   selected=fallback.kit;
+  }else if(!selected&&preset===undefined)selected=selectChannelBolting(items,d,clamp,sheet)??
    (joint==="through"&&referenceBolt?selectChannelBolting([...items,referenceBolt],d,clamp,sheet):null)??
    (joint==="through"&&d===18?selectChannelBolting(standardM18,d,clamp,sheet):null);
+  if(!selected&&cabinetBodyJoint&&g.cabinet?.data.cabinetMount?.cabinetFasteningIssue){issue(owner,label+": "+g.cabinet.data.cabinetMount.cabinetFasteningIssue);return;}
   if(!selected){issue(owner,`${label}: не определены размеры пакета или подходящий ${joint==="through"?"сквозной ":""}каталожный крепёж М${d}`);return;}
   if(selected.bolt.id===referenceBolt?.id)source+=`; ${field(referenceBolt,"Источник")}`;
   if("nut" in selected&&selected.bolt.id.startsWith("frame-standard-m18-")){
@@ -107,16 +127,24 @@ export function channelFasteners(state:FrameWork):{groups:ChannelHardwareGroup[]
   const direction=cabinetDirection(cabinet),turn=direction===-1?180:0;
   const mount=cabinet.data.mounting;
   const clamp=cabinet.data.cabinetClampMm??1;
+  const smart=cabinet.data.cabinetMount,joints=smart?smartCabinetJoints(smart,state.components):undefined;
   add("frame-hardware-stand-bases","Крепление стоек шкафа к раме","cabinet",g.holes.filter(h=>h.owner==="cabinet").map(h=>[h.y,g.heightMm,-h.x]),[0,0,90],mount.boltDiameterMm??NaN,mount.clampHeightMm??mount.footThicknessMm??NaN,g.profile.flange,mount.source,"cabinet",g.arrangement==="vertical"?"through":undefined);
-  if(cabinet.data.envelopeCenterHeightMm!==undefined)issue("cabinet-body","Крепление корпуса ШУ к стойкам требует точной монтажной схемы");
+  const pending=cabinet.data.envelopeCenterHeightMm!==undefined||cabinet.data.smartStands&&!smart;
+  if(pending)issue("cabinet-body","Крепление корпуса ШУ к стойкам требует точной монтажной схемы");
   for(const native of cabinet.data.nativeParts??[]){
-   if(!native.role.startsWith("stand-")||cabinet.data.envelopeCenterHeightMm!==undefined)continue;
+   if(!native.role.startsWith("stand-")||pending)continue;
    const asset=cabinetStandByHash(native.hash);
    if(!asset||native.rotation.join(',')!=='0,180,0'){issue(native.role,"Крепление шкафа: нет проверенной монтажной схемы стойки");continue;}
+   if(smart && joints){
+    const column=smart.standColumnsMm[native.role==="stand-left"?0:1],profiles=smart.mode==="profiles";
+    const points=smart.levelsMm.map(y=>[cabinet.y+direction*(native.position[0]-asset.cabinetPoints[0][0]),g.heightMm+y,-cabinet.x-direction*column] as [number,number,number]);
+    add(`frame-hardware-cabinet-${native.role}`,profiles?"Крепление С-профиля к стойке":"Крепление шкафа к стойке",native.role,points,[0,turn,0],profiles?8:6,profiles?2:clamp,3,smart.source,undefined,profiles?"through":undefined,profiles?joints.stand:joints.cabinet);
+    continue;
+   }
    const points=asset.cabinetPoints.map(p=>[cabinet.y+direction*(native.position[0]-p[0]),g.heightMm+native.position[1]+p[1],-cabinet.x+direction*(native.position[2]-p[2])] as [number,number,number]);
    add(`frame-hardware-cabinet-${native.role}`,g.cabinetAdapter?"Крепление С-профиля к стойке":"Крепление шкафа к стойке",native.role,points,[0,turn,0],8,g.cabinetAdapter?2:clamp,3,`CAD ${native.source}: стенка стойки 3 мм; ${g.cabinetAdapter?"стенка С-профиля 2 мм":"пакет корпуса "+clamp+" мм"}.`);
   }
-  if(g.cabinetAdapter)for(const [i,y]of g.cabinetAdapter.levelsMm.entries())add(`frame-hardware-cabinet-profile-${i}`,"Крепление шкафа к С-профилю",`profile-${i}`,g.cabinetAdapter.cabinetColumnsMm.map(x=>[cabinet.y+direction*2,g.heightMm+y,-x]),[0,turn,0],8,18+clamp,2,`С-профиль 20×40×2; пакет до стенки профиля ${18+clamp} мм.`);
+  if(g.cabinetAdapter)for(const [i,y]of g.cabinetAdapter.levelsMm.entries())add(`frame-hardware-cabinet-profile-${i}`,"Крепление шкафа к С-профилю",`profile-${i}`,g.cabinetAdapter.cabinetColumnsMm.map(x=>[cabinet.y+direction*2,g.heightMm+y,smart?-cabinet.x-direction*(x-cabinet.x):-x]),[0,turn,0],smart?6:8,18+clamp,2,`С-профиль 20×40×2; пакет до стенки профиля ${18+clamp} мм.`,undefined,undefined,joints?.cabinet);
  }
  // Mounting coordinates of each kit stay on the receiving metal surface.
  // Raising the stands also raises the cabinet and its mounting kits.

@@ -14,6 +14,28 @@ export function ringGeometry(shape: InsertionShape): THREE.BufferGeometry {
   for (const p of flangeHoleCenters(shape)) hole(-p[2], p[1], shape.boltHoleMm! / 2);
   return new THREE.ExtrudeGeometry(s, { depth: shape.lengthMm!, bevelEnabled: false, steps: 1, curveSegments: 32 }).rotateY(Math.PI / 2);
 }
+
+/** Revolved annulus with two planar weld faces. Local inlet tangent is +X, outlet turns toward +Z. */
+export function elbowGeometry(shape: InsertionShape): THREE.BufferGeometry {
+  const radius = shape.bendRadiusMm!, radians = shape.bendAngleDeg! * Math.PI / 180;
+  const section = new THREE.Shape();
+  section.absarc(0, 0, shape.outerMm! / 2, 0, 2 * Math.PI, false);
+  const bore = new THREE.Path();
+  bore.absarc(0, 0, shape.innerMm! / 2, 0, 2 * Math.PI, true);
+  section.holes.push(bore);
+  class Bend extends THREE.Curve<THREE.Vector3> {
+    constructor() { super(); }
+    getPoint(t: number, target = new THREE.Vector3()) {
+      return target.set(radius * Math.sin(t * radians), 0, radius * (1 - Math.cos(t * radians)));
+    }
+    getTangent(t: number, target = new THREE.Vector3()) {
+      return target.set(Math.cos(t * radians), 0, Math.sin(t * radians));
+    }
+  }
+  return new THREE.ExtrudeGeometry(section, {
+    extrudePath: new Bend(), steps: Math.max(2, Math.ceil(shape.bendAngleDeg! / 2)), curveSegments: 24, bevelEnabled: false,
+  });
+}
 /** Ruled hollow envelope, explicitly marked as layout when the exact reducer profile is unavailable. */
 function reducer(s: InsertionShape): THREE.BufferGeometry {
   const points: number[] = [], triangles: number[] = [], N = 64, off = s.offset ?? [0, 0, 0];
@@ -37,7 +59,7 @@ export function pieceObject(p: InsertionPiece): THREE.Group {
   group.userData.pieceId = p.id;
   const outline = !!stock || p.fidelity === "outline" || p.fidelity === "missing";
   const openTube = s.kind === "tube" && p.fidelity === "outline" && !s.innerMm;
-  const pipeBody = (s.kind === "tube" || s.kind === "reducer-outline") && p.fidelity !== "missing" && !openTube;
+  const pipeBody = (s.kind === "tube" || s.kind === "elbow" || s.kind === "reducer-outline") && p.fidelity !== "missing" && !openTube;
   const mat = new THREE.MeshStandardMaterial({ ...(pipeBody ? PIPE_APPEARANCE : { color: outline ? 0xd1a24c : p.auxiliary ? 0x6d8ba0 : 0xaabdc6, metalness: .35, roughness: .5 }), side: THREE.DoubleSide, transparent: outline && !pipeBody, opacity: outline && !pipeBody ? .55 : 1, wireframe: p.fidelity === "missing" });
   if (s.kind === "flange" && s.faceHeightMm && s.faceDiameterMm) {
     // x=0 is the mating face. The raised face is part of total b, never added to it.
@@ -60,7 +82,8 @@ export function pieceObject(p: InsertionPiece): THREE.Group {
     const hole=new THREE.Path();hole.absarc(0,0,inner/2,0,Math.PI*2,true);hex.holes.push(hole);
     group.add(new THREE.Mesh(new THREE.ExtrudeGeometry(hex,{depth:length-cover,bevelEnabled:false,steps:1,curveSegments:24}).rotateY(Math.PI/2),mat));
     group.add(new THREE.Mesh(top,mat.clone()));
-  } else if (s.kind === "tube" || s.kind === "flange") group.add(new THREE.Mesh(ringGeometry(s), mat));
+  } else if (s.kind === "elbow") group.add(new THREE.Mesh(elbowGeometry(s), mat));
+  else if (s.kind === "tube" || s.kind === "flange") group.add(new THREE.Mesh(ringGeometry(s), mat));
   else if (s.kind === "reducer-outline") { mat.wireframe ||= !s.innerMm || !s.smallInnerMm; group.add(new THREE.Mesh(reducer(s), mat)); }
   else if (s.kind === "collar") {
     group.add(new THREE.Mesh(ringGeometry({ ...s, outerMm: s.lipOuterMm, lengthMm: s.lipThicknessMm }), mat));

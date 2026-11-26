@@ -42,6 +42,7 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
  if(!supported.length){result.dataStatus="missing";return result;}
  const {width:b,web:s,rootRadius:R,toeRadius:r,height:h}=profile,flat=(s+R+b-r)/2;
  const placements:Placement[]=[],holes:ChannelHole[]=[],footprints:Bounds[]=[],bodies:Bounds[]=[],spacings:ChannelGeometry["spacings"]=[];
+ const centers=new Map<string,number>(),pumpBodies=new Map<string,Bounds>();
  let axis=0,ordinal=0,missing=false;
  for(const pump of supported){
   if(!Number.isInteger(pump.count)||pump.count<1||pump.count>32){issue("count",`${pump.name}: некорректное количество`);missing=true;continue;}
@@ -64,15 +65,21 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
    }
    const x=axis-data.axisX,y=data.flowOffsetMm,id=`pump-${pump.circuit}-${index}`;
    const bounds=shift(data.mounting.bounds,x,y);footprints.push(bounds);
-   if(channelBounds(data.bodyBounds))bodies.push(shift(data.bodyBounds,x,y));
+   if(channelBounds(data.bodyBounds)){
+    const body=shift(data.bodyBounds,x,y);
+    bodies.push(body);pumpBodies.set(id,body);
+   }
+   if(pump.centerOnFrame){
+    const ys=data.mounting.holes.map(h=>h.y);
+    centers.set(id,y+(Math.min(...ys)+Math.max(...ys))/2);
+   }
    placements.push({id,kind:"pump",equipmentId:pump.id,x,axisXMm:axis,y,bounds,...(data.mounting.cad?{cad:structuredClone(data.mounting.cad)}:{}),
+    ...(data.mounting.datumFromInletMm!==undefined?{datumFromInletMm:data.mounting.datumFromInletMm}:{}),
     ...(data.mounting.foundationPlate?{foundationPlate:data.mounting.foundationPlate}:{})});
    for(const [i,hole] of data.mounting.holes.entries())holes.push({...hole,id:`${id}-hole-${i}`,owner:id,x:x+hole.x,y:y+hole.y,face:"top",valid:false});
   }
  }
  if(missing||!placements.length){result.dataStatus="missing";return result;}
- for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)if(overlaps(bodies[i],bodies[j]))issue("collision","Габариты насосов пересекаются при заданных межосевых расстояниях");
- for(let i=0;i<footprints.length;i++)for(let j=i+1;j<footprints.length;j++)if(overlaps(footprints[i],footprints[j]))issue("base-collision","Основания насосов пересекаются; исходные расстояния сохранены");
  let cabinet:ChannelGeometry["cabinet"]=null,cabinetCross:number|null=null;
  if(!inputs.cabinetSeparate&&channelCabinet(inputs.cabinet)){
   const data=structuredClone(inputs.cabinet),bounds=data.mounting.bounds;
@@ -101,7 +108,49 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
  const cabinetSpan=cabinetColumns.length?Math.max(...cabinetColumns)-Math.min(...cabinetColumns)+2*b+rules.edgeMarginMm:0;
  const length=round(Math.max(...footprints.map(v=>v.maxX+dx+rules.edgeMarginMm),maxHoleX+dx+b,Math.max(...pumpHoleX)+dx+b+rules.pumpWeldOffsetMm,2*rules.anchorEndMm+1,3*b,cabinetSpan));
  const cabinetRear=cabinet?cabinet.y+cabinet.data.mounting.bounds.maxY+dy+b:0;
- const width=round(Math.max(...footprints.map(v=>v.maxY+dy+rules.edgeMarginMm),maxHoleY+dy+2*b,3*b,cabinetRear));
+ let width=round(Math.max(...footprints.map(v=>v.maxY+dy+rules.edgeMarginMm),maxHoleY+dy+2*b,3*b,cabinetRear));
+ if(centers.size){
+  const cabinetBack=cabinet?Math.max(...holes.filter(h=>h.owner==="cabinet").map(h=>h.y))+b/2:0;
+  let required=width;
+  const centeredRows:number[]=[],fixedRows:number[]=[];
+  for(const v of placements){
+   const center=centers.get(v.id),feet=holes.filter(h=>h.owner===v.id);
+   if(center===undefined){fixedRows.push(...feet.map(h=>h.y+dy));continue;}
+   const foot=v.bounds!;
+   required=Math.max(required,2*(rules.edgeMarginMm+Math.max(foot.maxY-center,center-foot.minY)),
+    ...feet.map(h=>2*(2*b+Math.abs(h.y-center)+envelope(h))));
+   if(cabinet){
+    const upright=cabinet.data.uprightBounds??cabinet.data.mounting.bounds;
+    const rear=Math.max(foot.maxY,pumpBodies.get(v.id)?.maxY??foot.maxY)-center;
+    required=Math.max(required,2*(rear+rules.cabinetGapMm+cabinetBack-cabinet.y-upright.minY),
+     2*(Math.max(...feet.map(h=>h.y+envelope(h)))-center+b+cabinetBack-cabinetCross!));
+   }
+   centeredRows.push(...feet.map(h=>h.y-center));
+  }
+  width=round(required);
+  // All rows span the frame length. If a moving row approaches an existing one,
+  // widen in fabrication increments until the two can share a rail or clear it.
+  const crossed=(size:number)=>centeredRows.some(y=>fixedRows.some(fixed=>{
+   const gap=Math.abs(size/2+y-fixed);
+   return gap>1e-6 && gap<2*Math.max(flat,b-flat)-1e-6;
+  }));
+  if(crossed(width)){
+   const separation=2*Math.max(flat,b-flat);
+   const candidates=unique(centeredRows.flatMap(y=>fixedRows.flatMap(fixed=>
+    [round(2*(fixed-y)),round(2*(fixed-y+separation))])));
+   width=candidates.find(candidate=>candidate>=width&&!crossed(candidate))??width;
+  }
+  for(const v of placements){
+   const center=centers.get(v.id);
+   if(center===undefined)continue;
+   const delta=width/2-dy-center,body=pumpBodies.get(v.id);
+   v.y+=delta;Object.assign(v.bounds!,shift(v.bounds!,0,delta));
+   if(body)Object.assign(body,shift(body,0,delta));
+   for(const h of holes)if(h.owner===v.id)h.y+=delta;
+  }
+ }
+ for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)if(overlaps(bodies[i],bodies[j]))issue("collision","Габариты насосов пересекаются при заданных межосевых расстояниях");
+ for(let i=0;i<placements.length;i++)for(let j=i+1;j<placements.length;j++)if(overlaps(placements[i].bounds!,placements[j].bounds!))issue("base-collision","Основания насосов пересекаются; исходные расстояния сохранены");
  for(const v of placements){v.x+=dx;v.y+=dy;if(v.axisXMm!==undefined)v.axisXMm+=dx;if(v.bounds)v.bounds=shift(v.bounds,dx,dy);}
  for(const v of holes){v.x+=dx;v.y+=dy;}if(cabinet){cabinet.x+=dx;cabinet.y+=dy;}if(cabinetCross!==null)cabinetCross+=dy;
  if(cabinet){
@@ -113,7 +162,11 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
   // centred across that flange. Move the native stands and their holes together.
   const shiftY=width-b/2-Math.max(...holes.filter(v=>v.owner==="cabinet").map(v=>v.y));
   cabinet.y+=shiftY;
-  if(cabinet.uprightClearanceMm!==undefined)cabinet.uprightClearanceMm+=shiftY;
+  if(centers.size){
+   cabinetCross!+=shiftY;
+   if(cabinet.data.uprightBounds)cabinet.uprightClearanceMm=cabinet.y+cabinet.data.uprightBounds.minY-
+    Math.max(...placements.map(v=>Math.max(v.bounds!.maxY,(pumpBodies.get(v.id)?.maxY??-Infinity)+dy)));
+  }else if(cabinet.uprightClearanceMm!==undefined)cabinet.uprightClearanceMm+=shiftY;
   for(const hole of holes.filter(v=>v.owner==="cabinet"))hole.y+=shiftY;
  }
  const members:ChannelMember[]=[];
@@ -152,6 +205,15 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
  }
  if(holes.some(v=>v.owner!=="foundation"&&v.clearanceMm===undefined))issue("fasteners","Габариты шайб, гаек и инструмента не заданы; проверено только размещение отверстий");
  const geometry:ChannelGeometry={version:1,revision:CHANNEL_REVISION,profile:{...profile},lengthMm:length,widthMm:width,heightMm:h,members,holes,pumps:placements,cabinet,cabinetSeparate:inputs.cabinetSeparate===true,spacings};
+ const smart=cabinet?.data.cabinetMount;
+ if(cabinet && smart?.profileLengthMm){
+  const body=cabinet.data.nativeParts?.find(p=>p.role==="cabinet");
+  const offset=(smart.cabinetColumnsMm[0]+smart.cabinetColumnsMm[1])/2;
+  if(body){body.position[0]+=20;body.position[2]-=offset;}
+  const bounds=cabinet.data.bodyBounds;
+  cabinet.data.bodyBounds={minX:bounds.minX+offset,maxX:bounds.maxX+offset,minY:bounds.minY+20,maxY:bounds.maxY+20};
+  geometry.cabinetAdapter={widthMm:smart.profileLengthMm,levelsMm:smart.levelsMm,standColumnsMm:smart.standColumnsMm.map(x=>cabinet.x+x),cabinetColumnsMm:smart.cabinetColumnsMm.map(x=>cabinet.x+x)};
+ }
  result.geometry=geometry;result.stockLengthMm=members.reduce((sum,m)=>sum+m.end-m.start,0);result.stockMassKg=result.stockLengthMm/1000*profile.kgM;
  const drillingKnown=holes.every(v=>v.valid&&positive(v.diameterMm));
  result.drilledMassKg=drillingKnown?result.stockMassKg-holes.reduce((sum,v)=>sum+Math.PI*(v.diameterMm!/2)**2*profile.flange*7.85e-6,0):null;

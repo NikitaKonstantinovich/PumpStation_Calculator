@@ -21,7 +21,7 @@ const mounting={verified:true,source:'reviewed test fixture',holes:[[-50,-80],[-
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-4,`${a} != ${b}`);
 const vec=(a,b)=>a.forEach((v,i)=>close(v,b[i]));
 const stands=a=>a.components.filter(c=>c.frameMount?.role.startsWith('stand-'));
-function prepare({width=600,spacing=500,count=2,reserve=0,mount=mounting,volume=0,weightKg=30,power=7.5,stationType='utility',jockeyPump=false,pumpType}={}){
+function prepare({width=600,spacing=500,count=2,reserve=0,mount=mounting,volume=0,weightKg=30,power=7.5,stationType='utility',jockeyPump=false,pumpType,smartCabinets=resources.smartCabinets}={}){
  let p=choose(fixture(),'318',count,reserve);
  Object.assign(p.entities['station-settings'],{stationType,jockeyPump,membraneTank:volume>0,membraneTankVolume:volume||8});
  if(jockeyPump)choose(p,'217',1,0,true);
@@ -30,7 +30,7 @@ function prepare({width=600,spacing=500,count=2,reserve=0,mount=mounting,volume=
   if(jockeyPump&&p.id==='217')return {...p,weightKg:20,mounting:{frameV1:mounting}};
   return p;
  });
- p=sync(p,{...resources,pumps});
+ p=sync(p,{...resources,smartCabinets,pumps});
  for(const side of ['suction','discharge']){
   const configuration=p.entities['station-collectors'][side].configuration;
   configuration.primary.spacing=spacing;
@@ -45,7 +45,7 @@ function prepare({width=600,spacing=500,count=2,reserve=0,mount=mounting,volume=
   items.push({id:cabinet.equipmentId,fields:[{column:'widthMm',headerPath:['widthMm'],value:width}],prices:[]});
  }
  const components={...resources.components,items};
- const state=calc.beginFrame({original:p,next:p,resources:{...resources,pumps,components},reasons:[]});
+ const state=calc.beginFrame({original:p,next:p,resources:{...resources,smartCabinets,pumps,components},reasons:[]});
  calc.selectFrameConstruction(state);
  calc.placeFrame(state);calc.selectFrameVariant(state);calc.frameParts(state);
  p=calc.finishFrame(state).next;
@@ -190,7 +190,6 @@ test('cabinet CAD keeps the chosen electrical SKU, mounting pose and native encl
   {stationType:'utility',count:1,reserve:1,weightKg:49.9,width:800,expectedWidth:800,sku:'BP-2-5,5',thickness:4},
   {stationType:'fire',count:2,weightKg:50,width:null,expectedWidth:600,sku:'FP-2-5,5',thickness:5},
   {stationType:'fire',count:2,jockeyPump:true,weightKg:75,width:800,expectedWidth:800,sku:'FPJ-2-5,5',thickness:5},
-  {stationType:'smart',count:2,reserve:1,weightKg:35,width:null,expectedWidth:600,sku:'SMART-3-4,1-5,5',thickness:4},
  ];
  for(const scenario of scenarios){
   const {p,a,result}=prepare({...scenario,power:5.5,spacing:300});
@@ -208,6 +207,95 @@ test('cabinet CAD keeps the chosen electrical SKU, mounting pose and native encl
   assert.deepEqual(exported[0].geometry,{kind:'native',hash:asset.sourceHash,source:asset.source});
   assert.deepEqual(exported[0].transform,cadTransform(cabinet));
  }
+});
+
+test('SMART 500×500×200 retains its electrical SKU, IEK CAD body and the two PSs2 stands through saved CAD export',async()=>{
+ const {cadContents}=await load('cad-export');
+ const {smartCabinetBody}=await load('smart-cabinet-mounting'),native=smartCabinetBody(500,500,200);
+ const {smartStandAssets}=await load('model-editor/smart-stand-geometry');
+ const {p,a}=prepare({stationType:'smart',count:2,reserve:1,weightKg:35,power:5.5,width:null,spacing:300});
+ const spec=p.entities['station-spec'].items;
+ const selected=spec.find(row=>row.option==='controlCabinet');
+ assert.equal(selected.equipmentId,'SMART-3-4,1-5,5');
+ assert.deepEqual(selected.cabinetDimensions,{heightMm:500,widthMm:500,depthMm:200});
+ const body=a.components.find(c=>c.frameMount?.role==='cabinet');
+ assert.equal(body?.equipmentId,selected.equipmentId);
+ assert.equal(body.meshUrl,native.meshUrl);
+ assert.deepEqual(body.bounds,native.bounds);
+ assert.deepEqual(body.ports.map(p=>p.point),native.mountingPoints);
+ assert.deepEqual(stands(a).map(s=>s.cadSource.hash),[smartStandAssets.left.sourceHash,smartStandAssets.right.sourceHash]);
+ const saved=model.normalizeEditor(JSON.parse(JSON.stringify({...model.emptyEditor(),assembly:a}))).assembly;
+ const instances=cadContents(saved,spec,'smart').instances;
+ const exported=instances.filter(c=>c.equipmentId===selected.equipmentId);
+ assert.equal(exported.length,1);
+ assert.deepEqual(exported[0].geometry,{kind:'native',hash:native.sourceHash,source:native.source});
+ assert.equal(exported[0].specPosition,selected.position);
+ for(const stand of stands(a)){
+  const entry=instances.find(c=>c.componentId===stand.id);
+  assert.equal(entry.geometry.hash,stand.cadSource.hash);
+  assert.equal(entry.geometry.kind,stand.frameDrilling?'smart-drilled-stand':'native');
+  if(stand.frameDrilling)assert.deepEqual(entry.geometry.holes,stand.frameDrilling.holes.map(h=>({point:h.point,diameter:h.diameter})));
+ }
+ const old=structuredClone(a),oldLeft=stands(old)[0];
+ oldLeft.frameMount.revision='smart-narrow-grid';
+ oldLeft.frameMount.position[2]+=70;
+ const upgraded=model.recoverMissingCabinet(old,a,p);
+ assert.deepEqual(stands(upgraded)[0].frameMount,stands(a)[0].frameMount);
+ assert.equal(model.recoverMissingCabinet(upgraded,a,p),upgraded);
+ oldLeft.frameMount.manual=true;
+ assert.equal(model.recoverMissingCabinet(old,a,p),old);
+ // A scene reopened with the old pinned calculation can already carry the
+ // current editor revision. Recalculation must still machine its profiles.
+ const previous=structuredClone(saved);
+ for(const c of previous.components){
+  if(c.frameProfile){
+   c.frameProfile.holes.push(...c.frameProfile.roundHoles.map(h=>h.centerMm));
+   delete c.frameProfile.roundHoles;
+  }
+  if(c.frameHardware?.parts?.rivet?.id==='frame-hardware-rivkle-23301060030'){
+   Object.assign(c.frameHardware,{joint:'through',nut:5,head:0,hole:11,washerOuterMm:18,parts:{nut:{id:'smart-cabinet-nut-m6',name:'Гайка М6'}}});
+  }
+ }
+ const legacy=model.normalizeEditor(JSON.parse(JSON.stringify({...model.emptyEditor(),assembly:previous}))).assembly;
+ assert(legacy.components.filter(c=>c.frameProfile).every(c=>!c.frameProfile.roundHoles));
+ const renewed=model.recoverMissingCabinet(legacy,a,p);
+ assert.equal(renewed.components.filter(c=>c.frameProfile?.roundHoles?.length===2).length,2);
+ assert.equal(renewed.components.filter(c=>c.frameHardware?.parts?.rivet?.id==='frame-hardware-rivkle-23301060030').flatMap(c=>c.frameHardware.centers).length,4);
+ assert.equal(model.recoverMissingCabinet(renewed,a,p),renewed);
+ const sameHoles=structuredClone(a);
+ const changed=sameHoles.components.filter(c=>c.frameHardware?.parts?.rivet?.id==='frame-hardware-rivkle-23301060030');
+ for(const c of changed)Object.assign(c.frameHardware,{joint:'through',nut:5,washerOuterMm:18,head:0,tail:11.6,parts:{nut:{id:'smart-cabinet-nut-m6',name:'Гайка М6'}}});
+ const toThrough=model.recoverMissingCabinet(saved,sameHoles,p);
+ assert.equal(toThrough.components.filter(c=>c.frameHardware?.parts?.nut?.id==='smart-cabinet-nut-m6').flatMap(c=>c.frameHardware.centers).length,4);
+ const toRivet=model.recoverMissingCabinet(toThrough,a,p);
+ assert.equal(toRivet.components.filter(c=>c.frameHardware?.parts?.rivet?.id==='frame-hardware-rivkle-23301060030').flatMap(c=>c.frameHardware.centers).length,4);
+ assert.equal(model.recoverMissingCabinet(toRivet,a,p),toRivet);
+});
+test('a different catalogue article for a 500×500×200 SMART enclosure preserves the selected electrical SKU and exports an envelope',async()=>{
+ const {cadContents}=await load('cad-export');
+ const smartCabinets=resources.smartCabinets.map(c=>c.id==='SMART-3-4,1-5,5'?{...c,items:c.items.map(i=>i.role==='enclosure'?{...i,component:{...i.component,article:'OTHER-ENCLOSURE-500'}}:i)}:c);
+ const {p,a}=prepare({stationType:'smart',count:2,reserve:1,weightKg:35,power:5.5,width:null,spacing:300,smartCabinets});
+ const body=a.components.find(c=>c.frameMount?.role==='cabinet'),spec=p.entities['station-spec'].items;
+ assert.equal(body.equipmentId,'SMART-3-4,1-5,5');
+ assert.equal(body.sourceKey,'cabinet-envelope');
+ assert.deepEqual(body.ports,[]);assert.equal(body.cadSource,undefined);
+ assert.deepEqual([0,1,2].map(i=>body.bounds[i+3]-body.bounds[i]),[500,500,200]);
+ assert.ok(stands(a).every(c=>c.equipmentId.startsWith('frame-hardware-stand-smart-')));
+ assert.equal(cadContents(a,spec,'smart').instances.find(i=>i.componentId===body.id).geometry.kind,'unavailable');
+});
+
+test('FP-3-18,5 uses the 1000×800 enclosure and both mounting stands while retaining its fire cabinet specification',()=>{
+ const {p,a}=prepare({stationType:'fire',count:2,reserve:1,power:18.5,width:null,spacing:500});
+ const selected=p.entities['station-spec'].items.find(row=>row.option==='controlCabinet');
+ const catalogModel=resources.cabinets.find(row=>row.id==='FP-3-18,5');
+ assert.equal(selected.equipmentId,catalogModel.id);
+ assert.equal(selected.price,catalogModel.price);
+ assert.equal(selected.name,catalogModel.name);
+ assert.deepEqual(selected.cabinetDimensions,{heightMm:1000,widthMm:800});
+ const body=a.components.find(component=>component.frameMount?.role==='cabinet');
+ assert.equal(body?.equipmentId,catalogModel.id);
+ assert.equal(body.cadSource.hash,cabinets.assets[800].sourceHash);
+ assert.deepEqual(stands(a).map(s=>s.cadSource.hash),[assets.assets.left1800.sourceHash,assets.assets.right1800.sourceHash]);
 });
 
 test('selected cabinet span, stand pair and profile lengths agree from calculation through specification to native 3D',()=>{

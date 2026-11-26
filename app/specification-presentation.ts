@@ -18,6 +18,7 @@ export function specificationItemPresentation(item: SpecItem) {
     if (!text) continue;
     (clarificationText.test(text) ? notes : technicalDetails).push(text);
   }
+  if (item.cabinetPlacementNote) technicalDetails.push(item.cabinetPlacementNote);
   const checks = [...(item.inletPressureCheck?.checks ?? []), ...(item.dischargePressureCheck?.checks ?? [])];
   const explicitWarning = notes.length > 0 || clarificationText.test(item.description ?? "") || checks.some(pressureCheckWarning) || Boolean(item.technicalNotes?.length);
   const hasWarning = item.status !== "selected" || explicitWarning || Boolean(item.technicalStatus && item.technicalStatus !== "ready");

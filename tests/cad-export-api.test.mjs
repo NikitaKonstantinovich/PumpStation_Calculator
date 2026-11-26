@@ -16,8 +16,31 @@ test("CAD export requires login, geometry access, server configuration and same 
   s.env.CAD_EXPORT_URL="https://cad.test";s.env.CAD_EXPORT_TOKEN="server-only-token";
   assert.equal((await cadRequest(new Request(r,{headers:{origin:"https://evil.test"}}),"/v1/jobs","{}")).status,403);
   assert.equal(s.calls.length,0);
-  await cadRequest(r,"/v1/jobs","{}");
+  await cadRequest(r,"/v1/jobs",JSON.stringify({manifest:{projectId:"p",instances:[],warnings:[]}}));
   assert.equal(s.calls[0].options.headers["X-Cad-Owner"],"owner");assert.equal(s.calls[0].options.redirect,"manual");
+});
+test("station submission plans one component build for two translated insertions and uses the standalone snapshot key", async () => {
+  const {snapshotKey} = await loadTs(new URL("../app/cad-export.ts", import.meta.url));
+  const pose = x => [1,0,0,0,1,0,0,0,1,x,0,0,1,0,0,0];
+  const instances = [0,2].map((x,i) => ({
+    id:"part-"+i, name:"Труба", detailName:"Труба", componentId:"insert-"+i, group:"Контур", hidden:false,
+    parameters:{}, geometry:{kind:"tube", outerMm:60, innerMm:54, lengthMm:100}, transform:pose(x),
+    subassembly:{id:"insert-"+i,name:"Вставка "+i,kind:"insertion",transform:pose(x)},
+  }));
+  const manifest = {version:1,projectId:"station",instances,warnings:[]};
+  const payload = {manifest,requestId:"build",snapshotKey:await snapshotKey(instances),componentBuilds:[{path:"from-client"}]};
+  const state = globalThis.__cadTest;
+  state.response=()=>Response.json({job:null});
+  const r = new Request("https://app.test/api/cad-export");
+  assert.equal((await cadRequest(r,"/v1/jobs",JSON.stringify(payload))).status,200);
+  const plan = JSON.parse(state.calls.at(-1).options.body).componentBuilds;
+  assert.equal(plan.length,1);
+  const [child] = plan;
+  assert.equal(child.snapshotKey,await snapshotKey(child.instances));
+  assert.deepEqual(child.occurrences,[{id:"insert-0",partIds:["part-0"]},{id:"insert-1",partIds:["part-1"]}]);
+  const standalone = {...manifest,projectId:"cad-component/insertion/"+child.snapshotKey,instances:child.instances};
+  assert.equal((await cadRequest(r,"/v1/jobs",JSON.stringify({...payload,manifest:standalone,snapshotKey:child.snapshotKey}))).status,200);
+  assert.equal(JSON.parse(state.calls.at(-1).options.body).componentBuilds,undefined);
 });
 test("download streams private bytes; redirect cannot leak credentials",async()=>{
   const s=globalThis.__cadTest,r=new Request("https://app.test/api/cad-export");

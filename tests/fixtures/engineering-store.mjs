@@ -13,9 +13,10 @@ export async function engineeringStore(options={}){
     bind(...args){return new Statement(this.query,args);}
     async first(){return sql.prepare(this.query).get(...this.params)??null;}
     async all(){return {results:sql.prepare(this.query).all(...this.params)};}
-    async run(){return {meta:{changes:sql.prepare(this.query).run(...this.params).changes}};}
+    runSync(){return {meta:{changes:sql.prepare(this.query).run(...this.params).changes}};}
+    async run(){return this.runSync();}
   }
-  const db={prepare:s=>new Statement(s),async batch(stmts){sql.exec("BEGIN");try{const result=[];for(const st of stmts)result.push(await st.run());sql.exec("COMMIT");return result;}catch(e){sql.exec("ROLLBACK");throw e;}}};
+  const db={prepare:s=>new Statement(s),async batch(stmts){sql.exec("BEGIN");try{const result=stmts.map(st=>st.runSync());sql.exec("COMMIT");return result;}catch(e){sql.exec("ROLLBACK");throw e;}}};
   const unique="__geometry_"+crypto.randomUUID().replaceAll("-","");
   globalThis[unique]=db;
   globalThis[unique+"Catalog"]=options.catalogService;
@@ -26,7 +27,7 @@ export async function engineeringStore(options={}){
     [new URL("release-policy.ts",base).href]:'export const IS_BETA=false;export const publicShellAsset=()=>false;export const betaApiAllowed=()=>true;export const betaDataAsset=()=>false;',
     [new URL("engineering/equipment-server.ts",base).href]:'export const trialResources=async()=>({pumps:[],cabinets:null,smartCabinets:null});export const equipmentTypes=async()=>[];export const equipmentSamples=async()=>[];',
   };
-  const load=path=>loadTs(new URL(path+".ts",base),replacements);
+  const load=(path,probes={})=>loadTs(new URL(path+".ts",base),{...replacements,...probes});
   const route=await load("api/admin/geometry-nodes/route"), effective=await load("api/engineering/runtime/route");
   async function call(body,role="admin"){
     const headers={};if(role)headers["x-test-role"]=role;

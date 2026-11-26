@@ -5,6 +5,7 @@ import { inlineCatalogDimensions, inlineCatalogPort, inlineConnectionReview } fr
 import { catalogInstallation, installationMounting } from "./node-installation.mjs";
 import { catalogMass } from "./node-masses.mjs";
 import { catalogSnapshotCache } from "./node-catalog-cache.mjs";
+import { applyChlftCatalog } from "../../app/chlft-catalog.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -304,7 +305,7 @@ export function readCatalogSnapshot(path) {
     const issues = [];
     if (metadata.status !== "published") issues.push({code:"catalogue.draft",message:"Источник находится в состоянии «" + (metadata.status ?? "не указан") + "»; полнота данных исполнения проверяется отдельно"});
     if (review.length) issues.push({code:"catalogue.review",message:"Открытых замечаний источника: " + review.length});
-    const payload = {sourceId:SOURCE,schemaVersion:metadata.schema_version,sourceStatus:metadata.status ?? "unknown",status:items.length ? "ready" : "empty",items,issues,metadata,archives};
+    const payload = applyChlftCatalog({sourceId:SOURCE,schemaVersion:metadata.schema_version,sourceStatus:metadata.status ?? "unknown",status:items.length ? "ready" : "empty",items,issues,metadata,archives});
     const id = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     db.exec("COMMIT");
     return {...payload,id,created:new Date().toISOString()};

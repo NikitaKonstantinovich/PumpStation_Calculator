@@ -1,6 +1,6 @@
 import { engineeringOperation, registerOperation } from "../engineering/runtime";
 import type { InsertCalculation, InsertCatalog, InsertPart } from "../component-insert-calculations";
-import { insertPartIdentity, insertMaterialLabel } from "../component-insert-calculations";
+import { INSERTION_SENSOR_LENGTH_MM, insertPartIdentity, insertMaterialLabel, tankNippleLayoutLength } from "../component-insert-calculations";
 import type { FlangeDimensions } from "../flange-dimensions";
 import type { Bounds, Component, Vec3 } from "./model";
 import { stampedShape, stampMissing } from "./stamped-flanges";
@@ -9,8 +9,8 @@ import type { ConnectionPoint, InsertionGeometry, InsertionPiece, InsertionShape
 import { eccentricOffset } from "./eccentric-offset";
 
 export const INSERTION_3D_RULE_VERSION = 4;
-export const INSERTION_SENSOR_LENGTH_MM = 60;
-export const INSERTION_3D_DECISIONS = "Решения пользователя: сгон DN15 по центру основы вверх; 31.10.2026 длина изменена на 60 мм, добавлена наружная резьба; свободный фланец виден как вспомогательная деталь; эксцентриситет по одной прямой наружной образующей. Уточнение 30.10.2026: при угле 0° ровная сторона сверху, скос снизу.";
+export { INSERTION_SENSOR_LENGTH_MM };
+export const INSERTION_3D_DECISIONS = "Свободный фланец виден как вспомогательная деталь. Эксцентриситет по одной прямой наружной образующей. При угле 0° ровная сторона сверху, скос снизу.";
 export type InsertModelBinding = { hash: string; bounds: Bounds; rotation: Vec3; position: Vec3; source: string };
 export type InsertGeometryContext = { catalog: InsertCatalog; flanges: Record<string, FlangeDimensions>; models: Record<string, InsertModelBinding> };
 const positive = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
@@ -37,8 +37,10 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
     throw new Error("Длина перехода в сохранённой вставке не совпадает с длиной детали в каталоге. Пересчитайте вставку.");
   }
   const compact = cfg.construction === "compact-threaded";
+  const pipeThreaded = cfg.construction === "pipe-threaded";
   if (compact && (base.kind !== "threadEnd" || cfg.left.connection !== "threaded" || cfg.left.part !== cfg.base || al !== 0 || base.lengthMm !== B || row.dnLarge !== row.dnSmall)) throw new Error("Несогласованная компактная резьбовая сборка; пересчитайте вставку.");
-  if (compact) warnings.push("Резьбовые подключения заданы на свободных торцах готовых патрубков. Глубина навинчивания ответной детали не задана; при сборке её нужно учитывать отдельно.");
+  if (pipeThreaded && (base.kind !== "pipe" || row.geometry !== "straight" || row.dnLarge !== row.dnSmall || cfg.left.connection !== "threaded" || !cfg.sensor.requested || cfg.sensor.dn !== 25 || cfg.sensor.orientation !== "side")) throw new Error("Несогласованная трубная вставка с резьбовым патрубком и боковым сгоном DN25. Пересчитайте вставку.");
+  if (compact || pipeThreaded) warnings.push("Резьбовые подключения заданы на свободных торцах готовых патрубков. Глубина навинчивания ответной детали не задана; при сборке её нужно учитывать отдельно.");
   if (base.geometry !== row.geometry || (row.geometry !== "straight" && base.lengthMm !== B)) throw new Error("Геометрия основы не соответствует сохранённому расчёту; пересчитайте вставку.");
   const D = base.outerDiameter, d = row.geometry === "straight" ? D : base.outerDiameterSmall;
   if (!positive(d)) throw new Error("Не указан фактический наружный диаметр малого конца перехода.");
@@ -76,7 +78,8 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
       continue;
     }
     const p = lookup(`${e.side}-${e.c.connection}`, e.c.part), fd = p ? context.flanges[p.id] : undefined;
-    if (p && (p.dn !== e.dn || p.material !== row.material || p.pn !== pn && !p.compatiblePns?.includes(pn) && !(p.kind === "collar" && pn === 10 && p.pn === 16) && !(compact && p.kind === "threadEnd" && positive(p.pn) && p.pn >= pn))) issues.push(`${p.id}: исполнение конца не согласовано с DN/PN/материалом сохранённой вставки.`);
+    const threadedStub = (compact || pipeThreaded) && e.c.connection === "threaded" && p?.kind === "threadEnd";
+    if (p && (p.dn !== e.dn || p.material !== row.material || p.pn !== pn && !p.compatiblePns?.includes(pn) && !(p.kind === "collar" && pn === 10 && p.pn === 16) && !(threadedStub && positive(p.pn) && p.pn >= pn))) issues.push(`${p.id}: исполнение конца не согласовано с DN/PN/материалом сохранённой вставки.`);
     let shape: InsertionShape = { kind: "marker" }, fidelity: InsertionPiece["fidelity"] = "missing";
     if (p && e.c.connection === "flanged" && positive(p.thicknessMm) && positive(fd?.outerDiameterMm) && positive(p.boreDiameterMm)) {
       const bore = cfg.flangeBores?.find(b => b.side === e.side)?.targetBoreMm ?? p.boreDiameterMm;
@@ -85,7 +88,7 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
       if (!fd.boltCircleMm || !fd.holes || !fd.boltHoleDiameterMm) { issues.push(`${p.id}: нет полной схемы крепёжных отверстий (K/n/d).`); fidelity = "outline"; }
     } else if (p && e.c.connection === "collar" && positive(p.lengthMm) && positive(p.outerDiameter) && positive(p.wallThickness) && positive(p.lipOuterDiameterMm) && positive(p.thicknessMm)) {
       shape = { kind: "collar", lengthMm: p.lengthMm, outerMm: p.outerDiameter, innerMm: p.outerDiameter - 2 * p.wallThickness, lipOuterMm: p.lipOuterDiameterMm, lipThicknessMm: p.thicknessMm }; fidelity = "outline";
-    } else if (compact && p?.kind === "threadEnd" && positive(p.lengthMm) && same(p.lengthMm, e.axial) && positive(p.outerDiameter) && positive(p.wallThickness) && p.outerDiameter > 2 * p.wallThickness) {
+    } else if (threadedStub && positive(p.lengthMm) && same(p.lengthMm, e.axial) && positive(p.outerDiameter) && positive(p.wallThickness) && p.outerDiameter > 2 * p.wallThickness) {
       shape = { kind: "tube", lengthMm: p.lengthMm, outerMm: p.outerDiameter, innerMm: p.outerDiameter - 2 * p.wallThickness }; fidelity = "parametric";
     } else if (e.c.connection === "threaded") issues.push(`${e.side}: резьбовой конец требует подтверждённой модели и плоскости резьбового сопряжения; произвольная резьба не создаётся.`);
     else issues.push(`${p?.id ?? e.side}: не хватает размеров концевой детали для 3D.`);
@@ -98,7 +101,7 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
     if (p?.threadGender) external.gender = p.threadGender;
     ports.push(external);
     end.ports = [point("face", [0, 0, 0], [-1, 0, 0], e.dn, e.c.connection, end.source), point("base-joint", [e.axial, 0, 0], [1, 0, 0], e.dn, "weld", end.source, "weld")];
-    joints.push({ a: { piece: "base", port: `${e.side}-weld` }, b: { piece: e.side, port: "base-joint" }, kind: e.c.connection === "collar" || compact && e.c.connection === "threaded" ? "butt" : "seat", confirmed: !!p && fidelity !== "missing" });
+    joints.push({ a: { piece: "base", port: `${e.side}-weld` }, b: { piece: e.side, port: "base-joint" }, kind: e.c.connection === "collar" || threadedStub ? "butt" : "seat", confirmed: !!p && fidelity !== "missing" });
     if (e.c.connection === "collar") {
       const loose = e.c.looseFlange ? lookup(`${e.side}-looseFlange`, e.c.looseFlange) : context.catalog.parts.filter(p => p.kind === "looseFlange" && p.dn === e.dn && p.material === row.material && (p.pn === pn || p.compatiblePns?.includes(pn))).sort((a, b) => Number(b.pn === pn) - Number(a.pn === pn) || a.id.localeCompare(b.id))[0], dims = loose ? context.flanges[loose.id] : undefined;
       if (loose && p && positive(p.thicknessMm) && positive(dims?.thicknessMm) && positive(dims.outerDiameterMm) && positive(dims.boreDiameterMm)) {
@@ -122,31 +125,44 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   if (row.geometry === "eccentric") warnings.push(`${INSERTION_3D_DECISIONS} Смещение осей ${eccentric} мм; угол ${angle}°. Это не измеренный профиль перехода.`);
   if (row.withSensorNipple) {
     const nipple = lookup("sensor-nipple", cfg.sensor.part);
-    const length = INSERTION_SENSOR_LENGTH_MM;
+    const tank = cfg.sensor.dn === 25 && cfg.sensor.orientation === "side";
+    const dn = tank ? 25 : 15, thread = tank ? "G1" : '1/2"';
+    const axis: Vec3 = tank ? [0, 1, 0] : [0, 0, 1];
+    const purpose = tank ? "tank" : "sensor";
+    const tankLength = tank && nipple ? tankNippleLayoutLength(nipple) : undefined;
+    const length = tank ? tankLength?.value : INSERTION_SENSOR_LENGTH_MM;
     const wall = nipple?.wallThickness;
     const threaded = positive(wall) && positive(nipple?.outerDiameter) && nipple.outerDiameter > 2 * wall;
-    const center: Vec3 = [al + B / 2, offset[1] / 2, offset[2] / 2 + (D + d) / 4];
-    const tube = add("sensor-nipple", nipple, center, [0, -90, 0], nipple && positive(nipple.outerDiameter) ? { kind: "tube", lengthMm: length, outerMm: nipple.outerDiameter, ...(threaded ? { innerMm: nipple.outerDiameter - 2 * wall, thread: { pitchMm: 25.4 / 14, lengthMm: 18, depthMm: Math.min(.9, wall * .45) } } : {}) } : { kind: "marker" }, "outline");
-    tube.source += `; ${INSERTION_3D_DECISIONS}`;
-    tube.source += "; Резьба 1/2″ наружная правая: шаг 25,4/14 мм, участок 18 мм, условная глубина до 0,9 мм (как у сгонов коллектора). Компоновочный винтовой профиль, не производственный чертёж резьбы.";
-    const sensor = point("sensor", [center[0], center[1], center[2] + length], [0, 0, 1], 15, "threaded", tube.source, "sensor");
-    sensor.thread = '1/2"'; sensor.gender = "male"; sensor.provisional = true; sensor.occupiedBy = "sensor-plug";
-    ports.push(sensor);
-    tube.ports = [point("thread", [length, 0, 0], [1, 0, 0], 15, "threaded", tube.source, "sensor")];
-    tube.ports[0].thread = '1/2"'; tube.ports[0].gender = "male";
+    const bodyRadius = (D + d) / 4;
+    const center: Vec3 = [al + B / 2, offset[1] / 2 + axis[1] * bodyRadius, offset[2] / 2 + axis[2] * bodyRadius];
+    const tube = add("sensor-nipple", nipple, center, tank ? [0, 0, 90] : [0, -90, 0], nipple && positive(nipple.outerDiameter) && positive(length) ? { kind: "tube", lengthMm: length, outerMm: nipple.outerDiameter, ...(threaded ? { innerMm: nipple.outerDiameter - 2 * wall, thread: { pitchMm: 25.4 / (tank ? 11 : 14), lengthMm: Math.min(18, length / 2), depthMm: Math.min(.9, wall * .45) } } : {}) } : { kind: "marker" }, "outline");
+    tube.source += tank ? ". Боковой сгон DN25 для мембранного бака от 50 л. Монтажный вылет отсчитывается от наружной поверхности основы до торца сгона. Профиль сварного шва и глубина вварки относятся к изготовлению." : ". Сгон DN15 направлен вверх.";
+    if (tank && nipple) tube.source += positive(nipple.pn) ? ` Каталожное исполнение сгона PN${nipple.pn}.` : " PN сгона в каталоге не указан.";
+    if (tankLength) tube.source += ` Компоновочная длина ${tankLength.value} мм. ${tankLength.source}`;
+    tube.source += ` Наружная резьба ${thread}, компоновочный винтовой профиль.`;
+    const projection = positive(length) ? length : 0;
+    const outlet = point(purpose, [center[0], center[1] + axis[1] * projection, center[2] + axis[2] * projection], axis, dn, "threaded", tube.source, purpose);
+    outlet.thread = thread; outlet.gender = "male"; outlet.provisional = true;
+    ports.push(outlet);
+    tube.ports = [point("thread", [projection, 0, 0], [1, 0, 0], dn, "threaded", tube.source, purpose)];
+    tube.ports[0].thread = thread; tube.ports[0].gender = "male";
     tube.ports[0].provisional = true;
-    const capId = row.bom.find(b => b.role === "sensor-plug")?.componentId, cap = context.catalog.sensorPlugs?.find(p => p.id === capId);
-    const marker = add("sensor-plug", undefined, sensor.point, [0, 0, 0], { kind: "marker" }, "missing");
-    marker.name = cap?.name ?? "Заглушка DN15: геометрия не определена"; marker.componentId = capId ?? marker.id; marker.source = cap?.source ?? marker.source;
-    marker.ports = [point("thread", [0, 0, 0], [0, 0, -1], 15, "threaded", marker.source, "sensor")]; marker.ports[0].provisional = true; marker.ports[0].gender = "female"; marker.ports[0].thread = '1/2"';
-    joints.push({ a: { piece: tube.id, port: "thread" }, b: { piece: marker.id, port: "thread" }, kind: "thread", confirmed: false });
-    issues.push(`${capId ?? "Заглушка DN15"}: нет габаритов и глубины навинчивания; показан условный маркер, подключение занято заглушкой.`);
-    issues.push(`${nipple?.id ?? "Сгон DN15"}: не определены профиль врезки и глубина приварки. Начало ${length} мм показано на наружном контуре; плоскость резьбы предварительная.`);
-    if (!threaded) issues.push(`${nipple?.id ?? "Сгон DN15"}: не подтверждены допустимые OD и стенка для 3D-резьбы; резьба не построена.`);
+    if (!tank) {
+      outlet.occupiedBy = "sensor-plug";
+      const capId = row.bom.find(b => b.role === "sensor-plug")?.componentId, cap = context.catalog.sensorPlugs?.find(p => p.id === capId);
+      const marker = add("sensor-plug", undefined, outlet.point, [0, 0, 0], { kind: "marker" }, "missing");
+      marker.name = cap?.name ?? "Заглушка DN15: геометрия не определена"; marker.componentId = capId ?? marker.id; marker.source = cap?.source ?? marker.source;
+      marker.ports = [point("thread", [0, 0, 0], [0, 0, -1], 15, "threaded", marker.source, "sensor")]; marker.ports[0].provisional = true; marker.ports[0].gender = "female"; marker.ports[0].thread = thread;
+      joints.push({ a: { piece: tube.id, port: "thread" }, b: { piece: marker.id, port: "thread" }, kind: "thread", confirmed: false });
+      issues.push(`${capId ?? "Заглушка DN15"}: нет габаритов и глубины навинчивания; показан условный маркер, подключение занято заглушкой.`);
+    }
+    if (!positive(length)) issues.push(`Сгон DN${dn}: длина не задана. Показано только место врезки.`);
+    if (!tank) issues.push(`${nipple?.id ?? `Сгон DN${dn}`}: не определены профиль врезки и глубина приварки. Плоскость резьбы предварительная.`);
+    if (!threaded) issues.push(`${nipple?.id ?? `Сгон DN${dn}`}: не подтверждены допустимые OD и стенка для 3D-резьбы; резьба не построена.`);
   }
   // Conservative envelope for fitting the camera; never used as the finished axial length.
   const radius = Math.max(D / 2, ...pieces.map(p => (p.shape.lipOuterMm ?? p.shape.outerMm ?? 0) / 2));
-  const bounds: Bounds = [0, Math.min(0, offset[1]) - radius, Math.min(0, offset[2]) - radius, L, Math.max(0, offset[1]) + radius, Math.max(radius + Math.max(0, offset[2]), ...ports.map(p => p.point[2] + (p.purpose === "sensor" ? 15 : 0)))];
+  const bounds: Bounds = [0, Math.min(0, offset[1]) - radius, Math.min(0, offset[2]) - radius, L, Math.max(Math.max(0, offset[1]) + radius, ...ports.map(p => p.point[1])), Math.max(radius + Math.max(0, offset[2]), ...ports.map(p => p.point[2] + (p.purpose === "sensor" ? 15 : 0)))];
   return { version: 1, geometry: { version: 1, ruleVersion: INSERTION_3D_RULE_VERSION, kind: row.geometry, baseLengthMm: B, totalLengthMm: L, eccentricAngleDeg: angle, pieces, ports, joints, bounds }, source: { recordId: record?.id ?? null, identityKey: row.identityKey, revision: record?.revision ?? 0, name: row.name, pn, material, price: row.price }, status: issues.length ? "incomplete" : "layout", issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
 }
 
@@ -155,18 +171,6 @@ export function insertionGeometrySignature(t: Omit<InsertionTemplate, "geometryK
   return JSON.stringify(t.geometry, (key, value) => ["source", "name"].includes(key) ? undefined : value);
 }
 
-/** Station installation replaces the reserve cap; the reusable catalogue
- * template and its original priced snapshot are left untouched. */
-export function occupyInsertionSensor(template: InsertionTemplate): InsertionTemplate {
-  const copy = structuredClone(template);
-  copy.geometry.pieces = copy.geometry.pieces.filter(p => p.id !== "sensor-plug");
-  copy.geometry.joints = copy.geometry.joints.filter(j => j.a.piece !== "sensor-plug" && j.b.piece !== "sensor-plug");
-  for (const port of copy.geometry.ports) if (port.id === "sensor") { port.occupiedBy = "fire-pressure-switch"; port.thread = "G1/2"; }
-  copy.issues = copy.issues.filter(issue => !issue.includes("подключение занято заглушкой"));
-  // Keep the server source key (SHA256) valid for project normalization. The
-  // render cache also includes effective geometry, including cap occupancy.
-  return copy;
-}
 export function insertionComponent(template: InsertionTemplate, id: string): Component {
   const b = template.geometry.bounds;
   return { id, name: template.source.name, kind: "equipment", equipmentId: template.source.recordId ? `calculated-insertion:${template.source.recordId}` : undefined, sourceKey: "manual", sourceNote: `${template.status === "incomplete" ? "Неполная геометрия" : "Компоновочный шаблон"}. ${template.issues.join(" ")} ${template.warnings.join(" ")}`, position: [0, 0, 0], rotation: [0, 0, 0], hidden: false, locked: false, opacity: 1, bounds: b, parameters: { length: template.geometry.totalLengthMm, width: b[4] - b[1], height: b[5] - b[2], diameter: b[4] - b[1], routeOffset: 0 }, ports: template.geometry.ports, insertion: { template, hiddenPieceIds: [] } };

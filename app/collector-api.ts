@@ -50,7 +50,13 @@ export async function collectorRequest<T>(url: string, body?: unknown, signal?: 
 }
 
 export async function lookupCollector(code: string, configuration: CollectorConfiguration, signal?: AbortSignal): Promise<{ collector: SavedCollector | null }> {
-  const data = await collectorRequest<{ collector: SavedCollector | null }>(`/api/collectors?code=${encodeURIComponent(code)}&configuration=${encodeURIComponent(JSON.stringify(configuration))}`, undefined, signal);
+  const deadline = AbortSignal.timeout(15_000);
+  const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const url = `/api/collectors?code=${encodeURIComponent(code)}&configuration=${encodeURIComponent(JSON.stringify(configuration))}`;
+  const data = await collectorRequest<{ collector: SavedCollector | null }>(url, undefined, requestSignal).catch(error => {
+    if (deadline.aborted && !signal?.aborted) throw new Error("Сервер не ответил за 15 секунд. Повторите проверку базы.");
+    throw error;
+  });
   if (!Object.hasOwn(data, "collector") || data.collector !== null && (typeof data.collector !== "object" || typeof data.collector.id !== "string")) throw new Error("Сервер вернул неполные сведения о коллекторе. Повторите проверку базы.");
   return data;
 }

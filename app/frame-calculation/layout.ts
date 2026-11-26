@@ -3,10 +3,19 @@ import { frameBaseValues } from "../frame-base-values";
 import { bentFrameFootSeat } from "./bent-foot-seats";
 import type { FrameVariant } from "./types";
 import { positive, STAND_HALF_LENGTH_MM, type Bounds, type Hole, type Layout, type PumpInput, type Rules, type TankInput, type Placement } from "./types";
+import { smartCabinetMount, smartStandPitch, SMART_STAND_BASE_PITCH, SMART_STAND_MIN_SPAN } from "./smart-cabinet";
+import type { CabinetDimensions } from "../control-cabinet-dimensions";
 const moveBounds=(b:Bounds,x:number,y=0):Bounds=>({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y});
 const translated=(holes:Hole[],id:string,x:number,y=0):Hole[]=>holes.map((h,i)=>({...h,id:`${id}/hole-${i}`,owner:id,x:h.x+x,y:h.y+y}));
 const distance=(a:Hole,b:Hole)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const bentFrameTopHalfWidth=(widthMm:number,thicknessMm:number)=>widthMm/2-thicknessMm-2;
+export function bentPumpDepth(p: PumpInput, rules: Rules): number {
+  if (p.centerOnFrame && p.mounting?.holes.length) {
+    const ys=p.mounting.holes.map(h=>h.y);
+    return -(Math.min(...ys)+Math.max(...ys))/2;
+  }
+  return p.type==="vertical_multistage"?-frameBaseValues(rules.channel).verticalPumpSuctionOffsetMm:0;
+}
 export function holesOverlap(a:Hole,b:Hole,webMm=3){return (a.face??"top")===(b.face??"top")&&distance(a,b)<(a.clearanceMm??a.diameterMm??0)/2+(b.clearanceMm??b.diameterMm??0)/2+webMm;}
 function standFits(x:number,l:Layout,r:Rules,offset=0):boolean {
  const holes=l.holes.filter(h=>h.owner.startsWith("pump-"));
@@ -33,7 +42,7 @@ function shiftStation(l:Layout,offset:number){
  for(const p of [...l.pumps,...(l.tank?[l.tank]:[])]){p.x+=offset;if(p.bounds)p.bounds=moveBounds(p.bounds,offset);}
  l.holes=l.holes.map(h=>({...h,x:h.x+offset}));l.stationOffsetMm=offset;
 }
-export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:TankInput|null,r:Rules,cabinetSeparate=false):Layout {
+export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:TankInput|null,r:Rules,cabinetSeparate=false,smart?:CabinetDimensions):Layout {
  const result:Layout={lengthMm:null,pumps:[],stands:[],standDistanceMm:null,profiles:false,holes:[],issues:[]};
  const fail=(code:string,message:string)=>result.issues.push({code,message,blocking:true});
  if(!pumps.length){fail("pumps","Не выбраны насосы для рамы");return result;}
@@ -53,7 +62,7 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  for(const p of pumps)for(let i=0;i<p.count;i++){
   const m=p.mounting!,id=`pump-${p.circuit}-${i}`;
   const x=previous?previous.x+Math.max(previousStep,p.spacingMm??0):r.firstStandX+r.firstPumpGap-Math.min(...m.holes.map(h=>h.x));
-  const y=p.type==="vertical_multistage"?-frameBaseValues(r.channel).verticalPumpSuctionOffsetMm:0;
+  const y=bentPumpDepth(p,r);
   const placed:Placement={id,kind:"pump",x,y,bounds:moveBounds(m.bounds,x,y),...(m.cad?{cad:m.cad,equipmentId:p.id}:{}),
    ...(m.datumFromInletMm!==undefined?{datumFromInletMm:m.datumFromInletMm,equipmentId:p.id}:{}),
    ...(m.foundationPlate?{foundationPlate:m.foundationPlate,equipmentId:p.id}:{})};
@@ -87,17 +96,18 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
   shiftStation(result,(result.lengthMm-min-max)/2);result.stationAlignment="centered";
   return result;
  }
- if(cabinetWidth!==600&&cabinetWidth!==800){fail("cabinet-width","Подтвердите ширину шкафа: поддерживаются 600 и 800 мм");return result;}
+ if(smart)result.smartStands=true;
+ if(!smart&&cabinetWidth!==600&&cabinetWidth!==800){fail("cabinet-width","Подтвердите ширину шкафа: поддерживаются 600 и 800 мм");return result;}
  // Native 1800 mm stands offset each cabinet hole by 4 mm from its base row.
  // A 758 mm cabinet pitch therefore requires 766 mm between the base rows.
- const optimal=cabinetWidth===800?766:560,target=r.firstStandX+optimal;
+ const optimal=smart?smartStandPitch(smart,"bent"):cabinetWidth===800?766:560,target=r.firstStandX+optimal;
  const betweenSecondAndThird=pumps[0].type==="horizontal_multistage"&&result.pumps.length>=3;
  // Choose the blank for the station first. Cabinet mounting then uses its
  // spare length; it must not silently select a larger frame to fit the cabinet.
  const bodies=[...result.pumps.map(p=>p.bounds!),...(result.tank?.bounds?[result.tank.bounds]:[])];
  const min=Math.min(...bodies.map(b=>b.minX)),max=Math.max(...bodies.map(b=>b.maxX));
  const stationNeeded=needed;
- needed=Math.max(needed,max-min+2*r.endMarginMm);
+ needed=Math.max(needed,max-min+2*r.endMarginMm,smart?r.firstStandX+SMART_STAND_MIN_SPAN+STAND_HALF_LENGTH_MM:0);
  result.lengthMm=FRAME_LENGTHS.find(length=>length>=needed)??null;
  if(!result.lengthMm){fail("frame-length","Требуется другой тип рамы: компоновка длиннее 2000 мм");return result;}
  const available=result.lengthMm-stationNeeded;
@@ -116,14 +126,21 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  else {
   // Center the complete pump/tank envelope, keeping every inter-part distance.
   shiftStation(result,(result.lengthMm-min-max)/2);result.stationAlignment="centered";
-  stand2=secondStand(result,r,Math.min(target,result.lengthMm-STAND_HALF_LENGTH_MM),betweenSecondAndThird);
+  if(smart) {
+   const end=result.lengthMm-STAND_HALF_LENGTH_MM;
+   const candidates=[target,end,...result.pumps.flatMap(p=>[p.bounds!.minX-STAND_HALF_LENGTH_MM,p.bounds!.maxX+STAND_HALF_LENGTH_MM]),
+    ...result.holes.flatMap(h=>[h.x-r.minStandGap,h.x+r.minStandGap]),...(result.tank?.bounds?[result.tank.bounds.minX-STAND_HALF_LENGTH_MM,result.tank.bounds.maxX+STAND_HALF_LENGTH_MM]:[])];
+   stand2=candidates.filter(x=>x>=r.firstStandX+SMART_STAND_MIN_SPAN&&x<=end&&secondStandFits(x,result,r,betweenSecondAndThird)).sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0];
+  } else stand2=secondStand(result,r,Math.min(target,result.lengthMm-STAND_HALF_LENGTH_MM),betweenSecondAndThird);
  }
  if(betweenSecondAndThird&&stand2===undefined){fail("stand-placement",`На выбранной раме вторую стойку ШУ не удаётся разместить между вторым и третьим насосами при опорной лапе ${STAND_HALF_LENGTH_MM*2} мм, зазоре между осями креплений ≥${r.minStandGap} мм и шаге стоек до ${optimal} мм.`);return result;}
  if(r.firstStandX<STAND_HALF_LENGTH_MM||!standFits(r.firstStandX,result,r)||stand2===undefined){fail("stand-placement",`На выбранной раме нет места для стоек с опорной лапой ${STAND_HALF_LENGTH_MM*2} мм и зазором между осями креплений ≥${r.minStandGap} мм. Насосная установка центрирована; требуется согласовать размещение шкафа.`);return result;}
- if(Math.abs(r.standPitchMm-350)>.001){fail("stand-pitch","Поперечный шаг выбранных стоек 1500 мм составляет 350 мм; монтажные отверстия рамы не совпадают с CAD стоек.");return result;}
+ if(!smart&&Math.abs(r.standPitchMm-350)>.001){fail("stand-pitch","Поперечный шаг выбранных стоек 1500 мм составляет 350 мм; монтажные отверстия рамы не совпадают с CAD стоек.");return result;}
  result.standDistanceMm=stand2-r.firstStandX;result.profiles=Math.abs(result.standDistanceMm-optimal)>0.1;
+ if(smart){result.cabinetMount=smartCabinetMount(smart,result.standDistanceMm,"bent");result.profiles=result.cabinetMount?.mode==="profiles";}
  result.stands=[r.firstStandX,stand2].map((x,i)=>({id:`stand-${i+1}`,kind:"stand",x,y:0}));
- for(const s of result.stands)for(const y of [-r.standPitchMm/2,r.standPitchMm/2])result.holes.push({id:`${s.id}/${y}`,owner:s.id,x:s.x,y,diameterMm:9});
+ const basePitch=smart?SMART_STAND_BASE_PITCH:r.standPitchMm;
+ for(const s of result.stands)for(const y of [-basePitch/2,basePitch/2])result.holes.push({id:`${s.id}/${y}`,owner:s.id,x:s.x,y,diameterMm:9});
  return result;
 }
 /** Four corner regions, moved inwards only; no hard-coded overlap with the first stand. */

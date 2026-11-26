@@ -11,7 +11,8 @@ import { nodeCatalogService } from "../services/local-storage/node-catalog.mjs";
 import { loadRuntimeModelAssets, syncRuntimeModelAssets } from "./local-runtime-models.mjs";
 import { loadLocalAIEnv } from "./local-ai-env.mjs";
 import { localAIProvider } from "./local-ai-provider.mjs";
-import { connectStore, numberSetting, projectService } from "../services/local-storage/store.mjs";
+import { connectStore, numberSetting } from "../services/local-storage/store.mjs";
+import { startProjectStoreBinding } from "../services/local-storage/http-binding.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(name); return i < 0 ? fallback : args[i + 1]; };
@@ -45,6 +46,7 @@ const runtimeModels = await readFile(resolve(built, "runtime-model-assets.json")
 });
 console.log('Runtime CAD assets:',await syncRuntimeModelAssets({library, assets: runtimeModels}));
 const projects = await connectStore();
+const projectStore = await startProjectStoreBinding(projects);
 const nodeCatalog = nodeCatalogService(process.env.NODE_PUMP_CATALOG_PATH || resolve(root,"../database/catalog-v2/pumps.sqlite"));
 try { console.log("Prepared pump catalogue:", await nodeCatalog.prepare()); }
 catch { console.error("Pump catalogue preparation failed; source requests will report the error"); }
@@ -55,7 +57,7 @@ const worker = new Miniflare({
   modules: paths.map(path => ({ type: "ESModule", path: resolve(server, path) })), modulesRoot: server,
   compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags, bindings,
   d1Databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), d1Persist: resolve(state, "v3/d1"),
-  serviceBindings: { PROJECT_STORE: projectService(projects), NODE_CATALOG: nodeCatalog, PUMP_FILES: pumpFileService(process.env.PUMP_FILES_DIR || resolve(dirname(state), "pump-files"), {allowReveal:!publicOrigin}), EQUIPMENT_ASSETS: equipmentAssetService({equipmentRoot,publicRoot:resolve(built,"client"),manifestPath:resolve(library,"manifest.json"),allowReveal:!publicOrigin}), AI_PROVIDER: localAIProvider, ASSETS: localModelAssets(resolve(library), async request => (await worker.getBindings()).BUNDLED_ASSETS.fetch(request), preparedPumpMeshes) },
+  serviceBindings: { PROJECT_STORE: projectStore.binding, NODE_CATALOG: nodeCatalog, PUMP_FILES: pumpFileService(process.env.PUMP_FILES_DIR || resolve(dirname(state), "pump-files"), {allowReveal:!publicOrigin}), EQUIPMENT_ASSETS: equipmentAssetService({equipmentRoot,publicRoot:resolve(built,"client"),manifestPath:resolve(library,"manifest.json"),allowReveal:!publicOrigin}), AI_PROVIDER: localAIProvider, ASSETS: localModelAssets(resolve(library), async request => (await worker.getBindings()).BUNDLED_ASSETS.fetch(request), preparedPumpMeshes) },
   assets: { directory: resolve(built, "client"), binding: "BUNDLED_ASSETS", routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true } },
 });
 console.log(`Full editor ready: ${await worker.ready}; build: ${built}; migrations unchanged`);
@@ -68,4 +70,13 @@ function startCalculationWorker() {
   });
 }
 if(process.env.PROJECT_WORKER_MODE!=="external")startCalculationWorker();
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, async () => { stopping=true; calculationWorker?.kill(); nodeCatalog.close(); await worker.dispose(); await projects.end(); process.exit(0); });
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, async () => {
+  if (stopping) return;
+  stopping=true;
+  calculationWorker?.kill();
+  nodeCatalog.close();
+  await worker.dispose();
+  await projectStore.close();
+  await projects.end();
+  process.exit(0);
+});

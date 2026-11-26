@@ -11,6 +11,7 @@ export type Field = {
   initial?: unknown;
   options?: string[];
   optionNames?: Record<string,string>;
+  tooltip?: string;
   shape?: Field[];
   item?: Field;
   min?: number;

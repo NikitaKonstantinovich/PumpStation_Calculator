@@ -9,6 +9,9 @@ import { relativePose } from "./valve-controls";
 import { parseChannelFrameAssembly } from "./channel-frame-assembly";
 import { cabinetBodyForWidth, cabinetStandByHash } from "../frame-calculation/cabinet-mountings";
 import { cabinetDirection } from "../frame-calculation/cabinet-pose";
+import { smartCabinetBody } from "../smart-cabinet-mounting";
+import { SMART_STAND_REVISION } from "../frame-calculation/smart-cabinet";
+import { applySmartStandMount, smartStandByHash } from "./smart-stand-geometry";
 
 export function parseChannelGeometry(value:unknown):ChannelGeometry|undefined {
  if(!value||typeof value!=="object")return;const v=value as ChannelGeometry;
@@ -44,24 +47,35 @@ export function addChannelCabinet(assembly:Assembly,project:ProjectConfig):Assem
  const cabinetLift=wallLift+Math.max(liftOf("profile-0"),liftOf("profile-1"));
  const native=cabinet.data.nativeParts??[],components:Component[]=[];
  const { widthMm,heightMm }=cabinet.data;
- const body=widthMm===600||widthMm===800?cabinetBodyForWidth(widthMm,heightMm).native:undefined;
+ const revision=frame.channelFrame!.revision+(cabinet.data.smartStands?"-"+SMART_STAND_REVISION:"");
+ const body=cabinet.data.smartStands?(cabinet.data.cabinetMount?smartCabinetBody(widthMm,heightMm,cabinet.data.depthMm):undefined):cabinetBodyForWidth(widthMm,heightMm).native;
  for(const p of native){
+  if(cabinet.data.smartStands&&p.role==="cabinet"&&(!body||body.sourceHash!==p.hash))continue;
   if(!/^\/model-assets\/model-[a-f0-9]{64}-v1\.stl$/.test(p.meshUrl)||!Array.isArray(p.bounds)||p.bounds.length!==6||!p.bounds.every(Number.isFinite)||![p.position,p.rotation].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)))continue;
   const position:Vec3=[cabinet.y+direction*(p.position[0]+(p.role==="cabinet"?cabinetLift:0)),frame.channelFrame!.heightMm+p.position[1]+baseLift,-cabinet.x+direction*p.position[2]];
-  const frameMount={version:1 as const,parentId:frame.id,role:p.role,revision:frame.channelFrame!.revision,position,rotation:[p.rotation[0],p.rotation[1]+turn,p.rotation[2]] as Vec3};
+  const frameMount={version:1 as const,parentId:frame.id,role:p.role,revision,position,rotation:[p.rotation[0],p.rotation[1]+turn,p.rotation[2]] as Vec3};
   const stand=p.role==="cabinet"?undefined:cabinetStandByHash(p.hash);
   const ports=p.role==="cabinet"&&body?.sourceHash===p.hash
     ? body.mountingPoints.map((point,i)=>({id:`mount-${i}`,point:point as Vec3,axis:[0,0,-1] as Vec3,provisional:false}))
     : stand?.cabinetPoints.map((point,i)=>({id:`cabinet-${i}`,point:point as Vec3,axis:[-1,0,0] as Vec3,provisional:false}))??[];
-  components.push({id:`frame-${p.role}`,name:p.name,kind:"equipment",equipmentId:p.equipmentId,sourceKey:p.equipmentId,sourceNote:p.source,
+  const component:Component={id:`frame-${p.role}`,name:p.name,kind:"equipment",equipmentId:p.equipmentId,sourceKey:p.equipmentId,sourceNote:p.source,
    ...composeValvePose(frame,frameMount),frameMount,hidden:false,locked:false,opacity:1,meshUrl:p.meshUrl,cadSource:{path:p.source,hash:p.hash},bounds:p.bounds,ports,
-   parameters:{length:p.bounds[3]-p.bounds[0],width:p.bounds[4]-p.bounds[1],height:p.bounds[5]-p.bounds[2],diameter:0,routeOffset:0}});
+   parameters:{length:p.bounds[3]-p.bounds[0],width:p.bounds[4]-p.bounds[1],height:p.bounds[5]-p.bounds[2],diameter:0,routeOffset:0}};
+  const smart=smartStandByHash(p.hash);
+  if(smart&&p.role!=="cabinet"){
+   const orientation=Math.cos(p.rotation[1]*Math.PI/180);
+   applySmartStandMount(component,smart,p.role==="stand-left"?"left":"right",cabinet.data.cabinetMount,column=>-(column+p.position[2])*orientation);
+  }
+  components.push(component);
  }
  const adapter=frame.channelFrame!.cabinetAdapter;
  if(adapter)for(const [i,level]of adapter.levelsMm.entries()){
   const role=i?"profile-upper":"profile-lower",position:Vec3=[cabinet.y+direction*wallLift,frame.channelFrame!.heightMm+level+baseLift,-cabinet.x-direction*adapter.widthMm/2];
   const frameMount={version:1 as const,parentId:frame.id,role:role as "profile-upper"|"profile-lower",revision:frame.channelFrame!.revision,position,rotation:[0,turn,0] as Vec3};
-  components.push({id:`frame-${role}`,name:`С-профиль шкафа ${i?"верхний":"нижний"}`,kind:"equipment",sourceKey:`frame-${role}`,sourceNote:"С-профиль 20×40×2; монтаж шкафа при изменённом расстоянии между стойками.",...composeValvePose(frame,frameMount),frameMount,hidden:false,locked:false,opacity:1,ports:[],bounds:[0,-20,0,20,20,adapter.widthMm],parameters:{length:adapter.widthMm,width:40,height:20,diameter:0,routeOffset:0},frameProfile:{version:1,length:adapter.widthMm,holes:[...adapter.standColumnsMm,...adapter.cabinetColumnsMm].map(x=>direction*(cabinet.x-x)+adapter.widthMm/2)}});
+  const rivetBore=cabinet.data.cabinetMount?.profileRivetBoreMm;
+  const along=(x:number)=>cabinet.x-x+adapter.widthMm/2;
+  components.push({id:`frame-${role}`,name:`С-профиль шкафа ${i?"верхний":"нижний"}`,kind:"equipment",sourceKey:`frame-${role}`,sourceNote:rivetBore?"С-профиль 20×40×2. Круглые отверстия Ø9 мм в перемычках для крепления корпуса ШУ.":"С-профиль 20×40×2; монтаж шкафа при изменённом расстоянии между стойками.",...composeValvePose(frame,frameMount),frameMount,hidden:false,locked:false,opacity:1,ports:[],bounds:[0,-20,0,20,20,adapter.widthMm],parameters:{length:adapter.widthMm,width:40,height:20,diameter:0,routeOffset:0},frameProfile:{version:1,length:adapter.widthMm,holes:[...adapter.standColumnsMm,...(rivetBore?[]:adapter.cabinetColumnsMm)].map(along),
+   ...(rivetBore?{roundHoles:adapter.cabinetColumnsMm.map(x=>({centerMm:along(x),diameterMm:rivetBore}))}:{})}});
  }
  // A verified footprint can be drawn without claiming that an unavailable detailed CAD exists.
  if(!components.some(c=>c.frameMount?.role==="cabinet")){
@@ -80,7 +94,7 @@ function addChannelHardware(assembly:Assembly,project:ProjectConfig):Assembly{
  if(!frame||!groups)return assembly;
  const parts:Component[]=groups.map(g=>{
   const match=/^pump-(\d+)-(\d+)$/.exec(g.owner),parent=match?assembly.components.find(c=>c.kind==="pump"&&c.id.startsWith(`pump-${match[1]}-`)&&c.id.endsWith(`-${match[2]}`))??frame:frame;
-  const absolute=composeValvePose(frame,g),pose=relativePose(parent,absolute),b=g.hardware,r=b.headDiameter/2,seat=frameBoltSeat(b);
+  const absolute=composeValvePose(frame,g),pose=relativePose(parent,absolute),b=g.hardware,r=Math.max(b.headDiameter,b.washerOuterMm??0)/2,seat=frameBoltSeat(b);
   const bounds:Component["bounds"]=[Math.min(-b.sheet-b.tail,seat-b.length),Math.min(...b.centers.map(p=>p[1]))-r,Math.min(...b.centers.map(p=>p[2]))-r,seat+16,Math.max(...b.centers.map(p=>p[1]))+r,Math.max(...b.centers.map(p=>p[2]))+r];
   const frameMount={version:1 as const,parentId:parent.id,role:"hardware" as const,revision:frame.channelFrame!.revision,...pose};
   return {id:g.id,name:g.name,kind:"equipment",sourceKey:g.id,sourceNote:g.source,...absolute,frameMount,frameHardware:structuredClone(b),hidden:false,locked:false,opacity:1,bounds,ports:[],parameters:{length:bounds[3]-bounds[0],width:bounds[4]-bounds[1],height:bounds[5]-bounds[2],diameter:b.diameter,routeOffset:0}};

@@ -10,6 +10,7 @@ import binding from "../../public/binding-components.json";
 import control from "../../public/control-cabinet-database.json";
 import cabinets from "../../public/control-cabinets.json";
 import { CatalogError } from "./catalog-server";
+import { readCatalogChunks } from "./catalog-chunks";
 import { validateStationCatalog, type StationCatalogResources } from "./station-catalog";
 
 const hash = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), v => v.toString(16).padStart(2, "0")).join("");
@@ -52,9 +53,17 @@ async function stored(id: string): Promise<StationCatalogResources | null> {
   let pending = cache.reads.get(id);
   if (!pending) {
     pending = (async () => {
-      const chunks = await database.prepare("SELECT payload FROM node_catalog_chunks WHERE snapshot_id=? ORDER BY ordinal").bind(id).all<{ payload: string }>();
-      if (chunks.success === false || chunks.results?.length !== expected) throw new CatalogError("Закреплённые справочники повреждены", 503);
-      const payload = (chunks.results ?? []).map(chunk => JSON.parse(chunk.payload) as string).join("");
+      const damaged = () => new CatalogError("Закреплённые справочники повреждены", 503);
+      const chunks = readCatalogChunks((after, size) => database.prepare("SELECT ordinal,payload FROM node_catalog_chunks WHERE snapshot_id=? AND ordinal>? ORDER BY ordinal LIMIT ?")
+        .bind(id, after, size).all<{ ordinal: number; payload: string }>(), damaged);
+      const parts: string[] = [];
+      for await (const chunk of chunks) {
+        const part: unknown = JSON.parse(chunk.payload);
+        if (typeof part !== "string") throw damaged();
+        parts.push(part);
+      }
+      if (parts.length !== expected) throw damaged();
+      const payload = parts.join("");
       if (await hash(payload) !== id) throw new CatalogError("Закреплённые справочники повреждены", 503);
       const result = { ...JSON.parse(payload), id };
       validateStationCatalog(result);

@@ -1,0 +1,63 @@
+--- a/FrmMProp.frm
++++ b/FrmMProp.frm
+@@ -1251,0 +1252,27 @@
++Private Sub LoadModelFileNames()
++    Dim fileName As String
++    Dim extensionAt As Long
++
++    fileName = Mid$(Source4, InStrRev(Source4, "\") + 1)
++    extensionAt = InStrRev(fileName, ".")
++    If extensionAt > 1 Then fileName = Left$(fileName, extensionAt - 1)
++    sNumberTitle = fileName
++
++    ChkManual.Value = True
++    ChkClass.Value = False
++    TxtNumber.Value = "-"
++    Наименование.Value = fileName
++    ChkEnter.Value = False
++    ChkFont.Value = InStr(swModel.CustomInfo2("", prpDescriptionMulti), "<FONT size=3.5>") > 0
++    ChkFont_Click
++End Sub
++
++Private Function BomGroupingName() As String
++    ' Разные документы с обозначением "-" должны остаться разными позициями.
++    If MDoc = 0 And TxtNumber.Value = "-" Then
++        BomGroupingName = sNumberTitle
++    Else
++        BomGroupingName = TxtNumber.Value
++    End If
++End Function
++
+@@ -1478,0 +1506,3 @@
++    If MDoc = 0 Then
++        LoadModelFileNames
++    Else
+@@ -1682,0 +1713 @@
++    End If
+@@ -1734 +1765 @@
+-    If strTemp = TxtNumber.Value & "-" & swConfig.Name Then
++    If strTemp = BomGroupingName() & "-" & swConfig.Name Or strTemp = TxtNumber.Value & "-" & swConfig.Name Then
+@@ -1736 +1767 @@
+-    ElseIf strTemp = TxtNumber.Value Then
++    ElseIf strTemp = BomGroupingName() Or strTemp = TxtNumber.Value Then
+@@ -2534 +2565 @@
+-If Исполнение.Value = True And LTrim(TxtConf.Value) <> "" Then ' Используется исполнение
++If MDoc = 1 And Исполнение.Value = True And LTrim(TxtConf.Value) <> "" Then ' Используется исполнение
+@@ -2547 +2578 @@
+-        swConfig.AlternateName = TxtNumber.Value
++        swConfig.AlternateName = BomGroupingName()
+@@ -2549 +2580 @@
+-        swConfig.AlternateName = TxtNumber.Value
++        swConfig.AlternateName = BomGroupingName()
+@@ -2572 +2603 @@
+-            swConfig.AlternateName = TxtNumber.Value & "-" & strTemp
++            swConfig.AlternateName = BomGroupingName() & "-" & strTemp
+@@ -2574 +2605 @@
+-            swConfig.AlternateName = TxtNumber.Value & "-" & strTemp
++            swConfig.AlternateName = BomGroupingName() & "-" & strTemp
+@@ -2652 +2683 @@
+-If Исполнение.Value = True And LTrim(TxtConf.Value) <> "" Then ' Используется исполнение
++If MDoc = 1 And Исполнение.Value = True And LTrim(TxtConf.Value) <> "" Then ' Используется исполнение
+@@ -2670 +2701 @@
+-    If swModel.CustomInfo2(vConfNameArr(i), "Исполнение") = "1" Or swModel.CustomInfo2(vConfNameArr(i), "Исполнение") = "2" Then ' Используется исполнение
++    If MDoc = 1 And (swModel.CustomInfo2(vConfNameArr(i), "Исполнение") = "1" Or swModel.CustomInfo2(vConfNameArr(i), "Исполнение") = "2") Then ' Используется исполнение

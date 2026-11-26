@@ -11,6 +11,7 @@ export function insertVariantSlot(row: InsertCalculation): string {
   const ends = [end("left"), end("right")];
   if (row.geometry === "straight") ends.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   return JSON.stringify([row.dnLarge, row.dnSmall, row.pn, row.material, row.geometry, ends, row.withSensorNipple,
+    ...(row.configuration.sensor.orientation ? [row.configuration.sensor.dn, row.configuration.sensor.orientation] : []),
     row.dnSmall === null || row.pn === null ? row.configuration.base : null]);
 }
 
@@ -26,9 +27,11 @@ export function coreSelectInsertVariants(rows: InsertCalculation[], coreRows: In
   const score = (row: InsertCalculation) => {
     const core = cores.get(recipe(row)) ?? row;
     const supplements = sourceParts(row).filter(part => part?.origin === "supplement").length;
-    // Optional sensor pressure/price cannot change the selected body and ends.
+    // A side branch needs space on the actual body, especially on a short threaded stub.
+    // When none of the tank variants is ready, keep the usual body and end selection.
+    const tankFit = row.configuration.sensor.orientation === "side" && !row.complete ? 1 : 0;
     const diameterDifference = core.welds.reduce((sum, weld) => sum + (weld.acceptedDiameterDifferenceMm ?? 0), 0);
-    return [core.complete ? 0 : 1, core.complete ? 0 : core.warnings.length, supplements, diameterDifference];
+    return [tankFit, core.complete ? 0 : 1, core.complete ? 0 : core.warnings.length, supplements, diameterDifference];
   };
   const groups = new Map<string, InsertCalculation[]>();
   for (const row of rows) { const key = insertVariantSlot(row); groups.set(key, [...groups.get(key) ?? [], row]); }

@@ -25,6 +25,7 @@ const pump = { id: 'pressure-pump', manufacturer: 'Test', model: 'Fixture', seri
 const row = (section = 'pump', extra = {}) => ({ position: '01', name: 'Контрольная позиция', equipmentId: pump.id, details: 'DN50 · PN16', section, quantity: 2, price: 123, status: 'selected', ...extra });
 function project() {
   const p = createProject();
+  p.entities['station-settings'].pressureChecksEnabled = true;
   p.entities['station-settings'].inletHead = 200;
   Object.assign(p.entities['system-input'], { flowRate: 30, head: 25, staticHead: 5, workingPumpCount: 1, reservePumpCount: 1, selectedPumpId: pump.id, calculated: true });
   const port = { pumpId: pump.id, dn: 50, connection: 'flanged', maxPressure: 16, maxInletPressure: 16, source: 'fixture' };
@@ -33,15 +34,17 @@ function project() {
 }
 const checked = (p, rows) => checkDischargeSpecPressure(p, checkSuctionSpecPressure(p, rows));
 
-test('new and legacy projects enable validation; explicit false persists through JSON and authorized project parsing', () => {
+test('pressure checks default off for new and legacy projects and preserve an explicit choice on reload', () => {
   const p = createProject();
-  assert.equal(p.entities['station-settings'].pressureChecksEnabled, true);
+  assert.equal(p.entities['station-settings'].pressureChecksEnabled, false);
   delete p.entities['station-settings'].pressureChecksEnabled;
-  assert.equal(parseProjectConfig(p).entities['station-settings'].pressureChecksEnabled, true);
-  p.entities['station-settings'].pressureChecksEnabled = false;
-  for (const role of ['pro', 'admin']) assert.equal(parseAccessibleProject(JSON.parse(JSON.stringify(p)), role).entities['station-settings'].pressureChecksEnabled, false);
-  p.entities['station-settings'].pressureChecksEnabled = 'false';
-  assert.equal(parseProjectConfig(p).entities['station-settings'].pressureChecksEnabled, true);
+  assert.equal(parseProjectConfig(p).entities['station-settings'].pressureChecksEnabled, false);
+  for (const enabled of [true, false]) {
+    p.entities['station-settings'].pressureChecksEnabled = enabled;
+    for (const role of ['pro', 'admin']) assert.equal(parseAccessibleProject(JSON.parse(JSON.stringify(p)), role).entities['station-settings'].pressureChecksEnabled, enabled);
+  }
+  p.entities['station-settings'].pressureChecksEnabled = 'true';
+  assert.equal(parseProjectConfig(p).entities['station-settings'].pressureChecksEnabled, false);
 });
 
 test('turning checks off clears inlet and outlet warnings; re-enabling recalculates current heads without altering price or PN', () => {

@@ -18,8 +18,8 @@ function collectorVolumeLitres(card: CollectorCardState, catalog: CollectorCatal
       secondaryAllowed(configuration) && !configuration.secondary) return null;
 
   const pipe = (role: string) => {
-    const id = calculation.bom.find(row => row.role === role && row.kind === "pipe")?.componentId;
-    const item = catalog.components.find(row => row.id === id && row.kind === "pipe");
+    const id = calculation.bom.find(row => row.role === role)?.componentId;
+    const item = catalog.components.find(row => row.id === id && (row.kind === "pipe" || row.kind === "threadEnd"));
     return item && positive(item.innerDiameter) && positive(item.outerDiameter) && item.innerDiameter < item.outerDiameter
       ? { inner: item.innerDiameter, outer: item.outerDiameter } : null;
   };

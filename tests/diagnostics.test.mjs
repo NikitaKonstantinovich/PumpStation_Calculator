@@ -9,7 +9,7 @@ const issue = { id: "spec/01/test", tool: "spec", severity: "warning", message: 
 function project() {
   const p = createProject();
   Object.assign(p.entities["system-input"], { flowRate: 30, head: 25, staticHead: 5, workingPumpCount: 1, reservePumpCount: 1, selectedPumpId: pump.id, calculated: true });
-  p.entities["station-settings"].inletHead = 10;
+  Object.assign(p.entities["station-settings"], { pressureChecksEnabled: true, inletHead: 10 });
   const port = { pumpId: pump.id, dn: 50, connection: "flanged", maxPressure: 25, maxInletPressure: 16, source: "fixture" };
   Object.assign(p.entities["station-dn"], { pumpSuctionPort: port, pumpDischargePort: port });
   return p;

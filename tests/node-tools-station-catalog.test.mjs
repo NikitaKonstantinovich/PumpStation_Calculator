@@ -15,7 +15,7 @@ async function fixture() {
     constructor(query, params = []) { this.query = query; this.params = params; }
     bind(...params) { return new Statement(this.query, params); }
     async first() { if (state.failDb) throw Error("D1 недоступна"); if (this.query.startsWith("SELECT revision,")) { state.markerCalls = (state.markerCalls ?? 0) + 1; if (state.changingMarker || state.changeOnce && state.markerCalls === 2) sql.exec("UPDATE component_calculator_source_revision SET revision=revision+1"); } return sql.prepare(this.query).get(...this.params) ?? null; }
-    async all() { if (state.failDb) throw Error("D1 недоступна"); if (this.query.startsWith("SELECT payload FROM node_catalog_chunks")) state.chunkReads = (state.chunkReads ?? 0) + 1; return { results: sql.prepare(this.query).all(...this.params) }; }
+    async all() { if (state.failDb) throw Error("D1 недоступна"); if (this.query.startsWith("SELECT ordinal,payload FROM node_catalog_chunks")) state.chunkReads = (state.chunkReads ?? 0) + 1; return { results: sql.prepare(this.query).all(...this.params) }; }
     async run() { if (state.failDb) throw Error("D1 недоступна"); state.statements.push(this); return { meta: { changes: sql.prepare(this.query).run(...this.params).changes } }; }
   }
   state.db = { prepare: query => new Statement(query), async batch(statements) { sql.exec("BEGIN"); try { const result = []; for (const statement of statements) result.push(await statement.run()); sql.exec("COMMIT"); return result; } catch (error) { sql.exec("ROLLBACK"); throw error; } } };
@@ -71,6 +71,31 @@ test("a cached station pin never crosses database bindings or hides appended sto
     f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)").run(first.id, count, JSON.stringify("unexpected append"));
     await assert.rejects(() => f.server.stationCatalogSnapshot(first.id), error => error.status === 503 && /повреждены/.test(error.message));
   } finally { f.close(); other.close(); }
+});
+
+test("a cold station pin verifies the content across chunk pages", async () => {
+  const f = await fixture();
+  try {
+    const { id, ...snapshot } = await f.server.stationCatalogSnapshot();
+    // Use a different immutable ID by extending source content, and keep each
+    // chunk small so the fixture exercises paging without large allocations.
+    snapshot.cabinets = Array.from({ length: 40 }, (_, i) => ({ id: "fixture-" + i, model: "Шкаф " + i }));
+    const payload = stableBaseJson(snapshot);
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload))).toString("hex");
+    const size = Math.floor(payload.length / 30);
+    const chunks = Array.from({ length: Math.ceil(payload.length / size) }, (_, i) => payload.slice(i * size, (i + 1) * size));
+    assert.ok(chunks.length > 24);
+    f.sql.prepare("INSERT INTO node_catalog_snapshots(id,source,header) VALUES(?,'station_catalog',?)")
+      .run(hash, JSON.stringify({ chunks: chunks.length, baseVersions: snapshot.baseSettings.versions }));
+    const insert = f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)");
+    for (const [ordinal, chunk] of chunks.entries()) insert.run(hash, ordinal, JSON.stringify(chunk));
+    const reads = f.state.chunkReads;
+    const result = await f.server.stationCatalogSnapshot(hash);
+    assert.equal(result.id, hash);
+    assert.deepEqual(result.cabinets, snapshot.cabinets);
+    assert.equal(f.state.chunkReads - reads, 2);
+    assert.notEqual(result.id, id);
+  } finally { f.close(); }
 });
 
 test("station catalogue captures current base, components, saved insertions and cabinets and pins each source revision immutably", async () => {

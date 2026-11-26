@@ -40,6 +40,11 @@ def data_file(root, name):
     return root / "frontend/data" / name
 
 
+def read_catalog(root, name):
+    path = data_file(root, name)
+    return json.loads(path.read_bytes()) if path.is_file() else {}
+
+
 def library(root):
     entries = list(model_assets(root).load_library(root).values())
     service = Path(__file__).resolve()
@@ -65,7 +70,7 @@ def library(root):
     for name in ("instrument-mounts.json", "tank-models.json", "tank-channel-models.json",
                  "valve-control-mounts.json", "line-valve-models.json", "line-gasket-models.json",
                  "collar-cad-models.json", "frame-cabinet-models.json", "square-cabinet-models.json",
-                 "frame-support-models.json", "threaded-line-layouts.json"):
+                 "smart-cabinet-bodies.json", "smart-cabinet-stand-models.json", "frame-support-models.json", "threaded-line-layouts.json"):
         paths.append(data_file(root, name))
     threaded_path = data_file(root, "threaded-line-mounts.json")
     if threaded_path.is_file():
@@ -97,24 +102,82 @@ def source(root, entry):
     return path
 
 
+# In these supplier STEP assemblies SOLIDWORKS uses product/occurrence labels as
+# Windows filenames. Quoted Part 21 strings can span lines and contain doubled quotes.
+STEP_LABEL = re.compile(rb"'(?:''|[^'])*'")
+VALVE_PRODUCT_RECORD = re.compile(
+    rb"(?m)^[ \t]*#(\d+)\s*=\s*(PRODUCT|NEXT_ASSEMBLY_USAGE_OCCURRENCE)\s*\("
+    rb"(?:" + STEP_LABEL.pattern + rb"|[^';])*\)\s*;")
+
+
+def stage_valve_step(path, inputs, digest):
+    raw = path.read_bytes()
+    if b"NEXT_ASSEMBLY_USAGE_OCCURRENCE" not in raw:
+        return path
+
+    def short_names(record):
+        product = record[2] == b"PRODUCT"
+        name = b"'rv-" + digest[:12].encode("ascii") + (b"-part-" if product else b"-inst-") + record[1] + b"'"
+        # Keep the product description. All text fields of a usage occurrence
+        # are instance labels. References and placement entities stay byte-identical.
+        return STEP_LABEL.sub(name, record[0], count=2 if product else 0)
+
+    target = inputs / f"valve-{digest}.step"
+    target.write_bytes(VALVE_PRODUCT_RECORD.sub(short_names, raw))
+    return target
+
+
 def number(value, name, zero=False):
     if type(value) not in (float, int) or not math.isfinite(value) or value > 100000 or value < 0 or not zero and value == 0:
         raise ValueError(f"Некорректный размер {name}")
     return value
 
 
+def insertion_nipple(shape, equipment_id, nipple_rows, steel_layout):
+    length = number(shape.get("lengthMm"), "длина сгона")
+    outer = number(shape.get("outerMm"), "наружный диаметр сгона")
+    inner = shape.get("innerMm")
+    note = ("Боковой сгон DN25 для мембранного бака от 50 л. Наружная резьба G1 показана номинальной поверхностью."
+            if shape.get("dn") == 25 else "Сгон вставки. Наружная резьба G1/2 показана номинальной поверхностью.")
+    if inner is None:
+        row = nipple_rows.get(equipment_id, {})
+        if row.get("outerDiameterMm") != outer:
+            raise SourceProblem("unsupported_geometry", "Для этого сгона не определена толщина стенки.")
+        wall = row.get("wallThicknessMm")
+        if wall is None:
+            if not any(s["componentId"] == equipment_id and s["outerDiameterMm"] == outer
+                       for s in steel_layout.get("sizes", [])):
+                raise SourceProblem("unsupported_geometry", "Для этого сгона не определена толщина стенки.")
+            wall = steel_layout["wallThicknessMm"]
+            thickness = f"{wall:g}".replace(".", ",")
+            note += f" Для компоновки принята номинальная стенка {thickness} мм по размерам заготовки ВГП."
+        inner = outer - 2 * number(wall, "толщина стенки сгона")
+    if number(inner, "проход сгона") >= outer:
+        raise ValueError("Проход сгона должен быть меньше наружного диаметра.")
+    geometry = dict(kind="tube", lengthMm=length, outerMm=outer, innerMm=inner, modelNote=note)
+    if shape.get("thread"):
+        geometry["thread"] = shape["thread"]
+    return geometry
+
+
 def frame_profile(g):
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
     from OCP.GC import GC_MakeArcOfCircle
-    from OCP.gp import gp_Pnt, gp_Vec
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 
     length = number(g.get("lengthMm"), "длина С-профиля")
     slots = g.get("slots")
     radius = 5.5
-    if length not in (600, 800) or not isinstance(slots, list) or len(slots) > 32:
-        raise ValueError("Некорректная длина или число пазов С-профиля")
+    round_holes = g.get("roundHoles", [])
+    if not isinstance(round_holes, list) or len(round_holes) > 20:
+        raise ValueError("Некорректный список круглых отверстий С-профиля")
+    custom_cut_length = 800 < length <= 10000 and length % 50 == 0
+    if length not in (600, 800) and not custom_cut_length:
+        raise ValueError("Некорректная длина С-профиля")
+    if not isinstance(slots, list) or len(slots) > max(32, math.ceil(length / 70) + 20):
+        raise ValueError("Некорректное число пазов С-профиля")
 
     def extrude(start, segments, direction):
         wire = BRepBuilderAPI_MakeWire()
@@ -165,6 +228,73 @@ def frame_profile(g):
         if not result.IsDone():
             raise ValueError("Не удалось построить паз С-профиля")
         body = result.Shape()
+    openings = [(lo - radius, hi + radius) for lo, hi in slots]
+    for hole in round_holes:
+        if not isinstance(hole, dict):
+            raise ValueError("Некорректное круглое отверстие С-профиля")
+        center = number(hole.get("centerMm"), "координата круглого отверстия С-профиля")
+        r = number(hole.get("diameterMm"), "диаметр круглого отверстия С-профиля") / 2
+        start, end = center - r, center + r
+        if r != 4.5 or start < 2 or end > length - 2 or any(start < hi + 2 and end > lo - 2 for lo, hi in openings):
+            raise ValueError("Для гайки-заклёпки требуется отверстие Ø9 мм с перемычкой от 2 мм")
+        openings.append((start, end))
+        axis = gp_Ax2(gp_Pnt(-1, 0, center), gp_Dir(1, 0, 0))
+        cutter = BRepPrimAPI_MakeCylinder(axis, r, 4).Shape()
+        cut = BRepAlgoAPI_Cut(body, cutter)
+        if not cut.IsDone():
+            raise ValueError("Не удалось построить круглое отверстие С-профиля")
+        body = cut.Shape()
+    return body
+
+
+def drill_smart_stand(root, geometry, sources):
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.BRepGProp import BRepGProp
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.GProp import GProp_GProps
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_Reader
+
+    assets = read_catalog(root, "smart-cabinet-stand-models.json").get("assets", {})
+    stand = next((a for a in assets.values() if a["sourceHash"] == geometry.get("hash")), None)
+    holes = geometry.get("holes")
+    if not stand or not isinstance(holes, list) or not 1 <= len(holes) <= 2:
+        raise ValueError("Некорректная схема крепления стойки SMART")
+    entry = stand["drillingSource"]
+    path = source(root, entry)
+    sources[str(path)] = entry["sourceHash"]
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(path)) != IFSelect_RetDone or not reader.TransferRoots():
+        raise ValueError("Не удалось прочитать STEP стойки SMART")
+    body = reader.OneShape()
+    thickness = stand["sheetMm"]
+    zmin, zmax = stand["cabinetFaceFlatZMm"]
+    props = GProp_GProps()
+    volume_properties = getattr(BRepGProp, "VolumeProperties_s", None) or BRepGProp.VolumeProperties
+    volume_properties(body, props)
+    volume = props.Mass()
+    for hole in holes:
+        point, diameter = hole["point"], hole["diameter"]
+        if not isinstance(point, list) or len(point) != 3 or not all(type(x) in (int, float) and math.isfinite(x) for x in point):
+            raise ValueError("Недопустимая координата крепления стойки SMART")
+        x, y, z = point
+        if diameter not in (9, 11, 11.5) or abs(x) > .001 or not 0 < y < stand["heightMm"]:
+            raise ValueError("Недопустимый размер отверстия стойки SMART")
+        radius = diameter / 2
+        if not zmin + radius <= z <= zmax - radius:
+            raise ValueError("Отверстие за пределами плоской части стойки SMART")
+        axis = gp_Ax2(gp_Pnt(-.1, y, z), gp_Dir(1, 0, 0))
+        cutter = BRepPrimAPI_MakeCylinder(axis, radius, thickness + .2).Shape()
+        cut = BRepAlgoAPI_Cut(body, cutter)
+        if not cut.IsDone() or not BRepCheck_Analyzer(cut.Shape()).IsValid():
+            raise ValueError("Не удалось выполнить сверление стойки SMART")
+        body = cut.Shape()
+        volume_properties(body, props)
+        if abs(volume - props.Mass() - math.pi * radius**2 * thickness) > .05:
+            raise ValueError("Отверстие не пересекает сплошную стенку стойки SMART")
+        volume = props.Mass()
     return body
 
 
@@ -172,7 +302,7 @@ def generate(g):
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
     from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 
     def cylinder(outer, length, start=(0, 0, 0), axis=(1, 0, 0)):
@@ -229,6 +359,49 @@ def generate(g):
             if not builder.IsDone(): raise ValueError("Не построен переход")
             return builder.Shape()
         body = cut(loft(outer,small),loft(inner,bore))
+    elif kind == "elbow":
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire, BRepBuilderAPI_NurbsConvert
+        from OCP.gp import gp_Ax1, gp_Circ, gp_Pln
+        radius = number(g.get("bendRadiusMm"), "радиус оси отвода")
+        angle = number(g.get("bendAngleDeg"), "угол отвода")
+        outer, inner = number(g.get("outerMm"), "диаметр отвода"), number(g.get("innerMm"), "проход отвода")
+        if angle > 45 or not 0 < inner < outer < 2*radius:
+            raise ValueError("Некорректные размеры отвода")
+        origin, inlet = gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)
+        def rim(diameter):
+            circle = gp_Circ(gp_Ax2(origin, inlet), diameter / 2)
+            return BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(circle).Edge()).Wire()
+        bore = rim(inner)
+        bore.Reverse()
+        annulus = BRepBuilderAPI_MakeFace(gp_Pln(origin, inlet), rim(outer))
+        annulus.Add(bore)
+        # Revolving the annular weld face gives one solid with two planar ends.
+        # Its inlet follows +X and its outlet turns towards +Z, just as in the editor.
+        axis = gp_Ax1(gp_Pnt(0, 0, radius), gp_Dir(0, -1, 0))
+        sector = BRepPrimAPI_MakeRevol(annulus.Face(), axis, math.radians(angle)).Shape()
+        # A periodic TOROIDAL_SURFACE in STEP can import as the complementary 315°
+        # sector in SOLIDWORKS. Exact rational patches bound the longitudinal sweep.
+        body = BRepBuilderAPI_NurbsConvert(sector, True).Shape()
+    elif kind == "reon-limit-switch":
+        def box(x, y, z, width, depth, height):
+            return BRepPrimAPI_MakeBox(gp_Pnt(x, y, z), width, depth, height).Shape()
+        housing = fuse(box(-14, -35, 0, 28, 62, 25), box(-14, 25, 0, 28, 14, 26))
+        body = fuse(housing, box(-3, 38, 9, 6, 8, 7))
+    elif kind == "reon-switch-plate":
+        circle = number(g.get("boltCircleMm"), "монтажная окружность площадки")
+        square = number(g.get("stemSquareMm"), "квадрат штока")
+        if circle not in (50, 70, 102) or square >= circle / 2:
+            raise ValueError("Неизвестная сверловка площадки РЕОН.")
+        hub = circle / 2 + 8
+        side = hub + 40
+        body = fuse(BRepPrimAPI_MakeBox(gp_Pnt(-side, -hub, 0), 2*side, 2*hub, 3).Shape(),
+                    BRepPrimAPI_MakeBox(gp_Pnt(-hub, -side, 0), 2*hub, 2*side, 3).Shape())
+        body = cut(body, cylinder(2*(square/math.sqrt(2)+1), 5, (0, 0, -1), (0, 0, 1)))
+        spacing = circle/(2*math.sqrt(2))
+        for x in (-spacing, spacing):
+            for y in (-spacing, spacing):
+                body = cut(body, cylinder({50:8, 70:10, 102:12}[circle], 5, (x, y, -1), (0, 0, 1)))
     elif kind == "tank-envelope":
         from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
         from OCP.gp import gp_Ax1
@@ -342,9 +515,13 @@ def physical_geometry(value):
         rounded=round(value,9)
         return int(rounded) if rounded==int(rounded) else rounded
     if not isinstance(value, dict): return value
-    metadata = {"id", "componentId", "name", "portId", "circuit", "source", "role", "calculatedLengthMm",
+    metadata = {"id", "componentId", "name", "portId", "circuit", "source", "owner", "role", "calculatedLengthMm",
                 "blankLengthMm", "seatAtEnd", "maxNutMm", "modelNote"}
-    return {k: physical_geometry(v) for k,v in value.items() if k not in metadata}
+    result = {k: physical_geometry(v) for k,v in value.items() if k not in metadata}
+    for key in ("holes", "branches"):
+        if isinstance(result.get(key), list):
+            result[key].sort(key=lambda item: json.dumps(item, sort_keys=True))
+    return result
 
 
 def canonical_geometry(g):
@@ -358,6 +535,7 @@ def canonical_geometry(g):
             raise ValueError("Отверстие относится к другому швеллеру")
         shape["member"]["id"] = "member"
         for hole in shape.get("holes", []): hole["memberId"] = "member"
+        if "holes" in shape: shape["holes"].sort(key=lambda item: json.dumps(item, sort_keys=True))
         return shape, pose
     if g["kind"] != "collector-branch": return shape, pose
     b, m = shape["branch"], shape["main"]
@@ -390,7 +568,7 @@ def document_key(part):
 
 def canonical_label(part, g, entry=None):
     label = part.get("detailName") or part["name"]
-    num = lambda n: f"{n:g}".replace(".",",")
+    num = lambda n: f"{n:.3f}".rstrip("0").rstrip(".").replace(".",",") or "0"
     if g["kind"] == "collector-branch":
         b=g["branch"]
         label = "Сгон" if b.get("thread") else "Патрубок"
@@ -399,7 +577,13 @@ def canonical_label(part, g, entry=None):
         if b.get("thread"): label += " · " + b["thread"]["designation"]
     elif g["kind"] == "collector-main":
         label = f"Труба коллектора Ø{num(g['outerMm'])}×{num((g['outerMm']-g['innerMm'])/2)} мм L={num(g['lengthMm'])} мм"
+    elif g["kind"] == "channel-member" and g.get("profile", {}).get("name"):
+        label = f"Швеллер {g['profile']['name']} · L={num(g['member']['end']-g['member']['start'])} мм"
+    elif g["kind"] == "native" and ("/Equipment/Frames/" in "/"+g.get("source", "").replace("\\", "/") or
+                                  (part.get("subassembly") or {}).get("kind") == "frame"):
+        label = "Рама"
     else:
+        label = re.sub(r"\s*·\s*(?:сгон вставки|напорная вставка|над краном вставки)\s*·\s*pump-[12]-.+-\d+$", "", label, flags=re.I)
         label = re.sub(r"\s*·\s*(?:КИП\s*\d+.*|(?:открыт|закрыт)\w*|\d+(?:\.\d+)*)$", "", label, flags=re.I)
     hardware=g.get("hardware") or next((kind for pattern,kind in [(r"гайк[аи]-?(?:закл[её]п|клеп)","rivet-nut"),(r"болт", "bolt"),(r"гайк", "nut"),(r"шайб", "washer"),(r"шпильк", "stud")] if re.search(pattern,label,re.I)),None)
     if hardware:
@@ -464,9 +648,17 @@ def library_part(part, rows):
 def prepare(root, folder):
     payload = json.loads((folder / "request.json").read_text(encoding="utf-8"))
     entries = library(root)
+    reon = read_catalog(root, "reon-valve-models.json")
+    entries.extend(records(reon))
+    valve_hashes = {row["sourceHash"] for row in reon.get("rows", []) if row["series"] == "RSV811"}
+    control_layouts = reon.get("controlLayouts", {})
+    nipple_rows = {row["componentId"]: row for row in read_catalog(root, "sensor-nipple-reference.json").get("rows", []) if row["dn"] == 15}
+    steel_layout = read_catalog(root, "collector-instrument-dimensions.json").get("st20CollectorLayout", {})
+    standalone_insert = payload["manifest"].get("projectId", "").startswith("cad-component/insertion/")
     by_hash = {e["sourceHash"]: e for e in entries}
     inputs = folder / "inputs"; inputs.mkdir(exist_ok=True)
     resolved, cache, failures, sources = [], {}, [], {}
+    native_entries = {}
     warnings = set()
     source_by_path = {e["source"]: e for e in entries}
     index_path = data_file(root, "solidworks-parts.json")
@@ -487,10 +679,25 @@ def prepare(root, folder):
         product = products.get(part.get("equipmentId"))
         if product and (g["kind"]=="flange" or "фланец" in label.lower()): label=product
         elif g.get("source","").startswith("Equipment/Pumps/") and not label.lower().startswith("насос"): label="Насос "+label
+        elif part.get("appearance") == "metal" and "оцинк" in (part.get("material") or "").lower():
+            if "оцинк" not in label.lower(): label += " · оцинкованная сталь"
         elif part.get("appearance")=="metal" and not any(mark in label.upper() for mark in ("AISI","НЕРЖ","Х18")): label+=" · нерж."
         elif part.get("appearance")=="red" and part.get("material") and "ст20" not in label.lower(): label+=" · "+part["material"].replace("st20","Ст20")
         part={**part,"detailName":label}
         try:
+            # Older editor snapshots sent a preview hash for an analytic control and
+            # an outline for a welded nipple. Component-only snapshots omit pieceId.
+            layout = control_layouts.get(g.get("hash")) if g["kind"] == "native" and not g.get("source") else None
+            if layout:
+                g = {**layout, "modelNote": "Компоновочная модель РЕОН по геометрии 3D-редактора."}
+            elif g["kind"] == "insertion-nipple":
+                g = insertion_nipple(g, part.get("equipmentId"), nipple_rows, steel_layout)
+            elif (g["kind"] == "unavailable" and isinstance(g.get("shape"), dict) and g["shape"].get("kind") == "tube"
+                  and (part.get("pieceId") == "sensor-nipple" or standalone_insert and part.get("equipmentId") in nipple_rows)):
+                g = insertion_nipple(g["shape"], part.get("equipmentId"), nipple_rows, steel_layout)
+            if g is not part["geometry"]:
+                warnings.add(f'{label}: {g["modelNote"]}')
+                part["geometry"] = g
             kind = g.get("kind")
             physical, local_pose = canonical_geometry(g)
             key = hashlib.sha256(json.dumps(physical if kind not in ("native","catalogue") else g, sort_keys=True).encode()).hexdigest()
@@ -527,21 +734,30 @@ def prepare(root, folder):
                 raise SourceProblem("unsupported_geometry", g.get("reason", "Нет точной геометрии."))
             if key not in cache:
                 if kind in ("native", "catalogue"):
-                    entry = by_hash.get(g.get("hash")) if kind == "native" else next((e for e in entries if e.get("equipmentId") == g.get("equipmentId") and e.get("parameters") == g.get("parameters")), None)
+                    if kind == "native":
+                        entry = source_by_path.get(g.get("source"))
+                        if not entry or entry["sourceHash"] != g.get("hash"):
+                            entry = by_hash.get(g.get("hash"))
+                    else:
+                        entry = next((e for e in entries if e.get("equipmentId") == g.get("equipmentId") and e.get("parameters") == g.get("parameters")), None)
                     if not entry:
                         if kind == "native" and g.get("source") in source_by_path:
                             raise SourceProblem("source_changed", "Библиотека содержит другую версию исходной модели.")
                         raise SourceProblem("source_missing", "Нет привязанной детализированной модели в библиотеке.")
                     path = source(root, entry)
                     sources[str(path)] = entry["sourceHash"]
+                    native_entries[key] = entry
+                    legacy_reon = path.parent.name.upper() == "REON" and re.fullmatch(r"RSV811-DN\d+\.st(?:ep|p)", path.name, re.I)
+                    if entry["sourceHash"] in valve_hashes or legacy_reon:
+                        path = stage_valve_step(path, inputs, entry["sourceHash"])
                 else:
-                    if kind not in {"tube", "flange", "collar", "reducer", "tank-envelope", "hex-cap", "rod", "hex", "rivet-nut", "collector-main", "collector-branch", "frame-profile", "channel-member"}:
+                    if kind not in {"tube", "elbow", "flange", "collar", "reducer", "tank-envelope", "hex-cap", "rod", "hex", "rivet-nut", "collector-main", "collector-branch", "frame-profile", "smart-drilled-stand", "channel-member", "reon-limit-switch", "reon-switch-plate"}:
                         raise SourceProblem("unsupported_geometry", f"Нет генератора геометрии {kind}.")
                     from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
                     from OCP.IFSelect import IFSelect_RetDone
                     from OCP.Interface import Interface_Static
                     Interface_Static.SetCVal_s("write.step.unit", "MM")
-                    body = generate(physical)
+                    body = drill_smart_stand(root, physical, sources) if kind == "smart-drilled-stand" else generate(physical)
                     path = inputs / f"{key}.step"
                     writer = STEPControl_Writer()
                     if writer.Transfer(body, STEPControl_AsIs) != IFSelect_RetDone or writer.Write(str(path)) != IFSelect_RetDone:
@@ -550,8 +766,8 @@ def prepare(root, folder):
             native = kind in ("native","catalogue")
             resolved.append({**part, "detailName":canonical_label(part,g), "path": cache[key], "origin":"library" if native else "generated",
                              "browserTransform":part["transform"], "transform":compose_transform(part["transform"],local_pose),
-                             "sourceFile":Path(cache[key]).relative_to(root).as_posix() if native else None,
-                             "sourceHash":sources.get(cache[key])})
+                             "sourceFile":native_entries[key]["source"] if native else None,
+                             "sourceHash":native_entries[key]["sourceHash"] if native else None})
         except (ValueError, TypeError, KeyError, RuntimeError) as error:
             failures.append(dict(id=part["id"], code=getattr(error, "code", "part_creation"), reason=str(error)))
     labels = {}

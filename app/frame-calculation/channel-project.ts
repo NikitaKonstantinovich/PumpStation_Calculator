@@ -1,18 +1,23 @@
 import type { StationWork } from "../station-specification";
 import type { InputEntity, SpecEntity, SpecItem, SettingsEntity } from "../project-config";
 import type { CollectorsEntity } from "../collector-project";
+import type { CollectorCircuit } from "../collector-calculations";
 import { componentField, componentMass,componentPrice, bindFramePart } from "./components";
 import { frameManagedOptions, specificationMassParts } from "./specification-mass";
 import { automaticFrameItem } from "../frame-selection";
 import { calculateChannelFrame } from "./channel";
-import type { ChannelCabinet, ChannelGeometry, ChannelInputs, ChannelPump, ChannelPumpMount, ChannelResult } from "./channel-types";
+import type { ChannelCabinet, ChannelGeometry, ChannelInputs, ChannelPumpMount, ChannelResult, ChannelSpacing } from "./channel-types";
+import { offsetPumpSides } from "./pump-port-elevations";
 import type { FrameWork } from "./project";
 import type { Part } from "./types";
 import { reviewedChannelMount, verticalFlangeSpan } from "./channel-mountings";
 import { estimateChannelFrame } from "./channel-estimate";
 import { estimatedFrameMounting } from "./estimate";
 import { channelCabinetForWidth } from "./channel-cabinet";
+import { channelCabinet } from "./channel-common";
 import { readCabinetDimensions } from "../control-cabinet-dimensions";
+import { selectedSmartCabinet } from "./smart-cabinet";
+import { smartStandPart } from "./smart-cabinet-hardware";
 import { channelWelding } from "./channel-welding";
 import { channelMetrePrice } from "./channel-pricing";
 import { nonnegative, positive } from "./types";
@@ -23,6 +28,35 @@ import { standHardware } from "./hardware";
 import { channelManufacturingMass } from "./channel-mass";
 import { verticalFramePump } from "./vertical-channel";
 import type { Support } from "./types";
+
+const spacingStatuses = ["conflict", "stale", "missing", "conditional", "confirmed"] as const;
+
+function collectorCircuitSpacing(suction: CollectorCircuit | null | undefined, discharge: CollectorCircuit | null | undefined, pumpId?: string | null): ChannelSpacing {
+ const circuits = [discharge, suction].filter((c): c is CollectorCircuit => !!c);
+ const circuit = circuits[0];
+ const statuses = circuits.map(c => {
+  if (!positive(c.spacing)) return "missing";
+  const status = c.spacingResult?.status ?? c.spacingStatus;
+  return spacingStatuses.find(s => s === status) ?? "conditional";
+ });
+ const conflict = suction && discharge && suction.spacing !== discharge.spacing;
+ const status = conflict ? "conflict" : spacingStatuses.find(s => statuses.includes(s)) ?? "missing";
+ const witness = circuits[statuses.indexOf(status)] ?? circuit;
+ return {mm:circuit?.spacing ?? null, status,
+  source:conflict ? `Шаги всасывающего и напорного коллекторов различаются (${suction.spacing} и ${discharge.spacing} мм).`
+   : witness?.spacingResult?.message || witness?.spacingNote || (witness?.spacingManual ? "Ручное значение компоновки" : "Сохранённое межосевое расстояние; статус не подтверждён"),
+  fingerprint:JSON.stringify([pumpId,circuit?.spacingResult?.fingerprint,circuit?.spacingConfirmation])};
+}
+
+function boundarySpacing(primary: ChannelSpacing, secondary: ChannelSpacing): ChannelSpacing {
+ const status = spacingStatuses.find(s => primary.status === s || secondary.status === s)!;
+ const mm = positive(primary.mm) && positive(secondary.mm) ? (primary.mm + secondary.mm) / 2 : null;
+ const usable = mm !== null && (status === "confirmed" || status === "conditional");
+ const source = usable
+  ? `Между контурами по осям патрубков коллектора: (${primary.mm} + ${secondary.mm}) / 2 = ${mm} мм.`
+  : `Между контурами нет актуального межосевого расстояния. ${(primary.status === status ? primary : secondary).source}`;
+ return {mm, status, source, fingerprint:JSON.stringify([primary, secondary])};
+}
 
 export function channelProjectInputs(work:StationWork):ChannelInputs {
  const spec=work.next.entities["station-spec"] as SpecEntity;
@@ -37,20 +71,23 @@ export function placeChannelFrame(state:FrameWork):FrameWork {
   const catalog=work.resources.pumps?.find(v=>v.id===p.id);
   const input=work.next.entities[p.circuit===1?"system-input":"system-input-2"] as InputEntity;
   const side=p.circuit===1?"primary":"secondary",a=collectors?.suction?.configuration?.[side],b=collectors?.discharge?.configuration?.[side];
-  const circuit=b??a;
-  const conflict=a&&b&&a.spacing!==b.spacing;
   const raw=state.channelInputs?.pumpMountings?.[p.id]??(catalog?.mounting?.frameChannelV1 as ChannelPumpMount|undefined)??reviewedChannelMount(catalog,p.mounting);
   const data=raw?structuredClone(raw):null,radius=channelFastenerRadius(data?.mounting.boltDiameterMm??undefined);
   if(data&&radius)data.mounting.holes=data.mounting.holes.map(h=>({...h,clearanceMm:Math.max(h.clearanceMm??0,radius)}));
-  const status=circuit?.spacingResult?.status??circuit?.spacingStatus;
   return {...p,type:catalog?.type??"unknown",mounting:data??null,
    flangeSpanMm:catalog?.type==="vertical_multistage"?verticalFlangeSpan(catalog,p.mounting?.verified?p.mounting:null).span:undefined,
-   spacing:{mm:circuit?.spacing??null,status:(conflict?"conflict":status&&["confirmed","conditional","missing","conflict","stale"].includes(status)?status:"conditional") as ChannelPump["spacing"]["status"],
-    source:circuit?.spacingResult?.message??circuit?.spacingNote??(circuit?.spacingManual?"Ручное значение компоновки":"Сохранённое межосевое расстояние; статус не подтверждён"),
-    fingerprint:JSON.stringify([input.selectedPumpId,circuit?.spacingResult?.fingerprint,circuit?.spacingConfirmation])}};
+   spacing:collectorCircuitSpacing(a,b,input.selectedPumpId)};
  });
  const selectedCabinet=(work.next.entities["station-spec"] as SpecEntity).items.find(r=>r.option==="controlCabinet"&&r.quantity>0);
  const inputs=structuredClone(state.channelInputs??{});
+ const [primary,secondary]=pumps;
+ const boundaryIndex=(primary?.count??0)-1;
+ if(secondary && Number.isInteger(boundaryIndex) && boundaryIndex>=0 && boundaryIndex<32 && !inputs.spacings?.[boundaryIndex]){
+  // The final primary and first secondary branches are each half their circuit pitch from the shared edge.
+  const hasBothCircuits=[collectors?.suction?.configuration,collectors?.discharge?.configuration].some(c=>c?.primary&&c.secondary);
+  (inputs.spacings??=[])[boundaryIndex]=hasBothCircuits?boundarySpacing(primary.spacing,secondary.spacing)
+   :{mm:null,status:"missing",source:"Для шага между контурами нужна конфигурация коллектора с обеими группами патрубков."};
+ }
  const support=componentField(state.components.find(c=>c.id===inputs.vibrationSupportId),"FRAME_SUPPORT") as Support|undefined;
  if(support?.verified&&support.threadMm>0){inputs.foundationHoleMm=support.threadMm+(support.threadMm<=10?1:2);inputs.foundationSource=`Виброопора ${support.name}; отверстие под шпильку M${support.threadMm}. ${support.source}`;}
  const separate=(work.next.entities["station-settings"] as SettingsEntity).cabinetSeparate;
@@ -62,12 +99,28 @@ export function placeChannelFrame(state:FrameWork):FrameWork {
  // The normalized mounting includes fastener envelopes; do not reapply a raw override.
  inputs.pumpMountings=Object.fromEntries(pumps.filter(p=>p.mounting).map(p=>[p.id,p.mounting!]));
  const planned=readCabinetDimensions(selectedCabinet?.cabinetDimensions);
- if(planned)inputs.cabinet=channelCabinetForWidth(selectedCabinet?.equipmentId,planned.widthMm,planned.heightMm);
- else if(selectedCabinet?.equipmentId&&[600,800].includes(inputs.cabinetEnclosureWidthMm??0))inputs.cabinet=channelCabinetForWidth(selectedCabinet.equipmentId,inputs.cabinetEnclosureWidthMm!);
+ const mount=inputs.cabinet;
+ const smart=selectedSmartCabinet(work);
+ if(smart)inputs.cabinet=channelCabinetForWidth(selectedCabinet?.equipmentId,smart.widthMm,smart.heightMm,smart.depthMm,smart.standsOnly?"stands-only":true);
+ else if(planned){
+  const matchingMount=selectedCabinet?.equipmentId&&channelCabinet(mount)&&mount.equipmentId===selectedCabinet.equipmentId&&
+   mount.widthMm===planned.widthMm&&mount.heightMm===planned.heightMm&&(planned.depthMm===undefined||mount.depthMm===planned.depthMm);
+  if(!matchingMount)inputs.cabinet=channelCabinetForWidth(selectedCabinet?.equipmentId,planned.widthMm,planned.heightMm,planned.depthMm);
+ }else if(selectedCabinet?.equipmentId&&[600,800].includes(inputs.cabinetEnclosureWidthMm??0))inputs.cabinet=channelCabinetForWidth(selectedCabinet.equipmentId,inputs.cabinetEnclosureWidthMm!);
  const radius=channelFastenerRadius(inputs.cabinet?.mounting.boltDiameterMm??undefined,state.components);
  if(inputs.cabinet&&radius)inputs.cabinet.mounting.holes=inputs.cabinet.mounting.holes.map(h=>({...h,clearanceMm:Math.max(h.clearanceMm??0,radius)}));
  if(!inputs.cabinetSeparate&&inputs.cabinet&&inputs.cabinet.equipmentId!==selectedCabinet?.equipmentId){inputs.cabinet=null;state.result.issues.push({code:"channel-cabinet-stale",message:"Монтажная схема шкафа не соответствует выбранной каталожной позиции",blocking:true});}
+ if(pumps.length===2){
+  // Channel pump feet are through-bolted and bear directly on the channel.
+  const offsets=offsetPumpSides(work.next,work.resources.pumps??[],work.resources.components??undefined,
+   pumps.map(p=>({mounting:p.mounting?.mounting,liftMm:0})));
+  pumps[1].centerOnFrame=Object.keys(offsets).length>0;
+ }
  const channel=calculateChannelFrame(pumps,inputs,state.result.rules.channel);
+ const boundary=secondary && inputs.spacings?.[boundaryIndex];
+ if(!channel.geometry && boundary && (!positive(boundary.mm)||!["confirmed","conditional"].includes(boundary.status))){
+  channel.issues.push({code:"channel-boundary-spacing",message:boundary.source || "Уточните межосевое расстояние между контурами.",blocking:true});
+ }
  const plateIssues=state.result.issues.filter(issue=>issue.code==="pump-foundation-plate");
  state.result.channel=channel;state.result.issues.push(...channel.issues);
  channel.issues.push(...plateIssues);
@@ -83,7 +136,8 @@ export function placeChannelFrame(state:FrameWork):FrameWork {
    channel.massNote=note+" Масса профиля рассчитана до сверления.";
   }else state.result.issues.push({code:"frame-estimate",message:"Для предварительного расчёта основания нужны габариты насосов и актуальные межосевые расстояния.",blocking:true});
  }
- state.result.layout=g?{lengthMm:g.lengthMm,pumps:g.pumps,...(g.tank?{tank:g.tank}:{}),stands:[],standDistanceMm:null,profiles:!!g.cabinetAdapter,holes:g.holes,issues:channel.issues}:null;
+ state.result.layout=g?{lengthMm:g.lengthMm,pumps:g.pumps,...(g.tank?{tank:g.tank}:{}),stands:[],standDistanceMm:null,profiles:!!g.cabinetAdapter,holes:g.holes,issues:channel.issues,
+  ...(g.cabinet?.data.smartStands?{smartStands:true as const,cabinetMount:g.cabinet.data.cabinetMount}:{})}:null;
  state.result.sourceFingerprint=JSON.stringify([state.result.sourceFingerprint,pumps,state.channelInputs,state.result.rules.channel]);
  return state;
 }
@@ -114,6 +168,7 @@ export function channelFrameParts(state:FrameWork):FrameWork {
  const parts:Part[]=[channelBodyPart(state,channel,g),...fastening.parts];
  for(const native of g.cabinet?.data.nativeParts??[]){
   if(native.role==="cabinet")continue;
+  if(g.cabinet?.data.smartStands){parts.push(smartStandPart(native.role,native.equipmentId!,state.components));continue;}
   const item=state.components.find(c=>c.id===native.equipmentId);
   parts.push({id:`frame/${native.role}`,name:native.name,role:native.role,quantity:1,unitMassKg:componentMass(item),unitPriceRub:componentPrice(item),componentId:item?.id,source:native.source,specified:true});
  }
@@ -185,7 +240,8 @@ export function finishChannelFrame(state:FrameWork):StationWork & {frameResult:F
   equipmentId:p.componentId,section:"frame",generatedBy:"station",assemblyRole:p.id,...(p.role==="frame"?{option:"frame" as const}:{}),
   status:p.specified?"selected":"clarify",technicalStatus:!p.specified||p.role==="frame"&&r.issues.length>0?"incomplete":"ready",sourceFingerprint:r.sourceFingerprint,
   details:p.source??"Исполнение требует уточнения",technicalNotes:p.role==="frame"?r.issues.map(i=>i.message):p.specified?[]:["Нет подтверждённого исполнения крепежа"]}));
- const fallback:SpecItem={position:"05.01",name:c.profile?`Рама из швеллера ${c.profile.name}`:"Рама насосной установки",option:"frame",quantity:0,unit:"шт.",price:null,section:"frame",generatedBy:"station",status:"clarify",technicalStatus:"incomplete",details:"Нет полной монтажной геометрии",technicalNotes:r.issues.map(i=>i.message),sourceFingerprint:r.sourceFingerprint};
+ const spacingIssue=r.issues.find(i=>i.code==="channel-boundary-spacing")??r.issues.find(i=>i.code==="channel-spacing");
+ const fallback:SpecItem={position:"05.01",name:c.profile?`Рама из швеллера ${c.profile.name}`:"Рама насосной установки",option:"frame",quantity:0,unit:"шт.",price:null,section:"frame",generatedBy:"station",status:"clarify",technicalStatus:"incomplete",details:spacingIssue?.message??"Нет полной монтажной геометрии",technicalNotes:r.issues.map(i=>i.message),sourceFingerprint:r.sourceFingerprint};
  const items=manual?spec.items:[...spec.items.filter(row=>!(frameManagedOptions.has(row.option??"")&&row.generatedBy==="station")&&row.option!=="frame"&&!row.assemblyRole?.startsWith("frame/")),...(rows.length?rows:[fallback])];
  return {...state.work,frameResult:r,next:{...state.work.next,entities:{...state.work.next.entities,"station-spec":{...spec,items,frameCalculation:r}}}};
 }

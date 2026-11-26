@@ -12,10 +12,10 @@ const { PumpCard } = await loadTs(new URL("../app/pump-card.tsx", import.meta.ur
 
 test("CNP cards show verified nozzle sizes, net mass and traceable sources", () => {
   const model = name => pumps.find(p => p.manufacturer === "CNP" && p.model === name);
-  const chlf = model("CHLF2-20");
-  assert.equal(pumpCardPhysicalData(chlf).weight, "9");
-  assert.equal(pumpCardPhysicalData(chlf).inlet, "G1");
-  assert.equal(pumpCardPhysicalData(chlf).outlet, "G1");
+  const chlft = model("CHLF(T)2-20");
+  assert.equal(pumpCardPhysicalData(chlft).weight, "9");
+  assert.equal(pumpCardPhysicalData(chlft).inlet, "G1");
+  assert.equal(pumpCardPhysicalData(chlft).outlet, "G1");
   const nis = model("NIS100-65-200/18.5");
   assert.equal(pumpCardPhysicalData(nis).inlet, "DN 100");
   assert.equal(pumpCardPhysicalData(nis).outlet, "DN 65");
@@ -23,7 +23,7 @@ test("CNP cards show verified nozzle sizes, net mass and traceable sources", () 
   assert.equal(pumpCardPhysicalData(model("TD32-33G/2")).weight, "52");
   assert.equal(pumpCardPhysicalData(model("100WQ100-22-11H(I)")).weight, "270");
   assert.equal(pumpCardPhysicalData(model("100WQ100-22-11H(I)")).inlet, "Не указано в базе");
-  for (const p of pumps.filter(p => p.manufacturer === "CNP" && ["CDM", "CHLF", "NIS"].includes(p.series))) {
+  for (const p of pumps.filter(p => p.manufacturer === "CNP" && ["CDM", "CHLF(T)", "NIS"].includes(p.series))) {
     const physical = pumpCardPhysicalData(p);
     assert.notEqual(physical.weight, "Не указано в базе", p.model);
     assert.notEqual(physical.inlet, "Не указано в базе", p.model);

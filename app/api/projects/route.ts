@@ -2,13 +2,14 @@ import {verifyWorkspace,ToolError} from "../../node-tools/storage-server";
 import { CatalogError } from "../../node-tools/catalog-server";
 import type {ProjectConfig} from "../../project-config";
 import { guardDisabledBetaFeature } from "../../release-server";
-import { currentUser, json } from "../../auth-server";
+import { currentUser, db, json } from "../../auth-server";
 import { parseProjectConfig, type SettingsEntity } from "../../project-config";
 import { BaseValuesError, verifyAppliedBaseValues } from "../../base-values-server";
 import { projectAccessError } from "../../project-access";
-import { projectLimit, storageOperation } from "../../project-storage-server";
+import { acceptedWorkspace } from "../../node-tools/incremental-workspace";
+import { projectLimit, projectStoreBinding, storageOperation } from "../../project-storage-server";
 
-async function dispatch(request: Request) {
+async function projectRequest(request: Request) {
   const denied = await guardDisabledBetaFeature(request);
   if (denied) return denied;
   const user = await currentUser(request);
@@ -37,6 +38,7 @@ async function dispatch(request: Request) {
       text+=decoder.decode(part.value,{stream:true});
     }
     const input=JSON.parse(text+decoder.decode());
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({error:"Некорректный JSON проекта."},400);
     if (input.action==="pin") return storageOperation(user.id,{action:"pin",id,revision:input.revision,pinned:input.pinned});
     let raw=input.config;
     if (input.restore) {
@@ -45,21 +47,48 @@ async function dispatch(request: Request) {
       raw=(await result.json() as {config:unknown}).config;
     }
     if (new TextEncoder().encode(JSON.stringify(raw)).length>limit) return json({error:"Превышен предел размера JSON проекта."},413);
-    const config=parseProjectConfig(raw,true);
+    let config: ProjectConfig;
+    try { config=parseProjectConfig(raw,true); }
+    catch (error) { return json({error:error instanceof Error ? error.message : "Некорректный JSON проекта."},400); }
     if(id && id!==config.project.id) return json({error:"ID проекта не совпадает."},400);
     const error=projectAccessError(config,user.role);
     if(error) return json({error},403);
     const settings=config.entities["station-settings"] as SettingsEntity;
     try{settings.baseValues=await verifyAppliedBaseValues(settings.baseValues);}
     catch(error){return json({error:error instanceof BaseValuesError?error.message:"Справочник базовых значений недоступен. Проект не записан."},error instanceof BaseValuesError?error.status:503);}
-    if(config.workspace2){let prior:ProjectConfig|undefined;if(input.baseRevision>0){const response=await storageOperation(user.id,{action:"load",id:config.project.id});if(!response.ok)return response;prior=(await response.json() as {config:ProjectConfig}).config;}const identity=await verifyWorkspace(config.workspace2,prior?.workspace2,user.role);if(identity?.name)config.project={...config.project,name:identity.name,autoName:true};}
-    return storageOperation(user.id,{action:"save",config,operation:input.operation,baseRevision:input.baseRevision,restore:input.restore});
+    let prior: ProjectConfig | undefined;
+    let revision=0;
+    if (input.baseRevision > 0) {
+      const response=await storageOperation(user.id,{action:"load",id:config.project.id});
+      if (!response.ok) return response;
+      const head=await response.json() as {config:ProjectConfig;revision:number};
+      prior=head.config;
+      revision=head.revision;
+    }
+    const validation=config.workspace2?.product ? acceptedWorkspace(projectStoreBinding() ?? db(),user.id,config.project.id,revision,prior?.workspace2) : undefined;
+    if (config.workspace2 || prior?.workspace2) {
+      const identity=await verifyWorkspace(config.workspace2,prior?.workspace2,user.role,validation?.pass);
+      if (identity?.name) config.project={...config.project,name:identity.name,autoName:true};
+    }
+    const saved=await storageOperation(user.id,{action:"save",config,operation:input.operation,baseRevision:input.baseRevision,restore:input.restore});
+    if (saved.ok && validation && config.workspace2 && input.baseRevision===revision) {
+      const receipt=await saved.clone().json() as {revision:number};
+      validation.commit(receipt.revision,config.workspace2);
+    }
+    return saved;
   } catch(error) {
     if(error instanceof ToolError)return json({error:error.message},error.status);
     if(error instanceof CatalogError)return json({error:error.message},error.status);
     if (error instanceof BaseValuesError) return json({error:error.message},error.status);
-    if (error instanceof SyntaxError || error instanceof TypeError) return json({error:"Некорректный JSON проекта."},400);
-    return json({error:error instanceof Error?error.message:"Не удалось сохранить проект."},400);
+    if (error instanceof SyntaxError) return json({error:"Некорректный JSON проекта."},400);
+    throw error;
+  }
+}
+async function dispatch(request: Request) {
+  try { return await projectRequest(request); }
+  catch (error) {
+    console.error("Project request failed",request.method,error instanceof Error ? error.name : "Error");
+    return json({error:"Сервер не смог обработать запрос проекта. Повторите операцию."},503);
   }
 }
 export const GET=dispatch;

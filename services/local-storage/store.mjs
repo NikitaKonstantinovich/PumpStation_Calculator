@@ -3,7 +3,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 export class StorageError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
 export function numberSetting(value, fallback) {
   const n = Number(value ?? fallback);
@@ -54,10 +54,10 @@ export async function saveProject(pool, owner, {config, baseRevision, operation,
     if (!p) throw missing();
     const {rows:[receipt]} = await db.query('SELECT revision,digest FROM project_save_receipts WHERE project_id=$1 AND operation=$2',[id,operation]);
     if (receipt) {
-      if (receipt.digest!==digest) throw new StorageError(409,'ID операции уже использован для другого изменения');
+      if (receipt.digest!==digest) throw new StorageError(409,'ID операции уже использован для другого изменения','project_operation_conflict');
       return {revision:receipt.revision};
     }
-    if (p.head!==baseRevision) throw new StorageError(409,'Проект изменён в другой вкладке. Сохраните копию или откройте актуальную версию.');
+    if (p.head!==baseRevision) throw new StorageError(409,'Проект изменён в другой вкладке. Сохраните копию или откройте актуальную версию.','project_revision_conflict');
     let revision=p.head;
     const {rows:[existing]}=await db.query("SELECT (config #- '{project,updatedAt}') = ($3::jsonb #- '{project,updatedAt}') AS same FROM project_revisions WHERE project_id=$1 AND revision=$2",[id,revision,serialized]);
     if (restore || !existing?.same) {
@@ -163,7 +163,8 @@ export function projectService(pool) {
       }
     } catch (error) {
       if (!(error instanceof StorageError)) console.error('Project storage:',error.code ?? error.name);
-      return Response.json({error:error instanceof StorageError?error.message:'Хранилище проектов временно недоступно'},{status:error.status ?? 503});
+      if (error instanceof StorageError) return Response.json({error:error.message,code:error.code},{status:error.status});
+      return Response.json({error:'Хранилище проектов временно недоступно'},{status:503});
     }
   };
 }

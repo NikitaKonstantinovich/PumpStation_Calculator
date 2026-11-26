@@ -20,7 +20,7 @@ export function readPumpMountingCad(value:unknown):PumpMountingCad|undefined {
 export type FoundationPlate = { type:"A"|"B"; heightMm:number };
 export type Mounting = { source: string; layoutNote?: string; drillingRequiresReview?: boolean; datumFromInletMm?: number; verified: boolean; holes: Hole[]; bounds: Bounds; footThicknessMm: number | null; clampHeightMm?: number | null; boltDiameterMm: number | null; flangeFaceToFaceMm?:number; fastenerSource?: string; rivetHeadPocket?: {diameterMm:number;depthMm:number}; cad?:PumpMountingCad; foundationPlate?:FoundationPlate };
 export type PumpPlan = { rowMm: number | null; depthMm: number | null; widthFromCad?: true };
-export type PumpInput = { id: string; name: string; type?:string; orientation?:"horizontal"|"vertical"; count: number; massKg: number | null; spacingMm: number | null; mounting: Mounting | null; circuit: 1 | 2; plan?: PumpPlan };
+export type PumpInput = { id: string; name: string; type?:string; orientation?:"horizontal"|"vertical"; count: number; massKg: number | null; spacingMm: number | null; mounting: Mounting | null; circuit: 1 | 2; plan?: PumpPlan; centerOnFrame?: boolean };
 export type TankInput = { id: string; volumeL: number; dryMassKg: number | null; mounting: Mounting | null };
 export type Rules = {
  channel?: import("./channel-types").ChannelRules;
@@ -52,7 +52,7 @@ export type MassResult = {
 export type Support = { id:string; name:string; threadMm:number; capacityKg:number|null; massKg:number|null; priceRub:number|null; mounting:"two-studs"|"other"; verified:boolean; source:string; model?:string; heightMm?:number; diameterMm?:number };
 export type Eyelet = { id:string; name:string; threadMm:number; capacity45Kg:number; massKg:number|null; priceRub:number|null; verified:boolean; source:string; baseDiameterMm:number|null };
 export type Placement = { id:string; kind:"pump"|"tank"|"stand"|"support"|"eyelet"; x:number; y:number; axisXMm?:number; datumFromInletMm?:number; bounds?:Bounds; equipmentId?:string; cad?:PumpMountingCad; foundationPlate?:FoundationPlate };
-export type Layout = { lengthMm:number|null; pumps:Placement[]; tank?:Placement; stands:Placement[]; supports?:Placement[]; eyelets?:Placement[]; standDistanceMm:number|null; profiles:boolean; holes:Hole[]; issues:Issue[]; stationOffsetMm?:number; stationAlignment?:"cabinet"|"centered" };
+export type Layout = { lengthMm:number|null; pumps:Placement[]; tank?:Placement; stands:Placement[]; supports?:Placement[]; eyelets?:Placement[]; standDistanceMm:number|null; profiles:boolean; holes:Hole[]; issues:Issue[]; stationOffsetMm?:number; stationAlignment?:"cabinet"|"centered"; smartStands?:true; cabinetMount?:import("./smart-cabinet").SmartCabinetMount };
 // Measured base footprint of the selected 1500 mm left/right STEP stands.
 export const STAND_HALF_LENGTH_MM = 20;
 export const DEFAULT_FRAME_RULES: Rules = {

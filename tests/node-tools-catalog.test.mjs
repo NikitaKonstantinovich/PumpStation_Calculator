@@ -36,6 +36,39 @@ async function fixture() {
 }
 const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 
+const oldChlfModel = "HM:CNP:CHLF:e067cf6ff1580dae";
+const oldChlfVariant = oldChlfModel + ":1100232757";
+const chlftVariant = "CNP:CHLFT:CHLFT2-20LSWPC";
+
+test("new V2 snapshots hash the priced CHLF(T) offers and omit the superseded CHLF variants", async () => {
+  const f = await fixture();
+  try {
+    const db = new DatabaseSync(f.path);
+    db.exec(`
+      UPDATE manufacturers SET name='CNP';
+      INSERT INTO series VALUES('HM:CNP:CHLF','m','CHLF');
+      UPDATE models SET id='${oldChlfModel}', designation='CHLF2-20', series_id='HM:CNP:CHLF', pump_type_id='horizontal_multistage' WHERE id='a';
+      UPDATE variants SET id='${oldChlfVariant}',model_id='${oldChlfModel}',designation='CHLF2-20LSWSC',manufacturer_article='1100232757' WHERE id='variant-one';
+      UPDATE variants SET id='${oldChlfModel}:1100240122',model_id='${oldChlfModel}',designation='CHLF2-20LSWLC',manufacturer_article='1100240122' WHERE id='variant-two';
+      UPDATE curve_sets SET model_id='${oldChlfModel}' WHERE model_id='a';
+      UPDATE motor_configurations SET variant_id='${oldChlfVariant}',power_kw=0.37 WHERE variant_id='variant-one';
+      UPDATE motor_configurations SET variant_id='${oldChlfModel}:1100240122',power_kw=0.37 WHERE variant_id='variant-two';
+    `);
+    db.close();
+    const before = await hash(f.path);
+    const { id, created, ...payload } = readCatalogSnapshot(f.path);
+    assert.ok(created);
+    assert.equal(id, createHash("sha256").update(JSON.stringify(payload)).digest("hex"));
+    assert.equal(readCatalogSnapshot(f.path).id, id);
+    assert.equal(await hash(f.path), before);
+    assert.equal(payload.items.filter(item => item.variantId.startsWith("HM:CNP:CHLF:")).length, 0);
+    const replacement = payload.items.find(item => item.variantId === chlftVariant);
+    assert.equal(replacement.pump.series, "CHLF(T)");
+    assert.ok(replacement.pump.price > 0);
+    assert.deepEqual(payload.items.filter(item => item.pump.series !== "CHLF(T)").map(item => item.variantId), ["variant-empty"]);
+  } finally { await f.close(); }
+});
+
 test("registered catalogue normalizes separate variants, preserves unknowns and source data without writing the database", async () => {
   const f = await fixture();
   try {
@@ -593,6 +626,155 @@ async function serverFixture() {
     return {server,state,sql,snapshot:readCatalogSnapshot(f.path),async close(){delete globalThis[unique];sql.close();await f.close();}};
   } catch(e) {delete globalThis[unique];sql.close();await f.close();throw e;}
 }
+
+test("historic CHLF pins resolve CHLF(T) across catalogue and spacing without rewriting stored variants", async () => {
+  const f = await serverFixture();
+  try {
+    const { items, ...header } = f.snapshot;
+    const source = items[0];
+    const old = { ...source, modelId: oldChlfModel, variantId: oldChlfVariant,
+      pump: { ...source.pump, id: oldChlfVariant, manufacturer: "CNP", series: "CHLF", type: "horizontal_multistage",
+        model: "CHLF2-20", execution: "CHLF2-20LSWSC", article: "1100232757", power: 0.37 } };
+    const snapshotId = "d".repeat(64);
+    const bytes = JSON.stringify([old, ...items]);
+    f.sql.prepare("INSERT INTO node_catalog_snapshots(id,source,header) VALUES(?,?,?)")
+      .run(snapshotId, header.sourceId, JSON.stringify({ ...header, id: snapshotId }));
+    f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)").run(snapshotId, 0, bytes);
+
+    const effective = await f.server.catalogSnapshot(snapshotId);
+    assert.equal(effective.id, snapshotId);
+    assert.ok(!effective.items.some(item => item.variantId === oldChlfVariant));
+    const replacement = effective.items.find(item => item.variantId === chlftVariant);
+    assert.ok(replacement?.pump.price > 0);
+    const archived = JSON.parse(bytes).slice(1);
+    assert.deepEqual(effective.items.filter(item => archived.some(other => other.variantId === item.variantId)), archived);
+    const selected = await f.server.pinnedCatalogPumps(snapshotId, [oldChlfVariant, chlftVariant, source.variantId]);
+    assert.equal(selected.has(oldChlfVariant), false);
+    assert.deepEqual(selected.get(chlftVariant), replacement.pump);
+    assert.deepEqual(selected.get(source.variantId), archived[0].pump);
+    assert.equal(f.sql.prepare("SELECT payload FROM node_catalog_chunks WHERE snapshot_id=?").get(snapshotId).payload, bytes);
+  } finally { await f.close(); }
+});
+
+test("a pinned CHLF(T) receives its mounting and ports while its original price and curve remain in force", async () => {
+  const { applyChlftCatalog } = await import("../app/chlft-catalog.mjs");
+  const f = await serverFixture();
+  try {
+    const id = "CNP:CHLFT:CHLFT20-20LSWPC";
+    const current = applyChlftCatalog({ items: [{ variantId: oldChlfVariant, pump: { model: "CHLF20-20" } }] }).items.find(item => item.variantId === id);
+    assert.ok(current.pump.mounting?.frameV1 && current.pump.spatialData);
+    const archived = structuredClone(current);
+    Object.assign(archived.pump, { price: 123.45, priceCurrency: "EUR", curve: [[0, 21], [20, 18]],
+      weightKg: 28, mounting: { historicNote: "original" }, dimensions: { base_length: 161 },
+      inlet: { thread_designation: "G2", historicSource: "archive" }, outlet: { thread_designation: "G2" } });
+    delete archived.pump.spatialData;
+    const snapshot = JSON.parse(JSON.stringify({ ...f.snapshot, id: "c".repeat(64), items: [archived, ...f.snapshot.items] }));
+    f.state.service = { fetch: async () => Response.json(snapshot) };
+    const first = await f.server.catalogSnapshot();
+    const pinned = await f.server.catalogSnapshot(snapshot.id);
+    const fastRead = await f.server.pinnedCatalogPumps(snapshot.id, [id]);
+    const pump = pinned.items[0].pump;
+    assert.deepEqual(first, pinned);
+    assert.deepEqual(fastRead.get(id), pump);
+    assert.deepEqual(pump.spatialData, current.pump.spatialData);
+    assert.deepEqual(pump.mounting, { ...current.pump.mounting, historicNote: "original" });
+    assert.equal(pump.dimensions.base_length, 161);
+    assert.equal(pump.inlet.historicSource, "archive");
+    assert.equal(pump.inlet.dn, current.pump.inlet.dn);
+    assert.equal(pump.outlet.dn, current.pump.outlet.dn);
+    assert.deepEqual([pump.price, pump.priceCurrency, pump.curve, pump.weightKg], [123.45, "EUR", [[0, 21], [20, 18]], 28]);
+    assert.deepEqual(pinned.items.slice(1), snapshot.items.slice(1));
+    const raw = f.sql.prepare("SELECT payload FROM node_catalog_chunks WHERE snapshot_id=? ORDER BY ordinal").all(snapshot.id);
+    assert.deepEqual(raw.flatMap(row => JSON.parse(row.payload)), snapshot.items);
+    assert.equal(applyChlftCatalog(pinned), pinned);
+  } finally { await f.close(); }
+});
+
+test("a separately archived single-phase CHLF(T) card gains only its own engineering dimensions", async () => {
+  const { applyChlftCatalog } = await import("../app/chlft-catalog.mjs");
+  const variantId = "CNP:CHLFT:CHLFT2-20LDWPC";
+  const entry = { variantId, pump: { id: variantId, article: "CHLFT2-20LDWPC", voltage: "220", price: 101 } };
+  const result = applyChlftCatalog({ items: [entry] });
+  assert.equal(result.items.length, 1);
+  const pump = result.items[0].pump;
+  assert.equal(pump.mounting.frameV1.holes.length, 4);
+  assert.match(pump.spatialData.source, /1 ф/);
+  assert.deepEqual([pump.id,pump.voltage,pump.price], [variantId,"220",101]);
+});
+
+test("immutable pump catalog reads ordered pages and rejects gaps", async () => {
+  const f = await serverFixture();
+  try {
+    const { items: [first], ...header } = JSON.parse(JSON.stringify(f.snapshot));
+    const id = "9".repeat(64);
+    const items = Array.from({ length: 50 }, (_, index) => {
+      const variantId = "fixture-" + index;
+      return { ...first, variantId, pump: { ...first.pump, id: variantId } };
+    });
+    const create = f.sql.prepare("INSERT INTO node_catalog_snapshots(id,source,header) VALUES(?,?,?)");
+    const insert = f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)");
+    create.run(id, header.sourceId, JSON.stringify({ ...header, id }));
+    for (const [ordinal, item] of items.entries()) insert.run(id, ordinal, JSON.stringify([item]));
+
+    const reads = [];
+    const prepare = f.state.db.prepare;
+    f.state.db.prepare = query => {
+      const stmt = prepare(query);
+      if (query.includes("FROM node_catalog_chunks")) {
+        const bind = stmt.bind.bind(stmt);
+        stmt.bind = (...params) => { reads.push(params.slice(-2)); return bind(...params); };
+      }
+      return stmt;
+    };
+    assert.deepEqual((await f.server.catalogSnapshot(id)).items, items);
+    assert.deepEqual(reads, [[-1,24], [23,24], [47,24]]);
+    reads.length = 0;
+    assert.deepEqual((await f.server.pinnedCatalogPumps(id, [items[49].variantId])).get(items[49].variantId), items[49].pump);
+    assert.deepEqual(reads, [[-1,24], [23,24], [47,24]]);
+
+    const broken = "8".repeat(64);
+    create.run(broken, header.sourceId, JSON.stringify({ ...header, id: broken }));
+    insert.run(broken, 0, JSON.stringify([items[0]]));
+    insert.run(broken, 2, JSON.stringify([items[1]]));
+    await assert.rejects(() => f.server.catalogSnapshot(broken), error => error.status === 503);
+    await assert.rejects(() => f.server.pinnedCatalogPumps(broken, [items[0].variantId]), error => error.status === 503);
+  } finally { await f.close(); }
+});
+
+test("spacing reuses selected pumps only within their immutable snapshot", async () => {
+  const f = await serverFixture();
+  try {
+    f.state.service = { fetch: async () => Response.json(f.snapshot) };
+    const snapshot = await f.server.catalogSnapshot();
+    const ids = snapshot.items.slice(0, 2).map(item => item.variantId);
+    let chunkReads = 0;
+    const prepare = f.state.db.prepare;
+    f.state.db.prepare = query => {
+      if (query.includes("FROM node_catalog_chunks")) chunkReads++;
+      return prepare(query);
+    };
+    const first = await f.server.pinnedCatalogPumps(snapshot.id, ids);
+    assert.deepEqual(ids.map(id => first.get(id)?.id), ids);
+    assert.equal(chunkReads, 1);
+    assert.deepEqual(await f.server.pinnedCatalogPumps(snapshot.id, [ids[1]]), new Map([[ids[1], first.get(ids[1])]]));
+    assert.equal(chunkReads, 1);
+    await assert.rejects(() => f.server.pinnedCatalogPumps("a".repeat(64), ids), error => error.status === 404);
+    assert.equal((await f.server.pinnedCatalogPumps(snapshot.id, ["unknown"])).size, 0);
+    const selected = snapshot.items[2].variantId;
+    const insert = f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) VALUES(?,?,?)");
+    // Build separate damaged pins to verify unselected rows on a cold lookup.
+    for (const [key, invalid] of [
+      ["b".repeat(64), snapshot.items[0]],
+      ["c".repeat(64), { ...snapshot.items[0], variantId: "broken", pump: { id: "broken", curve: [["bad", 2]] } }],
+    ]) {
+      const { items, ...header } = snapshot;
+      f.sql.prepare("INSERT INTO node_catalog_snapshots(id,source,header) VALUES(?,?,?)")
+        .run(key, header.sourceId, JSON.stringify({ ...header, id: key }));
+      insert.run(key, 0, JSON.stringify([...items, invalid]));
+      await assert.rejects(() => f.server.pinnedCatalogPumps(key, [selected]), error => error.status === 503);
+    }
+  } finally { await f.close(); }
+});
 
 test("latest catalogue retries one transient transport or decode failure and preserves its pinned snapshot",async()=>{
   const f=await serverFixture();

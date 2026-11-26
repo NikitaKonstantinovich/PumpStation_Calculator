@@ -45,6 +45,32 @@ test("legacy station catalogue supplies standard REON valves until Dendor is che
   assert.equal(pinned.components.items.some(item => item.id.startsWith("reon:")), false);
 });
 
+test("pinned blue REON butterfly valves use the matching red price and retain project prices", async () => {
+  const { executeStationCatalog } = await load("node-tools/station-catalog");
+  const { reonValveItems } = await load("reon-valves");
+  const red = dn => reonValveItems.find(item => item.id === `reon:rsv811-red-dn${dn}`);
+  const legacyBlue = (dn, prices = []) => ({
+    ...red(dn), id: `reon:rsv811-blue-dn${dn}`, prices,
+    family: red(dn).family.replace("красный корпус", "синий корпус по заказу"),
+  });
+  const pinnedRed = { ...red(100), prices: [{ ...red(100).prices[0], amount: 12345 }] };
+  const manualPrices = [{ ...red(65).prices[0], amount: 8350 }];
+  const items = [pinnedRed, legacyBlue(100), legacyBlue(80), legacyBlue(65, manualPrices)];
+  const pinned = { components: { ...resources.components, items, statistics: { componentRows: 4, pricedComponentRows: 2 } } };
+  const original = structuredClone(pinned);
+  const resolve = station_catalog => executeStationCatalog({ operation: "engineering.catalog" }, {}, { resources: { station_catalog } }).resources;
+  const effective = resolve(pinned);
+
+  for (const [dn, expectedPrices] of [[100, pinnedRed.prices], [80, red(80).prices], [65, manualPrices]]) {
+    const blue = effective.components.items.find(item => item.id === `reon:rsv811-blue-dn${dn}`);
+    assert.deepEqual(blue, { ...legacyBlue(dn), family: red(dn).family.replace("красный корпус", "синий корпус"), prices: expectedPrices });
+  }
+  assert.equal(effective.components.items[0], pinnedRed);
+  assert.equal(effective.components.statistics.pricedComponentRows, effective.components.items.filter(item => item.prices.length).length);
+  assert.deepEqual(pinned, original);
+  assert.equal(resolve(effective), effective);
+});
+
 test("model and count changes update pumps, cabinet, collectors and both hydraulic lines together", () => {
   let p = sync(fixture());
   assert.equal(role(p, "primaryPump").equipmentId, "318");
@@ -86,6 +112,55 @@ test("control cabinet dimensions use the reserve count and the highest motor pow
   assert.deepEqual(role(sync(p,{...resources,pumps}),"controlCabinet").cabinetDimensions,fireLarge);
 });
 
+test("enclosure selection preserves the priced FP-3-18,5 and ranks only documented alternatives", () => {
+  const pump = resources.pumps.find(item => item.power === 18.5);
+  const fp = resources.cabinets.find(item => item.id === "FP-3-18,5");
+  const project = choose(fixture(), pump.id, 2, 1);
+  project.entities["station-settings"].stationType = "fire";
+  const dimensions = (heightMm, widthMm) => ({ heightMm, widthMm });
+  function row(cabinets, source = project) {
+    return role(sync(source, { ...resources, cabinets }), "controlCabinet");
+  }
+  function checkAutomatic(cabinets, expected) {
+    const selected = row(cabinets);
+    assert.deepEqual(selected.cabinetDimensions, expected);
+    assert.equal(selected.equipmentId, fp.id);
+    assert.equal(selected.name, fp.name);
+    assert.equal(selected.price, fp.price);
+    assert.equal(selected.quantity, 1);
+  }
+
+  const otherCount = { ...fp, id: "other-count", pumpCount: 2, powerKw: 19, ...dimensions(1200, 1000) };
+  const samePower = { ...fp, id: "same-power-bp", type: "bp", application: "utility", ...dimensions(600, 600) };
+  const smaller = { ...samePower, id: "lower", powerKw: 18 };
+  const closer = { ...samePower, id: "next-bp", powerKw: 22, ...dimensions(800, 600) };
+  const tied = { ...fp, id: "next-fp", powerKw: 22, ...dimensions(800, 800) };
+  const larger = { ...fp, id: "farther-fp", powerKw: 30, ...dimensions(1000, 800) };
+  checkAutomatic([fp, otherCount, samePower, smaller, larger, closer], dimensions(800, 600));
+  checkAutomatic([fp, closer, tied, larger], dimensions(800, 800));
+  checkAutomatic([fp, otherCount], dimensions(1200, 1000));
+  checkAutomatic([fp], dimensions(1000, 800));
+  const exact = { ...fp, ...dimensions(600, 600) };
+  checkAutomatic([exact, closer, otherCount], dimensions(600, 600));
+
+  const purchased = { ...fp, id: "fp-30", powerKw: 30, price: 480000 };
+  const donor = { ...closer, id: "bp-37", powerKw: 37, ...dimensions(1000, 800) };
+  const oversized = row([purchased, closer, donor]);
+  assert.equal(oversized.equipmentId, purchased.id);
+  assert.equal(oversized.price, purchased.price);
+  assert.deepEqual(oversized.cabinetDimensions, dimensions(1000, 800));
+  assert.match(oversized.details, /bp-37/);
+
+  const combined = choose(structuredClone(project), "318", 1, 1, true);
+  combined.entities["station-settings"].stationType = "combined";
+  const wholeStation = { ...closer, id: "bp-five-pumps", pumpCount: 5 };
+  assert.deepEqual(row([otherCount, samePower, tied, wholeStation], combined).cabinetDimensions, dimensions(800, 600));
+
+  const manual = structuredClone(project);
+  manual.entities["station-settings"].cabinetSize = "800x800";
+  assert.deepEqual(row([exact, otherCount], manual).cabinetDimensions, dimensions(800, 800));
+});
+
 test("combined/jockey circuits update independently and disabling them removes only managed secondary parts", () => {
   for (const stationType of ["combined", "fire"]) {
     const original = fixture();
@@ -103,6 +178,36 @@ test("combined/jockey circuits update independently and disabling them removes o
     assert.equal(p.station.secondaryPumpId, undefined);
     assert.ok(!rows(p).some(r => r.assemblyRole?.startsWith("secondary-")));
     assert.equal(p.entities["system-input-2"].selectedPumpId, "318", "inactive circuit inputs remain available");
+  }
+});
+
+test("switching the primary to vertical clears an incompatible saved second pump and retains its duty", () => {
+  for (const stationType of ["combined", "fire"]) {
+    const source = choose(fixture(), "706");
+    Object.assign(source.entities["station-settings"], {stationType, jockeyPump: stationType === "fire"});
+    const horizontal = sync(choose(source, "707", 1, 0, true));
+    assert.equal(role(horizontal, "secondaryPump").equipmentId, "707");
+    const old = parseProjectConfig(JSON.parse(JSON.stringify(choose(horizontal, "318"))), true);
+    for (const patch of [{calculated:false}, {head:0}]) {
+      const pending = structuredClone(old);
+      Object.assign(pending.entities["system-input"], patch);
+      assert.equal(role(sync(pending), "secondaryPump").equipmentId, "707");
+    }
+    const recalculated = sync(old);
+    const second = recalculated.entities["system-input-2"];
+    assert.equal(second.selectedPumpId, undefined);
+    assert.equal(second.selectedPumpModel, undefined);
+    assert.equal(second.flowRate, old.entities["system-input-2"].flowRate);
+    assert.equal(second.calculated, true);
+    assert.equal(role(recalculated, "primaryPump").equipmentId, "318");
+    assert.equal(role(recalculated, "secondaryPump"), undefined);
+    assert.equal(recalculated.station.secondaryPumpId, undefined);
+    assert.equal(recalculated.entities["station-collectors"].suction.configuration.secondary.pumpId, undefined);
+    assert.ok(recalculated.entities["station-spec"].synchronization.reasons.some(s => /вертикальный насос второго контура/.test(s)));
+    assert.equal(old.entities["system-input-2"].selectedPumpId, "707");
+    const repaired = sync(choose(recalculated, "217", 1, 0, true));
+    assert.equal(role(repaired, "secondaryPump").equipmentId, "217");
+    assert.equal(repaired.station.secondaryPumpId, "217");
   }
 });
 
@@ -196,13 +301,22 @@ test("invalid input and missing catalogs never retain current-looking computed p
 });
 
 test("repeated recalculation and save/load are stable with no duplicate rows", () => {
-  let p = sync(fixture());
+  let p = fixture();
+  p.entities["station-settings"].pressureChecksEnabled = true;
+  p = sync(p);
   assert.strictEqual(sync(p), p);
   const expected = rows(p);
   for (let i = 0; i < 3; i++) {
     p = sync(parseProjectConfig(JSON.parse(JSON.stringify(p))));
     assert.deepEqual(rows(p), expected);
   }
+});
+
+test("a new project's specification retains every serialized row when reopened with pressure checks off", () => {
+  const p = sync(fixture());
+  assert.equal(p.entities["station-settings"].pressureChecksEnabled, false);
+  const reopened = sync(parseProjectConfig(JSON.parse(JSON.stringify(p))));
+  assert.deepEqual(JSON.parse(JSON.stringify(rows(reopened))), JSON.parse(JSON.stringify(rows(p))));
 });
 
 test("empty mandatory sections and enabled options are detected even when all present rows have prices", () => {

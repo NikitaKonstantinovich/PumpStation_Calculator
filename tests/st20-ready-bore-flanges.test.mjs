@@ -33,7 +33,7 @@ const request = { dnFrom: 32, dnTo: 65, materials: ["st20"], includeEccentric: t
 const uses = (row, id) => row.bom.some(item => item.componentId === id);
 
 test("steel row 2 inserts have sourced nominal dimensions, original drilling, and prices from workbook analogues", () => {
-  assert.equal(readyFlanges.rows.length, 9);
+  assert.equal(readyFlanges.rows.length, 10);
   for (const entry of expected) {
     for (const [index, pn] of pressures.entries()) {
       const id = `st20-ready-bore:${entry.dn}-${pn}`;
@@ -134,21 +134,45 @@ test("row 2 prices do not permit an unsupported pipe diameter", () => {
   assert.ok(unsupported.every(row => row.bom.every(item => !item.componentId?.startsWith("st20-ready-bore:50-"))));
 });
 
-test("all compact steel thread-to-flange inserts select row 2 without boring, with and without a sensor", () => {
+test("steel threaded inserts keep their stock stub and use the flange for the outside diameter around the tank connection", () => {
   for (const withSensorNipple of [false, true]) {
     const rows = generateInsertCalculations({ ...request, withSensorNipple }, insertionCatalog)
-      .filter(row => row.configuration.construction === "compact-threaded" && row.rightConnection === "flanged");
+      .filter(row => row.leftConnection === "threaded" && row.rightConnection === "flanged");
     assert.equal(rows.length, 6);
     for (const row of rows) {
+      const stock = row.bom.find(item => item.kind === "threadEnd" && item.role !== "sensor-nipple");
+      const stub = insertionCatalog.parts.find(part => part.id === stock.componentId);
+      assert.equal(stock.quantity, 1);
+      assert.equal(row.complete, true, row.warnings.join(" "));
       assert.deepEqual(row.warnings, []);
-      assert.equal(row.complete, true);
       assert.ok(row.price > 0);
+      assert.equal(row.price, row.bom.reduce((total, item) => total + item.cost, 0));
       assert.equal(row.machining, undefined);
-      assert.ok(uses(row, `st20-ready-bore:${row.dnLarge}-${row.pn}`));
+      const reference = expected.find(entry => entry.dn === row.dnLarge);
+      const flangeId = withSensorNipple && row.dnLarge === 50 ? reference.baselines[pressures.indexOf(row.pn)] : `st20-ready-bore:${row.dnLarge}-${row.pn}`;
+      assert.ok(uses(row, flangeId));
+      if (withSensorNipple) {
+        const branch = row.bom.find(item => item.role === "sensor-nipple");
+        const branchOd = insertionCatalog.parts.find(part => part.id === branch.componentId).outerDiameter;
+        const flange = insertionCatalog.parts.find(part => part.id === flangeId);
+        const overlap = flange.thicknessMm - row.configuration.axialRightMm;
+        assert.equal(row.configuration.construction, "pipe-threaded");
+        assert.equal(row.baseLengthMm, Math.floor(branchOd + 2 * overlap) + 1);
+        assert.equal(row.configuration.axialLeftMm, stub.lengthMm);
+        assert.equal(row.totalLengthMm, stub.lengthMm + row.baseLengthMm + row.configuration.axialRightMm);
+        assert.equal(row.bom.find(item => item.role === "base").quantity, row.baseLengthMm / 1000);
+        assert.equal(row.bom.find(item => item.kind === "painting").quantity, (stub.lengthMm + row.baseLengthMm) / 1000);
+        assert.equal(row.welds.length, 3);
+        assert.equal(branch.quantity, 1);
+      } else {
+        assert.equal(row.configuration.construction, "compact-threaded");
+        assert.equal(row.baseLengthMm, stub.lengthMm);
+        assert.equal(row.totalLengthMm, stub.lengthMm + row.configuration.axialRightMm);
+        assert.equal(row.welds.length, 1);
+      }
       if (row.dnLarge === 50) {
-        const stub = row.bom.find(item => item.role === "base");
-        assert.equal(stub.unitPrice, 70);
-        assert.match(stub.source, /Хопёр Сталь/);
+        assert.equal(stock.unitPrice, 70);
+        assert.match(stock.source, /Хопёр Сталь/);
       }
     }
   }

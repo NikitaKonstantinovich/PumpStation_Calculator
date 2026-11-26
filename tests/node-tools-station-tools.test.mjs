@@ -8,6 +8,7 @@ const base=new URL("../app/",import.meta.url);
 const { initialTools }=await loadTs(new URL("node-tools/factory.ts",base));
 const { prepareDocument }=await loadTs(new URL("node-tools/authoring.ts",base));
 const { addStationTool,stationToolSources }=await loadTs(new URL("node-tools/station-tools.ts",base));
+const { addElectricalKit, electricalKitDraft, stationPublicationDocument } = await loadTs(new URL("node-tools/specification-work-tool.ts", base));
 const { compileTools }=await loadTs(new URL("node-tools/compiler.ts",base));
 const { evaluateProduct }=await loadTs(new URL("node-tools/runtime.ts",base));
 const { applyParameterWrites }=await loadTs(new URL("node-tools/form-actions.ts",base));
@@ -75,6 +76,37 @@ test("window flags reach DN, collectors and specification; disabled geometry ski
   assert.equal(findView(evaluateProduct(program,geometry,ctx).view,"station-geometry").geometry.project.entities["station-settings"].inletHead,10);
 });
 
+test("the 3D tool opens a saved separate cabinet scene and keeps an editable model binding", () => {
+  const { spec } = chain();
+  connectWorkspaceControls(spec.document, "settings");
+  const document = addProductGeometry(spec.document, "settings", spec.id);
+  const program = compileTools(document, "saved-geometry-v1");
+  const geometry = program.tools.find(tool => tool.name === "3D-модель установки").id;
+  const ctx = selectedContexts(program);
+  ctx.settings.values = { ...ctx.settings.values, geometryEnabled: true, cabinetSeparate: true };
+
+  const savedModel = {
+    kind: "model", view: { rotation: 0, zoom: 1 },
+    editor: {
+      version: 1, selectedId: "frame-cabinet",
+      assembly: { version: 1, sourceFingerprint: "", components: [
+        { id: "pump-1", kind: "pump", position: [250, 0, 0], rotation: [0, 0, 0] },
+        { id: "frame-cabinet", kind: "equipment", position: [2200, 0, 500], rotation: [0, 0, 0] },
+      ] },
+    },
+  };
+  ctx[geometry].values = { modelState: savedModel };
+  ctx[geometry].stored = structuredClone(ctx[geometry].values);
+  const result = evaluateProduct(program, geometry, ctx);
+  const view = findView(result.view, "station-geometry");
+  const binding = result.bindings.find(b => b.toolId === geometry && b.key === "modelState");
+  assert.equal(view.binding, binding);
+  assert.equal(view.binding.editable, true);
+  assert.deepEqual(binding.value, ctx[geometry].stored.modelState);
+  assert.deepEqual(view.geometry.model.editor.assembly.components, [savedModel.editor.assembly.components[0]]);
+  assert.equal(view.geometry.model.editor.selectedId, null);
+});
+
 test("explicit standard-spacing product edit reaches both collectors and preserves other nodes and historical graphs",()=>{
  const {spec,dn,collectors,program:old}=chain(),document=structuredClone(spec.document),before=JSON.stringify(spec.document);
  const edges=document.diagrams.map(g=>JSON.stringify(g.edges));
@@ -115,6 +147,97 @@ test("confirmed selection drives DN, collectors and complete specification stage
   assert(s.value.project.entities["station-spec"].items.some(item=>item.option==="primaryPump"&&item.quantity===2));
   assert(findView(s.view,"specification"));assert(s.trace[spec.id+"/pumps"]);assert(s.trace[spec.id+"/cabinet"]);assert(s.trace[spec.id+"/frame"]);assert(s.trace[spec.id+"/lines"]);assert(s.trace[spec.id+"/options"]);assert(s.trace[spec.id+"/finalize"]);
   assert(!s.trace["pumpFixture/table"]);assert(!s.trace["settings/form"]);
+});
+
+test("старый черновик получает один скрытый инструмент с устойчивым ID при сохранении прежней публикации", async () => {
+  const { boundaryType, syncInstrument } = await loadTs(new URL("node-tools/visualization-tools.ts", base));
+  const { questionnaireDocument } = await loadTs(new URL("node-tools/questionnaire.ts", base));
+  const { spec, program } = chain(), document = structuredClone(spec.document);
+  const kit = program.tools.find(t => t.name === "Сборочный комплект электрики");
+  const root = document.diagrams.find(g => g.id === document.product.root);
+  const graph = document.diagrams.find(g => g.id === spec.diagram);
+  const beforeKit = graph.edges.find(e => e.to === "result" && e.input === "electricalInput");
+  const afterKit = graph.edges.find(e => e.from === "source" && e.out === "electricalResult");
+  graph.edges = graph.edges.filter(e => e !== beforeKit && e !== afterKit);
+  graph.edges.push({ ...beforeKit, to: afterKit.to, input: afterKit.input });
+  for (const [side, field] of [["source", "electricalResult"], ["result", "electricalInput"]]) {
+    const boundary = boundaryType(document, graph, side);
+    boundary.fields = boundary.fields.filter(f => f.key !== field);
+  }
+  syncInstrument(document, graph);
+  root.nodes = root.nodes.filter(n => n.id !== kit.id);
+  root.edges = root.edges.filter(e => e.from !== kit.id && e.to !== kit.id);
+  document.diagrams = document.diagrams.filter(g => g.id !== kit.diagram);
+  document.types = document.types.filter(t => t.id !== kit.diagram && !t.id.startsWith(kit.diagram + ".") && t.operation !== "electrical.selectKit");
+  root.nodes.find(n => n.id === "settings").name = "Опросный лист";
+  const parameter = "pumpCableLengthM", survey = document.diagrams.find(g => g.nodes.some(n => n.id === parameter));
+  const removed = new Set([parameter, "field_" + parameter, "field_" + parameter + "_visible"]);
+  survey.nodes = survey.nodes.filter(n => !removed.has(n.id));
+  survey.edges = survey.edges.filter(e => !removed.has(e.from) && !removed.has(e.to));
+  document.types = document.types.filter(t => t.parameter?.key !== parameter);
+  const record = document.types.find(t => t.operation === "object" && t.fields.some(f => f.key === parameter));
+  record.fields = record.fields.filter(f => f.key !== parameter);
+  for (const output of record.fields) if (output.shape) output.shape = output.shape.filter(f => f.key !== parameter);
+  const old = compileTools(questionnaireDocument(document, false), "before-electrical-kit"), original = structuredClone(document);
+  const upgraded = electricalKitDraft(document);
+  assert.deepEqual(document, original);
+  assert.deepEqual(electricalKitDraft(original), upgraded);
+  assert.equal(electricalKitDraft(upgraded), upgraded);
+  const next = compileTools(upgraded, "with-electrical-kit");
+  assert.equal(next.tools.filter(t => t.id === kit.id && t.workspaceVisible === false).length, 1);
+  const bindings = p => {
+    const ctx = selectedContexts(p);
+    ctx.settings.values = { ...ctx.settings.values, cabinetSeparate: true };
+    return evaluateProduct(p, "settings", ctx).bindings;
+  };
+  assert(!bindings(old).some(b => b.key === parameter));
+  assert(bindings(next).some(b => b.key === parameter && b.field.required));
+  const rows = p => evaluateProduct(p, spec.id, selectedContexts(p)).value.project.entities["station-spec"].items;
+  assert(!rows(old).some(i => i.option === "externalElectrical"));
+  assert(rows(next).some(i => i.name === "КУП КУП2603-И" && i.quantity === 1));
+  const effective = stationPublicationDocument(document), pinned = compileTools(effective, old.version);
+  assert.equal(stationPublicationDocument(effective), effective);
+  assert.equal(stationPublicationDocument(upgraded), upgraded);
+  assert.deepEqual(document, original);
+  assert.deepEqual(pinned.tools.map(t => t.id), old.tools.map(t => t.id));
+  assert(bindings(pinned).some(b => b.key === parameter));
+  const electrical = rows => rows.filter(i => i.option === "externalElectrical");
+  assert.deepEqual(electrical(rows(pinned)), electrical(rows(next)));
+  const table = findView(evaluateProduct(pinned, spec.id, selectedContexts(old)).view, "specification").specification;
+  assert(electrical(table.items).length > 0 && electrical(table.items).every(i => i.position.startsWith("05.")));
+  assert.equal(table.items.find(i => i.name === "Кабель ВВГнг(А)-LS 4×1,5").quantity, 4);
+});
+
+test("опросный лист управляет скрытым электрокомплектом и длиной в итоговой спецификации", () => {
+  const { program, spec } = chain(), ctx = selectedContexts(program);
+  const kit = program.tools.find(tool => tool.name === "Сборочный комплект электрики");
+  assert(kit && kit.workspaceVisible === false && kit.enabled !== false);
+  assert.deepEqual(addElectricalKit(spec.document, spec.id).document, spec.document);
+  const draft = electricalKitDraft(spec.document);
+  assert.equal(draft.diagrams.find(g => g.id === draft.product.root).nodes.filter(n => n.id === kit.id).length, 1);
+  assert.equal(electricalKitDraft(draft), draft);
+  const setting = () => evaluateProduct(program, "settings", ctx);
+  const field = result => result.view.children.find(v => v.label === "Комплектация").children.find(v => v.children?.[0]?.binding?.key === "pumpCableLengthM");
+  const calculation = () => evaluateProduct(program, spec.id, ctx).value.project;
+  assert.equal(field(setting()).visible, false);
+  assert(!setting().issues.some(i => i.key === "pumpCableLengthM"));
+  assert.equal(calculation().entities["station-spec"].items.find(i => i.name === "Кабель ВВГнг(А)-LS 4×1,5").quantity, 4);
+  ctx.settings.values = { ...ctx.settings.values, cabinetSeparate: true };
+  assert.equal(field(setting()).visible, true);
+  assert.match(field(setting()).children[0].binding.field.tooltip, /одного насоса/);
+  assert(setting().issues.some(i => i.key === "pumpCableLengthM"));
+  ctx.settings.values.pumpCableLengthM = 15.5;
+  const p = calculation(), items = p.entities["station-spec"].items;
+  assert.equal(p.entities["station-settings"].pumpCableLengthM, 15.5);
+  assert.equal(items.find(i => i.name === "Кабель ВВГЭнг(А)-LS 4×1,5").quantity, 31);
+  const relays = items.filter(i => i.assemblyRole === "pressure-switch").reduce((n, i) => n + i.quantity, 0);
+  const sensors = items.filter(i => i.option === "pressureTransducer").reduce((n, i) => n + i.quantity, 0);
+  assert(relays > 0 && sensors > 0);
+  assert.equal(items.find(i => i.name === "Кабель МКЭШнг(А)-LS 2×0,5").quantity, (sensors + relays) * 2);
+  assert.equal(items.find(i => i.name === "Гофра DN20").quantity, 31 + (sensors + relays) * 2);
+  ctx.settings.values.cabinetSeparate = false;
+  assert.equal(field(setting()).visible, false);
+  assert.equal(calculation().entities["station-spec"].items.find(i => i.name === "Кабель ВВГнг(А)-LS 4×1,5").quantity, 4);
 });
 
 test("the complete station graph accepts deeply frozen shared catalogue snapshots without mutation",()=>{

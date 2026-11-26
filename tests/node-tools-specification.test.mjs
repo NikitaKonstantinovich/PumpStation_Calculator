@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "esbuild";
 import { loadTs } from "./load-ts.mjs";
-import { fixture, resources, sync, role } from "./fixtures/station-specification.mjs";
+import { choose, fixture, resources, sync, role } from "./fixtures/station-specification.mjs";
 import { calculations, catalog as insertionCatalog, component, insertionDesign } from "./fixtures/station-insertions.mjs";
 
 const { specificationNodeTypes, SPECIFICATION_OPERATIONS, SPECIFICATION_GROUPS } = await loadTs(new URL("../app/node-tools/specification-nodes.ts", import.meta.url));
@@ -40,8 +40,27 @@ function pipeline(project, catalog = resources, manualRows = [], linesOperation 
   const result = run("spec.finalize", { work: options }).result;
   const data = run("spec.readiness", { result }).data;
   assert.equal(JSON.stringify(collectors), before, "Upstream graph results must not mutate");
-  return { result, data };
+  return { result, data, work: options };
 }
+
+test("кабель реле на насосе учитывается без сгона при отключённой 3D-геометрии", () => {
+  for (const [stationType, working, reserve] of [["fire", 2, 1], ["combined", 3, 2]]) {
+    const project = choose(fixture(), "318", working, reserve);
+    Object.assign(project.entities["station-settings"], { stationType, geometryEnabled: false });
+    if (stationType === "combined") choose(project, "318", 1, 1, true);
+    const { work } = pipeline(project, resources, [], "spec.linesAutomatic");
+    const withKit = run("electrical.selectKit", { work }).value;
+    const items = run("spec.finalize", { work: withKit }).result.project.entities["station-spec"].items;
+    const pumpRelays = items.filter(item => item.assemblyRole === "primary-sensor-relay");
+    assert.equal(pumpRelays.length, 1);
+    assert.equal(pumpRelays[0].quantity, working + reserve);
+    assert(!items.some(item => item.insertionRequirement?.withSensorNipple));
+    const otherSignals = items.filter(item => item.assemblyRole === "pressure-switch" || item.option === "pressureTransducer")
+      .reduce((sum, item) => sum + item.quantity, 0);
+    const cable = items.find(item => item.name === "Кабель МКЭШнг(А)-LS 2×0,5");
+    assert.equal(cable.quantity, 2 * (working + reserve + otherSignals));
+  }
+});
 
 test("velocity warnings do not affect specification completeness or export unfinished reasons", () => {
   const project=fixture(), baseline=pipeline(project).data;
@@ -155,7 +174,7 @@ test("automatic insertion fasteners use confirmed current dimensions across cata
 
 test("station instruments use minimum suction ranges and the configured discharge pressure basis", () => {
   const project = fixture(), settings = project.entities["station-settings"];
-  Object.assign(settings, { stationType: "fire", inletHead: 80 });
+  Object.assign(settings, { stationType: "fire", inletHead: 80, pressureChecksEnabled: true });
   project.entities["system-input"].head = 85;
   const selected = resources.pumps.find(pump => pump.id === project.entities["system-input"].selectedPumpId);
   const catalog = { ...resources, pumps: [{ ...selected, maxHead: 190, curve: [[0, 50], [20, 65], [40, 15]] }] };
@@ -235,6 +254,40 @@ test("manual rows survive recalculation without impersonating managed equipment 
   for (const changed of [{ quantity: -1 }, { price: Infinity }, { section: "invented" }, { id: "" }]) assert.throws(() => normalizeSpecificationManualRows([{ ...raw[0], ...changed }]));
   assert.throws(() => normalizeSpecificationManualRows([raw[0], raw[0]]));
 });
+test("selected CHLF(T) executions retain the Excel list price, RUB purchase price and article in the specification", async () => {
+  const { applyChlftCatalog } = await import("../app/chlft-catalog.mjs");
+  const { buildPumpSelection } = await loadTs(new URL("../app/pump-selection.ts", import.meta.url));
+  const { items } = applyChlftCatalog({ items: [{ variantId: "HM:CNP:CHLF:fixture", pump: { model: "CHLF4-40" } }] });
+  const catalog = { ...resources, pumps: items.map(item => item.pump) };
+  const project = fixture();
+  const input = project.entities["system-input"], settings = project.entities["station-settings"];
+  Object.assign(input, { flowRate: 8, head: 31, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1 });
+  settings.usdRate = 90;
+  settings.manufacturerDiscounts.cnp = 45;
+  const { candidates } = buildPumpSelection(catalog.pumps, { ...input, medium: "water" }, settings);
+  assert.equal(candidates.length, 2);
+
+  for (const [article, cell, usd, purchaseRub] of [
+    ["CHLFT4-40LSWPC", "C44", 383.28333333333336, 18972.53],
+    ["CHLFT4-40LSWPR", "C84", 402.59999999999997, 19928.70],
+  ]) {
+    const choice = candidates.find(candidate => candidate.pump.article === article);
+    assert.ok(choice?.point, article);
+    assert.equal(choice.pump.priceSource, `Скачать розничный прайс 1 ноября excel 2026 (1).xlsx · CHLF(T)!${cell}`);
+    assert.equal(choice.purchasePriceRub, purchaseRub);
+    input.selectedPumpId = choice.pump.id;
+    input.selectedPumpModel = `${choice.pump.manufacturer} ${choice.pump.model}`;
+    const { data } = pipeline(project, catalog);
+    const row = data.items.find(item => item.option === "primaryPump");
+    assert.equal(row.equipmentId, "CNP:CHLFT:" + article);
+    assert.equal(row.quantity, 3);
+    assert.equal(row.listPrice, usd);
+    assert.equal(row.priceCurrency, "USD");
+    assert.equal(row.price, purchaseRub);
+    assert.ok(row.details.split(" · ").includes(article), row.details);
+  }
+});
+
 test("unknown exchange rates never become a free pump and net source prices are not discounted twice", () => {
   const project = fixture(), selected = resources.pumps.find(pump => pump.id === project.entities["system-input"].selectedPumpId);
   const collectors = { project, pumps: [{ ...selected, price: 100, priceCurrency: "USD", priceKind: "list" }], issues: [] };

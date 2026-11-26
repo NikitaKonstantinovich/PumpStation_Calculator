@@ -1,6 +1,7 @@
 import { cabinetSizeLabel } from "./control-cabinet-dimensions";
 import { DEFAULT_FRAME_BASE_VALUES, frameBaseValues } from "./frame-base-values";
 import { laborBaseValues } from "./labor-base-values";
+import { electricalBaseValues } from "./electrical-base-values";
 import { assemblyMarkupCoefficient } from "./markup-base-values";
 import { BASE_SECTIONS, baseEqual, collectorNippleRules, legacyBaseSnapshot, spacingForPump, velocityRulesFor, type AppliedBaseValues, type BaseSection } from "./base-values";
 import { collectorRuleSet, describeNippleRules } from "./collector-nipple-rules";
@@ -45,6 +46,14 @@ export function projectBaseChanges(project:ProjectConfig, latest:AppliedBaseValu
   add("preferences","Рама: от оси крепления стойки ШУ до поперечного швеллера",oldFrame.verticalStandHoleClearanceMm,newFrame.verticalStandHoleClearanceMm,"мм","Положение стоек ШУ и С-профилей");
   add("preferences","Рама: просвет между швеллерами насоса и бака",oldFrame.verticalTankChannelGapMm,newFrame.verticalTankChannelGapMm,"мм","Положение бака и длина рамы");
   const oldLabor=laborBaseValues(old.values.preferences.labor),newLabor=laborBaseValues(latest.values.preferences.labor);
+  const oldElectrical = electricalBaseValues(old.values.preferences.electrical), newElectrical = electricalBaseValues(latest.values.preferences.electrical);
+  add("preferences", "Запас по току насоса", oldElectrical.currentReserveA, newElectrical.currentReserveA, "А", "Сечение силового кабеля");
+  add("preferences", "Длина кабеля при ШУ на раме", oldElectrical.frameCableLengthM, newElectrical.frameCableLengthM, "м", "Длина кабеля и гофры на насос");
+  for (const row of newElectrical.conduits) {
+    const before = oldElectrical.conduits.find(rule => rule.section === row.section);
+    add("preferences", "Диаметр кабеля " + row.section, before?.diameterMm, row.diameterMm, "мм", "Таблица соответствия гофры");
+    add("preferences", "Гофра для " + row.section, before?.dn, row.dn, "DN", "Типоразмер гофры в электрокомплекте");
+  }
   add("preferences","Наценка: коэффициент",assemblyMarkupCoefficient(old.values.preferences.markupCoefficient),assemblyMarkupCoefficient(latest.values.preferences.markupCoefficient),"","Наценка на полную стоимость гидравлики и рамы, итоговая стоимость станции");
   add("preferences","Трудозатраты: коэффициенты по массе насосов",oldLabor.bands,newLabor.bands,"","Трудоёмкость и стоимость сборки установки");
   add("preferences","Трудозатраты: трудоёмкость при K = 1",oldLabor.hoursPerCoefficient,newLabor.hoursPerCoefficient,"чел·ч","Трудоёмкость и стоимость сборки установки");

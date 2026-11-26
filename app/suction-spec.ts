@@ -6,7 +6,7 @@ import { collectorPressureChecks, secondaryAllowed, type CollectorCatalog } from
 import { checkInletPressure, suctionHydraulics } from "./dn-defaults";
 import { resolvePumpPortData } from "./pump-ports";
 import { componentPressureLimit, withInletPressureChecks } from "./suction-pressure";
-import { suctionCatalogItems, type AssemblyComponent } from "./suction-catalog";
+import { suctionCatalogItems, withLineFlangeHardware, type AssemblyComponent } from "./suction-catalog";
 import { selectSuctionInstruments } from "./suction-instruments";
 import { lineSpecParts, field, number, itemDn, itemName } from "./line-spec-parts";
 import { addPumpConnectionAssembly } from "./line-vibration";
@@ -15,7 +15,6 @@ import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-p
 import { flangeStack, equipmentFlangeThickness } from "./line-joint-stack";
 import { jointFlangeThickness } from "./joint-flange-dimensions";
 import { waferFastenerLength, valveFlangeGrip } from "./wafer-fastener-length";
-import flangeHardware from "../data/flange-hardware-supplement.json";
 import fastenerReference from "./suction-fasteners.json";
 import { INSTRUMENT_CONNECTION_REVISION, addInstrumentSideConnection, isAcceptedInstrumentFitting, acceptInstrumentFitting } from "./instrument-connection";
 import { addValveLimitSwitches, VALVE_LIMIT_SWITCHES_REVISION } from "./valve-limit-switches";
@@ -29,12 +28,12 @@ export function suctionFingerprint(project:ProjectConfig) {
 }
 
 export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:AssemblyComponent[]}, catalog:CollectorCatalog, valves:SpecItem[]=(project.entities["station-spec"] as {items:SpecItem[]}).items, pumps?:readonly Pump[]|null, automaticInsertions=false):SpecItem[] {
-  database={...database,items:[...database.items,...flangeHardware.filter(item=>!database.items.some(existing=>existing.id===item.id))]};
+  database = { ...database, items: withLineFlangeHardware(database.items) };
   const e=project.entities, settings=e["station-settings"] as SettingsEntity, dn=e["station-dn"] as DnEntity;
   const collector=baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).suction.configuration!);
   if (!collector || !(e["system-input"] as InputEntity).calculated) return [];
   const rows:SpecItem[]=[], fingerprint=JSON.stringify([INSTRUMENT_PRESSURE_REVISION,suctionFingerprint(project)]);
-  const parts = lineSpecParts(rows, "suction", fingerprint, collector, database, catalog, dn.insertionDesigns, [], automaticInsertions, pressureChecksEnabled(settings));
+  const parts = lineSpecParts(rows, "suction", fingerprint, collector, database, catalog, dn.insertionDesigns, automaticInsertions, pressureChecksEnabled(settings));
   const { add, gasket, flax, fasteners } = parts;
   const circuits=[false,...(secondaryAllowed(collector)?[true]:[])];
   for(const secondary of circuits) {
@@ -58,9 +57,10 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
       const source="Стык всасывающей арматуры. Учитываются корпус выбранной арматуры и толщины обоих соседних фланцев.";
       if(h.valveType==="butterfly"){
         const reference=fastenerReference.find(row=>row.dn===v&&row.pn===pn);
-        const thickness=valve?number(field(valve,/^(?:Строительная длина|Толщина межфланцевого элемента|L), мм$/i))??(/\b017W\b/i.test(valve.family)?reference?.wafer017WLength??null:null):null;
+        const is017W=/\b017W\b/i.test(valve?.family??"");
+        const thickness=valve?number(field(valve,/^(?:Строительная длина|Толщина межфланцевого элемента|L), мм$/i))??(is017W?reference?.wafer017WLength??null:null):null;
         const actual=waferFastenerLength(valve,v,pn,thickness);
-        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:0,thickness:actual.thickness,flangeThickness:flangeStack(before,after),source:[source,pump?.source,reference?.source,actual.source].filter(Boolean).join(" ")});
+        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:0,thickness:actual.thickness,flangeThickness:flangeStack(before,after),allowStudFallback:is017W,source:[source,pump?.source,reference?.source,actual.source].filter(Boolean).join(" ")});
       }else{
         const integral=equipmentFlangeThickness(valve);
         fasteners(`${prefix}-valve-inlet-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),source:[source,pump?.source].filter(Boolean).join(" ")});

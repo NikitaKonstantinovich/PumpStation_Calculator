@@ -7,21 +7,39 @@ import { stampedShape } from "./model-editor/stamped-flanges";
 import flanges from "../data/flange-dimensions.json";
 import collars from "../data/collar-dimensions.json";
 import { supplierFlangeFor } from "./component-supplier-flanges";
+import { flangeRowDn, verificationFlangeIndex, verificationFlangeJoints } from "./flange-verification";
 
 type Database = { items: AssemblyComponent[]; source?: BindingCatalog["source"] };
 const field = (item: Database["items"][number], label: string) => item.fields.find(value => value.headerPath.at(-1) === label)?.value;
-const dn = (item: Database["items"][number]) => Number(String(field(item, "DN") ?? "").replace(/^DN\s*/i, ""));
+export type JointFlangeDimensions = ReturnType<typeof calculateJointFlangeThickness>;
 /** The physical bolt grip contains each backing flange AND each collar lip.
  * Excluding loose flanges from the insert BOM does not remove them from the joint. */
 export function jointFlangeThickness(database: Database, material: "st20" | "aisi304", size: number, pn: number, collarComponentId?: string, weldFlangeComponentId?: string, looseFlangeComponentId?: string, useStampedSeat = false) {
-  const pressures = catalogPressures(database.items), kinds = weldFlangeComponentId ? ["weldFlange" as const] : flangeKinds(material, size, pn);
+  const cache = verificationFlangeJoints(database.items);
+  // The published engineering rule can choose different parts on circuit 2.
+  const kinds = weldFlangeComponentId ? ["weldFlange" as const] : flangeKinds(material, size, pn);
+  const key = cache && Number.isFinite(size) && Number.isFinite(pn)
+    ? JSON.stringify([database.source?.sha256, material, size, pn, collarComponentId, weldFlangeComponentId, looseFlangeComponentId, useStampedSeat, kinds])
+    : undefined;
+  const cached = key === undefined ? undefined : cache?.get(key);
+  if (cached) return structuredClone(cached);
+  const result = calculateJointFlangeThickness(database, material, size, pn, kinds, collarComponentId, weldFlangeComponentId, looseFlangeComponentId, useStampedSeat);
+  // Callers own the returned arrays and partThicknesses map on both paths.
+  if (key !== undefined) cache?.set(key, structuredClone(result));
+  return result;
+}
+
+function calculateJointFlangeThickness(database: Database, material: "st20" | "aisi304", size: number, pn: number, kinds: ReturnType<typeof flangeKinds>, collarComponentId?: string, weldFlangeComponentId?: string, looseFlangeComponentId?: string, useStampedSeat = false) {
+  const index = verificationFlangeIndex(database.items);
+  const pressures = index?.pressures ?? catalogPressures(database.items);
+  const candidates = index ? index.byDn.get(size) ?? [] : database.items;
   const sources: string[] = [], warnings: string[] = [], dimensions: Array<{ name: string; value: number; unit: "мм"; source: string }> = [];
   const partThicknesses = new Map<string, number>();
   const adoptedHoleCounts: number[] = [];
   let oneSide = 0, found = false;
   const necks: Array<{ neck: number; lip: number }> = [];
   for (const kind of kinds) {
-    let items = database.items.filter(item => dn(item) === size && (kind === "collar" && collarComponentId
+    let items = candidates.filter(item => flangeRowDn(item) === size && (kind === "collar" && collarComponentId
       ? item.id === collarComponentId && (pressures.get(item.id) ?? 0) >= pn : weldFlangeComponentId
         ? item.id === weldFlangeComponentId && (pressures.get(item.id) === pn || supplierFlangeFor(item, database.source?.sha256)?.compatiblePns.includes(pn))
         : pressures.get(item.id) === pn && (kind !== "looseFlange" || !looseFlangeComponentId || item.id === looseFlangeComponentId))
@@ -29,7 +47,7 @@ export function jointFlangeThickness(database: Database, material: "st20" | "ais
       && (kind === "collar" ? item.catalogId === "воротники" : item.catalogId === "фланцы" && (kind === "looseFlange" ? /свободн/i : /плоск/i).test(item.family)));
     if (kind === "weldFlange" && !weldFlangeComponentId) {
       items = items.filter(item => field(item, "Назначение") !== "Фланец вставки" && !item.id.startsWith("st20-ready-bore:"));
-      const pipeDiameters = new Set(database.items.filter(item => item.catalogId === "трубы" && dn(item) === size && pressures.get(item.id) === pn
+      const pipeDiameters = new Set(candidates.filter(item => item.catalogId === "трубы" && flangeRowDn(item) === size && pressures.get(item.id) === pn
         && (material === "aisi304" ? /AISI\s*304/i : /(?:сталь|ст[.\s]*)\s*20/i).test(item.family))
         .map(item => Number(String(field(item, "Диаметр, мм") ?? field(item, "Наружный диаметр, мм") ?? "").replace(",", "."))).filter(d => Number.isFinite(d) && d > 0));
       if (pipeDiameters.size === 1) {

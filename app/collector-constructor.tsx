@@ -1,5 +1,6 @@
 "use client";
 
+import { currentPublication } from "./engineering/runtime";
 import { collectorCalculationDate, collectorCatalogCurrent, matchesCollectorPricingConfiguration } from "./collector-validity";
 import { useCallback, useEffect, useId, useState, type Dispatch, type SetStateAction } from "react";
 import type { ProjectConfig } from "./project-config";
@@ -50,13 +51,13 @@ export function useCollectorDatabase(project: ProjectConfig, setProject: Dispatc
   return { catalog, catalogError, setCatalog: acceptCatalog };
 }
 
-type Props = { canCustomize?: boolean; pressureChecksEnabled?: boolean; previewByType?: Record<CollectorType, CollectorCardState["calculation"]>; allowedActions?: readonly ("calculate" | "lookup" | "create" | "refresh")[]; onCalculate?: (type: CollectorType, state: CollectorCardState, fingerprint: string) => void; entity: CollectorsEntity; inletHead?: number | null; catalog: CollectorCatalog | null; catalogError: string; onCatalog: (catalog: CollectorCatalog) => void; onChange: (type: CollectorType, patch: Partial<CollectorCardState>, expectedFingerprint?: string) => void };
+type Props = { automaticLookupEnabled?: boolean; canCustomize?: boolean; pressureChecksEnabled?: boolean; previewByType?: Record<CollectorType, CollectorCardState["calculation"]>; allowedActions?: readonly ("calculate" | "lookup" | "create" | "refresh")[]; onCalculate?: (type: CollectorType, state: CollectorCardState, fingerprint: string) => void; entity: CollectorsEntity; inletHead?: number | null; catalog: CollectorCatalog | null; catalogError: string; onCatalog: (catalog: CollectorCatalog) => void; onChange: (type: CollectorType, patch: Partial<CollectorCardState>, expectedFingerprint?: string) => void };
 export function CollectorConstructor(props: Props) {
   return <div className="collector-constructor">{(["suction", "discharge"] as const).map(type => <CollectorCard key={type} {...props} type={type} state={props.entity[type]}/>)}</div>;
 }
-function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, previewByType, allowedActions, onCalculate, type, state, inletHead, catalog, catalogError, onCatalog, onChange }: Props & { type: CollectorType; state: CollectorCardState }) {
+function CollectorCard({ automaticLookupEnabled = true, canCustomize = false, pressureChecksEnabled = false, previewByType, allowedActions, onCalculate, type, state, inletHead, catalog, catalogError, onCatalog, onChange }: Props & { type: CollectorType; state: CollectorCardState }) {
   const storedError = useStoredDiagnostic("collectors",`${type}/action`)?.message ?? "";
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState(storedError);
+  const [busy, setBusy] = useState<"calculate" | "create" | "refresh" | "lookup" | null>(null), [message, setMessage] = useState(storedError);
   const [actionError, setActionError] = useState(storedError);
   const spacingFieldId = useId();
   useRuntimeDiagnostic("collectors",`${type}/action`,actionError);
@@ -68,6 +69,8 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
   const calculation = !stale && !configurationErrors.length && matchesCollectorPricingConfiguration(state.calculation?.fingerprint,c) ? previewByType ? preview : state.calculation : null;
   const saved = !configurationErrors.length && state.databaseStatus === "found" && state.database?.code === state.code ? state.database : null;
   const values = preview ?? calculation;
+  // Node previews use the built-in calculation; a separately published engineering graph may override it.
+  const pressureBom = preview?.fingerprint === fingerprint && preview.catalogVersion === catalog?.version && (!previewByType || !Object.keys(currentPublication().plans).length) ? preview.bom : undefined;
   const velocityWarning = collectorVelocityWarning(c.dn, values?.velocities.collector,c.velocityRules);
   const pricedCalculation = calculation ?? (saved ? preview : null);
   const patch = (value: Partial<CollectorCardState>) => onChange(type, value);
@@ -102,7 +105,7 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
         {circuit.radius == null && knownGap == null && <p>Габариты насоса не подтверждены: требуемый зазор {circuit.spacingResult?.requiredGap ?? 150} мм необходимо проверить отдельно.</p>}
         {circuit.spacingResult && <><p>{circuit.spacingResult.message}</p>{circuit.spacingResult.missing.map(text => <p key={text}>{text}</p>)}</>}
         {manual && <div className="collector-spacing-actions">
-          {!confirmed && <button type="button" className="button" disabled={!valid || busy} onClick={event => {
+          {!confirmed && <button type="button" className="button" disabled={!valid || !!busy} onClick={event => {
             const details = event.currentTarget.closest("details");
             if (details) { details.open = false; details.querySelector("summary")?.focus(); }
             patch(index ? { spacing2Confirmation:collectorSpacingConfirmation(c,index) } : { spacing1Confirmation:collectorSpacingConfirmation(c,index) });
@@ -117,7 +120,7 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
   };
   const run = async (action: "calculate" | "create" | "refresh" | "lookup") => {
     if (allowedActions && !allowedActions.includes(action)) return;
-    setBusy(true); setMessage(""); setActionError("");
+    setBusy(action); setMessage(""); setActionError("");
     try {
       if (action === "calculate" && onCalculate) {
         onCalculate(type, state, fingerprint);
@@ -125,7 +128,7 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
         const data = await lookupCollector(state.code!, c);
         onChange(type, { database: data.collector, databaseStatus: data.collector ? "found" : "missing", databaseError: undefined }, fingerprint);
       } else {
-        const data = await api<{ catalog: CollectorCatalog; calculation: NonNullable<CollectorCardState["calculation"]>; collector: SavedCollector }>("/api/collectors", { action, configuration: c, code: state.code });
+        const data = await api<{ catalog?: CollectorCatalog; calculation: NonNullable<CollectorCardState["calculation"]>; collector: SavedCollector }>("/api/collectors", { action, configuration: c, code: state.code, knownCatalogVersion: onCalculate ? catalog?.version : undefined });
         if (data.catalog) onCatalog(data.catalog);
         if (action === "calculate") onChange(type, { calculation: data.calculation, calculationConfirmedAt: new Date().toISOString(), calculationSourceFingerprint: state.sourceFingerprint, currentCatalogVersion: data.calculation.catalogVersion, status: data.calculation.complete ? "complete" : "incomplete" }, fingerprint);
         else {
@@ -135,10 +138,10 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
         }
       }
     } catch (error) { const failure=error instanceof Error ? error.message : "Не удалось выполнить действие"; setActionError(failure); setMessage(failure); }
-    finally { setBusy(false); }
+    finally { setBusy(null); }
   };
   return <article className="collector-card" aria-label={type === "suction" ? "Всасывающий коллектор" : "Напорный коллектор"}>
-    <header><h2>{type === "suction" ? "Всасывающий коллектор" : "Напорный коллектор"}</h2><code>{state.code ?? "Заполните параметры для формирования кода"}</code><p data-issue-id={`collectors/${type}/database`} className={saved ? "collector-success" : state.databaseStatus === "error" ? "issue-notice issue-notice--error" : "collector-warning"}>{saved ? "Есть в базе" : state.databaseStatus === "error" ? state.databaseError : state.databaseStatus === "unchecked" && state.code ? "Проверка базы…" : "Коллектор отсутствует в базе — выполните расчёт в конструкторе"}</p></header>
+    <header><h2>{type === "suction" ? "Всасывающий коллектор" : "Напорный коллектор"}</h2><code>{state.code ?? "Заполните параметры для формирования кода"}</code><p data-issue-id={`collectors/${type}/database`} className={saved ? "collector-success" : state.databaseStatus === "error" ? "issue-notice issue-notice--error" : "collector-warning"}>{saved ? "Есть в базе" : state.databaseStatus === "error" ? state.databaseError : state.databaseStatus === "unchecked" && state.code ? automaticLookupEnabled || busy === "lookup" ? "Проверка базы…" : "Наличие в базе не проверено" : "Коллектор отсутствует в базе — выполните расчёт в конструкторе"}</p></header>
     <p className="collector-mode">{collectorFlow(c).mode}</p>
     {diameterErrors.length > 0 && <div role="alert" className="issue-notice issue-notice--error" aria-label="Ошибка диаметров коллектора"><b>Невозможно изготовить седловую врезку</b><ul>{diameterErrors.map(error => <li key={error} data-issue-id={`collectors/${type}/configuration/${configurationErrors.indexOf(error)}`}>{error}</li>)}</ul></div>}
     {!canCustomize && <p className="access-note">Стандартное исполнение. Ручные изменения доступны с pro.</p>}
@@ -155,12 +158,13 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
       {connectionControl("Присоединение к насосам", i ? "secondaryConnection" : "primaryConnection", circuit.connection, circuit.dn)}
       {spacingControl(i)}
       {i === 1 && <label className="collector-field"><span>PN контура 2</span><select value={circuit.pn} onChange={e => override("secondaryPn", Number(e.target.value))}>{[10,16,25].map(pn => <option key={pn} value={pn}>PN{pn}</option>)}</select><small>Из расчёта DN: PN{recommended.secondary?.pn}</small>{state.overrides.secondaryPn && <button type="button" className="collector-reset" onClick={() => override("secondaryPn", undefined)}>Вернуть из расчёта DN</button>}</label>}
-    </div><p>Длина патрубка: {measure(values?.branchLengthsMm[i], "мм")} · болт затвора 017W: {measure(values?.branchBoltReferences?.[i]?.length, "мм")} · скорость: {measure(i ? values?.velocities.secondary : values?.velocities.primary, "м/с")}</p></section>)}
+    </div><p>От оси коллектора до торца патрубка {measure(values?.branchLengthsMm[i], "мм")} · {circuit.connection === "threaded" ? "резьбовой выход под шаровый кран" : <>{values?.branchBoltReferences?.[i]?.fastener === "stud" ? "шпилька" : "болт"} затвора 017W {measure(values?.branchBoltReferences?.[i]?.length, "мм")}</>} · скорость {measure(i ? values?.velocities.secondary : values?.velocities.primary, "м/с")}</p></section>)}
     </fieldset>
     <dl className="collector-metrics"><div><dt>Расчётный расход</dt><dd>{measure(collectorFlow(c).flow, "м³/ч")}</dd></div><div><dt>Длина коллектора</dt><dd>{measure(collectorLength(c), "мм")}</dd></div><div><dt>Скорость в коллекторе</dt><dd>{measure(values?.velocities.collector, "м/с")}</dd></div></dl>
     {velocityWarning && <p data-issue-id={`collectors/${type}/velocity`} role="alert" className="collector-warning">{velocityWarning}</p>}
-    {pressureChecksEnabled && type === "suction" && <section aria-label="Проверка давления по напору на входе"><h3>Давление по напору на входе</h3>{collectorPressureChecks(c,inletHead,catalog).map((check,index)=><p data-issue-id={`collectors/${type}/pressure/${index}`} key={index} className={check.status==="exceeded"?"issue-notice issue-notice--error":pressureCheckWarning(check)?"collector-warning":"collector-note"}>{check.message}</p>)}<p className="collector-note">Проверка по указанному напору на входе. Прочность, гидроудары и пригодность к работе под вакуумом не оцениваются.</p></section>}
-    <p className="collector-note">Длина патрубка = 0,5 × наружный Ø коллектора + 1,1 × полная длина выбранного стандартного болта затвора 017W. Подбор по DN и PN патрубка и материалу коллектора. Крепёж учитывается отдельно в общей спецификации.</p>
+    {pressureChecksEnabled && type === "suction" && <section aria-label="Проверка давления по напору на входе"><h3>Давление по напору на входе</h3>{collectorPressureChecks(c,inletHead,catalog,true,pressureBom).map((check,index)=><p data-issue-id={`collectors/${type}/pressure/${index}`} key={index} className={check.status==="exceeded"?"issue-notice issue-notice--error":pressureCheckWarning(check)?"collector-warning":"collector-note"}>{check.message}</p>)}<p className="collector-note">Проверка по указанному напору на входе. Прочность, гидроудары и пригодность к работе под вакуумом не оцениваются.</p></section>}
+    {[c.primary, c.secondary].some(group => group?.connection === "flanged") && <p className="collector-note">Длина фланцевого патрубка равна половине наружного диаметра коллектора плюс 1,1 длины крепежа затвора 017W. Крепёж входит в спецификацию обвязки.</p>}
+    {[c.primary, c.secondary].some(group => group?.connection === "threaded") && <p className="collector-note">Для резьбового выхода берётся приварной патрубок с наружной резьбой. При перепаде высот резьбовой конец ставится у шарового крана, а со стороны коллектора вставка приваривается к трубе.</p>}
     {c.material === "st20" && <p className="collector-note">Включена окраска трубы коллектора и всех патрубков, в том числе резервных насосов. Для каждой группы: суммарная длина в метрах × тариф её DN. Стоимость и источник тарифа показаны в составе. Сохранённая цена обновляется кнопкой «Обновить цену в базе».</p>}
     {catalogError && <p data-issue-id="collectors/catalog" className="issue-notice issue-notice--error">{catalogError}</p>}
     <p className="collector-note">Расчёт и сохранённая цена действуют 30 дней при неизменных параметрах коллектора.</p>
@@ -170,8 +174,8 @@ function CollectorCard({ canCustomize = false, pressureChecksEnabled = true, pre
     <details><summary>Сварные швы · {measure(values?.weldLengthMm, "мм")} · {money(values?.weldCost)}</summary><div className="collector-table-wrap"><table><thead><tr><th>Операция</th><th>Кол-во</th><th>Шов, мм</th><th>Цена</th></tr></thead><tbody>{values?.welds.map(weld => <tr key={weld.role}><td>{weld.name}</td><td>{weld.count}</td><td>{measure(weld.lengthMm, "")}</td><td>{money(weld.cost)}</td></tr>)}</tbody></table></div><p>Тариф: {money(values?.bom.find(row=>row.role==="welding")?.unitPrice)} / м</p></details>
     {saved && <details><summary>Сохранённый состав · {new Date(saved.priceUpdatedAt).toLocaleString("ru-RU")}</summary><p>PN коллектора: {saved.configuration.pn} · PN патрубков: {saved.configuration.primary.pn}{saved.configuration.secondary ? ` / ${saved.configuration.secondary.pn}` : ""}</p><BomTable items={saved.calculation.bom}/></details>}
     <dl className="collector-prices"><div><dt>Цена из базы</dt><dd>{money(saved?.price)}</dd></div><div><dt>{pricedCalculation?.complete ? "Текущая расчётная цена" : "Расчёт неполный · промежуточная сумма"}</dt><dd>{money(pricedCalculation?.complete ? pricedCalculation.price : pricedCalculation?.subtotal)}</dd></div><div><dt>Разница с базой</dt><dd>{money(saved && pricedCalculation?.price != null ? pricedCalculation.price - saved.price : null)}</dd></div></dl>
-    <div className="collector-actions"><button type="button" className="button button--primary" disabled={busy || !state.code || !!allowedActions && !allowedActions.includes("calculate")} onClick={() => void run("calculate")}>Рассчитать</button><button type="button" className="button" disabled={busy || !state.code || !!allowedActions && !allowedActions.includes("lookup")} onClick={() => void run("lookup")}>Проверить базу</button>{saved ? <button type="button" className="button" disabled={busy || !!allowedActions && !allowedActions.includes("refresh")} onClick={() => void run("refresh")}>Обновить цену в базе</button> : <button type="button" className="button" disabled={busy || !calculation?.complete || stale || state.databaseStatus !== "missing" || !!allowedActions && !allowedActions.includes("create")} onClick={() => void run("create")}>Создать позицию в базе</button>}</div>
-    <p data-issue-id={`collectors/${type}/action`} role={actionError?"alert":"status"} className={actionError?"issue-notice issue-notice--error":undefined}>{busy ? "Выполняется расчёт…" : message}</p>
+    <div className="collector-actions"><button type="button" className="button button--primary" disabled={!!busy || !state.code || !!allowedActions && !allowedActions.includes("calculate")} onClick={() => void run("calculate")}>Рассчитать</button><button type="button" className="button" disabled={!!busy || !state.code || !!allowedActions && !allowedActions.includes("lookup")} onClick={() => void run("lookup")}>Проверить базу</button>{saved ? <button type="button" className="button" disabled={!!busy || !!allowedActions && !allowedActions.includes("refresh")} onClick={() => void run("refresh")}>Обновить цену в базе</button> : <button type="button" className="button" disabled={!!busy || !calculation?.complete || stale || state.databaseStatus !== "missing" || !!allowedActions && !allowedActions.includes("create")} onClick={() => void run("create")}>Создать позицию в базе</button>}</div>
+    <p data-issue-id={`collectors/${type}/action`} role={actionError?"alert":"status"} className={actionError?"issue-notice issue-notice--error":undefined}>{busy ? { calculate: "Выполняется расчёт…", lookup: "Проверка базы…", create: "Сохранение коллектора…", refresh: "Обновление цены и состава…" }[busy] : message}</p>
   </article>;
 }
 function BomTable({ items }: { items: NonNullable<CollectorCardState["calculation"]>["bom"] }) {

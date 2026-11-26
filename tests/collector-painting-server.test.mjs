@@ -30,7 +30,7 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => { delete globalThis.__collectorPaintingTest; sqlite.close(); });
   sqlite.exec("PRAGMA foreign_keys=ON");
-  for (const file of ["0000_burly_jackpot.sql", "0001_organic_lady_bullseye.sql", "0002_control_cabinet_configurator.sql", "0003_control_cabinet_item_groups.sql", "0004_smart_power_ranges.sql", "0005_collectors.sql"]) sqlite.exec(await readFile(new URL(`../drizzle/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0000_burly_jackpot.sql", "0001_organic_lady_bullseye.sql", "0002_control_cabinet_configurator.sql", "0003_control_cabinet_item_groups.sql", "0004_smart_power_ranges.sql", "0005_collectors.sql", "0009_component_source_revision.sql"]) sqlite.exec(await readFile(new URL(`../drizzle/${file}`, import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO users (id,email,name,password_hash) VALUES ('test','painting@example.invalid','Test','unused')");
   sqlite.prepare("INSERT INTO catalog_imports(id,source_file,source_sha256,source_size_bytes,source_modified_at) VALUES(1,'fixture',?,1,'fixture')").run(binding.source.sha256);
   // Real source rows for the required DN; supplied bolt/sgon references retain their workbook SHA.
@@ -49,11 +49,12 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
     }
     for (const price of row.prices) sqlite.prepare("INSERT INTO component_prices(component_id,label,amount_microunits,currency,source_column) VALUES(?,?,?,?,?)").run(componentId, price.label, Math.round(price.amount * 1e6), price.currency, price.sourceColumn);
   }
+  let catalogReads = 0;
   class Statement {
     constructor(sql, args = []) { this.sql = sql; this.args = args; }
     bind(...args) { return new Statement(this.sql, args); }
     async first() { return sqlite.prepare(this.sql).get(...this.args) ?? null; }
-    async all() { return { success: true, results: sqlite.prepare(this.sql).all(...this.args) }; }
+    async all() { if (this.sql.includes("FROM component_attribute_values")) catalogReads++; return { success: true, results: sqlite.prepare(this.sql).all(...this.args) }; }
     async run() { sqlite.prepare(this.sql).run(...this.args); return { success: true }; }
   }
   const database = { prepare: sql => new Statement(sql), async batch(statements) {
@@ -71,6 +72,10 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   const live = async () => (await (await api.GET(new Request("http://local/api/collectors?catalog=1"))).json()).catalog;
   const initial = await live();
   assert.equal(initial.paintingRates.find(rate => rate.dn === 80).pricePerMeter, 650);
+  const compact = await (await send("calculate", { knownCatalogVersion: initial.version })).json();
+  assert.equal(compact.calculation.catalogVersion, initial.version);
+  assert.equal(Object.hasOwn(compact, "catalog"), false);
+  assert.equal(catalogReads, 1);
   const created = await send("create", { price: 1, bom: [], paintingRates: [] });
   assert.equal(created.status, 201, JSON.stringify(await created.clone().json()));
   const saved = (await created.json()).collector;
@@ -84,8 +89,10 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   sqlite.prepare("UPDATE component_prices SET amount_microunits=900000000 WHERE component_id=?").run(paintId);
   const changed = await live(); assert.notEqual(changed.version, initial.version);
   assert.equal(changed.paintingRates.find(rate => rate.dn === 80).pricePerMeter, 900);
-  const refresh = await send("refresh"); assert.equal(refresh.status, 200);
-  const updated = (await refresh.json()).collector;
+  const refresh = await send("refresh", { knownCatalogVersion: initial.version }); assert.equal(refresh.status, 200);
+  const refreshed = await refresh.json(), updated = refreshed.collector;
+  assert.equal(refreshed.catalog.version, changed.version);
+  assert.equal(catalogReads, 2);
   assert.equal(updated.id, saved.id); near(updated.price - saved.price, 0.5415 * (900 - 650));
   assert.equal(painted().length, 2); assert.equal(painted().find(row => row.role === "painting-branch1").unit_price_microunits, 900e6);
   const reloaded = (await (await api.GET(new Request(`http://local/api/collectors?code=${encodeURIComponent(code)}`))).json()).collector;

@@ -17,13 +17,13 @@ export function connectWorkspaceControls(doc: ToolDocument, settingsId: string) 
   const example=graph.nodes.find(n=>doc.types.find(t=>t.id===n.type)?.parameter?.key==="stationType");
   if(!example)throw Error("Не найден источник параметров настроек");
   let changed=0;
-  for(const [kind,key,name,initial] of [["geometry","geometryEnabled","Расчёт геометрии",false],["pressure","pressureChecksEnabled","Проверки давления",true]] as const) {
+  for(const [kind,key,name] of [["geometry","geometryEnabled","Расчёт геометрии"],["pressure","pressureChecksEnabled","Проверки давления"]] as const) {
     let node=graph.nodes.find(n=>doc.types.find(t=>t.id===n.type)?.parameter?.key===key);
     if(!node) {
       if(graph.nodes.some(n=>n.id===key))throw Error("Занят ID переключателя · "+key);
       const id=graph.id+".control."+key;
       if(doc.types.some(t=>t.id===id))throw Error("Занят ID определения переключателя");
-      const field={...makeField(key,name,"boolean","flag"),initial};
+      const field={...makeField(key,name,"boolean","flag"),initial:false};
       const type=parameterType(id,name,field,"all");type.parameter!.source={mode:"user"};doc.types.push(type);
       node={id:key,type:id,name,x:350,y:4900+changed*220,values:{}};graph.nodes.push(node);
       graph.edges.push(...graph.edges.filter(e=>e.to===example.id&&["values","defaults","role"].includes(e.input)).map(e=>({...e,to:key})));

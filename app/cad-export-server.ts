@@ -1,4 +1,4 @@
-import { snapshotKey } from "./cad-export";
+import { cadComponentBuilds, cadComponentRows, snapshotKey, type CadManifest } from "./cad-export";
 import { env } from "cloudflare:workers";
 import { currentUser, json } from "./auth-server";
 import { geometryAccessError } from "./geometry-access-server";
@@ -6,6 +6,18 @@ import { guardDisabledBetaFeature } from "./release-server";
 
 type CadEnv = { CAD_EXPORT_URL?: string; CAD_EXPORT_TOKEN?: string };
 export const CAD_MAX_BYTES = 16_000_000;
+
+/** The service receives exactly the component groups shown for this layout. */
+async function withComponentBuilds(body: string) {
+  const payload = JSON.parse(body) as { manifest: CadManifest; requestId: string; snapshotKey: string };
+  const { manifest, requestId, snapshotKey } = payload;
+  const request = { requestId, snapshotKey, manifest };
+  if (manifest.projectId.startsWith("cad-component/")) return JSON.stringify(request);
+  const rows = cadComponentRows(manifest.instances, manifest.warnings);
+  const componentBuilds = await cadComponentBuilds(rows);
+  return JSON.stringify({ ...request, componentBuilds });
+}
+
 export async function cadRequest(request: Request, path: string, body?: string, download = false) {
   const betaDenied = await guardDisabledBetaFeature(request); if (betaDenied) return betaDenied;
   const user = await currentUser(request);
@@ -14,6 +26,10 @@ export async function cadRequest(request: Request, path: string, body?: string, 
   if (body !== undefined && request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Недопустимый источник запроса." }, 403);
   const config = env as unknown as CadEnv;
   if (!config.CAD_EXPORT_URL || !config.CAD_EXPORT_TOKEN) return json({ error: "Сервис сборки SOLIDWORKS ещё не подключён." }, 503);
+  if (path === "/v1/jobs" && body !== undefined) {
+    try { body = await withComponentBuilds(body); }
+    catch { return json({ error: "Не удалось определить состав комплектующих по снимку 3D." }, 400); }
+  }
   try {
     // Limit the connection wait, not the time the user needs to download a large viewer.
     const abort = new AbortController();

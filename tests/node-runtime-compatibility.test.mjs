@@ -13,6 +13,9 @@ test("old tabs reject the new width operation while current runtime supports the
  assert.deepEqual(compatibility.missingRuntimeOperations(program,OPERATIONS.filter(op=>op!=="spacing.standardWidth")),["spacing.standardWidth"]);
  const original={plans:{settings:{steps:[{operation:"source"},{operation:"form"}]}}};
  assert.deepEqual(compatibility.missingRuntimeOperations(original),[],"old algorithms remain available to legacy clients");
+ const electrical={plans:{spec:{steps:[{operation:"electrical.selectKit"}]}}};
+ assert.deepEqual(compatibility.missingRuntimeOperations(electrical),["electrical.selectKit"]);
+ assert.deepEqual(compatibility.missingRuntimeOperations(electrical,OPERATIONS),[]);
 });
 
 test("capability negotiation detects future operations and validates bounded headers",()=>{

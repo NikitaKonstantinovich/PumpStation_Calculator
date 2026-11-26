@@ -16,6 +16,63 @@ const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-cata
 const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
 const sourceItem = id => source.items.find(item => item.id === id);
 
+test("normalized equipment import and shipped catalog price the complete standard steel insert range", async () => {
+  const steel = JSON.parse(await readFile(new URL("../data/st20-kompas-cad-dimensions.json", import.meta.url), "utf8"));
+  const normalized = mergeCadDimensions(source, { ...reference, rows: [...reference.rows, ...steel.rows] });
+  for (const item of normalized.items.filter(item => item.catalogId === "переходы")) {
+    // D1 stores workbook prices in component_prices and the STEP source in the registry.
+    item.fields = item.fields.filter(field => field.column !== CAD_COLUMNS.source &&
+      !(field.column === "I" && item.prices.some(price => price.sourceColumn === "I")));
+  }
+  for (const data of [source, normalized]) {
+    const catalog = makeInsertCatalog(data);
+    const excluded = catalog.parts.filter(part => part.excludedFromStandardInserts);
+    assert.equal(excluded.length, 24);
+    assert.deepEqual(new Set(excluded.map(p => `${p.outerDiameter}/${p.outerDiameterSmall}`)), new Set(["530/478", "630/478", "630/570", "720/670"]));
+    const identities = new Set();
+    for (const withSensorNipple of [false, true]) {
+      const rows = generateInsertCalculations({ dnFrom: 15, dnTo: 800, materials: ["st20"], includeEccentric: true, withSensorNipple }, catalog);
+      assert.deepEqual(["straight", "concentric", "eccentric"].map(shape => rows.filter(r => r.geometry === shape).length),
+        withSensorNipple ? [69, 0, 0] : [69, 123, 123]);
+      assert.deepEqual(new Set(rows.map(row => row.pn)), new Set([10, 16, 25]));
+      for (const row of rows) {
+        identities.add(row.identityKey);
+        assert.ok(row.baseLengthMm > 0 && row.totalLengthMm >= row.baseLengthMm && row.weldLengthMm > 0);
+        if (withSensorNipple) {
+          assert.equal(row.dnLarge, row.dnSmall);
+          assert.equal(row.configuration.sensor.dn, 25);
+          assert.equal(row.configuration.sensor.orientation, "side");
+          assert.equal(row.assumptions.filter(note => note.code === "tank-nipple-pressure-check").length, 1);
+          if (!row.complete) {
+            assert.equal(row.price, null);
+            assert.ok([15, 20].includes(row.dnLarge), `DN${row.dnLarge} PN${row.pn}: ${row.warnings.join(" ")}`);
+            assert.match(row.warnings.join(" "), /превышает Ø основы/);
+            continue;
+          }
+        }
+        assert.ok(row.complete && row.price > 0, `${row.name} PN${row.pn}: ${row.warnings.join(", ")}`);
+        assert.ok(row.bom.every(item => Number.isFinite(item.cost)));
+        assert.equal(row.price, row.bom.reduce((sum, item) => sum + item.cost, 0));
+      }
+      if (withSensorNipple) {
+        assert.deepEqual([10, 16, 25].map(pn => rows.filter(row => row.pn === pn && row.complete).length), [24, 24, 17]);
+        continue;
+      }
+      const examples = rows.filter(row => row.dnLarge === 50 && row.dnSmall === 32 && row.pn === 16);
+      assert.equal(examples.length, 2);
+      for (const row of examples) {
+        assert.equal(row.baseLengthMm, 76);
+        assert.equal(row.totalLengthMm, 86);
+        assert.equal(row.assemblyDecisions.length, 2);
+      }
+    }
+    assert.equal(identities.size, 315 + 69);
+  }
+  const measured = makeInsertCatalog(normalized).parts.find(p => p.id === "переходы-001-r0036");
+  assert.equal(measured.cylindricalLengthLargeMm, 11.977);
+  assert.match(measured.dimensionSources.cylindricalLengthLargeMm, /2b970b5e5aa3695b/);
+});
+
 test("exact concentric executions receive sourced CAD neck lengths; native values and prices are preserved", () => {
   const data = mergeCadDimensions(source, reference), catalog = makeInsertCatalog(data);
   assert.deepEqual(mergeCadDimensions(data, reference), data);

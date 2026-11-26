@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {Vector3,Euler} from 'three';
 import {load,json,fixture,choose,sync,resources} from './fixtures/station-specification.mjs';
 const {calculateChannelFrame:calc}=await load('frame-calculation/channel');
+const {VERTICAL_CHANNEL_REVISION}=await load('frame-calculation/vertical-channel');
 const {channelCabinetForWidth}=await load('frame-calculation/channel-cabinet');
 const {verticalChannelMount}=await load('frame-calculation/channel-mountings');
 const {channelWelding}=await load('frame-calculation/channel-welding');
@@ -20,21 +21,39 @@ const pump={id:'318',name:'vertical fixture',type:'vertical_multistage',count:3,
 const options={cabinet:channelCabinetForWidth('cabinet',800),foundationHoleMm:14,foundationSource:'test'};
 const world=(c,p)=>new Vector3(...p).applyEuler(new Euler(...c.rotation.map(a=>a*Math.PI/180))).add(new Vector3(...c.position));
 
-test('two pumps start at the corner, preserve the pitch and close on a separate end channel',()=>{
+function checkTerminalSupport(result, owner) {
+ const g=result.geometry;
+ const crosses=g.members.filter(m=>m.axis==='y');
+ const end=crosses.reduce((last,m)=>m.cross>last.cross?m:last);
+ assert(Math.abs(g.lengthMm-end.cross-g.profile.width)<1e-6);
+ assert(g.holes.some(h=>h.memberId===end.id&&h.owner===owner&&h.valid),`${owner} bears on the last crossmember`);
+ for(const id of ['front','rear']){
+  const rail=g.members.find(m=>m.id===id);
+  assert.deepEqual([rail.start,rail.end],[0,g.lengthMm]);
+ }
+ const stock=g.members.reduce((sum,m)=>sum+(m.end-m.start),0);
+ assert(Math.abs(stock-result.stockLengthMm)<1e-6);
+ assert(Math.abs(stock/1000*g.profile.kgM-result.stockMassKg)<1e-6);
+ return end;
+}
+
+test('two pumps preserve the pitch and the outer cabinet stand closes the frame at its own support',()=>{
+ const lengths=[];
  for(const [massKg,code] of [[35,'8П'],[100,'8П'],[300,'10П'],[500,'12П'],[1000,'14П']]) {
   const r=calc([{...pump,count:2,massKg}],options),g=r.geometry;
   assert.equal(r.geometryStatus,'ready',JSON.stringify(r.issues));
   assert.equal(g.profile.name,code);
-  assert.equal(g.widthMm%50,0);assert.equal(g.lengthMm%50,0);
-  const first=g.members.find(m=>m.id==='pump-1-0-support-0'),end=g.members.find(m=>m.id==='end');
-  assert.equal(first.cross,0);assert.equal(end.cross+g.profile.width,g.lengthMm);
+  assert.equal(g.widthMm%50,0);
+  lengths.push(g.lengthMm);
+  const first=g.members.find(m=>m.id==='pump-1-0-support-0'),end=checkTerminalSupport(r,'cabinet');
+  assert.equal(first.cross,0);
   assert.equal(first.opening,-1);assert.equal(end.opening,1);
   assert(g.verticalClearances.terminalMm>=90);
   assert.equal(g.pumps[1].axisXMm-g.pumps[0].axisXMm,530);
   assert.equal(g.holes.filter(h=>h.owner.startsWith('pump-')&&h.memberId==='front').length,4);
   assert.equal(g.holes.filter(h=>h.owner.startsWith('pump-')&&h.memberId?.includes('-support-')).length,4);
   const stands=g.holes.filter(h=>h.owner==='cabinet');
-  assert.deepEqual(stands.map(h=>h.memberId),['rear','cabinet-bridge-1','rear','end']);
+  assert.deepEqual(stands.map(h=>h.memberId),['rear','cabinet-bridge-1','rear',end.id]);
   assert(Math.min(...g.verticalClearances.standGapsMm[0])>=70-.001);
   assert.equal(g.cabinet.side,'discharge');
   assert(g.cabinet.y+g.cabinet.data.bodyBounds.maxY>g.widthMm);
@@ -43,6 +62,7 @@ test('two pumps start at the corner, preserve the pitch and close on a separate 
   assert.match(channelFrameSvg(r),/ШУ · дверцы наружу/);
   assert.match(channelFrameSvg(r),/Просвет до завершающего швеллера/);
  }
+ assert(lengths.some(length=>length%50!==0));
 });
 
 test('width grows in 50 mm steps only as needed by credible envelopes and mounting',()=>{
@@ -54,6 +74,9 @@ test('width grows in 50 mm steps only as needed by credible envelopes and mounti
  assert(g.widthMm>500);assert.equal(g.widthMm%50,0);assert(g.verticalClearances.motorMm>=100-.001);
  assert(g.verticalClearances.motorMm<150);
  assert.equal(estimateChannelFrame([pump],g.profile,apart).widthMm,500);
+ const estimate=estimateChannelFrame([{...pump,plan:{rowMm:299,depthMm:399}}],g.profile,apart);
+ assert.equal(estimate.lengthMm,2*pump.spacing.mm+299+2*30);
+ assert.equal(estimate.members.at(-1).cross+g.profile.width,estimate.lengthMm);
  assert.match(channelFrameSvg(r),/Зазор от ШУ до габарита двигателя/);
 });
 
@@ -62,7 +85,7 @@ test('a third pump places the second stand in the next gap and controls fallback
  for(const name of ['cabinet-bridge-1','cabinet-bridge-2'])assert(g.members.some(m=>m.id===name));
  assert(g.verticalClearances.standGapsMm.every(pair=>Math.min(...pair)>=70-.001));
  assert.equal(g.verticalClearances.terminalMm,null);
- const end=g.members.find(m=>m.axis==='y'&&m.cross+g.profile.width===g.lengthMm);
+ const end=checkTerminalSupport(withGap,'pump-1-2');
  assert.equal(end.id,'pump-1-2-support-1');assert.equal(end.opening,1);
  assert(g.holes.some(h=>h.memberId===end.id&&h.owner==='pump-1-2'&&h.valid));
  assert(g.cabinetAdapter);
@@ -77,10 +100,29 @@ test('a third pump places the second stand in the next gap and controls fallback
   assert.throws(()=>calc([pump],options,{verticalStandHoleClearanceMm:invalid}),/verticalStandHoleClearanceMm/);
 });
 
+test('a single mounting column keeps the outer pump support and room for the foundation anchors',()=>{
+ const mounting={...m,holes:m.holes.filter(h=>h.x<0).map(h=>({...h,x:0}))};
+ const single={...pump,count:1,mounting:{...mount,mounting}};
+ for(const anchorEndMm of [50,100]){
+  const r=calc([single],{...options,cabinetSeparate:true},{anchorEndMm}),g=r.geometry;
+  assert.equal(r.geometryStatus,'ready',JSON.stringify(r.issues));
+  const end=checkTerminalSupport(r,'pump-1-0');
+  const crosses=g.members.filter(m=>m.axis==='y');
+  assert.equal(crosses.length,2);
+  assert.equal(crosses[0].cross,0);
+  const mountingAxis=g.holes.find(h=>h.memberId===end.id).x;
+  const outerSeat=g.lengthMm-mountingAxis;
+  assert.equal(g.lengthMm,Math.max(-mounting.bounds.minX+outerSeat,2*anchorEndMm+options.foundationHoleMm,2*g.profile.width));
+  const anchors=g.holes.filter(h=>h.owner==='foundation');
+  assert.equal(anchors.length,4);
+  assert(anchors.every(h=>h.valid));
+ }
+});
+
 test('separate cabinets, one-stage pumps and missing mounting data use the appropriate frame path',()=>{
  const separate=calc([{...pump,type:'inline',count:1,massKg:35}],{...options,cabinetSeparate:true});
  assert.equal(separate.geometry.arrangement,'vertical');assert.equal(separate.geometry.cabinet,null);
- assert.equal(separate.geometry.members.find(m=>m.id==='end').opening,1);
+ assert.equal(checkTerminalSupport(separate,'pump-1-0').opening,1);
  assert(!separate.geometry.members.some(m=>m.id.startsWith('cabinet')));
  const absent=calc([{...pump,mounting:null}],options);
  assert.equal(absent.geometry,null);assert(absent.issues.some(i=>i.code==='channel-mounting'));
@@ -91,20 +133,38 @@ test('separate cabinets, one-stage pumps and missing mounting data use the appro
  assert.equal(inherited.flangeFaceToFaceMm,362);
 });
 
+test('pump-only frame length follows the last pump continuously when the pitch changes',()=>{
+ for(const count of [2,3]){
+  const frame=mm=>calc([{...pump,count,spacing:{...pump.spacing,mm}}],{...options,cabinetSeparate:true});
+  const before=frame(530),after=frame(531);
+  for(const r of [before,after]){
+   assert.equal(r.geometryStatus,'ready',JSON.stringify(r.issues));
+   checkTerminalSupport(r,`pump-1-${count-1}`);
+   assert.equal(r.geometry.members.filter(m=>m.axis==='y').length,count*2);
+  }
+  assert(Math.abs(after.geometry.lengthMm-before.geometry.lengthMm-(count-1))<1e-6);
+ }
+ const missing=calc([{...pump,count:2}],{...options,cabinet:null});
+ assert.equal(missing.dataStatus,'missing');
+ checkTerminalSupport(missing,'pump-1-1');
+});
+
 test('50/80/100 litre tanks terminate the frame with two feet and use the adjustable channel gap',()=>{
+ const lengths=[];
  for(const row of tanks.rows)for(const minimum of [150,225]){
   const r=calc([pump],{...options,tank:{id:row.equipmentId,volumeL:row.volumeL,mounting:row.mounting}},{verticalTankChannelGapMm:minimum}),g=r.geometry;
   assert.equal(r.geometryStatus,'ready',JSON.stringify(r.issues));
   const near=g.members.find(m=>m.id==='tank-support-0'),end=g.members.find(m=>m.id==='tank-support-1'),last=g.members.find(m=>m.id==='pump-1-2-support-1');
-  assert.equal(end.cross+g.profile.width,g.lengthMm);assert.equal(g.lengthMm%50,0);
+  assert.equal(checkTerminalSupport(r,'tank'),end);lengths.push(g.lengthMm);
   assert.equal(end.opening,1);
   const holes=g.holes.filter(h=>h.owner==='tank');
   assert(holes.every(h=>h.valid));assert.equal(holes.filter(h=>h.memberId===end.id).length,2);
   assert.equal(holes.filter(h=>h.memberId===near.id).length,1);
   assert(g.verticalClearances.tankMm>=minimum-.001);
-  assert.equal(g.verticalClearances.tankMm,near.cross-(last.cross+g.profile.width));
+  assert(Math.abs(g.verticalClearances.tankMm-(near.cross-last.cross-g.profile.width))<1e-6);
   assert.match(channelFrameSvg(r),new RegExp('бака .*мин. '+minimum+' мм'));
  }
+ assert(lengths.some(length=>length%50!==0));
 });
 
 function integration(useStationSize=false,mounting=m,massKg=500,minimum,widthFactor,profiles={version:1,profiles:{}},spacing=530,suctionOffset,frameValues={}){
@@ -125,6 +185,155 @@ function integration(useStationSize=false,mounting=m,massKg=500,minimum,widthFac
  for(const [operation]of FRAME_STAGES)work=executeFrameOperation({id:operation,operation,fields:[],values:{},links:[],expressions:{}},{work,...(operation==='frame.inputs'?{mountings:{318:mounting},channelInputs:{...options,cabinetEnclosureWidthMm:800}}:{})}).value;
  return {work,p:work.next,pumps,assembly:model.buildAssembly(work.next,pumps,profiles,{version:1,revision:'vertical-test',items:{},issues:[]})};
 }
+
+test('three CNP CDM65-3 pumps at 500 mm pitch place the FP-3-18,5 enclosure and both stands on the channel frame', async t => {
+ const variantId = 'CNP:CDM:1100119832';
+ const registered = (await json('data/vertical-pump-mountings-reviewed.json')).rows.find(row=>row.variantId===variantId);
+ const profile = (await json('data/prepared-pump-cad-models.json')).models[variantId].profile;
+ const catalogPump = resources.pumps.find(p=>p.manufacturer==='CNP'&&p.model==='CDM65-3');
+ const selected = {...catalogPump,id:variantId,article:registered.article,mounting:{frameV1:registered.mounting}};
+ const catalogs = {...resources,pumps:[selected]};
+ const source = choose(fixture(),catalogPump.id,2,1);
+ source.entities['system-input'].selectedPumpId=variantId;
+ source.entities['station-settings'].stationType='fire';
+ const p=sync(source,catalogs);
+ for(const side of ['suction','discharge'])Object.assign(p.entities['station-collectors'][side].configuration.primary,{spacing:500,spacingStatus:'confirmed'});
+ function buildFrame(project) {
+  let work={original:project,next:project,resources:catalogs,reasons:[]};
+  for(const [operation] of FRAME_STAGES)work=executeFrameOperation({id:operation,operation,fields:[],values:{},links:[],expressions:{}},{work}).value;
+  return {work,assembly:model.buildAssembly(work.next,catalogs.pumps,{version:1,profiles:{[variantId]:profile}})};
+ }
+ const {work,assembly}=buildFrame(p);
+ const enclosure=work.frameResult.channel.geometry?.cabinet;
+ const cabinet=work.next.entities['station-spec'].items.find(row=>row.option==='controlCabinet');
+ const priced=catalogs.cabinets.find(row=>row.id==='FP-3-18,5');
+ assert.equal(cabinet.equipmentId,priced.id);
+ assert.equal(cabinet.price,priced.price);
+ assert.deepEqual(cabinet.cabinetDimensions,{heightMm:1000,widthMm:800});
+ assert.ok(enclosure,JSON.stringify(work.frameResult.issues));
+ assert.deepEqual([enclosure.data.heightMm,enclosure.data.widthMm],[1000,800]);
+ const body=assembly.components.find(c=>c.frameMount?.role==='cabinet');
+ assert.equal(body?.equipmentId,priced.id);
+ assert.ok(body.meshUrl);
+ assert.equal(assembly.components.filter(c=>c.frameMount?.role.startsWith('stand-')).length,2);
+
+ await t.test('a separately installed cabinet stays priced and leaves both new and saved station models, then returns when remounted',async t=>{
+  const input=structuredClone(source);
+  input.entities['station-settings'].cabinetSeparate=true;
+  const separateProject=sync(input,catalogs);
+  for(const side of ['suction','discharge'])Object.assign(separateProject.entities['station-collectors'][side].configuration.primary,{spacing:500,spacingStatus:'confirmed'});
+  const separate=buildFrame(separateProject);
+  const specCabinet=separate.work.next.entities['station-spec'].items.find(row=>row.option==='controlCabinet');
+  assert.deepEqual([specCabinet.equipmentId,specCabinet.price,specCabinet.quantity],[priced.id,priced.price,1]);
+  const {specificationModels}=await load('model-editor/specification-models');
+  assert(specificationModels(work.next).some(c=>c.equipmentId===priced.id));
+  assert(!specificationModels(separate.work.next).some(c=>c.equipmentId===priced.id));
+  const pumpIds=assembly.components.filter(c=>c.kind==='pump').map(c=>c.id).sort();
+  function checkSeparate(scene) {
+   assert(!scene.components.some(c=>c.equipmentId===priced.id||/^frame-(cabinet|stand-|profile-|hardware-(cabinet|stand|profile))/.test(c.id)), 'the cabinet, stands, mounting profiles and their hardware are absent');
+   assert.deepEqual(scene.components.filter(c=>c.kind==='pump').map(c=>c.id).sort(),pumpIds);
+   const channel=scene.components.find(c=>c.id==='frame').channelFrame;
+   assert.equal(channel.cabinet,null);
+   assert.equal(channel.cabinetSeparate,true);
+   assert(!channel.holes.some(h=>h.owner==='cabinet'));
+   assert(!channel.members.some(m=>/^cabinet-(bridge|front)/.test(m.id)));
+  }
+  checkSeparate(separate.assembly);
+  const old=model.normalizeEditor(JSON.parse(JSON.stringify({...model.emptyEditor(),assembly}))).assembly;
+  const moved=model.editComponent(old,{id:body.id,patch:{position:[321,456,789],locked:true}});
+  const edited=model.editComponent(model.addManualPipe(moved,'user-pipe'),{id:'user-pipe',patch:{position:[88,12,47],locked:true}});
+  const manual=edited.components.find(c=>c.id==='user-pipe');
+  const cleaned=model.recoverMissingCabinet(edited,separate.assembly,separate.work.next);
+  for(const scene of [cleaned, model.mergeAssembly(edited,separate.assembly)]) {
+   checkSeparate(scene);
+   assert.deepEqual(scene.components.find(c=>c.id===manual.id)?.position,manual.position);
+   assert.equal(scene.components.find(c=>c.id===manual.id)?.locked,true);
+  }
+  assert.equal(model.recoverMissingCabinet(cleaned,separate.assembly,separate.work.next),cleaned);
+  const parked={...body,frameMount:undefined,position:[2200,0,500]};
+  const staged={...parked,id:`spec-${specCabinet.position}-equipment:${priced.id}-0`,sourceKey:`equipment:${priced.id}`};
+  const accessory={...staged,equipmentId:'panel-instrument',id:'spec-manual-panel-equipment:panel-instrument-0',sourceKey:'equipment:panel-instrument',name:'Шкаф управления измерительными приборами'};
+  const formerStandalone={...cleaned,components:[...cleaned.components,parked,staged,accessory]};
+  const standaloneCleaned=model.recoverMissingCabinet(formerStandalone,separate.assembly,separate.work.next);
+  checkSeparate(standaloneCleaned);
+  assert(standaloneCleaned.components.some(c=>c.id===accessory.id));
+  const snapshot=structuredClone(separate.work.next);
+  const oldEditor={...model.emptyEditor(),assembly:edited,selectedId:body.id,selectedPieceId:'door',
+   referencePoints:[{id:'cabinet-point',componentId:body.id,point:[0,0,0]},{id:'pump-point',componentId:pumpIds[0],point:[0,0,0]}]};
+  snapshot.entities['station-model'].editor=oldEditor;
+  const {parseProjectConfig}=await load('project-config');
+  const {executeGeometry,GEOMETRY_OPERATION}=await load('node-tools/geometry-nodes');
+  const bound=executeGeometry({id:'geometry',operation:GEOMETRY_OPERATION},
+   {enabled:true,data:{project:snapshot,pumps:catalogs.pumps},binding:{value:snapshot.entities['station-model']}},{role:'pro'}).value.geometry.model;
+  for(const editor of [bound.editor,parseProjectConfig(JSON.parse(JSON.stringify(snapshot))).entities['station-model'].editor]) {
+   checkSeparate(editor.assembly);
+   assert.equal(editor.selectedId,null);
+   assert.equal(editor.selectedPieceId,undefined);
+   assert.deepEqual(editor.referencePoints.map(p=>p.id),['pump-point']);
+  }
+  const {createCadManifest}=await load('cad-export');
+  const exportIds=new Set(createCadManifest(snapshot).instances.map(instance=>instance.componentId));
+  assert(!exportIds.has(body.id));
+  assert(![...exportIds].some(id=>/^frame-(stand-|profile-|hardware-(cabinet|stand|profile))/.test(id)));
+  assert(pumpIds.every(id=>exportIds.has(id)));
+  assert(oldEditor.assembly.components.some(c=>c.id===body.id));
+  const restored=model.recoverMissingCabinet(cleaned,assembly,work.next);
+  assert.equal(restored.components.filter(c=>c.equipmentId===priced.id&&c.frameMount?.role==='cabinet').length,1);
+  assert.equal(restored.components.filter(c=>c.frameMount?.role.startsWith('stand-')).length,2);
+  assert.deepEqual(restored.components.find(c=>c.id===manual.id)?.position,manual.position);
+
+  await t.test('turning off separate installation remounts an automatically parked legacy cabinet while respecting its manual position or lock',()=>{
+   // Keep the saved pump-only frame and recreate the old automatic staging pose.
+   const oldLayout=structuredClone(separate.work.next);
+   oldLayout.entities['station-settings'].cabinetSeparate=false;
+   const nearby=model.buildAssembly(oldLayout,catalogs.pumps,{version:1,profiles:{[variantId]:profile}}).components.find(c=>c.id==='frame-cabinet');
+   assert.equal(nearby.frameMount,undefined);
+   assert.deepEqual(nearby.position,nearby.autoPose.position);
+   const legacy=structuredClone(separate.assembly);
+   delete legacy.separateCabinetEquipmentId;
+   legacy.components.push(nearby);
+   const saved=model.normalizeEditor(JSON.parse(JSON.stringify({...model.emptyEditor(),assembly:legacy}))).assembly;
+   assert.equal(saved.components.find(c=>c.id==='frame').channelFrame.cabinetSeparate,true);
+   const remounted=model.recoverMissingCabinet(saved,assembly,work.next);
+   const bodies=remounted.components.filter(c=>c.equipmentId===priced.id);
+   assert.equal(bodies.length,1);
+   assert.equal(bodies[0].frameMount?.role,'cabinet');
+   assert.deepEqual(bodies[0].position,body.position);
+   assert.equal(remounted.components.filter(c=>c.frameMount?.role.startsWith('stand-')).length,2);
+   assert.equal(model.recoverMissingCabinet(remounted,assembly,work.next),remounted);
+   for(const patch of [{position:[...nearby.position.slice(0,2),nearby.position[2]+100]},{locked:true}]) {
+    const userPlaced=model.editComponent(saved,{id:nearby.id,patch});
+    assert.equal(model.recoverMissingCabinet(userPlaced,assembly,work.next),userPlaced);
+   }
+  });
+ });
+
+ await t.test('reopening the earlier frame without cabinet dimensions restores its enclosure and stands once',()=>{
+  const previous=structuredClone(p);
+  delete previous.entities['station-spec'].items.find(row=>row.option==='controlCabinet').cabinetDimensions;
+  const old=buildFrame(previous).assembly;
+  const saved=model.normalizeEditor(JSON.parse(JSON.stringify({...model.emptyEditor(),assembly:old}))).assembly;
+  const stands=scene=>scene.components.filter(c=>c.frameMount?.role.startsWith('stand-'));
+  assert(!saved.components.some(c=>c.id==='frame-cabinet'));
+  assert.equal(stands(saved).length,0);
+  const recovered=model.recoverMissingCabinet(saved,assembly,work.next);
+  assert.equal(recovered.components.filter(c=>c.equipmentId===priced.id).length,1);
+  assert.equal(stands(recovered).length,2);
+  assert.equal(model.recoverMissingCabinet(recovered,assembly,work.next),recovered);
+  const moved=model.editComponent(recovered,{id:'frame-cabinet',patch:{hidden:true,position:[345,678,1234],locked:true}});
+  assert.equal(model.recoverMissingCabinet(moved,assembly,work.next),moved);
+  const manual=structuredClone(saved);
+  manual.components.push({...body,id:'my-cabinet',sourceKey:'manual',frameMount:undefined,equipmentId:undefined});
+  assert.equal(model.recoverMissingCabinet(manual,assembly,work.next),manual);
+  const locked=model.editComponent(saved,{id:'frame',patch:{locked:true}});
+  const beside=model.recoverMissingCabinet(locked,assembly,work.next);
+  assert.equal(stands(beside).length,0);
+  const parked=beside.components.find(c=>c.id==='frame-cabinet');
+  assert.equal(parked?.equipmentId,priced.id);
+  assert.equal(parked.frameMount,undefined);
+  assert.equal(beside.components.find(c=>c.id==='frame').locked,true);
+ });
+});
 
 test('reviewed CDM flow correction keeps the pinned mounting aligned with all pump feet in new and saved scenes',async()=>{
  const rows=await json('data/vertical-pump-mountings-reviewed.json'),models=await json('data/prepared-pump-cad-models.json');
@@ -237,7 +446,10 @@ test('a saved project with the old width factor uses the same new frame as a pro
 test('opening an older automatic 3D frame displays the new revision and keeps manual placement',()=>{
  const {assembly}=integration();
  const previous=structuredClone(assembly),frame=previous.components.find(c=>c.id==='frame');
- frame.channelFrame.revision='vertical-channel-frame-v3';
+ frame.channelFrame.revision='vertical-channel-frame-v4';
+ const oldLength=Math.ceil(frame.channelFrame.lengthMm/50)*50;
+ frame.channelFrame.lengthMm=oldLength;
+ for(const rail of frame.channelFrame.members.filter(m=>m.id==='front'||m.id==='rear'))rail.end=oldLength;
  const previousFirst=frame.channelFrame.members.find(m=>m.id==='pump-1-0-support-0');
  const previousLast=frame.channelFrame.members.find(m=>m.id==='tank-support-1');
  previousFirst.opening=1;previousLast.opening=-1;
@@ -245,7 +457,9 @@ test('opening an older automatic 3D frame displays the new revision and keeps ma
  const before=JSON.stringify(previous);
  const upgraded=model.refreshSavedVerticalFrame(previous,assembly);
  const updatedFrame=upgraded.components.find(c=>c.id==='frame').channelFrame;
- assert.equal(updatedFrame.revision,'vertical-channel-frame-v4');
+ assert.equal(updatedFrame.revision,VERTICAL_CHANNEL_REVISION);
+ assert.notEqual(updatedFrame.lengthMm,oldLength);
+ assert.equal(updatedFrame.lengthMm,assembly.components.find(c=>c.id==='frame').channelFrame.lengthMm);
  assert.equal(updatedFrame.members.find(m=>m.id===previousFirst.id).opening,-1);
  assert.equal(updatedFrame.members.find(m=>m.id===previousLast.id).opening,1);
  assert(upgraded.components.some(c=>c.id==='manual-preview'));
@@ -340,6 +554,14 @@ test('hidden pipeline includes C-profiles, tank hardware, welding and paint in o
  const tank=assembly.components.find(c=>c.tankMount?.role==='tank'),asset=assets.rows.find(a=>a.volumeL===100);assert(tank);assert.equal(tank.cadSource.hash,asset.sourceHash);const holes=g.holes.filter(h=>h.owner==='tank').map(h=>world(frame,[h.y,g.heightMm+lift('tank'),-h.x]));for(const point of asset.mountingPoints)assert(holes.some(h=>h.distanceTo(world(tank,point))<.001));
  const hardware=assembly.components.find(c=>c.id==='frame-hardware-tank');assert(hardware,JSON.stringify(work.frameResult.channel.issues));assert.equal(hardware.frameHardware.centers.length,3);
  const saved=model.normalizeEditor({version:1,assembly}).assembly;assert.deepEqual(saved.components.find(c=>c.id==='frame').channelFrame,g);
+ assert(Math.abs(frame.bounds[5]-frame.bounds[2]-g.lengthMm)<1e-6);
+ const frameRow=p.entities['station-spec'].items.find(row=>row.option==='frame');
+ const cuts=frameRow.frameAssembly.parts.filter(part=>part.lengthMm);
+ const rails=cuts.find(part=>Math.abs(part.lengthMm-g.lengthMm)<1e-6);
+ assert.equal(rails?.quantity,2);
+ const totalCut=cuts.reduce((sum,part)=>sum+part.lengthMm*part.quantity,0);
+ assert(Math.abs(totalCut-work.frameResult.channel.stockLengthMm)<1e-5);
+ assert(Math.abs(totalCut/1000*g.profile.kgM-work.frameResult.channel.stockMassKg)<1e-5);
  const parent=p.entities['station-spec'].items.filter(r=>r.option==='frame');assert.equal(parent.length,1);assert(!p.entities['station-spec'].items.flatMap(r=>r.hydraulicAssembly?.parts??[r]).some(r=>/tank-mount-/.test(r.assemblyRole??'')));assert.equal(parent[0].frameAssembly.parts.filter(p=>p.lengthMm).reduce((s,p)=>s+p.quantity,0),g.members.length);assert(work.frameResult.parts[0].children.some(p=>p.role==='profile'&&p.quantity===2));assert(work.frameResult.parts[0].children.some(p=>p.role==='frame-painting'));
  const moved={...frame,position:[20,40,70],rotation:[90,0,30]};const anchor=floorTankAnchor({...assembly,components:assembly.components.map(c=>c===frame?moved:c)},assembly.components.find(c=>c.kind==='pump'),tank);assert(world(moved,tank.tankMount.frameAnchor).distanceTo(new Vector3(...anchor.position))<.001);
 });

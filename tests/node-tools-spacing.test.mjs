@@ -50,7 +50,7 @@ test("width fallback uses a linked transverse reference and rejects a different 
 test("server recomputes the width rule from pinned pump data instead of client dimensions",async()=>{
  const l=layout(),a=base.legacyBaseSnapshot(),pump={id:l.pumpId,type:"horizontal_multistage",power:l.powerKw,dimensions:{overall_width:200},spacingEvidence:{modelId:l.modelId,motorKey:l.motorKey,links:[],issues:[]}};
  globalThis.__standardSpacingSnapshot={id:l.snapshotId,items:[{variantId:l.pumpId,pump}]};
- const server=await loadTs(new URL("../app/node-tools/spacing-server.ts",import.meta.url),{[new URL("../app/node-tools/catalog-server.ts",import.meta.url).href]:'export class CatalogError extends Error{};export async function catalogSnapshot(id){if(id!==globalThis.__standardSpacingSnapshot.id)throw Error("Pinned snapshot unavailable");return globalThis.__standardSpacingSnapshot;}'});
+ const server=await loadTs(new URL("../app/node-tools/spacing-server.ts",import.meta.url),{[new URL("../app/node-tools/catalog-server.ts",import.meta.url).href]:'export class CatalogError extends Error{};export async function pinnedCatalogPumps(id,ids){const snapshot=globalThis.__standardSpacingSnapshot;if(id!==snapshot.id)throw Error("Pinned snapshot unavailable");return new Map(snapshot.items.filter(i=>ids.includes(i.variantId)).map(i=>[i.variantId,i.pump]));}'});
  try{
   const canonical=nodes.pumpLayout({...pump,spacingSnapshotId:l.snapshotId},"primary",3),r=core.standardPumpSpacing(canonical);
   const c={type:"suction",baseVersions:a.versions,primary:{pumpId:l.pumpId,working:2,reserve:1,spacing:300,spacingResult:structuredClone(r)},secondary:null};
@@ -138,7 +138,7 @@ test("source tables preserve their proof scope; unknown mapping statuses are nev
 test("server rebuild equals client, ignores forged evidence and refuses stale pins",async()=>{
  const a=applied(),l=layout(),pump={id:l.pumpId,power:l.powerKw,spacingEvidence:{modelId:l.modelId,motorKey:l.motorKey,links:l.links,issues:[]}};
  globalThis.__spacingSnapshot={id:l.snapshotId,items:[{variantId:l.pumpId,pump}]};
- const server=await loadTs(new URL("../app/node-tools/spacing-server.ts",import.meta.url),{[new URL("../app/node-tools/catalog-server.ts",import.meta.url).href]:'export class CatalogError extends Error{};export async function catalogSnapshot(id){if(id!==globalThis.__spacingSnapshot.id)throw Error("Pinned snapshot unavailable");return globalThis.__spacingSnapshot;}'});
+ const server=await loadTs(new URL("../app/node-tools/spacing-server.ts",import.meta.url),{[new URL("../app/node-tools/catalog-server.ts",import.meta.url).href]:'export class CatalogError extends Error{};export async function pinnedCatalogPumps(id,ids){const snapshot=globalThis.__spacingSnapshot;if(id!==snapshot.id)throw Error("Pinned snapshot unavailable");return new Map(snapshot.items.filter(i=>ids.includes(i.variantId)).map(i=>[i.variantId,i.pump]));}'});
  const r=core.resolvePumpSpacing(l,a),c={type:"suction",baseVersions:a.versions,primary:{pumpId:l.pumpId,working:2,reserve:1,spacing:750,spacingResult:r},secondary:null};
  await server.applyVerifiedCollectorSpacing(c,a);assert.deepEqual(c.primary.spacingResult,r);
  c.primary.spacingResult.dimensions={leftMm:1,rightMm:1,source:"forged"};c.primary.spacingResult.spacing=1;

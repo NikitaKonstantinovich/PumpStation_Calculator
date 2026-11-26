@@ -22,7 +22,7 @@ export function parseTankMount(value: unknown): TankMount | undefined {
     position:[...v.position],rotation:[...v.rotation],...(vec(v.frameAnchor)?{frameAnchor:[...v.frameAnchor] as Vec3}:{}),...(v.manual===true?{manual:true}:{})};
 }
 export function retainedTankMount(old: TankMount | undefined, next: TankMount): TankMount {
-  if(old?.manual&&old.role===next.role&&old.volume===next.volume&&old.mode===next.mode&&["tank-dn20-body-only-v2","tank-end200-pump-gap200-v1"].includes(old.revision)){
+  if(old?.manual&&old.role===next.role&&old.volume===next.volume&&old.mode===next.mode&&["tank-dn20-valve-8l-v3","tank-dn20-body-only-v2","tank-end200-pump-gap200-v1"].includes(old.revision)){
     if(old.volume===8&&old.role==="tank"&&old.parentId!==next.parentId&&next.parentId==="tank-discharge-valve")
       return {...next,...relativePose(valveOutletPose(),old),manual:true};
     return {...next,position:old.position,rotation:old.rotation,manual:true};
@@ -84,8 +84,9 @@ function valveOutletPose(){
     {position:outlet.point as Vec3,rotation:mountingRotation([0,0,1],outlet.axis as Vec3,[1,0,0],[1,0,0])});
 }
 
+const hasDirectTankValve=(mount:TankMount)=>mount.volume===8&&[TANK_LAYOUT_REVISION,"tank-dn20-valve-8l-v3"].includes(mount.revision);
 export function followTankConnections(assembly:Assembly,editedId?:string):Assembly{
-  const components=assembly.components.filter(c=>!c.tankMount||c.tankMount.role==="tank"||c.tankMount.role==="valve"&&c.tankMount.volume===8&&c.tankMount.revision===TANK_LAYOUT_REVISION&&assembly.components.some(t=>t.tankMount?.role==="tank"&&t.tankMount.volume===8));
+  const components=assembly.components.filter(c=>!c.tankMount||c.tankMount.role==="tank"||c.tankMount.role==="valve"&&hasDirectTankValve(c.tankMount)&&assembly.components.some(t=>t.tankMount?.role==="tank"&&t.tankMount.volume===8));
   const placed=new Map(components.map(c=>[c.id,c]));
   function place(c:Component):Component {
     let binding=c.tankMount;if(!binding)return c;
@@ -98,13 +99,15 @@ export function followTankConnections(assembly:Assembly,editedId?:string):Assemb
     const parent=placed.get(binding.parentId);if(!parent||parent.orphaned)return {...c,orphaned:true};
     const port=parent.ports.find(p=>p.id===binding.portId);
     if(binding.mode==="port"&&!port)return {...c,orphaned:true};
-    const anchor=binding.mode==="floor"?floorTankAnchor({...assembly,components},parent,c):portFrame(parent,port!);
+    const pump=binding.mode==="floor"&&parent.line ? placed.get(parent.line.pumpId) : parent;
+    if(!pump || binding.mode==="floor"&&parent.line&&(!port||port.dn!==25||port.occupiedBy!=="tank"))return {...c,orphaned:true};
+    const anchor=binding.mode==="floor"?floorTankAnchor({...assembly,components},pump,c):portFrame(parent,port!);
     const updated=editedId===c.id?{...binding,...relativePose(anchor,c),manual:true}:binding;
     return {...c,...composeValvePose(anchor,updated),tankMount:updated,orphaned:false};
   }
   for(const role of ["valve","tank"])for(const c of components)if(c.tankMount?.role===role)placed.set(c.id,place(c));
   const next=[...placed.values()],lineJoints=assembly.lineJoints?.filter(j=>!j.id.startsWith("tank-joint-"));
-  for(const c of next)if(lineJoints&&c.tankMount?.volume===8&&c.tankMount.revision===TANK_LAYOUT_REVISION&&!c.orphaned&&
+  for(const c of next)if(lineJoints&&c.tankMount&&hasDirectTankValve(c.tankMount)&&!c.orphaned&&
       (c.tankMount.role==="valve"||c.tankMount.parentId==="tank-discharge-valve")){
     lineJoints.push({id:`tank-joint-${c.tankMount.role}`,a:{componentId:c.tankMount.parentId,portId:c.tankMount.portId},b:{componentId:c.id,portId:"inlet"},kind:"thread",overlap:c.tankMount.role==="valve"?10:12,provisional:true});
   }
@@ -117,14 +120,14 @@ export function addTankConnections(assembly:Assembly,project:ProjectConfig):Asse
   const base={...assembly,components:assembly.components.filter(c=>!c.tankMount),lineJoints:assembly.lineJoints?.filter(j=>!j.id.startsWith("tank-joint-"))};
   if(!settings.membraneTank||!row)return base;
   const volume=settings.membraneTankVolume,expected=({8:"мембранный-бак-001-r0004",50:"мембранный-бак-001-r0005",80:"мембранный-бак-001-r0006",100:"мембранный-бак-001-r0007"} as const)[volume];
-  const collector=base.components.find(c=>c.id==="collector-discharge"),port=collector?.ports.find(p=>p.id==="instrument-tank-0");
-  if(row.equipmentId!==expected||!collector||port?.dn!==tankConnectionDn()||port.occupiedBy!=="tank"||port.gender!=="male")return base;
+  if(row.equipmentId!==expected)return base;
   const binding=(parentId:string,portId:string,mode:TankMount["mode"],position:Vec3,rotation:Vec3):TankMount=>({version:1,revision:TANK_LAYOUT_REVISION,parentId,portId,role:"tank",mode,volume,specPosition:row.position,position,rotation});
   const make=(name:string,bounds:Bounds,mount:TankMount,ports:Port[],sourceNote:string):Component=>({id:"tank-discharge",name,kind:"equipment",equipmentId:row.equipmentId,sourceKey:`equipment:${row.equipmentId}`,sourceNote,
     position:[0,0,0],rotation:[0,0,0],hidden:false,locked:false,opacity:1,bounds,ports,tankMount:mount,
     parameters:{length:bounds[3]-bounds[0],width:bounds[4]-bounds[1],height:bounds[5]-bounds[2],diameter:1,routeOffset:0}});
-  const omitted="Соединительная арматура и подводка учтены в спецификации и не отрисовываются в 3D по указанию пользователя; показаны сгон DN20 и бак.";
   if(volume===8){
+    const collector=base.components.find(c=>c.id==="collector-discharge"),port=collector?.ports.find(p=>p.id==="instrument-tank-0");
+    if(!collector||port?.dn!==tankConnectionDn()||port.occupiedBy!=="tank"||port.gender!=="male")return base;
     const d=models.tank8.diameterMm/2,bounds:Bounds=[-d,-d,0,d,d,models.tank8.heightMm];
     const selected=row.hydraulicAssembly?.parts.find(p=>p.assemblyRole==="tank-valve"&&p.equipmentId===TANK_VALVE_20_ID&&p.quantity===1);
     const valve=models.assets.valve20;
@@ -137,11 +140,16 @@ export function addTankConnections(assembly:Assembly,project:ProjectConfig):Asse
     base.components.push(make("Мембранный бак WAV 8 · на коллекторе",bounds,mount,
       [{id:"inlet",point:[0,0,0],axis:[0,0,-1],dn:20,connection:"threaded",thread:"G3/4",gender:"male",provisional:true}],`${models.tank8.source}. ${models.tank8.note}. ${selected?"Установлен на кране DN20.":"Для выбранной позиции крана нет подтверждённой модели."}`));
   }else{
-    const last=base.components.filter(c=>c.kind==="pump").at(-1);if(!last)return base;
+    const required=rows.find(r=>r.section==="discharge"&&r.pumpPlacement==="last"&&r.insertionRequirement?.tankConnection);
+    const circuit=required?.assemblyRole?.startsWith("primary-")?1:required?.assemblyRole?.startsWith("secondary-")?2:undefined;
+    const last=base.components.filter(c=>c.kind==="pump"&&(!circuit||c.id.startsWith(`pump-${circuit}-`))).at(-1);if(!last)return base;
+    const insertion=base.components.find(c=>c.line?.pumpId===last.id&&c.line.side==="discharge"&&c.ports.some(p=>p.id==="tank"&&p.dn===25&&p.occupiedBy==="tank"));
+    const omitted=insertion ? "Бак подключается через кран и подводку к боковому сгону DN25 напорной вставки. Кран и подводка учтены в спецификации."
+      : "Требуется подобрать напорную вставку с боковым сгоном DN25 для подключения бака.";
     const frameResult=(project.entities["station-spec"] as SpecEntity).frameCalculation,geometry=frameResult?.channel?.geometry;
     const channelAsset=geometry?.tank?.equipmentId===row.equipmentId?channelModels.rows.find(a=>a.volumeL===volume&&a.equipmentId===row.equipmentId):undefined;
     const asset=channelAsset??models.assets[`tank${volume}`],tank=make(`Мембранный бак WAV ${volume} · у последнего насоса`,asset.bounds as Bounds,
-      binding(last.id,"floor","floor",[0,0,0],[0,0,0]),structuredClone(asset.ports) as Port[],`Исходная CAD-сетка Wester без масштабирования. Зазор между габаритами последнего насоса и бака 200 мм; опорная плоскость — верх рамы. Отличия габаритов CAD от паспорта требуют проверки. ${omitted}`);
+      binding(insertion?.id??last.id,insertion?"tank":"floor","floor",[0,0,0],[0,0,0]),structuredClone(asset.ports) as Port[],`Исходная CAD-сетка Wester без масштабирования. Зазор между габаритами последнего насоса и бака 200 мм; опорная плоскость — верх рамы. Отличия габаритов CAD от паспорта требуют проверки. ${omitted}`);
     if(channelAsset&&geometry?.tank){
       const hardware=frameResult?.channel?.hardwareGroups?.find(g=>g.owner==="tank")?.hardware;
       const lift=hardware?(hardware.supportLift??hardware.head):0;

@@ -1,15 +1,19 @@
 import { buildHydraulicOptions } from "./hydraulic-option-assembly";
+import { addFirePumpInstruments, FIRE_PUMP_INSTRUMENTS_REVISION } from "./fire-pump-instruments";
 import { acceptInstrumentFitting } from "./instrument-connection";
 import { dischargeInstrumentPressure } from "./instrument-pressure";
 import { selectDischargeInstruments } from "./suction-instruments";
-import { price } from "./line-spec-parts";
+import { lineSpecParts, price } from "./line-spec-parts";
 import { normalizeSpecificationItems } from "./specification-items";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
-import type { ProjectConfig, SettingsEntity, SpecEntity, SpecItem } from "./project-config";
+import type { InputEntity, ProjectConfig, SettingsEntity, SpecEntity, SpecItem } from "./project-config";
+import type { CollectorsEntity } from "./collector-project";
 
 const transducerRow=(row:SpecItem)=>row.generatedBy==="hydraulic-options"&&
   (row.assemblyRole==="discharge:transducer"||row.hydraulicPart?.location==="discharge:transducer");
 const partRole=(row:SpecItem)=>row.hydraulicPart?.role??(row.assemblyRole==="discharge:transducer"?"product":row.assemblyRole);
+const fireRelayPart = (row: SpecItem) => row.generatedBy === "discharge-line" &&
+  /^(primary|secondary)-sensor-(valve|bush|relay|seals)$/.test(row.assemblyRole ?? "");
 
 /** Repair only the already-generated KIP in an opened station snapshot. Keep
  * collector/insertion calculations, other purchased prices and manual rows.
@@ -18,6 +22,15 @@ export function repairSavedInstrumentSpecification(project:ProjectConfig,resourc
   const spec=project.entities["station-spec"] as SpecEntity;
   if(!resources.pumps?.length)return project;
   const checkPressure = pressureChecksEnabled(project.entities["station-settings"] as SettingsEntity);
+  const collector = (project.entities["station-collectors"] as CollectorsEntity).discharge.configuration;
+  const savedLine = spec.items.find(row => row.generatedBy === "discharge-line");
+  const canRepairFireKit = (project.entities["system-input"] as InputEntity).calculated && collector && savedLine;
+  const fireParts:SpecItem[] = [];
+  if (canRepairFireKit) {
+    const parts = lineSpecParts(fireParts,"discharge",savedLine.sourceFingerprint ?? FIRE_PUMP_INSTRUMENTS_REVISION,collector,resources,resources.collectorCatalog);
+    addFirePumpInstruments(parts,resources.items,project,resources.pumps);
+  }
+  const remainingFireParts = new Map(fireParts.map(row => [row.assemblyRole, row]));
   const old=spec.items.filter(transducerRow),main=old.find(row=>row.assemblyRole==="discharge:transducer");
   let replacement:SpecItem[]=[];
   if(main){
@@ -38,6 +51,7 @@ export function repairSavedInstrumentSpecification(project:ProjectConfig,resourc
     }
   }
   let inserted=false;
+  let removedFirePart=false;
   const items=spec.items.flatMap<SpecItem>(row=>{
     if(replacement.length&&transducerRow(row)){
       if(inserted)return [];
@@ -51,20 +65,18 @@ export function repairSavedInstrumentSpecification(project:ProjectConfig,resourc
         details:gauge.details,description:gauge.description,status:amount===null?"clarify":"selected",
         technicalStatus:gauge.item?"ready":"unverified",technicalNotes:row.technicalNotes ? [] : undefined}];
     }
-    const relay=row.generatedBy==="discharge-line"&&row.assemblyRole?.match(/^(primary|secondary)-sensor-relay$/);
-    if(relay){
-      const rating=dischargeInstrumentPressure(project,resources.pumps,relay[1] as "primary"|"secondary");
-      const selected=selectDischargeInstruments(resources.items,rating.headM,rating,checkPressure).find(part=>part.role==="pressure-switch");
-      if(selected?.item)return [{...withoutPressureChecks(row),equipmentId:selected.item.id,price:price(selected.item),details:selected.details,
-        description:selected.description,status:"selected" as const,technicalStatus:"ready" as const,technicalNotes:[]}];
-      if (!checkPressure && selected && rating.headM === null) {
-        return [{ ...withoutPressureChecks(row), name: "Реле давления · напорная вставка", equipmentId: undefined, price: null,
-          details: selected.details, description: selected.description, status: "clarify", technicalStatus: "unverified", technicalNotes: [] }];
-      }
+    if(canRepairFireKit && fireRelayPart(row)){
+      const fresh=remainingFireParts.get(row.assemblyRole);
+      if(!fresh){removedFirePart=true;return [];}
+      remainingFireParts.delete(row.assemblyRole);
+      const retainPrice=row.assemblyRole!=="primary-sensor-relay" && row.equipmentId===fresh.equipmentId && typeof row.price==="number";
+      return [acceptInstrumentFitting({...withoutPressureChecks(row),...fresh,position:row.position,
+        ...(retainPrice?{price:row.price}:{}),technicalNotes:row.technicalNotes ? [] : undefined})];
     }
     return [acceptInstrumentFitting(row)];
   });
-  const normalized=replacement.length===old.length?items:normalizeSpecificationItems(items);
+  const normalized=replacement.length===old.length && !removedFirePart && !remainingFireParts.size ? items :
+    normalizeSpecificationItems([...items,...Array.from(remainingFireParts.values(),acceptInstrumentFitting)]);
   return JSON.stringify(normalized)===JSON.stringify(spec.items)?project:
     {...project,entities:{...project.entities,"station-spec":{...spec,items:normalized}}};
 }

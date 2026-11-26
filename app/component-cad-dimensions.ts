@@ -21,6 +21,7 @@ export type CadReducerReference = {
     geometry: string; outerDiameter: number; outerDiameterSmall: number;
     wallThickness: number; wallThicknessSmall: number;
     dimensions: Dimensions;
+    cadOrigin?: string;
   }>;
 };
 const keys = ["lengthMm", "cylindricalLengthLargeMm", "cylindricalLengthSmallMm"] as const;
@@ -30,10 +31,11 @@ export function validateCadReference(reference: CadReducerReference) {
   if (reference.version !== 1 || !/^[a-f0-9]{64}$/.test(reference.sourceSha256)) throw new Error("Invalid CAD reference version/source");
   const ids = new Set<string>();
   for (const row of reference.rows) {
-    if (ids.has(row.componentId) || !row.componentId || row.geometry !== "concentric" || row.units !== "mm"
+    if (ids.has(row.componentId) || !row.componentId || (row.geometry !== "concentric" && !(row.geometry === "eccentric" && row.cadOrigin === "kompas-partlib")) || row.units !== "mm"
       || !row.modelPath.startsWith("Equipment/") || /(?:^|\/)\.\.(?:\/|$)|\\/.test(row.modelPath)
       || !/\.(?:step|stp)$/i.test(row.modelPath) || !/^[a-f0-9]{64}$/.test(row.modelSha256) || !row.method.trim()
-      || !keys.every(key => positive(row.dimensions[key]))
+      || !positive(row.dimensions.lengthMm)
+      || ![row.dimensions.cylindricalLengthLargeMm, row.dimensions.cylindricalLengthSmallMm].every(length => Number.isFinite(length) && length >= 0)
       || row.dimensions.cylindricalLengthLargeMm + row.dimensions.cylindricalLengthSmallMm >= row.dimensions.lengthMm
       || ![row.outerDiameter, row.outerDiameterSmall, row.wallThickness, row.wallThicknessSmall].every(positive)
       || row.outerDiameter <= row.outerDiameterSmall || 2 * row.wallThickness >= row.outerDiameter || 2 * row.wallThicknessSmall >= row.outerDiameterSmall

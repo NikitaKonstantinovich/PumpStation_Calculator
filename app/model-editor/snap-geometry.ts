@@ -43,7 +43,7 @@ export function snapGeometry(assembly: Assembly, references: EditorState["refere
     }
     for (const p of references.filter(p => p.componentId === c.id)) g.points.push({ ...feature(`reference/${p.id}`), point: worldPoint(c, p.point), kinds: ["reference"], approximate: p.approximate, note: p.approximate ? "опора сохранена по полигональной сетке" : undefined });
     for(const hole of c.frameDrilling?.holes??[]){
-      const origin=worldPoint(c,hole.point),u=rotate([1,0,0],c.rotation),v=rotate([0,0,1],c.rotation),radius=hole.diameter/2;
+      const origin=worldPoint(c,hole.point),u=rotate(c.frameDrilling?.normal==="-x"?[0,-1,0]:[1,0,0],c.rotation),v=rotate([0,0,1],c.rotation),radius=hole.diameter/2;
       g.circles.push({...feature(`hole/${hole.id}`),origin,u,v,radius});point(`hole/${hole.id}/center`,origin,["center","faceCenter"]);
       for(let i=0;i<4;i++)point(`hole/${hole.id}/q${i}`,add(origin,scale([u,v,scale(u,-1),scale(v,-1)][i],radius)),["quadrant"]);
     }

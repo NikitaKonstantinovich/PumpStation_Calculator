@@ -7,16 +7,21 @@ import type { ChannelPaintingRate } from "./channel-painting";
 import type { BaseVersions, VelocityRule } from "./base-values";
 import { collectorInstrumentPortErrors, collectorInstrumentPortIdentity, type CollectorInstrumentPort } from "./hydraulic-port-ledger";
 import { collectorSpacingConfirmed, collectorSpacingIsManual } from "./collector-spacing";
+import { saddleStartMm } from "./collector-threaded-outlets";
 
 export type CollectorType = "suction" | "discharge";
 export type CollectorCircuit = { spacingResult?: import("./pump-spacing").SpacingResult; flow: number | null; working: number | null; reserve: number | null; pumpId?: string; pumpModel?: string; dn: number | null; connection: ValveConnection; spacing: number; pn: number; radius?: number | null; spacingStatus?: string; spacingNote?: string; spacingBase?: number | null; spacingManual?: boolean; spacingConfirmation?: string };
 export type CollectorConfiguration = { type: CollectorType; dn: number | null; pn: number; material: CollectorMaterial; connection: ValveConnection; eccentric: boolean; stationType: StationType; simultaneous: boolean; jockey: boolean; primary: CollectorCircuit; secondary: CollectorCircuit | null; instrumentPorts?: CollectorInstrumentPort[]; instrumentRuleIssue?:string; sectionBreaks?: number; baseVersions?:BaseVersions; velocityRules?:VelocityRule[] };
-export type ComponentKind = "pipe" | "weldFlange" | "looseFlange" | "collar" | "nipple" | "plug";
-export type CollectorComponent = { id: string; kind: ComponentKind; name: string; dn: number; pn: number | null; material: CollectorMaterial | "brass"; threadGender?: "female" | "male"; price: number | null; outerDiameter: number | null; innerDiameter: number | null; requiredPipeOuterDiameterMm?: number; source: string };
-export type CollectorValveBolt = { dn: number; pn: number; material: CollectorMaterial; model: "017W"; length: number | null; minimumLengthMm: number | null; componentId: string | null; diameter: number; source: string; warnings: string[] };
-export const COLLECTOR_BRANCH_LENGTH_RULE = "017W-standard-bolt-v1";
-export const currentCollectorLengthRule = (calculation?: CollectorCalculation | null) => calculation?.branchLengthRule === COLLECTOR_BRANCH_LENGTH_RULE;
-export type CollectorCatalog = { valveBolts?: CollectorValveBolt[]; version: string; components: CollectorComponent[]; bolts: Array<{ dn: number; pn: number; length: number; source: string }>; paintingRates?: PipePaintingRate[];channelPaintingRates?:ChannelPaintingRate[]; weldRates?: {aisi304:number;st20:number} };
+export type ComponentKind = "pipe" | "weldFlange" | "looseFlange" | "collar" | "nipple" | "plug" | "threadEnd";
+export type CollectorComponent = { id: string; kind: ComponentKind; name: string; dn: number; pn: number | null; material: CollectorMaterial | "brass"; threadGender?: "female" | "male"; lengthMm?: number | null; price: number | null; outerDiameter: number | null; innerDiameter: number | null; requiredPipeOuterDiameterMm?: number; source: string };
+export type CollectorValveBolt = { dn: number; pn: number; material: CollectorMaterial; model: "017W"; fastener?: "bolt" | "stud"; length: number | null; minimumLengthMm: number | null; componentId: string | null; diameter: number; source: string; warnings: string[] };
+export const COLLECTOR_BRANCH_LENGTH_RULE = "branch-connection-v3";
+export function currentCollectorLengthRule(calculation?: CollectorCalculation | null, configuration?: CollectorConfiguration | null) {
+  if (calculation?.branchLengthRule === COLLECTOR_BRANCH_LENGTH_RULE) return true;
+  if (!(calculation?.branchLengthRule === "017W-standard-fastener-v2" || calculation?.branchLengthRule === "017W-standard-bolt-v1" && calculation.complete)) return false;
+  return !!configuration && activeCircuits(configuration).every(circuit => circuit.connection === "flanged");
+}
+export type CollectorCatalog = { threadEndsIncluded?: boolean; valveBolts?: CollectorValveBolt[]; version: string; components: CollectorComponent[]; bolts: Array<{ dn: number; pn: number; length: number; source: string }>; paintingRates?: PipePaintingRate[];channelPaintingRates?:ChannelPaintingRate[]; weldRates?: {aisi304:number;st20:number} };
 export type CollectorBomItem = { role: string; componentId: string | null; kind: ComponentKind | "welding" | "painting"; name: string; quantity: number | null; unit: "м" | "шт."; unitPrice: number | null; cost: number | null; source: string | null };
 export type WeldOperation = { role: string; name: string; count: number; lengthMm: number; cost: number };
 export type CollectorCalculation = { branchLengthRule?: string; branchBoltReferences?: Array<CollectorValveBolt | null>; fingerprint: string; catalogVersion: string; code: string | null; complete: boolean; warnings: string[]; flow: number | null; mode: string; lengthMm: number; branchLengthsMm: Array<number | null>; velocities: { collector: number | null; primary: number | null; secondary: number | null }; bom: CollectorBomItem[]; welds: WeldOperation[]; weldLengthMm: number; weldCost: number; subtotal: number; price: number | null };
@@ -28,12 +33,17 @@ export const pumpCount = (c: CollectorCircuit) => (c.working ?? 0) + (c.reserve 
 export const secondaryAllowed = (c: Pick<CollectorConfiguration, "stationType" | "jockey">) => c.stationType === "combined" || (c.stationType === "fire" && c.jockey);
 export const activeCircuits = (c: CollectorConfiguration) => [c.primary, ...(secondaryAllowed(c) && c.secondary ? [c.secondary] : [])];
 export function connectionValid(dn: number | null, connection: ValveConnection) { return positive(dn) && (connection === "flanged" || (connection === "threaded" && Boolean(THREAD_SIZES[dn]))); }
+function matchesThreadEnd(part: CollectorComponent, dn: number | null, pn: number, material: CollectorMaterial) {
+  return part.kind === "threadEnd" && part.threadGender === "male" && part.material === material && part.dn === dn && positive(part.pn) && part.pn >= pn;
+}
 export function collectorBranchDiameterErrors(c: CollectorConfiguration, catalog?: CollectorCatalog | null): string[] {
   const pipe = (dn: number | null, pn: number) => catalog?.components.find(v => v.kind === "pipe" && v.dn === dn && v.pn === pn && v.material === c.material);
   const main = pipe(c.dn, c.pn);
   return activeCircuits(c).flatMap((circuit, i) => {
     if (positive(c.dn) && positive(circuit.dn) && circuit.dn > c.dn) return [`Контур ${i + 1}: диаметр патрубка DN${circuit.dn} больше диаметра коллектора DN${c.dn}. Увеличьте DN коллектора или уменьшите DN патрубка.`];
-    const branch = pipe(circuit.dn, circuit.pn);
+    const branch = circuit.connection === "threaded"
+      ? catalog?.components.find(part => matchesThreadEnd(part, circuit.dn, circuit.pn, c.material))
+      : pipe(circuit.dn, circuit.pn);
     return positive(main?.outerDiameter) && positive(branch?.outerDiameter) && branch.outerDiameter > main.outerDiameter + 1e-6
       ? [`Контур ${i + 1}: наружный диаметр патрубка DN${circuit.dn} (${branch.outerDiameter} мм) больше наружного диаметра коллектора DN${c.dn} (${main.outerDiameter} мм). Седловая врезка невозможна.`] : [];
   });
@@ -154,11 +164,11 @@ export function matchesCollectorConfiguration(saved: string | undefined, config:
     return configurationFingerprint(JSON.parse(saved)) === expected;
   } catch { return false; }
 }
-export function coreCollectorPressureChecks(c: CollectorConfiguration, inletHead: number | null | undefined, catalog?: CollectorCatalog | null, enabled = true): InletPressureCheck[] {
+export function coreCollectorPressureChecks(c: CollectorConfiguration, inletHead: number | null | undefined, catalog?: CollectorCatalog | null, enabled = true, currentBom?: readonly CollectorBomItem[]): InletPressureCheck[] {
   if (!enabled || c.type !== "suction") return [];
   const checks = [checkInletPressure(inletHead, "Всасывающий коллектор", c.pn, `PN${c.pn}`)];
   if (catalog) {
-    const bom = calculateCollector(c, catalog).bom;
+    const bom = currentBom ?? calculateCollector(c, catalog).bom;
     for (const row of bom) {
       if (row.kind === "welding" || row.kind === "painting") continue;
       const component = catalog.components.find(item => item.id === row.componentId);
@@ -171,13 +181,14 @@ export function coreCalculateCollector(c: CollectorConfiguration, catalog: Colle
   const warnings = [...new Set([...configurationWarnings(c), ...collectorBranchDiameterErrors(c, catalog)])], bom: CollectorBomItem[] = [], welds: WeldOperation[] = [];
   const rate = (catalog.weldRates ?? WELD_RATES)[c.material], flow = collectorFlow(c);
   if (flow.flow === null) warnings.push("Укажите расход каждого активного контура больше нуля");
-  const label = (kind: ComponentKind, dn: number | null, pn: number) => `${({ pipe: "Труба", weldFlange: "Фланец приварной", looseFlange: "Фланец воротниковый", collar: "Воротник", nipple: "Сгон", plug: "Заглушка резьбовая ВР" })[kind]} DN${dn ?? "?"} PN${pn}${kind === "plug" ? " или выше" : ` ${c.material === "aisi304" ? "AISI304" : "СТ20"}`}`;
+  const label = (kind: ComponentKind, dn: number | null, pn: number) => `${({ pipe: "Труба", weldFlange: "Фланец приварной", looseFlange: "Фланец воротниковый", collar: "Воротник", nipple: "Сгон", plug: "Заглушка резьбовая ВР", threadEnd: "Приварной резьбовой патрубок НР" })[kind]} DN${dn ?? "?"} PN${pn}${kind === "plug" ? " или выше" : ` ${c.material === "aisi304" ? "AISI304" : "СТ20"}`}`;
   const find = (kind: ComponentKind, dn: number | null, pn: number, pipeOuter?: number | null) => {
     const candidates = catalog.components.filter(v => {
       if (v.kind !== kind || v.dn !== dn) return false;
       // Caps screw onto the sgon: their material need not match welded parts.
       // Unknown pressure or a male thread cannot establish a compatible cap.
       if (kind === "plug") return v.threadGender === "female" && positive(v.pn) && v.pn >= pn && (v.material === c.material || v.material === "brass");
+      if (kind === "threadEnd") return matchesThreadEnd(v, dn, pn, c.material);
       return v.material === c.material && (v.pn === pn || (kind === "nipple" && v.pn === null));
     });
     // DN/PN alone cannot distinguish ISO tubing from the larger GOST pipe series.
@@ -235,15 +246,34 @@ export function coreCalculateCollector(c: CollectorConfiguration, catalog: Colle
   if (c.sectionBreaks && Number.isInteger(c.sectionBreaks) && c.sectionBreaks > 0 && c.sectionBreaks <= 30) flanges("section-break", c.dn, c.pn, 2 * c.sectionBreaks, main?.outerDiameter);
   const branchLengthsMm: Array<number | null> = [], branchBoltReferences: Array<CollectorValveBolt | null> = [], velocities: Array<number | null> = [];
   activeCircuits(c).forEach((circuit, i) => {
-    const count = pumpCount(circuit), bolt = catalog.valveBolts?.find(v => v.model === "017W" && v.dn === circuit.dn && v.pn === circuit.pn && v.material === c.material);
-    const boltErrors = bolt?.warnings ?? [];
-    branchBoltReferences.push(bolt ?? null);
-    warnings.push(...boltErrors.map(reason => `Контур ${i + 1}: ${reason}`));
-    if (!bolt || !positive(bolt.length)) warnings.push(`Контур ${i + 1}: нет полной длины выбранного болта затвора 017W DN${circuit.dn ?? "?"} PN${circuit.pn} ${c.material === "aisi304" ? "AISI304" : "СТ20"}; справочник двух фланцев не применяется`);
-    const length = branchLength(main?.outerDiameter ?? null, boltErrors.length ? null : bolt?.length ?? null);
+    const count = pumpCount(circuit), role = `branch${i + 1}`;
+    let length: number | null = null, stockLength: number | null, pipe: CollectorComponent | null;
+    if (circuit.connection === "threaded") {
+      branchBoltReferences.push(null);
+      pipe = dimensions(add(`${role}-pipe`, "threadEnd", circuit.dn, circuit.pn, count), label("threadEnd", circuit.dn, circuit.pn));
+      stockLength = pipe?.lengthMm ?? null;
+      if (!positive(stockLength)) warnings.push(`Контур ${i + 1}: не определена длина приварного резьбового патрубка DN${circuit.dn ?? "?"}`);
+      if (positive(main?.outerDiameter) && positive(pipe?.outerDiameter) && positive(stockLength)) {
+        const radius = main.outerDiameter / 2;
+        const offset = c.eccentric ? radius - pipe.outerDiameter / 2 : 0;
+        length = saddleStartMm(main.outerDiameter, pipe.outerDiameter, offset) + stockLength;
+        const crown = Math.sqrt(Math.max(0, radius ** 2 - Math.max(0, Math.abs(offset) - pipe.outerDiameter / 2) ** 2));
+        if (length <= crown) {
+          warnings.push(`Контур ${i + 1}: длины резьбового патрубка ${stockLength} мм недостаточно для седловой врезки`);
+          length = null;
+        }
+      }
+    } else {
+      const bolt = catalog.valveBolts?.find(v => v.model === "017W" && v.dn === circuit.dn && v.pn === circuit.pn && v.material === c.material);
+      branchBoltReferences.push(bolt ?? null);
+      warnings.push(...(bolt?.warnings ?? []).map(reason => `Контур ${i + 1}: ${reason}`));
+      if (!positive(bolt?.length)) warnings.push(`Контур ${i + 1}: нет полной длины выбранного крепежа затвора 017W DN${circuit.dn ?? "?"} PN${circuit.pn} ${c.material === "aisi304" ? "AISI304" : "СТ20"}; справочник двух фланцев не применяется`);
+      length = branchLength(main?.outerDiameter ?? null, bolt?.warnings.length ? null : bolt?.length ?? null);
+      stockLength = length;
+      pipe = dimensions(add(`${role}-pipe`, "pipe", circuit.dn, circuit.pn, count * (length ?? 0) / 1000), label("pipe", circuit.dn, circuit.pn));
+    }
     branchLengthsMm.push(length);
-    const pipe = dimensions(add(`branch${i + 1}-pipe`, "pipe", circuit.dn, circuit.pn, count * (length ?? 0) / 1000), label("pipe", circuit.dn, circuit.pn));
-    paint(`painting-branch${i + 1}`, `патрубки контура ${i + 1}`, circuit.dn, length, count);
+    paint(`painting-${role}`, `патрубки контура ${i + 1}`, circuit.dn, stockLength, count);
     velocities.push(flowSpeed(positive(circuit.working) && positive(circuit.flow) ? circuit.flow / circuit.working : null, pipe?.innerDiameter ?? null));
     if (circuit.connection === "flanged") flanges(`branch${i + 1}`, circuit.dn, circuit.pn, count, pipe?.outerDiameter);
     weld(`branch${i + 1}-joint`, `Врезка патрубков контура ${i + 1}`, count, 1.4, pipe?.outerDiameter);

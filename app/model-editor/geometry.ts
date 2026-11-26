@@ -8,10 +8,15 @@ import { fastenerObject } from "./fastener-renderer";
 import { frameHardwareObject, frameProfileObject } from "./frame-hardware-renderer";
 import { supportFittingsObject } from "./frame-support-renderer";
 import { PIPE_APPEARANCE } from "./pipe-appearance";
+import { isChlftComponent } from "./chlft-layout";
+import { smartStandByHash } from "./smart-stand-geometry";
 
 const colors = { pump: 0x4587a6, collector: PIPE_APPEARANCE.color, pipe: PIPE_APPEARANCE.color, frame: 0x405568, equipment: 0x62877b };
 export const vector = (p: Vec3) => new THREE.Vector3(...p);
+const isGalvanizedStand=(c:Component)=>!!smartStandByHash(c.cadSource?.hash);
 export function material(c: Component) {
+  if(isGalvanizedStand(c))return new THREE.MeshStandardMaterial({color:0xb8bdc0,metalness:.65,roughness:.48,
+    transparent:c.opacity<1,opacity:c.opacity,side:THREE.DoubleSide});
   const kipColors = { valve: 0xaeb6bb, gauge: 0xc9ced2, adapter: 0xb69a52, bush: 0xb69a52, relay: 0x464c54, transducer: 0xc3cbd0, connector: 0x30343a };
   const nativeColors = c.instrumentMount?.role === "gauge" || c.instrumentMount?.role === "valve";
   const cabinetColor=c.frameMount?.role==="cabinet"?0xbfc6cc:c.frameMount?.role.startsWith("stand-")?(c.frameColor==="red"?0xa31720:0x005293):undefined;
@@ -60,13 +65,14 @@ function sameRenderData(a: unknown, b: unknown): boolean {
 function geometryInputs(c: Component): unknown[] {
   // Include the inputs to the procedural builders and STL materials. Omit
   // editor state and calculation diagnostics, which can change independently.
-  const inputs = [c.kind, c.meshUrl, c.frameColor, c.frameDrilling, c.frameHardware, c.supportFittings, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role];
+  const inputs = [c.kind, c.meshUrl, c.frameColor, isGalvanizedStand(c), c.frameDrilling, c.frameHardware, c.supportFittings, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role];
   const b = c.fastener;
   if (b) return [...inputs, "fastener", b.status, b.dimensions, b.grip, b.centers];
   if (c.collector) return [...inputs, "collector", c.collector.template, c.collector.selectedPieceId];
   if (c.insertion) return [...inputs, "insertion", c.insertion.template.geometry];
   if (hasTankShell(c)) return [...inputs, "tank-shell", c.bounds];
   if (c.line || c.shape) return [...inputs, "piece", c.shape, c.line?.fidelity, c.line?.auxiliary];
+  if (isChlftComponent(c)) return [...inputs, c.equipmentId, c.bounds, c.ports, c.chlftReferenceHash, c.cadSource?.hash];
   return [...inputs, c.bounds, c.parameters, c.pumpGeometry?.envelope, c.pumpGeometry?.schematic];
 }
 
@@ -119,7 +125,9 @@ export function componentObject(assembly: Assembly, c: Component, insertionCache
   const opaque = { ...c, opacity: 1 };
   const group = new THREE.Group(), mat = material(opaque), p = c.parameters;
   group.userData.componentId = c.id;
-  if (c.channelFrame) { group.add(channelFrameObject(opaque,mat)); mat.dispose(); }
+  // The viewport installs the checked STEP triangles after the shared mesh request finishes.
+  if (isChlftComponent(c)) mat.dispose();
+  else if (c.channelFrame) { group.add(channelFrameObject(opaque,mat)); mat.dispose(); }
   else if (c.frameHardware) { mat.dispose(); group.add(frameHardwareObject(opaque)); }
   else if (c.supportFittings) { mat.dispose(); group.add(supportFittingsObject(c.supportFittings)); }
   else if (c.frameProfile) { mat.dispose(); group.add(frameProfileObject(opaque)); }
@@ -131,7 +139,7 @@ export function componentObject(assembly: Assembly, c: Component, insertionCache
     mat.dispose(); group.add(insertionCache.get(opaque));
     // Guides are visual annotations, not physical components or additional dimensions.
     for (const port of c.insertion.template.geometry.ports) {
-      const color = port.purpose === "sensor" ? 0xeaa14e : port.id === "left" ? 0x46be8a : 0x579ce0;
+      const color = port.purpose === "sensor" || port.purpose === "tank" ? 0xeaa14e : port.id === "left" ? 0x46be8a : 0x579ce0;
       const end = port.point.map((v, i) => v + port.axis[i] * 25) as Vec3;
       const guide = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([vector(port.point), vector(end)]), new THREE.LineBasicMaterial({ color, depthTest: false }));
       guide.renderOrder = 90; group.add(guide);

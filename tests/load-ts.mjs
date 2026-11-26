@@ -28,6 +28,10 @@ export async function loadTs(url, replacements = {}) {
         output = output.replace(match[0], `from ${JSON.stringify(import.meta.resolve(match[1]))}`);
         continue;
       }
+      if (match[1].endsWith(".mjs")) {
+        output = output.replace(match[0], `from ${JSON.stringify(new URL(match[1], url).href)}`);
+        continue;
+      }
       const path = /\.(json|ts)$/.test(match[1]) ? match[1] : `${match[1]}.ts`;
       output = output.replace(match[0], `from ${JSON.stringify(await moduleUrl(new URL(path, url)))}`);
     }

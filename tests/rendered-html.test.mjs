@@ -216,7 +216,7 @@ test("ships the discounted control-cabinet catalogue and selection rules", async
   assert.equal(nearestAbove(7.5)?.powerKw, 7.5);
   assert.equal(nearestAbove(8)?.powerKw, 11);
   assert.equal(nearestAbove(45), undefined);
-  const chlft1530 = pumps.find(pump => pump.model === "CHLF15-30");
+  const chlft1530 = pumps.find(pump => pump.model === "CHLF(T)15-30");
   assert.equal(chlft1530?.power, 3);
   assert.equal(nearestAbove(chlft1530.power)?.id, "BP-2-3,7");
   assert.match(page, /fetch\("\/pumps\.json",\s*\{\s*cache:\s*"no-store",\s*signal\s*\}\)/);
@@ -285,8 +285,8 @@ test("ships pump list prices with currencies and uses project pricing in the spe
   const priced = pumps.filter(pump => Number.isFinite(pump.price));
   assert.equal(pumps.length, 5856);
   assert.ok(pumps.filter(pump => pump.selectable).every(pump => Number.isFinite(pump.power) && pump.power > 0));
-  assert.equal(pumps.find(pump => pump.model === "CHLF15-30")?.power, 3);
-  assert.equal(pumps.filter(pump => pump.manufacturer === "CNP" && pump.series === "CHLF").length, 28);
+  assert.equal(pumps.find(pump => pump.model === "CHLF(T)15-30")?.power, 3);
+  assert.equal(pumps.filter(pump => pump.manufacturer === "CNP" && pump.series === "CHLF(T)").length, 28);
   assert.ok(priced.length >= 1509);
   assert.ok(priced.every(pump => ["USD", "CNY", "RUB"].includes(pump.priceCurrency)));
   assert.ok(priced.every(pump => typeof pump.priceSource === "string" && pump.priceSource.length > 0));
@@ -299,8 +299,9 @@ test("ships pump list prices with currencies and uses project pricing in the spe
   assert.match(page, /purchasePriceRub:discountedPrice/);
   assert.match(page, /cataloguePurchasePriceRub\(pump, settings\)/);
   assert.match(page, /equipmentId: input\.selectedPumpId/);
-  assert.match(page, /buildPumpSelection\(catalogue,calculated,settings,filters,sort\)/);
-  assert.match(page, /buildPumpSelection\(catalogue,next,settings,filters,sort\)/);
+  assert.match(page, /const select\s*=\s*useCallback\([^;]*?buildPumpSelection\(catalogue,[^;]*?\bduty,\s*settings,\s*filters,\s*sort\)/);
+  assert.match(page, /calculated\s*\?\s*select\(calculated\)\.candidates/);
+  assert.match(page, /\{\s*selectedPumpId\s*\}\s*=\s*select\(next\)/);
   assert.match(page, /Фактические Q \/ H/);
   assert.match(page, /signedPercent\(point\.deltaQPercent\)/);
   assert.match(page, /signedPercent\(point\.deltaHPercent\)/);

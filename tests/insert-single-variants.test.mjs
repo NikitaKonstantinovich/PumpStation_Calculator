@@ -5,6 +5,7 @@ import { loadTs } from "./load-ts.mjs";
 import { extensionCatalog, extensionInput } from "./fixtures/insert-extension.mjs";
 const { generateInsertCalculations, generateInsertCandidates, deduplicateInsertParts } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
 const { insertVariantSlot } = await loadTs(new URL("../app/component-insert-variants.ts", import.meta.url));
+const { insertionPrice } = await loadTs(new URL("../app/calculated-insertion.ts", import.meta.url));
 const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
 const data = JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8"));
 const input = { dnFrom: 15, dnTo: 800, materials: ["st20", "aisi304"], withSensorNipple: false, includeEccentric: true };
@@ -26,9 +27,25 @@ test("one row per size/PN/material/geometry/connection pair; selected physical i
   assert.ok(selected.some(row => row.dnLarge > 200 && row.dnSmall <= 200 && row.pn < 25 && row.material === "aisi304" && row.leftConnection === "flanged" && row.rightConnection === "collar"));
   assert.ok(selected.filter(row => row.material === "aisi304" && row.dnLarge <= 200 && row.pn < 25 && row.configuration.construction !== "compact-threaded").every(row => row.leftConnection === "collar" && row.rightConnection === "collar"));
   const sensor = generateInsertCalculations({ ...input, withSensorNipple: true }, catalog);
-  assert.equal(sensor.length, selected.length);
+  assert.equal(sensor.length, selected.filter(row => row.geometry === "straight").length);
+  assert.equal(new Set(sensor.map(insertVariantSlot)).size, sensor.length);
   for (const row of sensor) {
-    const bare = selected.find(candidate => insertVariantSlot({ ...candidate, withSensorNipple: true }) === insertVariantSlot(row));
+    const bare = selected.find(candidate => insertVariantSlot({ ...candidate, withSensorNipple: true, configuration: { ...candidate.configuration, sensor: row.configuration.sensor } }) === insertVariantSlot(row));
+    assert.ok(bare);
+    assert.equal(row.selection.slot, insertVariantSlot(row));
+    const needsPipe = row.material === "st20" && [32, 40, 50].includes(row.dnLarge) && [10, 16].includes(row.pn)
+      && row.leftConnection === "threaded" && row.rightConnection === "flanged";
+    if (needsPipe) {
+      assert.equal(bare.configuration.construction, "compact-threaded");
+      assert.equal(row.configuration.construction, "pipe-threaded");
+      assert.deepEqual(row.configuration.left, bare.configuration.left);
+      assert.equal(row.bom.find(item => item.role === "left-threaded").componentId, bare.bom.find(item => item.role === "base").componentId);
+      assert.equal(row.bom.find(item => item.role === "base").kind, "pipe");
+      assert.equal(row.bom.find(item => item.role === "right-flanged").kind, "weldFlange");
+      assert.ok(row.totalLengthMm > bare.totalLengthMm && row.complete && row.price > 0);
+      assert.equal(insertionPrice({ calculation: row, currentCatalogVersion: catalog.version }), row.price);
+      continue;
+    }
     for (const field of ["base", "left", "right", "baseLengthMm", "axialLeftMm", "axialRightMm"]) assert.deepEqual(row.configuration[field], bare.configuration[field]);
   }
 });

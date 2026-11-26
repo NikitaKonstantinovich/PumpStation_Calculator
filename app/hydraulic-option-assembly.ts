@@ -1,4 +1,5 @@
 import { engineeringOperation, registerOperation } from "./engineering/runtime";
+import { pressureChecksEnabled } from "./pressure-check-policy";
 import { tankMounting } from "./tank-mounting";
 import { baseConfigurationIdentity, baseSettingsIdentity } from "./base-values";
 import { hydraulicPortLabel, stationHydraulicPortLedger } from "./station-hydraulic-ports";
@@ -12,6 +13,7 @@ import { field, itemName, lineSpecParts, number } from "./line-spec-parts";
 import { componentPressureLimit } from "./suction-pressure";
 import { equipmentFlangeThickness } from "./line-joint-stack";
 import { jointFlangeThickness } from "./joint-flange-dimensions";
+import { derivedFlangeRows } from "./flange-verification";
 import { hydraulicProductName, hydraulicProductPrice, hydraulicProductSummary, selectHydraulicProduct, type HydraulicProductRequirement } from "./hydraulic-option-selection";
 import { withHydraulicProductReview } from "./hydraulic-product-review";
 import { instrumentCount, normalizeHydraulicOptions, separationEnabled } from "./hydraulic-option-config";
@@ -19,7 +21,7 @@ import fastenerReference from "./suction-fasteners.json";
 import { INSTRUMENT_CONNECTION_REVISION, addInstrumentSideConnection } from "./instrument-connection";
 import { addValveLimitSwitches } from "./valve-limit-switches";
 import { flangeValveBrand, isDendorValve } from "./reon-valves";
-import { tankConnectionDn, tankValve20, TANK_VALVE_20_ID, TANK_ADAPTER_20_25_ID, TANK_LAYOUT_REVISION, TANK_PRICE_REVISION } from "./tank-connection";
+import { tankConnectionDn, tankValve20, TANK_VALVE_20_ID, TANK_INSERTION_PORT_ID, TANK_LAYOUT_REVISION, TANK_PRICE_REVISION, usesTankInsertion } from "./tank-connection";
 import type { Pump } from "./pump-catalog";
 import { DISCHARGE_INSTRUMENT_PRESSURE_REVISION, transducerSelectionPressure } from "./instrument-pressure";
 import { automaticTransducerId, automaticTransducerSummary, selectAutomaticTransducer, pressureTransducerCatalog, TRANSDUCER_SELECTION_REVISION } from "./pressure-transducers";
@@ -76,9 +78,10 @@ export function hydraulicOptionCatalog(items: AssemblyComponent[]): AssemblyComp
 const optionRoles = new Set<SpecOption>(["membraneTank", "pressureTransducer", "collectorPlugs", "isolatingValves"]);
 export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { items: AssemblyComponent[]; collectorCatalog: CollectorCatalog; pumps?: readonly Pump[] | null }): SpecItem[] {
   const settings = project.entities["station-settings"] as SettingsEntity;
-  const checkPressure = settings.pressureChecksEnabled !== false;
+  const checkPressure = pressureChecksEnabled(settings);
   const brand = flangeValveBrand(settings);
-  const config = normalizeHydraulicOptions({ ...settings.hydraulicOptions, hoseLengthMm: settings.hydraulicOptions?.hoseLengthMm ?? settings.baseValues?.values.preferences.hoseLengthMm }), database = { items: hydraulicOptionCatalog(resources.items) };
+  const config = normalizeHydraulicOptions({ ...settings.hydraulicOptions, hoseLengthMm: settings.hydraulicOptions?.hoseLengthMm ?? settings.baseValues?.values.preferences.hoseLengthMm });
+  const database = { items: derivedFlangeRows(resources.items, hydraulicOptionCatalog(resources.items), "hydraulic") };
   const collectors = project.entities["station-collectors"] as CollectorsEntity;
   const rows: SpecItem[] = [];
   const instrumentPressure = transducerSelectionPressure(project,resources.pumps);
@@ -119,7 +122,7 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
           : selectHydraulicProduct(candidates, requirement, selectedId);
       const product = selection.selected?.item, parts: SpecItem[] = [], findings = [...(selection.selected ? [...selection.selected.incompatible, ...selection.selected.missing] : [selection.explanation])];
       if(preferenceNote) findings.push(preferenceNote);
-      const builder = lineSpecParts(parts, side, fingerprint, collector, database, resources.collectorCatalog, undefined, [], false, checkPressure);
+      const builder = lineSpecParts(parts, side, fingerprint, collector, database, resources.collectorCatalog, undefined, false, checkPressure);
       const body = builder.add("product", product ? hydraulicProductName(product) : label, 1, product ? `${role==="transducer"?automaticTransducerSummary(product):hydraulicProductSummary(product, checkPressure)}. ${selection.explanation}` : selection.explanation, product);
       body.price = product ? hydraulicProductPrice(product, requirement) : null;
       body.technicalStatus = selection.selected?.technicalStatus ?? "unverified";
@@ -160,18 +163,13 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
       parts.flax("sensor-seals", .3, "Кран → переходник → футорка → преобразователь: 3 стыка × 0,1 м. Коллектор → кран и прямое подключение манометра учтены в напорной линии.");
     });
     if (side !== "discharge" || !settings.membraneTank) continue;
-    const volume = settings.membraneTankVolume, takeoffDn = tankConnectionDn(), size = volume === 8 ? 20 : 25;
-    build("tank", "membraneTank", `Бак мембранный ${volume} л`, 1, { kind: "tank", pressureBar, volumeLitres: volume, thread: volume === 8 ? "G3/4" : "G1", threadGender: "male" }, ["discharge:tank"], (parts, _product, findings) => {
+    const volume = settings.membraneTankVolume, fromInsertion = usesTankInsertion(settings);
+    const size = fromInsertion ? 25 : tankConnectionDn();
+    build("tank", "membraneTank", `Бак мембранный ${volume} л`, 1, { kind: "tank", pressureBar, volumeLitres: volume, thread: fromInsertion ? "G1" : "G3/4", threadGender: "male" }, [fromInsertion ? TANK_INSERTION_PORT_ID : "discharge:tank"], (parts, _product, findings) => {
       const port=collector.instrumentPorts?.find(p=>p.id==="tank");
-      if(!port||port.dn!==takeoffDn||port.threaded===false){const detail=port?`Для подключения бака нужен резьбовой сгон DN20; задан DN${port.dn}${port.threaded===false?" без резьбы":""}. Пересчитайте коллектор.`:"В правиле коллектора отсутствует отвод для бака.";parts.add("tank-takeoff-error","Подключение бака к коллектору DN20",1,detail);findings.push(detail);}
-      if(volume!==8){
-        const adapter=database.items.find(item=>item.id===TANK_ADAPTER_20_25_ID);
-        const transition=parts.add("tank-diameter-transition","Переход DN20 → DN25 · G3/4 ВР × G1 НР",1,"Сгон DN20 → футорка DN25 с внутренней резьбой 3/4 → кран DN25 → шланг → бак",adapter);
-        transition.technicalStatus="unverified";
-        transition.description = `Футорка латунная НР–ВР LD Pride 1×3/4 из базы. Схема принята пользователем. ${checkPressure ? "PN фитинга и потери давления в подводке требуют проверки. " : ""}В 3D соединительные детали не показываются.`;
-      }
+      if(!fromInsertion && (!port||port.dn!==size||port.threaded===false)){const detail=port?`Для подключения бака нужен резьбовой сгон DN20; задан DN${port.dn}${port.threaded===false?" без резьбы":""}. Пересчитайте коллектор.`:"В правиле коллектора отсутствует отвод для бака.";parts.add("tank-takeoff-error","Подключение бака к коллектору DN20",1,detail);findings.push(detail);}
       const valve = database.items.find(item => item.id === (size === 20 ? TANK_VALVE_20_ID : "шаровые-краны-001-r0195"));
-      const row = parts.add("tank-valve", `Отсечной шаровой кран DN${size} ВР/ВР`, 1, `Коллектор → кран → ${volume === 8 ? "бак" : "шланг → бак"}`, valve);
+      const row = parts.add("tank-valve", `Отсечной шаровой кран DN${size} ВР/ВР`, 1, fromInsertion ? "Боковой сгон DN25 напорной вставки → кран DN25 → шланг → бак" : "Коллектор → кран → бак", valve);
       if(size===20){
         row.name=valve?.family??"Кран DN20 PN40 с дренажем и воздухоотводчиком";
         row.description=String(valve&&field(valve,/^Источник цены$/i)||row.description);
@@ -181,7 +179,7 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
         }
       }
       if (!componentPressureLimit(valve)) { row.technicalStatus = "unverified"; row.description = `Исходная книга: кран бака. Не подтверждены ${checkPressure ? "PN, " : ""}стандарт резьбы и точный артикул.`; }
-      parts.flax("tank-thread-seals", volume===8?.2:.3, volume===8?"Сгон → кран → бак: два резьбовых стыка × 0,1 м.":"Сгон → переход DN20/DN25 → кран → шланг: три резьбовых стыка × 0,1 м; накидная гайка у бака уплотняется прокладкой.");
+      parts.flax("tank-thread-seals", .2, fromInsertion ? "Сгон DN25 → кран → шланг. Два стыка по 0,1 м. Накидная гайка у бака уплотняется прокладкой." : "Сгон → кран → бак: два резьбовых стыка × 0,1 м.");
       if (volume !== 8) {
         const hose = database.items.find(item => item.id === "мембранный-бак-002-r0012");
         const hoseRow = parts.add("tank-hose", "Угловая подводка STOUT 1″ НР–ВР", 1, config.hoseLengthMm ? `${config.hoseLengthMm} мм` : "Длина не задана", hose);

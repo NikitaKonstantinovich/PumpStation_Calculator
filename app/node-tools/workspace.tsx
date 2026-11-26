@@ -9,11 +9,15 @@ import { DataTree } from "./data-inspector";
 import { applyParameterWrites } from "./form-actions";
 import { evaluatePlan, migrateValues, OPERATIONS } from "./runtime";
 import { missingRuntimeOperations, NODE_RUNTIME_HEADER, NODE_RUNTIME_UPDATE_MESSAGE } from "./runtime-compatibility";
+import { useIncrementalCalculation } from "../use-incremental-calculation";
+import { WorkspacePass } from "./incremental-workspace";
+import { currentPublication } from "../engineering/runtime";
+import { publishedProgram } from "./product-execution";
 import { migrateProduct, productContexts, invalidateInactiveSelections } from "./product-state";
 import { diagnosticKey, type SavedTool, type ToolContext, type ToolProgram, type Values, type WorkspaceData } from "./schema";
 import type { UserRole } from "../user-types";
 import type { ProjectConfig, SettingsEntity } from "../project-config";
-import { ProductIdentityContext } from "./geometry-view";
+import { ProductIdentityContext, ProductModelScope } from "./geometry-view";
 import { ProductWindows } from "./product-windows";
 import { ProductAction, ProductActionsMenu } from "./product-actions-menu";
 import {ProductRibbon,type WindowRibbonActions} from "./product-ribbon";
@@ -47,6 +51,8 @@ type Loaded = {
   sourceVersions: Record<string, string>;
   sourceErrors?: Record<string, string>;
 };
+// Only the immutable publication is reusable across manifest loads in this tab.
+const browserPrograms = new Map<string, ToolProgram>();
 const pendingRuntimeLoads = new Map<string, Promise<Loaded>>();
 export function loadTools(version?: string, base?: Record<string, string>, sources?: Record<string, string>, algorithmId = DEFAULT_ALGORITHM, mode?: "manifest" | "initialize" | "refresh-station") {
   const query = new URLSearchParams();
@@ -77,6 +83,15 @@ async function fetchRuntime(url: string): Promise<Loaded> {
   const body = await response.json();
   if (!response.ok) throw Error(body.error ?? "Не удалось загрузить инструменты");
   if (missingRuntimeOperations(body.program, OPERATIONS).length) throw Error(NODE_RUNTIME_UPDATE_MESSAGE);
+  if (typeof window !== "undefined" && body.program.product) {
+    const key = JSON.stringify([body.algorithm.id, body.program.version]);
+    const existing = browserPrograms.get(key);
+    if (existing) body.program = existing;
+    else {
+      if (browserPrograms.size >= 20) browserPrograms.delete(browserPrograms.keys().next().value!);
+      browserPrograms.set(key, publishedProgram(body.program));
+    }
+  }
   return body;
   } catch(error) {
     if(signal.aborted)throw Error("Сервер не завершил загрузку инструментов за 90 секунд. Повторите загрузку.");
@@ -198,6 +213,8 @@ function workspacePins(data: WorkspaceData) {
     sources: JSON.stringify(data.product?.sourceVersions ?? first?.sourceVersions)
   };
 }
+function unavailableProduct(): never { throw Error("Загружаем граф"); }
+
 function ProductTool({
   toolId,
   data,
@@ -371,7 +388,17 @@ function NodeWorkspaceContent({
   }
   const tools = remote?.program.tools.filter(t => t.enabled !== false) ?? [];
   const contexts = useMemo(()=>remote ? productContexts(remote.program,working,remote.defaults,remote.role,catalogs.resources) : {},[remote,working,catalogs.resources]);
-  const evaluate = useMemo(()=>remote ? productEvaluator(remote.program,contexts) : ()=>{throw Error("Загружаем граф");},[remote,contexts]);
+  const rules=currentPublication();
+  const calculation = useIncrementalCalculation<{key:string;pass:WorkspacePass;evaluate:ReturnType<typeof productEvaluator>} | null>([remote,contexts,requestKey,working.product,rules], previous => {
+    if (!remote) return null;
+    const program=publishedProgram(remote.program);
+    const pass=new WorkspacePass(previous?.key===requestKey ? previous.pass.generation : undefined);
+    const evaluate=productEvaluator(program,contexts,pass.inputs(program,remote.role,working.product)?.nodes);
+    pass.finish(program,remote.role,working.product,evaluate.snapshot());
+    return {key:requestKey,pass,evaluate};
+  });
+  const session=calculation?.evaluate;
+  const evaluate = session ?? unavailableProduct;
   const identity = useMemo(() => {
     if (!remote || !working.product) return {needsCatalog:false};
     try { return workspaceStationName(remote.program,working,catalogs.resources,evaluate); }
@@ -390,11 +417,11 @@ function NodeWorkspaceContent({
     try { return {items:remote&&working.product&&controlsReady?workspaceControls(remote.program,evaluate):[],error:""}; }
     catch(e) { return {items:[],error:(e as Error).message}; }
   },[remote,working.product,evaluate,controlsReady]);
-  const options = useMemo(()=>remote ? remote.program.tools.filter(t=>t.enabled!==false && t.workspaceVisible!==false).map(t=>{
+  const options = useMemo(()=>remote && session ? remote.program.tools.filter(t=>t.enabled!==false && t.workspaceVisible!==false).map(t=>{
     let available=true;
-    try { available=toolAvailable(remote.program,t.id,contexts,catalogs.available); } catch { /* Input errors belong in the tool, not the menu. */ }
+    try { available=toolAvailable(remote.program,t.id,contexts,catalogs.available,session); } catch { /* Input errors belong in the tool, not the menu. */ }
     return {id:t.id,name:t.name,category:t.category,disabled:!available,reason:available?undefined:"контур не используется"};
-  }) : [],[remote,contexts,catalogs.available]);
+  }) : [],[remote,contexts,catalogs.available,session]);
   function changeData(next:WorkspaceData) {
     if(!remote)return;
     const checked=invalidateInactiveSelections(remote.program,next,remote.defaults,remote.role,catalogs.resources,catalogs.available);
@@ -410,7 +437,7 @@ function NodeWorkspaceContent({
     return()=>{live=false;window.clearInterval(timer);window.removeEventListener("algorithms-changed",check);window.removeEventListener("focus",check);};
   },[algorithmId]);
   useEffect(() => {
-    if (!assistantContextRef || !remote || !working.product || disabled) return;
+    if (!assistantContextRef || !remote || !session || !working.product || disabled) return;
     const read: NodeAssistantReader = async signal => {
       const available = new Set<CatalogSource>(catalogs.available);
       const resources = { ...catalogs.resources };
@@ -429,13 +456,14 @@ function NodeWorkspaceContent({
       ]);
       signal.throwIfAborted();
       const activeContexts = available.size === catalogs.available.size ? contexts : productContexts(remote.program, working, remote.defaults, remote.role, resources);
+      const reader = activeContexts === contexts ? session : productEvaluator(remote.program, activeContexts);
       return nodeAssistantProject({ program: remote.program, name: remote.algorithm.name, data: working, available, pendingInput,
-        evaluate: activeContexts === contexts ? evaluate : productEvaluator(remote.program, activeContexts),
-        isAvailable: id => toolAvailable(remote.program, id, activeContexts, available) });
+        evaluate: reader,
+        isAvailable: id => toolAvailable(remote.program, id, activeContexts, available, reader) });
     };
     assistantContextRef.current = read;
     return () => { if (assistantContextRef.current === read) assistantContextRef.current = null; };
-  }, [assistantContextRef, remote, working, disabled, catalogs.available, catalogs.resources, contexts, evaluate, pendingInput]);
+  }, [assistantContextRef, remote, working, disabled, catalogs.available, catalogs.resources, contexts, session, pendingInput]);
   if(disabled)return <main className="nt-workspace"><h1>{loaded?.algorithm.name ?? name}</h1><p>Продукт отключён администратором. Введённые данные остаются в этой вкладке.</p><button onClick={()=>update(working)}>Сохранить введённые данные</button><button onClick={()=>{const blob=new Blob([JSON.stringify({...project,workspace2:working},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="project.json";link.click();URL.revokeObjectURL(url);}}>Скачать проект</button><button onClick={back}>Мои проекты</button><p>{status}</p></main>;
   const archived = Object.keys(working.tools).filter(id => !tools.some(t => t.id === id));
   const ribbon=(windows?:WindowRibbonActions)=><ProductRibbon storageKey={"product-ribbon/1/"+[userId,algorithmId].map(encodeURIComponent).join("/")} name={loaded?.algorithm.name??name} windows={windows}
@@ -485,7 +513,7 @@ function NodeWorkspaceContent({
     if (remote.program.product) return <p>В меню «Действия продукта» нажмите «Применить актуальную версию продукта». Предыдущие значения сохранятся.</p>;
     return <RuntimeTool key={project.project.id+"/"+toolId} algorithmId={algorithmId} toolId={toolId} initial={working.tools[toolId]} applyProduct={apply} save={data=>changeData({...working,algorithmId,tools:{...working.tools,[toolId]:data}})}/>;
   }
-  return <main className="nt-workspace nt-product-workspace"><h1 className="visually-hidden">{loaded?.algorithm.name??name}</h1>{remote && tools.length>0 ? <ProductIdentityContext.Provider value={project.project}><ProductWindows renderToolbar={ribbon} notices={notices} detach={id=>{if(pendingInput){setError("Завершите ввод в поле перед открытием отдельной вкладки.");return;}detach(id);}} key={userId+"/"+algorithmId+"/"+project.project.id} userId={userId} algorithmId={algorithmId} projectId={project.project.id} tools={options} renderTool={renderTool}/></ProductIdentityContext.Provider> : <>{ribbon()}{notices}</>}</main>;
+  return <main className="nt-workspace nt-product-workspace"><h1 className="visually-hidden">{loaded?.algorithm.name??name}</h1>{remote && tools.length>0 ? <ProductIdentityContext.Provider value={project.project}><ProductModelScope.Provider value={JSON.stringify([requestKey,remote.role,rules.version])}><ProductWindows renderToolbar={ribbon} notices={notices} detach={id=>{if(pendingInput){setError("Завершите ввод в поле перед открытием отдельной вкладки.");return;}detach(id);}} key={userId+"/"+algorithmId+"/"+project.project.id} userId={userId} algorithmId={algorithmId} projectId={project.project.id} tools={options} renderTool={renderTool}/></ProductModelScope.Provider></ProductIdentityContext.Provider> : <>{ribbon()}{notices}</>}</main>;
 }
 export function NodeWorkspace(props:Parameters<typeof NodeWorkspaceContent>[0]) {
   return <ParameterDraftProvider key={props.userId+"/"+props.algorithmId+"/"+props.project.project.id}><NodeWorkspaceContent {...props}/></ParameterDraftProvider>;

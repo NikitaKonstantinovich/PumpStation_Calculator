@@ -1,7 +1,7 @@
 import { makeField, type NodeType } from "../engineering/schema";
 import type { Step } from "../engineering/engine";
 import { velocityRulesFor, type AppliedBaseValues } from "../base-values";
-import type { ComponentsDatabase } from "../component-database-types";
+import type { ComponentItem, ComponentsDatabase } from "../component-database-types";
 import type { CollectorCatalog } from "../collector-calculations";
 import type { ControlCabinet } from "../control-cabinet-selection";
 import type { SmartCabinet } from "../smart-cabinet-types";
@@ -9,6 +9,9 @@ import type { ToolContext, ToolProgram, Values } from "./schema";
 import { reonValveItems } from "../reon-valves";
 import { reonVibrationItems } from "../reon-vibration";
 import { withComponentMasses } from "../component-mass-catalog";
+import { withElectricalKitCatalog } from "../electrical-kit-catalog";
+import { withCollectorThreadEnds } from "../collector-threaded-outlets";
+import { derivedFlangeRows } from "../flange-verification";
 
 
 export type StationCatalogResources = {
@@ -29,11 +32,24 @@ export function stationCatalogNodeTypes(): NodeType[] {
 }
 const reonComponents = withComponentMasses([...reonValveItems, ...reonVibrationItems]);
 
-// Projects saved before REON was introduced keep their pinned catalogue, prices,
-// and base rules. Supply the REON rows needed for the current standard selection.
+const legacyBlueValve = (item: ComponentItem) =>
+  item.id.startsWith("reon:rsv811-blue-dn") && item.family.endsWith("синий корпус по заказу");
+
 function withReonComponents(resource: StationCatalogResources): StationCatalogResources {
-  if (resource.components.items.some(item => item.id.startsWith("reon:"))) return resource;
-  const items = [...resource.components.items, ...reonComponents];
+  const pinned = resource.components.items;
+  let items: ComponentItem[];
+  if (!pinned.some(item => item.id.startsWith("reon:"))) {
+    items = [...pinned, ...reonComponents];
+  } else {
+    if (!pinned.some(legacyBlueValve)) return resource;
+    items = pinned.map(item => {
+      if (!legacyBlueValve(item)) return item;
+      const redId = item.id.replace("-blue-", "-red-");
+      const red = pinned.find(other => other.id === redId) ?? reonValveItems.find(other => other.id === redId);
+      const prices = item.prices.length ? item.prices : red?.prices ?? item.prices;
+      return { ...item, family: item.family.replace(/ по заказу$/, ""), prices };
+    });
+  }
   return {
     ...resource,
     components: {
@@ -48,7 +64,11 @@ export function executeStationCatalog(step: Step, _values: Values, context: Tool
   if (step.operation !== "engineering.catalog") return undefined;
   const resource = context.resources?.station_catalog;
   if (!resource) return { resources: null, components: null, catalog: null, baseSettings: null, issues: [{ key: "", node: step.id, severity: "warning", message: "Справочники комплектации не загружены. Обновите источники продукта." }] };
-  const resolved = withReonComponents(resource);
+  const station = withReonComponents(resource);
+  const collectorCatalog = withCollectorThreadEnds(station.collectorCatalog ?? station.components.collectorCatalog, station.components.items);
+  const components = withElectricalKitCatalog(collectorCatalog === station.components.collectorCatalog ? station.components : { ...station.components, collectorCatalog });
+  derivedFlangeRows(resource.components.items, components.items, "station");
+  const resolved = components === station.components && collectorCatalog === station.collectorCatalog ? station : { ...station, components, collectorCatalog };
   return { resources: resolved, components: resolved.components, catalog: resolved.collectorCatalog, baseSettings: resolved.baseSettings, issues: [] };
 }
 

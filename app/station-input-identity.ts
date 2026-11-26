@@ -3,6 +3,8 @@ import type { CollectorsEntity } from "./collector-project";
 import { MAX_WORKING_PUMPS } from "./pump-counts";
 import { baseSettingsIdentity } from "./base-values";
 import { FRAME_RULE_REVISION } from "./frame-selection";
+import { FIRE_PUMP_INSTRUMENTS_REVISION, needsFirePumpRelays } from "./fire-pump-instruments";
+import { TANK_LAYOUT_REVISION, usesTankInsertion } from "./tank-connection";
 
 export const secondaryStationEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || settings.stationType === "fire" && settings.jockeyPump;
 
@@ -16,5 +18,7 @@ export function validStationInput(input: InputEntity) {
 export function specificationSourceFingerprint(project: ProjectConfig) {
   const e = project.entities, settings = e["station-settings"] as SettingsEntity, collectors = e["station-collectors"] as CollectorsEntity;
   return JSON.stringify([FRAME_RULE_REVISION, e["system-input"], secondaryStationEnabled(settings) ? e["system-input-2"] : null, baseSettingsIdentity(settings), e["station-dn"],
-    ...[collectors.suction, collectors.discharge].map(card => [card.overrides, card.spacing1, card.spacing2, card.eccentric])]);
+    ...[collectors.suction, collectors.discharge].map(card => [card.overrides, card.spacing1, card.spacing2, card.eccentric]),
+    ...(usesTankInsertion(settings) ? [TANK_LAYOUT_REVISION] : []),
+    ...(needsFirePumpRelays(settings, e["system-input"] as InputEntity) ? [FIRE_PUMP_INSTRUMENTS_REVISION] : [])]);
 }

@@ -1,15 +1,19 @@
 "use client";
+import { useIncrementalCalculation } from "../use-incremental-calculation";
+import { prepareAssembly } from "./incremental-assembly";
+import { currentPublication } from "../engineering/runtime";
 import { sharedToolRequest } from "../shared-tool-request";
 import { refreshSavedDischargeInstruments } from "./instrument-assemblies";
+import { editorWithoutSeparateCabinet, removeSeparateCabinet } from "./separate-cabinet";
 
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ModelEntity, ProjectConfig, SpecEntity } from "../project-config";
+import type { ModelEntity, ProjectConfig, SettingsEntity, SpecEntity } from "../project-config";
 import type { Pump } from "../pump-catalog";
 import { useRuntimeDiagnostic } from "../diagnostics-ui";
 import {
-  addManualPipe, assemblyBounds, buildAssembly, componentBounds, connectionIssues, createHistory, dimensions,
-  distance, worldPoint, editComponent, emptyEditor, execute, mergeAssembly, pumpConnectionsRecovered, recoverInlinePumpModels, recoverPumpConnections, recoverCollectorNipples, recoverEmptyCollectors, recoverLostInsertions, recoverThreadedLineGeometry, recoverInlineDischargeValvePose, pipePoints, redo, routeLength, setAutomaticRoute,
-  sourceFingerprint, undo, combineProfiles, refreshModelAssets, canSetCrvInlet, setCrvInlet, refreshSavedVerticalFrame, type Assembly, type Component, type Edit, type EditorState, type ProfileCatalog, type Vec3,
+  addManualPipe, assemblyBounds, componentBounds, connectionIssues, createHistory, dimensions,
+  distance, worldPoint, editComponent, emptyEditor, execute, mergeAssembly, pumpConnectionsRecovered, recoverInlinePumpModels, recoverPumpConnections, recoverCollectorNipples, recoverEmptyCollectors, recoverLostInsertions, recoverMissingCabinet, recoverThreadedLineGeometry, recoverInlineDischargeValvePose, pipePoints, redo, routeLength, setAutomaticRoute,
+  sourceFingerprint, undo, combineProfiles, refreshModelAssets, canSetCrvInlet, setCrvInlet, refreshSavedVerticalFrame, recoverChlftDrawing, type Assembly, type Component, type Edit, type EditorState, type ProfileCatalog, type Vec3,
 } from "./model";
 import type { ViewportHandle, EditorMode } from "./viewport";
 import { SnapDialog } from "./snap-dialog";
@@ -33,6 +37,7 @@ import "./editor.css";
 import { CadComponents, CadWarnings } from "../cad-export-menu";
 
 const Viewport = lazy(() => import("./viewport"));
+const EMPTY_ASSEMBLY:Assembly = {version:1,sourceFingerprint:"",components:[]};
 const EMPTY_PROFILES: ProfileCatalog = { version: 1, profiles: {} };
 const EMPTY_LINES: LineCatalog = { version: 1, revision: "pending", items: {}, issues: [] };
 const MODEL_SECTIONS = ["Модель", "Предупреждения SOLIDWORKS", "Комплектующие"] as const;
@@ -51,8 +56,8 @@ function NumberField({ label, value, disabled = false, min, onCommit }: { label:
   return <label className="model-editor__number"><span>{label}</span><input aria-label={label} type="text" inputMode="decimal" disabled={disabled} value={draft ?? String(Number(value.toFixed(2)))} onChange={e => setDraft(e.target.value)} onBlur={() => { if (cancelBlur.current) { cancelBlur.current = false; return; } commit(); }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { cancelBlur.current = true; setDraft(null); e.currentTarget.blur(); } }}/></label>;
 }
 
-export function ModelTool({ project, catalogue, entity, onChange, cameraScope = "station-model" }: {
-  project: ProjectConfig; catalogue: Pump[]; entity: ModelEntity; onChange: (next: ModelEntity) => void; cameraScope?: string;
+export function ModelTool({ project, catalogue, entity, onChange, cameraScope = "station-model", incremental = false }: {
+  project: ProjectConfig; catalogue: Pump[]; entity: ModelEntity; onChange: (next: ModelEntity) => void; cameraScope?: string; incremental?:boolean;
 }) {
   const cameraKey = "psc-3d-camera-v1:" + JSON.stringify([project.project.id, cameraScope]);
   const [profiles, setProfiles] = useState<ProfileCatalog | null>(null), [catalogError, setCatalogError] = useState("");
@@ -63,11 +68,15 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const [treeOpen, setTreeOpen] = useState(true), [propertiesOpen, setPropertiesOpen] = useState(false);
   const [compactPanels, setCompactPanels] = useState(false);
   const [lineResponse, setLineResponse] = useState<{ key: string; data: LineCatalog }>();
-  const [lineError, setLineError] = useState("");
+  const [lineFailure,setLineFailure]=useState<{key:string;message:string}>();
   const [lineReload, setLineReload] = useState(0);
   const lineIds = JSON.stringify(lineGeometryIds(project));
   const lineRequestKey = JSON.stringify([project.project.id, lineIds, lineReload]);
   const lineData = lineResponse?.key === lineRequestKey ? lineResponse.data : undefined;
+  const lineError=lineFailure?.key===lineRequestKey ? lineFailure.message : "";
+  // An edit can select new line fittings. Wait for their actual data (or the
+  // normal failure fallback) before building the graph-dependent model.
+  const waiting=incremental && (!profiles || !lineData && !lineError);
   const requestedLineRefresh = useRef<{ key: string; fingerprint: string }>(undefined);
   const lineRecoveryKey = useRef<string>(undefined);
   const [mode, setMode] = useState<EditorMode>("translate");
@@ -94,15 +103,20 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   // Project loading already validates saved geometry. Rebuilding it here made
   // the next selection event persist a different set of physical fasteners.
   const [initial] = useState(emptyEditor);
-  const editor = entity.editor ?? initial;
-  const snaps = editor.objectSnaps ?? defaultSnaps();
-  const generated = useMemo(() => buildAssembly(project, catalogue, profiles ?? EMPTY_PROFILES, lineData ?? EMPTY_LINES), [project, catalogue, profiles, lineData]);
+  const savedEditor = entity.editor ?? initial;
+  const cabinetSeparate = (project.entities["station-settings"] as SettingsEntity | undefined)?.cabinetSeparate === true;
   const spec = project.entities["station-spec"] as SpecEntity | undefined;
-  const recovered = useMemo(() => editor.assembly ? recoverCollectorNipples(editor.assembly, generated) : undefined, [editor.assembly, generated]);
+  const editor = useMemo(() => editorWithoutSeparateCabinet(savedEditor, cabinetSeparate, spec?.items), [savedEditor, cabinetSeparate, spec]);
+  const snaps = editor.objectSnaps ?? defaultSnaps();
+  const rules=currentPublication();
+  const calculation=useIncrementalCalculation<ReturnType<typeof prepareAssembly> | undefined>([project,catalogue,profiles,lineData,rules,incremental,waiting],
+    previous=>waiting ? undefined : prepareAssembly(project,catalogue,profiles??EMPTY_PROFILES,lineData??EMPTY_LINES,incremental ? previous : undefined));
+  const generated=calculation?.assembly??EMPTY_ASSEMBLY;
+  const recovered = useMemo(() => !waiting && editor.assembly ? recoverCollectorNipples(editor.assembly, generated) : undefined, [editor.assembly, generated,waiting]);
   const assembly = useMemo(() => {
     if (!recovered) return generated;
     const repaired = recoverInlinePumpModels(recoverEmptyCollectors(recovered, generated), generated);
-    const withFrame = profiles && lineData && catalogue.length ? refreshSavedVerticalFrame(repaired, generated) : repaired;
+    const withFrame = profiles && lineData && catalogue.length ? refreshSavedVerticalFrame(recoverChlftDrawing(repaired, generated), generated) : repaired;
     return refreshSavedDischargeInstruments(withFrame, generated);
   }, [recovered, generated, profiles, lineData, catalogue.length]);
   const missingPlane = useMemo(() => snaps.plane === "face" && !workingPlane(snaps, snapGeometry(assembly)), [snaps, assembly]);
@@ -119,7 +133,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const specification = specificationModels(project), availablePumpKeys = availableSpecificationPumpKeys(generated);
   const pendingPreparation = specificationPreparationItems(specification, catalogue, availablePumpKeys);
   const specificationPrepared = specification.length > 0 && specification.every(item => availablePumpKeys.has(item.key));
-  const preparation = useModelPreparation(project.project.id, pendingPreparation, !!profiles && !!catalogue.length, async job => {
+  const preparation = useModelPreparation(project.project.id, pendingPreparation, !waiting && !!profiles && !!catalogue.length, async job => {
     if (job.projectId !== latest.current.project.project.id || !mounted.current) return;
     const before = latest.current;
     const planned = refreshModelAssets(before.assembly, before.project, before.catalogue, combineProfiles(before.profiles ?? EMPTY_PROFILES, job.profiles), before.lineData);
@@ -152,15 +166,15 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const recoveredPumps = assembly.components.filter(saved => generated.components.some(fresh => pumpConnectionsRecovered(saved, fresh)));
   const issues = useMemo(() => connectionIssues(assembly), [assembly]);
   const sourceWarnings = assembly.components.filter(c => !isHardwareRow(c) && (c.kind === "pump" || c.kind === "equipment")).map(c => c.sourceNote);
-  const diagnostic = [...(stale ? ["Состав установки изменён. Обновите состав в 3D-редакторе; ручная компоновка сохранена."] : []), ...issues.map(i => i.message), catalogError, assetError, lineError, ...(lineData?.issues ?? [])].filter(Boolean).join("\n");
+  const diagnostic = waiting ? "" : [...(stale ? ["Состав установки изменён. Обновите состав в 3D-редакторе; ручная компоновка сохранена."] : []), ...issues.map(i => i.message), catalogError, assetError, lineError, ...(lineData?.issues ?? [])].filter(Boolean).join("\n");
   useRuntimeDiagnostic("model", "assembly", diagnostic, "warning");
   useEffect(() => {
     const controller = new AbortController();
     const load = lineReload ? fetch : sharedToolRequest;
     void load("/api/model-line-data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: JSON.parse(lineIds) }), signal: controller.signal })
       .then(async response => { const data = await response.json(); if (!response.ok || data.version !== 1) throw new Error(data.error ?? "Некорректные данные обвязки"); return data as LineCatalog; })
-      .then(data => { if (!controller.signal.aborted) { setLineResponse({ key: lineRequestKey, data }); setLineError(""); } })
-      .catch(error => { if (!controller.signal.aborted) setLineError(`Геометрия обвязки: ${error.message}. Сохранённая сборка остаётся доступной.`); });
+      .then(data => { if (!controller.signal.aborted) { setLineResponse({ key: lineRequestKey, data }); setLineFailure(undefined); } })
+      .catch(error => { if (!controller.signal.aborted) setLineFailure({key:lineRequestKey,message:`Геометрия обвязки: ${error.message}. Сохранённая сборка остаётся доступной.`}); });
     return () => controller.abort();
   }, [lineIds, lineRequestKey, lineReload]);
   useEffect(() => {
@@ -174,10 +188,10 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
     const recover = !explicit && lineRecoveryKey.current !== lineRequestKey;
     lineRecoveryKey.current = lineRequestKey;
     const repair = (value: Assembly) => {
-      const restored = recoverLostInsertions(value, generated, spec.items);
+      const restored = recoverLostInsertions(recoverChlftDrawing(value, generated), generated, spec.items);
       const connected = recoverPumpConnections(recoverInlinePumpModels(restored, generated), generated);
       const updated = recover ? recoverThreadedLineGeometry(connected, generated) : connected;
-      return recoverInlineDischargeValvePose(updated, generated);
+      return recoverMissingCabinet(recoverInlineDischargeValvePose(updated, generated), generated, current.project);
     };
     const next = explicit ? mergeAssembly(current.assembly, generated) : repair(saved);
     if (next === saved) return;
@@ -254,8 +268,12 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
     onChange({ ...entity, mode: value === "editor" ? "editor" : "preview", editor: { ...editor, assembly: editor.assembly ?? generated } });
   };
   const changeParameter = (c: Component, key: keyof Component["parameters"], value: number) => edit(c.id, { parameters: { ...c.parameters, [key]: value } });
-  const undoEdit = () => { cancelOperation(); const next = undo(currentHistory); setHistory(next); update({ assembly: next.present }); };
-  const redoEdit = () => { cancelOperation(); const next = redo(currentHistory); setHistory(next); update({ assembly: next.present }); };
+  const restoreHistory = (next: typeof history) => {
+    cancelOperation();
+    const present = removeSeparateCabinet(next.present, cabinetSeparate, spec?.items);
+    setHistory(present === next.present ? next : { ...next, present });
+    update({ assembly: present });
+  };
   const numericPose = (c: Component, key: "position" | "rotation", axis: number, value: number) => {
     const next = [...c[key]] as Vec3;
     next[axis] = key === "position" && editor.snap ? Math.round(value / editor.snapStep) * editor.snapStep : value;
@@ -274,6 +292,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
       if (c) { update({ referencePoints: [...(editor.referencePoints ?? []), { id: crypto.randomUUID(), componentId: c.id, point: localPoint(c, point.point), approximate: point.approximate }] }); setMode("translate"); setOperationNote("Опорная точка сохранена. Её привязка включается в настройках."); }
     }
   };
+  if (waiting) return <div className="model-tool" ref={toolRoot} role="status" aria-busy="true">Загрузка данных 3D-модели…</div>;
   const bounds = assemblyBounds(assembly);
   const selectedBounds = selected ? componentBounds(assembly, selected) : null;
   const transformDisabled = !selected || selected.locked || Boolean(selected.routing?.automatic);
@@ -312,7 +331,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
         <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => commit(mergeAssembly(assembly, generated))}>Обновить состав</button>
         <button type="button" disabled={!catalogue.length || !profiles || !lineData} onClick={() => setResetOpen(true)}>Автокомпоновка</button>
         <span className="model-editor__separator"/>
-        <button type="button" onClick={undoEdit} disabled={!currentHistory.past.length} title="Отменить последнее изменение модели" aria-label="Отменить изменение модели">↶</button><button type="button" onClick={redoEdit} disabled={!currentHistory.future.length} title="Повторить изменение модели" aria-label="Повторить изменение модели">↷</button>
+        <button type="button" onClick={() => restoreHistory(undo(currentHistory))} disabled={!currentHistory.past.length} title="Отменить последнее изменение модели" aria-label="Отменить изменение модели">↶</button><button type="button" onClick={() => restoreHistory(redo(currentHistory))} disabled={!currentHistory.future.length} title="Повторить изменение модели" aria-label="Повторить изменение модели">↷</button>
         <span className="model-editor__separator"/>
         <button type="button" aria-pressed={mode === "translate"} onClick={() => activate("translate")}>Переместить</button><button type="button" aria-pressed={mode === "rotate"} onClick={() => activate("rotate")}>Повернуть</button><button type="button" aria-pressed={mode === "measure"} onClick={() => { activate("measure"); setMeasurement([]); }}>Измерить</button>
         <button type="button" onClick={() => viewport.current?.fit()}>Показать всё</button>

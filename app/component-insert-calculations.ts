@@ -3,7 +3,7 @@ import { flangeKinds, positive, THREAD_SIZES, WELD_RATES } from "./collector-cal
 import type { InsertPaintingRate } from "./component-painting";
 import type { SensorPressureAcceptance } from "./component-sensor-nipples";
 import { planFlangeBoring, type FlangeBoringPolicy, type FlangeBoringRate, type FlangeBoringOperation } from "./component-flange-boring";
-import { selectInsertVariants } from "./component-insert-variants";
+import { insertVariantSlot, selectInsertVariants } from "./component-insert-variants";
 import { minimumStandardBoltLength } from "./joint-fastener-length";
 
 export type InsertMaterial = "aisi304" | "st20";
@@ -18,6 +18,7 @@ export type InsertPart = {
   pn: number | null; geometry: InsertGeometry; outerDiameter: number | null; outerDiameterSmall: number | null;
   wallThickness: number | null; wallThicknessSmall: number | null; lengthMm: number | null;
   thicknessMm: number | null; thread: string | null; threadGender: "male" | "female" | null;
+  threadLengthMm?: number | null;
   boreDiameterMm?: number | null;
   requiredPipeOuterDiameterMm?: number;
   supportedPipeOuterDiametersMm?: number[];
@@ -30,6 +31,7 @@ export type InsertPart = {
   origin?: "original" | "supplement";
   lengthAssumptionSource?: string;
   standardLengthSource?: string;
+  excludedFromStandardInserts?: true;
 };
 export type InsertEndRule = {
   connection: InsertConnection; material: InsertMaterial; dn: number; pn: number;
@@ -39,6 +41,7 @@ export type InsertEndRule = {
 };
 export type InsertBoltReference = {
   dn: number; pn: number; material: InsertMaterial; model: string; threadDiameterMm: number;
+  fastener?: "stud";
   minimumLengthMm: number | null; standardLengthMm: number | null;
   componentId: string | null; source: string;
   leftConnection?: InsertConnection; rightConnection?: InsertConnection;
@@ -53,11 +56,11 @@ export type InsertReducerSeatingApproval = { id: string; reducerId: string; redu
 /** Engineering decisions are explicit, sourced inputs, never inferred from names or missing cells. */
 export type InsertEngineering = {
   connectionPairs: Array<{ left: InsertConnection; right: InsertConnection; source: string }> | null;
-  flangedEndExclusions?: { dns: number[]; source: string };
+  flangedEndExclusions?: { dns: number[]; source: string; compactPumpAdapter?: { dn: number; pn: number } };
   straightLength: { model: string; basis: "standard-bolt" | "minimum-bolt"; source: string } | null;
   endRules: InsertEndRule[];
   looseFlangeInBom: { include: boolean; source: string } | null;
-  sensorNipple: { dn: number; threadGender: "male" | "female"; withPlug?: boolean; source: string } | null;
+  sensorNipple: { dn: number; threadGender: "male" | "female"; orientation?: "side"; weldOnStubIds?: string[]; withPlug?: boolean; source: string } | null;
   sensorNipplePn25Allowance?: { pn: number; source: string; parts: Array<{ componentId: string; material: InsertMaterial; dn: number; pressureBar: number; maxTemperatureC: number }> };
   boltReferences: InsertBoltReference[];
   collarSelections?: InsertCollarSelection[];
@@ -82,13 +85,13 @@ export type InsertConfiguration = {
   version: 1; dnLarge: number; dnSmall: number | null; pn: number | null; material: InsertMaterial; geometry: InsertGeometry;
   base: string; left: { connection: InsertConnection; part: string | null; looseFlange: string | null };
   right: { connection: InsertConnection; part: string | null; looseFlange: string | null };
-  sensor: { requested: boolean; dn: number | null; gender: string | null; part: string | null; plug: string | null };
+  sensor: { requested: boolean; dn: number | null; gender: string | null; orientation?: "side"; part: string | null; plug: string | null };
   baseLengthMm: number | null; axialLeftMm: number | null; axialRightMm: number | null;
   flangeBores?: Array<{ side: "left" | "right"; targetBoreMm: number | null }>;
   extension?: { side: "left"; part: string | null; lengthMm: number | null };
   /** Audit-only input: physical identity uses actual axial additions, not this choice. */
   seating?: InsertSeatingSettings;
-  construction?: "compact-threaded";
+  construction?: "compact-threaded" | "pipe-threaded";
 };
 export type InsertCalculation = {
   identityKey: string; configuration: InsertConfiguration; catalogVersion: string; name: string;
@@ -100,7 +103,7 @@ export type InsertCalculation = {
   machining?: FlangeBoringOperation[];
   extension?: { side: "left"; componentId: string | null; lengthMm: number | null };
   /** Nonblocking project assumptions, persisted in the audit but not physical identity. */
-  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "flange-nominal-fit" | "reducer-analogue-length" | "standard-reducer-length"; message: string; source: string }>;
+  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "tank-nipple-pressure-check" | "flange-nominal-fit" | "reducer-analogue-length" | "standard-reducer-length"; message: string; source: string }>;
   assemblyDecisions?: Array<{ code: "reducer-flange-seating"; ruleId: string; side: "left" | "right"; depthMm: number; message: string; source: string }>;
   selection?: { slot: string; candidateCount: number; reason: string; source: string; alternatives: Array<{ identityKey: string; componentIds: string[]; complete: boolean }> };
 };
@@ -113,6 +116,17 @@ export const insertGeometryLabel = (geometry: InsertGeometry) => ({ straight: "�
 export const insertConnectionLabel = (connection: InsertConnection) => ({ flanged: "фланец", collar: "воротник", threaded: "резьба" })[connection];
 const validDimension = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const hasSource = (value: string | null | undefined) => typeof value === "string" && value.trim().length > 0;
+export const INSERTION_SENSOR_LENGTH_MM = 60;
+export function tankNipplePressureCheck(name: string, partPn: unknown, insertPn: number | null) {
+  return { code: "tank-nipple-pressure-check" as const, message: "Проверьте PN бокового сгона DN25 перед монтажом.",
+    source: `${name} · ${positive(partPn) ? "PN сгона " + partPn : "PN сгона в каталоге не указан"}. PN вставки ${insertPn ?? "?"}.` };
+}
+export function tankNippleLayoutLength(part: InsertPart) {
+  if (positive(part.lengthMm) && hasSource(part.dimensionSources.lengthMm)) {
+    return { value: part.lengthMm, source: part.dimensionSources.lengthMm };
+  }
+  return { value: INSERTION_SENSOR_LENGTH_MM, source: "При отсутствии каталожной длины сгона для компоновки приняты 60 мм по проектному размеру сгона DN15." };
+}
 const confirmedCollarAssembly = (engineering: InsertEngineering) => {
   const rule = engineering.collarAssembly;
   return rule && rule.insertionDepthMm === 0 && rule.weldGapMm === 0 && hasSource(rule.source)
@@ -155,10 +169,14 @@ export function insertCatalogMetadata(catalog: InsertCatalog) {
   else if (!catalog.engineering.boltReferences.length) engineeringIssues.push("Нет данных подбора стандартного болта затвора; таблица двух фланцев не применяется");
   if (!catalog.engineering.endRules.length && !confirmedCollarAssembly(catalog.engineering)) engineeringIssues.push(catalog.engineering.flangeAssembly ? "Для воротников нужны осевые размеры и схема посадки; для приварных фланцев принят отступ торца 5 мм" : "Не подтверждены осевые добавки фланцев и воротников с учётом посадки основной детали");
   if (!catalog.engineering.looseFlangeInBom) engineeringIssues.push("Не подтверждено включение свободных фланцев в состав и стоимость воротниковой вставки");
-  if (!catalog.engineering.sensorNipple) engineeringIssues.push("Не подтверждены DN и исполнение сгона датчика/реле давления");
+  if (!catalog.engineering.sensorNipple) engineeringIssues.push("Не подтверждены DN и исполнение приварного сгона вставки");
   if (!catalog.parts.some(part => part.kind === "threadEnd")) engineeringIssues.push("В каталоге нет подтверждённых резьбовых концов вставки с PN, длиной и технологией присоединения; предел резьбы — 2 дюйма");
   const excluded = catalog.engineering.flangedEndExclusions?.dns ?? [];
-  const connectionNotes = excluded.length ? [`Концы ${excluded.map(dn => `DN${dn}`).join(", ")} используются только в резьбовом исполнении. Фланцы и воротники исключены для каждого конца, в том числе у переходов. Без подтверждённых резьбовых концевых деталей эти варианты не формируются.`] : [];
+  const adapter = catalog.engineering.flangedEndExclusions?.compactPumpAdapter;
+  const smallDns = excluded.map(dn => `DN${dn}`).join(", ");
+  const connectionNotes = excluded.length ? [adapter
+    ? `Для ${smallDns} основное исполнение резьбовое. Для фланцевого патрубка насоса DN${adapter.dn} PN${adapter.pn} также рассчитывается компактная вставка фланец–резьба без бокового сгона.`
+    : `Концы ${smallDns} используются только в резьбовом исполнении. Фланцы и воротники исключены для каждого конца, в том числе у переходов. Без подтверждённых резьбовых концевых деталей эти варианты не формируются.`] : [];
   connectionNotes.push("Фланцевое исполнение каждого конца определяется общим правилом коллекторов: AISI304 при DN ≤ 200 и PN10/PN16 — воротник; при PN25, DN > 200 или материале СТ20 — приварной фланец. Наличие в базе других фланцев не создаёт дополнительные исполнения. Резьбовые концы до 2 дюймов допускаются только при подтверждённых исходных данных.");
   if (catalog.engineering.variantSelection) connectionNotes.push("На сочетание DN, PN, материала, геометрии, соединений и сгона показывается одна позиция. Приоритет — полный расчёт и комплектующие исходной базы; подходящий аналог используется при необходимости. Разные допустимые типы соединений остаются отдельными строками.");
   if (catalog.engineering.flangeBoring) connectionNotes.push("Предусмотрена расточка приварных фланцев под наружный диаметр трубы/перехода. Обработка учитывается отдельно для каждого конца; до подтверждения посадочного зазора и тарифа строки с расточкой остаются неполными.");
@@ -167,14 +185,15 @@ export function insertCatalogMetadata(catalog: InsertCatalog) {
   if (catalog.engineering.reducerReadyBoreSeating?.source) connectionNotes.push("Для переходов с известной толщиной и подходящим готовым отверстием фланца принят общий отступ торца 5 мм: глубина посадки b−5. Это проектное решение сборки, сохраняемое отдельно от обмеров профиля; нехватка размеров и необходимость расточки продолжают проверяться.");
   if (catalog.engineering.reducerSeatingApprovals?.some(rule => rule.id.startsWith("grossner-seating-") && hasSource(rule.source))) connectionNotes.push("В базе сохранены прежние размеры и решения посадки фланцев Grossner для DN50–32 PN10/16. Новый расчёт этих вставок использует воротники по общему правилу коллекторов.");
   if (catalog.engineering.reducerSeatingApprovals?.some(rule => rule.id.startsWith("newkey-seating-") && hasSource(rule.source))) connectionNotes.push("Для концентрического и эксцентрического переходов AISI304 DN50–32 PN25 с Newkey принята такая же посадка: 15 мм на DN50 и 13 мм на DN32, с отступом торца 5 мм. Решение сохраняется в расчёте; дополнительной трубы нет.");
-  if (catalog.engineering.sensorNipplePn25Allowance?.pn === 25 && hasSource(catalog.engineering.sensorNipplePn25Allowance.source)) connectionNotes.push("PN25 со сгоном DN15 разрешён к расчёту и выгрузке с предупреждением по проектному решению. Принятые пределы самих сгонов сохраняются: СТ20 — 16 бар, AISI304 — 20 бар, до +40 °C. Пригодность при 25 бар не подтверждена; остальные проверки остаются обязательными.");
-  for (const part of catalog.parts.filter(part => part.kind === "nipple" && part.pressureAcceptance)) {
+  if (catalog.engineering.sensorNipple?.dn === 15 && catalog.engineering.sensorNipplePn25Allowance?.pn === 25 && hasSource(catalog.engineering.sensorNipplePn25Allowance.source)) connectionNotes.push("PN25 со сгоном DN15 разрешён к расчёту и выгрузке с предупреждением по проектному решению. Принятые пределы самих сгонов сохраняются: СТ20 — 16 бар, AISI304 — 20 бар, до +40 °C. Пригодность при 25 бар не подтверждена; остальные проверки остаются обязательными.");
+  if (catalog.engineering.sensorNipple?.orientation === "side") connectionNotes.push(catalog.engineering.sensorNipple.source);
+  for (const part of catalog.parts.filter(part => part.kind === "nipple" && part.dn === catalog.engineering.sensorNipple?.dn && part.pressureAcceptance)) {
     const accepted = part.pressureAcceptance!;
     connectionNotes.push(`Сгон DN${part.dn} ${insertMaterialLabel(part.material)}: принято ${accepted.pressureBar} бар при температуре среды до +${accepted.maxTemperatureC} °C. Эти условия сохраняются в расчёте; при более высокой температуре требуется отдельная проверка.`);
   }
   // Availability describes source geometries, including incomplete calculations.
   // Supplier duplicates and different PN do not duplicate the geometry hint.
-  const reducerAvailability = [...new Map(catalog.parts.filter(part => part.kind === "reducer").map(part => [
+  const reducerAvailability = [...new Map(catalog.parts.filter(part => part.kind === "reducer" && !part.excludedFromStandardInserts).map(part => [
     `${part.material}:${part.dn}:${part.geometry}`, { material: part.material, dn: part.dn, geometry: part.geometry },
   ])).values()];
   return { dns: catalog.nominalDns, materials: catalog.materials, pressures: [...new Set(catalog.parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.pn).filter(positive))].sort((a, b) => a - b), engineeringIssues: [...new Set(engineeringIssues)], connectionNotes, reducerAvailability };
@@ -186,7 +205,8 @@ export function insertPartIdentity(part: InsertPart): string {
     part.outerDiameter, part.outerDiameterSmall, part.wallThickness, part.wallThicknessSmall,
     part.lengthMm, part.thicknessMm, part.boreDiameterMm ?? null, part.cylindricalLengthLargeMm ?? null, part.cylindricalLengthSmallMm ?? null, part.thread, part.threadGender, part.standard,
     ...(part.lipOuterDiameterMm == null ? [] : [{ lipOuterDiameterMm: part.lipOuterDiameterMm }]),
-    ...(part.compatiblePns ? [{ compatiblePns: [...part.compatiblePns].sort((a, b) => a - b) }] : [])]);
+    ...(part.compatiblePns ? [{ compatiblePns: [...part.compatiblePns].sort((a, b) => a - b) }] : []),
+    ...(part.threadLengthMm == null ? [] : [{ threadLengthMm: part.threadLengthMm }])]);
 }
 
 export function deduplicateInsertParts(parts: InsertPart[]): InsertPart[] {
@@ -203,11 +223,11 @@ export function deduplicateInsertParts(parts: InsertPart[]): InsertPart[] {
 }
 
 type End = { connection: InsertConnection; part?: InsertPart; looseFlange?: InsertPart; warnings: string[] };
-function endsFor(dn: number | null, pn: number | null, material: InsertMaterial, catalog: InsertCatalog, pipeOuter: number | null): End[] {
+function endsFor(dn: number | null, pn: number | null, material: InsertMaterial, catalog: InsertCatalog, pipeOuter: number | null, pumpAdapter = false): End[] {
   const parts = catalog.parts.filter(part => part.dn === dn && (part.pn === pn || (pn !== null && part.compatiblePns?.includes(pn)) || (catalog.engineering.compactThreaded && part.kind === "threadEnd" && positive(pn) && positive(part.pn) && part.pn >= pn)) && part.material === material);
   // Intentional scope exclusions must not become fabricated incomplete flange ends.
   // Evaluate each DN independently so a reducer can keep an eligible mixed pair.
-  if (dn !== null && catalog.engineering.flangedEndExclusions?.dns.includes(dn)) {
+  if (!pumpAdapter && dn !== null && catalog.engineering.flangedEndExclusions?.dns.includes(dn)) {
     return parts.filter(part => part.kind === "threadEnd" && validThreadEnd(part)).map(part => ({ connection: "threaded", part, warnings: [] }));
   }
   // Apply the same material/DN/PN rule as collectors and line specifications,
@@ -235,10 +255,14 @@ function endsFor(dn: number | null, pn: number | null, material: InsertMaterial,
 
 export function insertName(geometry: InsertGeometry, dnLarge: number, dnSmall: number | null, material: InsertMaterial, left: InsertConnection, right: InsertConnection, withSensorNipple: boolean, threadLeft?: string | null, threadRight?: string | null): string {
   const size = (dn: number | null, connection: InsertConnection, thread?: string | null) => connection === "threaded" ? thread ?? (dn !== null ? THREAD_SIZES[dn] : null) ?? `резьба DN${dn ?? "?"} (уточнить)` : `Dn${dn ?? "?"}`;
-  return `Вставка ${geometry === "eccentric" ? "Э " : ""}${size(dnLarge, left, threadLeft)}-${size(dnSmall, right, threadRight)} ${insertMaterialLabel(material)}${withSensorNipple ? " t" : ""}`;
+  const suffix = withSensorNipple ? " t" : "";
+  return `Вставка ${geometry === "eccentric" ? "Э " : ""}${size(dnLarge, left, threadLeft)}-${size(dnSmall, right, threadRight)} ${insertMaterialLabel(material)}${suffix}`;
 }
 
-function calculateVariant(base: InsertPart, left: End, right: End, input: InsertRequest, catalog: InsertCatalog, operatingPn = base.pn): InsertCalculation {
+const tankBodyMinimum = "Минимальная длина основы под боковой сгон";
+const tankLengthRule = "Сгон расположен посередине основы. Первый целый миллиметр выше наружного диаметра сгона плюс удвоенный наибольший заход концевой детали или резьбы.";
+
+function calculateVariant(base: InsertPart, left: End, right: End, input: InsertRequest, catalog: InsertCatalog, operatingPn = base.pn, threadedPipe = false): InsertCalculation {
   const compact = base.kind === "threadEnd";
   const dnLarge = base.dn, dnSmall = base.kind === "pipe" || compact ? base.dn : base.dnSmall, pn = operatingPn, material = base.material;
   const engineering = catalog.engineering;
@@ -261,12 +285,12 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
   if (base.standardLengthSource) assumptions.push({ code: "standard-reducer-length", message: `Длина перехода ${base.lengthMm} мм принята по стандартному исполнению в пределах проектного допуска.`, source: base.standardLengthSource });
   const machining: FlangeBoringOperation[] = [];
   const addDimension = (name: string, value: number | null, source: string | null) => { dimensions.push({ name, value, unit: "мм", source }); };
-  const addPart = (role: string, part: InsertPart | undefined, quantity: number | null) => {
+  const addPart = (role: string, part: InsertPart | undefined, quantity: number | null, index = bom.length) => {
     if (!part) { warnings.push(`Нет компонента для позиции «${role}»`); return; }
     warnings.push(...part.warnings);
     if (!positive(part.price)) warnings.push(`Нет достоверной цены: ${part.name} (${part.id})`);
     if (quantity === null) warnings.push(`Не определено количество: ${part.name}`);
-    bom.push({ role, componentId: part.id, kind: part.kind, name: part.name, quantity, unit: part.kind === "pipe" ? "м" : "шт.", unitPrice: positive(part.price) ? part.price : null, cost: positive(part.price) && quantity !== null ? quantity * part.price : null, source: part.source });
+    bom.splice(index, 0, { role, componentId: part.id, kind: part.kind, name: part.name, quantity, unit: part.kind === "pipe" ? "м" : "шт.", unitPrice: positive(part.price) ? part.price : null, cost: positive(part.price) && quantity !== null ? quantity * part.price : null, source: part.source });
   };
   const rate = (catalog.weldRates ?? WELD_RATES)[material];
   if (!positive(rate)) warnings.push(`Нет тарифа сварки для ${insertMaterialLabel(material)}`);
@@ -281,6 +305,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
   if (!pair) warnings.push(`Не подтверждено сочетание соединений: ${left.connection} / ${right.connection}`);
 
   let baseLengthMm = base.kind === "reducer" && positive(base.lengthMm) ? base.lengthMm : null;
+  let pipeLengthSource: string | null = null;
   if (compact) {
     baseLengthMm = positive(base.lengthMm) ? base.lengthMm : null;
     if (!baseLengthMm || !hasSource(base.dimensionSources.lengthMm)) warnings.push(`Нет подтверждённой длины готового резьбового патрубка: ${base.id}`);
@@ -291,7 +316,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     if (!positive(base.lengthMm)) warnings.push(`Нет длины перехода в каталоге: ${base.name} (${base.id})`);
     if (positive(base.lengthMm) && !hasSource(base.dimensionSources.lengthMm)) warnings.push(`Нет источника длины перехода: ${base.name}`);
     addDimension("Длина перехода", baseLengthMm, base.dimensionSources.lengthMm ?? null);
-  } else if (!checkFlangeClearance) {
+  } else if (!checkFlangeClearance && !threadedPipe) {
     const policy = engineering.straightLength;
     if (!policy || !hasSource(policy.source)) warnings.push("Не подтверждены модель затвора и правило выбора полной длины болта для прямой вставки");
     let model = policy?.model;
@@ -317,14 +342,15 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       dimensions.push(...ref.dimensions ?? []);
       const length = policy.basis === "standard-bolt" ? ref.standardLengthMm : ref.minimumLengthMm;
       if (!positive(length)) warnings.push(`Нет ${policy.basis === "standard-bolt" ? "выбранного стандартного болта" : "расчётного минимума болта"} DN${dnLarge} PN${pn}`);
-      else if (policy.basis === "standard-bolt" && (!positive(ref.minimumLengthMm) || length < minimumStandardBoltLength(ref.minimumLengthMm))) warnings.push("Длина стандартного болта не подтверждена полным пакетом соединения затвора");
+      else if (policy.basis === "standard-bolt" && (!positive(ref.minimumLengthMm) || length < (ref.fastener === "stud" ? ref.minimumLengthMm : minimumStandardBoltLength(ref.minimumLengthMm)))) warnings.push("Длина крепежа не подтверждена полным пакетом соединения затвора");
       else if (policy.basis === "standard-bolt" && !catalog.standardBolts?.some(bolt => bolt.id === ref.componentId && bolt.lengthMm === length && bolt.diameterMm === ref.threadDiameterMm)) warnings.push("Выбранный стандартный болт отсутствует в каталоге или его полная длина/резьба не совпадают с расчётной ссылкой");
       else baseLengthMm = length;
-      addDimension("Расчётный минимум болта затвора", ref.minimumLengthMm, ref.source);
-      addDimension("Полная длина выбранного стандартного болта", ref.standardLengthMm, ref.source);
-      addDimension("Диаметр резьбы выбранного болта", ref.threadDiameterMm, ref.source);
+      const fastener = ref.fastener === "stud" ? "шпильки" : "болта";
+      addDimension(`Расчётный минимум ${fastener} затвора`, ref.minimumLengthMm, ref.source);
+      addDimension(ref.fastener === "stud" ? "Полная длина выбранной стандартной шпильки" : "Полная длина выбранного стандартного болта", ref.standardLengthMm, ref.source);
+      addDimension(`Диаметр резьбы ${fastener}`, ref.threadDiameterMm, ref.source);
     }
-    addDimension("Длина трубы", baseLengthMm, ref?.source ?? null);
+    pipeLengthSource = ref?.source ?? null;
   }
   for (const [name, diameter, thickness, source, wallSource] of [["Больший конец", base.outerDiameter, base.wallThickness, base.dimensionSources.outerDiameter, base.dimensionSources.wallThickness], ["Меньший конец", base.kind === "pipe" || compact ? base.outerDiameter : base.outerDiameterSmall, base.kind === "pipe" || compact ? base.wallThickness : base.wallThicknessSmall, base.kind === "pipe" || compact ? base.dimensionSources.outerDiameter : base.dimensionSources.outerDiameterSmall, base.kind === "pipe" || compact ? base.dimensionSources.wallThickness : base.dimensionSources.wallThicknessSmall]] as const) {
     addDimension(`${name}: наружный диаметр`, diameter, source ?? null);
@@ -343,9 +369,11 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     const physicalEnds = new Set(endsFor(dn, pn, material, catalog, diameter)
       .filter(candidate => candidate.connection === end.connection && (!candidate.part?.supportedPipeOuterDiametersMm || candidate.part === end.part))
       .map(candidate => candidate.part && insertPartIdentity(candidate.part)));
-    const compactRule: InsertEndRule | undefined = compact && end.connection === "threaded" && positive(end.part?.lengthMm) && hasSource(end.part?.dimensionSources.lengthMm) && engineering.compactThreaded && dn !== null && pn !== null
-      ? { connection: "threaded", material, dn, pn, axialAdditionMm: end.part.lengthMm, weldFactor: engineering.compactThreaded.weldFactor, source: `${engineering.compactThreaded.source}; ${end.part.dimensionSources.lengthMm}` } : undefined;
-    const rule = compact && end.connection === "threaded" ? compactRule : eligibleRules.find(rule => rule.partIdentity) ?? (physicalEnds.size <= 1 ? eligibleRules[0] : undefined);
+    const purchasedStub = (compact || threadedPipe) && end.connection === "threaded";
+    const stubRule: InsertEndRule | undefined = purchasedStub && positive(end.part?.lengthMm) && hasSource(end.part?.dimensionSources.lengthMm) && engineering.compactThreaded && dn !== null && pn !== null
+      ? { connection: "threaded", material, dn, pn, axialAdditionMm: end.part.lengthMm, weldFactor: engineering.compactThreaded.weldFactor,
+        source: threadedPipe ? `Приварка готового патрубка к трубе встык, без осевого зазора. Норма сварки как для стыка патрубков. ${end.part.dimensionSources.lengthMm}` : `${engineering.compactThreaded.source}; ${end.part.dimensionSources.lengthMm}` } : undefined;
+    const rule = purchasedStub ? stubRule : eligibleRules.find(rule => rule.partIdentity) ?? (physicalEnds.size <= 1 ? eligibleRules[0] : undefined);
     const choice = end.connection === "threaded" ? { mode: "source" as const } : seating[end.connection];
     const endLabel = role === "left" ? "левого" : "правого";
     let addition: number | null = null, additionSource: string | null = null;
@@ -426,7 +454,6 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         originalSource: end.part.dimensionSources.boreDiameterMm,
         baseSource: base.dimensionSources[role === "left" || base.kind === "pipe" || compact ? "outerDiameter" : "outerDiameterSmall"] }, engineering.flangeBoring, catalog.flangeBoringRates ?? []);
       warnings.push(...plan.warnings);
-      assumptions.push(...plan.assumptions);
       const operation = plan.operation;
       if (operation) {
         machining.push(operation);
@@ -438,7 +465,12 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         bom.push({ role: `${role}-flange-boring`, componentId: operation.rateId, kind: "machining", quantity: 1, unit: "шт.",
           name: `Расточка ${endLabel} фланца DN${dn} PN${pn}: Ø${operation.originalBoreMm} → ${operation.targetBoreMm === null ? `уточнить (под основу Ø${diameter})` : `Ø${operation.targetBoreMm}`} мм`,
           unitPrice: operation.unitPrice, cost: operation.cost, source: operation.source });
-      } else if (positive(end.part.boreDiameterMm)) addDimension(`Посадочный диаметр фланца ${role === "left" ? "слева" : "справа"}`, end.part.boreDiameterMm, end.part.dimensionSources.boreDiameterMm ?? null);
+      } else if (positive(end.part.boreDiameterMm)) {
+        const side = role === "left" ? "слева" : "справа";
+        const fit = plan.nominalFitSource ? " (без расточки)" : "";
+        const source = [end.part.dimensionSources.boreDiameterMm, plan.nominalFitSource].filter(Boolean).join(" · ");
+        addDimension(`Посадочный диаметр фланца ${side}${fit}`, end.part.boreDiameterMm, source || null);
+      }
     } else if (positive(end.part?.boreDiameterMm)) {
       addDimension(`Посадочный диаметр фланца ${role === "left" ? "слева" : "справа"}`, end.part.boreDiameterMm, end.part.dimensionSources.boreDiameterMm ?? null);
       if (positive(diameter) && diameter > end.part.boreDiameterMm) warnings.push(`Основная деталь Ø${diameter} мм не проходит в посадочное отверстие фланца Ø${end.part.boreDiameterMm} мм (${role === "left" ? "левый" : "правый"} конец)`);
@@ -452,7 +484,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       // Free flanges never contribute to axial length or a second collar weld.
       if (engineering.looseFlangeInBom?.include !== false) addPart(`${role}-looseFlange`, end.looseFlange, 1);
     }
-    const weldedButt = end.connection === "collar" || compact && end.connection === "threaded";
+    const weldedButt = end.connection === "collar" || purchasedStub;
     const tolerance = engineering.weldOuterDiameterTolerance;
     const hasTolerance = positive(tolerance?.exclusiveLimitMm) && hasSource(tolerance.source);
     let acceptedDiameterDifferenceMm: number | undefined;
@@ -472,6 +504,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       }
     }
     if (compact && end.connection === "threaded" && (!positive(end.part?.wallThickness) || !hasSource(end.part?.dimensionSources.wallThickness) || end.part.wallThickness !== thickness)) warnings.push(`Не согласованы стенки стыка готовых резьбовых патрубков DN${dn}`);
+    if (threadedPipe && purchasedStub && (!positive(end.part?.wallThickness) || !hasSource(end.part.dimensionSources.wallThickness) || !positive(end.part.outerDiameter) || !hasSource(end.part.dimensionSources.outerDiameter) || end.part.outerDiameter <= 2 * end.part.wallThickness)) warnings.push(`Нет подтверждённого сечения приварного резьбового патрубка DN${dn}`);
     if (compact && end.connection === "flanged" && positive(baseLengthMm) && axialSize !== null && addition !== null && axialSize - addition >= baseLengthMm) warnings.push(`Фланец перекрывает всю длину резьбового патрубка DN${dn}; компактная сборка невозможна`);
     const factor = end.connection === "threaded" ? rule?.weldFactor ?? null : end.connection === "collar" && collarAssembly ? collarAssembly.weldFactor : 2;
     const weldSource = end.connection === "threaded" ? rule?.source ?? "Нет подтверждённой схемы" : end.connection === "collar" && collarAssembly ? collarAssembly.weldSource : "collector-calculations.ts: 2πD на приварной фланец/воротник";
@@ -482,6 +515,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
   const axialLeftMm = endAddition(left, dnLarge, "left", base.outerDiameter);
   const axialRightMm = endAddition(right, dnSmall, "right", base.kind === "pipe" || compact ? base.outerDiameter : base.outerDiameterSmall);
 
+  let flangeClearance: { overlap: number | null; source: string } | undefined;
   if (checkFlangeClearance && flangeAssembly) {
     const lengths: number[] = [];
     let fastenersComplete = true;
@@ -498,7 +532,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       addDimension(`${label}: расчётный минимум крепежа`, ref.minimumLengthMm, ref.source);
       addDimension(`${label}: полная длина выбранного крепежа`, ref.standardLengthMm, ref.source);
       const actual = catalog.standardBolts?.find(item => item.id === ref.componentId && item.lengthMm === ref.standardLengthMm && item.diameterMm === ref.threadDiameterMm);
-      const minimum = !positive(ref.minimumLengthMm) ? null : model === "010C-line-spec" ? ref.minimumLengthMm : minimumStandardBoltLength(ref.minimumLengthMm);
+      const minimum = !positive(ref.minimumLengthMm) ? null : model === "010C-line-spec" || ref.fastener === "stud" ? ref.minimumLengthMm : minimumStandardBoltLength(ref.minimumLengthMm);
       if (minimum === null || !positive(ref.standardLengthMm) || ref.standardLengthMm < minimum || !actual || ref.warnings?.length) {
         warnings.push(`Не подтверждена полная длина выбранного крепежа ${label}; нельзя определить максимум по двум видам арматуры`);
         fastenersComplete = false;
@@ -516,29 +550,31 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     const lengthSource = `${flangeAssembly.source}; Lтрубы = Lзазора + (bлев − Δлев) + (bправ − Δправ); bлев: ${left.part?.dimensionSources.thicknessMm ?? "нет данных"}; bправ: ${right.part?.dimensionSources.thicknessMm ?? "нет данных"}`;
     if (base.kind === "pipe") {
       baseLengthMm = requiredGap !== null && overlap !== null ? Number((requiredGap + overlap).toFixed(9)) : null;
-      addDimension("Длина трубы", baseLengthMm, lengthSource);
+      pipeLengthSource = lengthSource;
     }
-    const actualGap = baseLengthMm !== null && overlap !== null ? Number((baseLengthMm - overlap).toFixed(9)) : null;
-    addDimension("Фактический внутренний зазор между фланцами", actualGap, `${lengthSource}; Lзазора = Lосновы − (bлев − Δлев) − (bправ − Δправ)`);
+    flangeClearance = { overlap, source: `${lengthSource}; Lзазора = Lосновы − (bлев − Δлев) − (bправ − Δправ)` };
   }
   for (const check of reducerSeatingChecks) check();
-  if (base.kind === "reducer" && positive(baseLengthMm)) {
-    const overlaps = [[left, axialLeftMm], [right, axialRightMm]].map(([end, addition]) => {
-      const connection = end as End, axial = addition as number | null;
-      return connection.connection === "flanged" && positive(connection.part?.thicknessMm) && axial !== null ? Math.max(0, connection.part.thicknessMm - axial) : 0;
-    });
-    if (overlaps[0] + overlaps[1] > baseLengthMm) warnings.push(`Суммарный заход фланцев ${overlaps[0] + overlaps[1]} мм превышает длину перехода ${baseLengthMm} мм: концевые детали перекрываются`);
-  }
-  addPart("base", base, base.kind === "pipe" ? baseLengthMm !== null ? baseLengthMm / 1000 : null : 1);
+  const flangeOverlap = (end: End, axial: number | null) => end.connection === "flanged" && positive(end.part?.thicknessMm) && axial !== null ? Math.max(0, end.part.thicknessMm - axial) : 0;
+  const overlapLeft = flangeOverlap(left, axialLeftMm), overlapRight = flangeOverlap(right, axialRightMm);
+  if (base.kind === "reducer" && positive(baseLengthMm) && overlapLeft + overlapRight > baseLengthMm)
+    warnings.push(`Суммарный заход фланцев ${overlapLeft + overlapRight} мм превышает длину перехода ${baseLengthMm} мм: концевые детали перекрываются`);
 
+  const baseBomIndex = bom.length;
   let sensor: InsertPart | undefined;
   let sensorPlug: InsertSensorPlug | undefined;
   if (input.withSensorNipple) {
     const specification = engineering.sensorNipple;
-    if (!specification || !hasSource(specification.source)) warnings.push("Не подтверждены DN и исполнение приварного сгона для датчика/реле давления");
+    if (!specification || !hasSource(specification.source)) warnings.push("Не подтверждены DN и исполнение приварного сгона вставки");
     if (specification) {
-      const nominal = catalog.parts.filter(part => part.kind === "nipple" && part.material === material && part.dn === specification.dn && part.threadGender === specification.threadGender && canonicalThread(part.thread) === canonicalThread(THREAD_SIZES[specification.dn] ?? null));
-      const rated = nominal.filter(part => positive(part.pn) && positive(pn) && part.pn >= pn).sort((a, b) => a.pn! - b.pn!);
+      // A weld-on threaded stub can form the side branch. Its catalogue identity,
+      // dimensions and pressure rating also apply when it is used on the branch.
+      const nominal = catalog.parts.filter(part => (part.kind === "nipple" || specification.orientation === "side" && part.kind === "threadEnd" && specification.weldOnStubIds?.includes(part.id)) &&
+        part.material === material && part.dn === specification.dn && part.threadGender === specification.threadGender &&
+        canonicalThread(part.thread) === canonicalThread(THREAD_SIZES[specification.dn] ?? null));
+      const tankNipple = specification.orientation === "side" && specification.dn === 25;
+      const meetsPressure = (part: InsertPart) => positive(part.pn) && positive(pn) && part.pn >= pn;
+      const stock = tankNipple ? nominal : nominal.filter(meetsPressure);
       const allowance = engineering.sensorNipplePn25Allowance;
       const allowedWithWarning = (part: InsertPart) => {
         const accepted = part.pressureAcceptance;
@@ -547,16 +583,53 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
           && allowance.parts.some(rule => rule.componentId === part.id && rule.material === part.material && rule.dn === 15 && rule.dn === part.dn
             && rule.pressureBar === accepted.pressureBar && rule.maxTemperatureC === accepted.maxTemperatureC && rule.maxTemperatureC === 40);
       };
-      // Prefer a genuinely rated part; the project exception only admits the exact reviewed DN15 items.
-      const eligible = rated.length ? rated : nominal.filter(allowedWithWarning);
+      const ready = specification.orientation === "side" ? stock.filter(part => !part.warnings.length && positive(part.price) &&
+        positive(part.outerDiameter) && positive(part.wallThickness) && part.outerDiameter > 2 * part.wallThickness && hasSource(part.dimensionSources.wallThickness)) : [];
+      const available = ready.length ? ready : stock;
+      const rated = available.filter(meetsPressure);
+      const pool = rated.length ? rated : available;
+      const nipples = pool.filter(part => part.kind === "nipple");
+      const eligible = nipples.length ? nipples : pool.length ? pool : nominal.filter(allowedWithWarning);
+      // Select the lowest sufficient PN. For a DN25 takeoff below that rating, prefer the highest catalogue PN.
+      const pressureOrder = tankNipple && !rated.length ? -1 : 1;
+      eligible.sort((a, b) => pressureOrder * ((a.pn ?? 0) - (b.pn ?? 0)));
       const candidates = eligible.filter(part => part.pn === eligible[0]?.pn);
       if (candidates.length === 1) sensor = candidates[0];
       else {
-        warnings.push(`Сгон DN${specification.dn} PN${pn} ${insertMaterialLabel(material)}: ${candidates.length ? "неоднозначный выбор исполнения" : "нет подтверждённого исполнения с допустимым давлением не ниже давления вставки"}`);
+        const reason = candidates.length ? "неоднозначный выбор исполнения" : tankNipple ? "нет изделия с требуемыми материалом и резьбой" : "нет подтверждённого исполнения с допустимым давлением не ниже давления вставки";
+        warnings.push(`Сгон DN${specification.dn} PN${pn} ${insertMaterialLabel(material)}: ${reason}`);
         // Retain a unique unverified source in the audit/BOM without making it exportable.
         if (!candidates.length && nominal.length === 1) sensor = nominal[0];
       }
       addPart("sensor-nipple", sensor, 1);
+      if (sensor && specification.orientation === "side") {
+        const item = bom[bom.length - 1];
+        item.name = `Боковой сгон DN${specification.dn} для мембранного бака · ${sensor.name}`;
+        if (tankNipple) assumptions.push(tankNipplePressureCheck(sensor.name, sensor.pn, pn));
+        const midDiameter = base.kind === "reducer" && positive(base.outerDiameterSmall) && positive(base.outerDiameter)
+          ? (base.outerDiameter + base.outerDiameterSmall) / 2 : base.outerDiameter;
+        if (positive(midDiameter) && positive(sensor.outerDiameter) && sensor.outerDiameter > midDiameter)
+          warnings.push(`Наружный Ø бокового сгона ${sensor.outerDiameter} мм превышает Ø основы в месте врезки ${midDiameter} мм.`);
+        if (compact && !positive(base.threadLengthMm) && positive(baseLengthMm) && hasSource(base.dimensionSources.lengthMm)) {
+          addDimension("Длина основы для компоновки боковой врезки", baseLengthMm,
+            `${base.dimensionSources.lengthMm}. По правилу расчёта вставок со сгоном DN15 принята полная длина покупного патрубка. Длина резьбового участка в каталоге не указана.`);
+        }
+        const seat = (end: End, axial: number | null, overlap: number) => end.connection === "collar" && positive(end.part?.lengthMm) && axial !== null
+          ? Math.max(0, end.part.lengthMm - axial) : overlap;
+        const blocked = Math.max(seat(left, axialLeftMm, overlapLeft), seat(right, axialRightMm, overlapRight), compact ? base.threadLengthMm ?? 0 : 0);
+        if (positive(sensor.outerDiameter)) {
+          const limit = Number((sensor.outerDiameter + 2 * blocked).toFixed(9));
+          const minCut = Math.floor(limit) + 1;
+          if (tankNipple && (threadedPipe || positive(baseLengthMm) && baseLengthMm <= limit)) {
+            addDimension(tankBodyMinimum, minCut, tankLengthRule);
+            if (base.kind === "pipe") {
+              if (baseLengthMm !== null) addDimension("Длина трубы до удлинения под сгон", baseLengthMm, pipeLengthSource);
+              baseLengthMm = minCut;
+              pipeLengthSource = [pipeLengthSource, tankLengthRule].filter(Boolean).join(" ");
+            } else warnings.push("Для бокового сгона требуется более длинная основа.");
+          } else if (positive(baseLengthMm) && baseLengthMm <= limit) warnings.push("Боковой сгон не помещается посередине основы между резьбой, торцами и посадками концевых деталей.");
+        }
+      }
       if (sensor) {
         if (allowedWithWarning(sensor)) {
           const message = `Предупреждение: вставка PN25 со сгоном DN15 ${insertMaterialLabel(material)} разрешена по проектному допущению. Принятое давление сгона — ${sensor.pn} бар при температуре до +${sensor.pressureAcceptance!.maxTemperatureC} °C; пригодность сгона при 25 бар не подтверждена.`;
@@ -567,14 +640,19 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         const accepted = sensor.pressureAcceptance;
         const adoptedRating = accepted && accepted.pressureBar === sensor.pn && positive(accepted.pressureBar) && Number.isFinite(accepted.maxTemperatureC) && hasSource(accepted.source);
         // Wall is not used for piece price or circumference. Only exact adopted parts may leave it unknown.
-        if (!sensor.thread || (!adoptedRating && (!positive(sensor.wallThickness) || !hasSource(sensor.dimensionSources.wallThickness)))) warnings.push("Нет подтверждённых резьбы и толщины стенки сгона датчика/реле давления");
-        if (sensor.wallThickness !== null && (!positive(sensor.wallThickness) || !positive(sensor.outerDiameter) || 2 * sensor.wallThickness >= sensor.outerDiameter)) warnings.push("Некорректная геометрия стенки сгона датчика/реле давления");
+        if (!sensor.thread || (!adoptedRating && (!positive(sensor.wallThickness) || !hasSource(sensor.dimensionSources.wallThickness)))) warnings.push("Нет подтверждённых резьбы и толщины стенки приварного сгона");
+        if (sensor.wallThickness !== null && (!positive(sensor.wallThickness) || !positive(sensor.outerDiameter) || 2 * sensor.wallThickness >= sensor.outerDiameter)) warnings.push("Некорректная геометрия стенки приварного сгона");
         if (adoptedRating) {
           dimensions.push({ name: "Принятое давление сгона", value: accepted.pressureBar, unit: "бар", source: accepted.source },
             { name: "Максимальная температура среды для принятого давления сгона", value: accepted.maxTemperatureC, unit: "°C", source: accepted.source });
         }
-        if (positive(sensor.lengthMm) && hasSource(sensor.dimensionSources.lengthMm)) addDimension("Справочная длина сгона (не влияет на расчёт вставки)", sensor.lengthMm, sensor.dimensionSources.lengthMm);
-        addDimension("Толщина стенки сгона датчика/реле давления", sensor.wallThickness, sensor.dimensionSources.wallThickness ?? (adoptedRating ? "Не задана; давление принято отдельным решением, для стоимости и длины шва толщина стенки не используется" : null));
+        if (specification.orientation === "side") {
+          const length = tankNippleLayoutLength(sensor);
+          addDimension("Компоновочная длина бокового сгона", length.value, length.source);
+        } else if (positive(sensor.lengthMm) && hasSource(sensor.dimensionSources.lengthMm)) {
+          addDimension("Справочная длина сгона (не влияет на расчёт вставки)", sensor.lengthMm, sensor.dimensionSources.lengthMm);
+        }
+        addDimension("Толщина стенки приварного сгона", sensor.wallThickness, sensor.dimensionSources.wallThickness ?? (adoptedRating ? "Не задана; давление принято отдельным решением, для стоимости и длины шва толщина стенки не используется" : null));
       }
       if (specification.withPlug) {
         const plugGender = specification.threadGender === "male" ? "female" : "male";
@@ -587,9 +665,15 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         }
       }
     }
-    weld("sensor-weld", "Приварка сгона датчика/реле давления", 1, sensor?.outerDiameter ?? null, "collector-calculations.ts: πD на приварной сгон");
+    weld("sensor-weld", specification?.orientation === "side" ? "Приварка бокового сгона DN25 для мембранного бака" : "Приварка сгона", 1, sensor?.outerDiameter ?? null, "collector-calculations.ts: πD на приварной сгон");
     addDimension("Наружный диаметр сгона", sensor?.outerDiameter ?? null, sensor?.dimensionSources.outerDiameter ?? null);
   }
+  if (base.kind === "pipe") addDimension("Длина трубы", baseLengthMm, pipeLengthSource);
+  if (flangeClearance) {
+    const gap = baseLengthMm !== null && flangeClearance.overlap !== null ? Number((baseLengthMm - flangeClearance.overlap).toFixed(9)) : null;
+    addDimension("Фактический внутренний зазор между фланцами", gap, flangeClearance.source);
+  }
+  addPart("base", base, base.kind === "pipe" ? baseLengthMm !== null ? baseLengthMm / 1000 : null : 1, baseBomIndex);
   const totalLengthMm = baseLengthMm !== null && axialLeftMm !== null && axialRightMm !== null ? Number((baseLengthMm + axialLeftMm + axialRightMm).toFixed(9)) : null;
   addDimension("Общая длина вставки", totalLengthMm, "Lосновы + Δлевого конца + Δправого конца");
   const weldLengthMm = welds.every(row => row.lengthMm !== null) ? welds.reduce((sum, row) => sum + row.lengthMm!, 0) : null;
@@ -602,27 +686,36 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     if (painting) warnings.push(...painting.warnings);
     if (painting && (!positive(painting.pricePerMeter) || !hasSource(painting.source))) warnings.push(`Нет достоверной цены или источника окраски СТ20 DN${dnLarge}`);
     if (!positive(baseLengthMm)) warnings.push("Не определена длина основной детали для окраски");
-    const secondLength = compact && right.connection === "threaded" ? right.part?.lengthMm : 0;
-    const quantity = positive(baseLengthMm) && (secondLength === 0 || positive(secondLength)) ? (baseLengthMm + secondLength) / 1000 : null;
+    const paintedLengths = [baseLengthMm];
+    if (threadedPipe) paintedLengths.push(axialLeftMm);
+    if ((threadedPipe || compact) && right.connection === "threaded") paintedLengths.push(right.part?.lengthMm ?? null);
+    const quantity = paintedLengths.every(positive) ? paintedLengths.reduce((sum, length) => sum + length, 0) / 1000 : null;
     const unitPrice = painting && !painting.warnings.length && hasSource(painting.source) && positive(painting.pricePerMeter) ? painting.pricePerMeter : null;
     bom.push({ role: "painting", componentId: painting?.id ?? null, kind: "painting", name: `Окраска ${compact ? "готовых патрубков" : base.kind === "reducer" ? "перехода по большему" : "трубы"} DN${dnLarge} СТ20`, quantity, unit: "м", unitPrice,
       cost: quantity !== null && unitPrice !== null ? quantity * unitPrice : null,
-      source: `${painting?.source ?? "Тариф не найден"}; стоимость = ${compact ? "сумма длин готовых патрубков" : "Lосновы"} / 1000 × тариф DN${dnLarge}; без фланцев и воротников` });
+      source: `${painting?.source ?? "Тариф не найден"}; стоимость = ${compact ? "сумма длин готовых патрубков" : threadedPipe ? "сумма длин трубы и готовых патрубков" : "Lосновы"} / 1000 × тариф DN${dnLarge}; без фланцев и воротников` });
   }
   const uniqueWarnings = [...new Set(warnings)], complete = !uniqueWarnings.length && totalLengthMm !== null && bom.every(row => row.cost !== null);
-  const physicalConfiguration: InsertConfiguration = { version: 1, ...(compact ? { construction: "compact-threaded" as const } : {}), dnLarge, dnSmall, pn, material, geometry: base.geometry, base: insertPartIdentity(base), left: { connection: left.connection, part: left.part ? insertPartIdentity(left.part) : null, looseFlange: left.looseFlange && engineering.looseFlangeInBom?.include !== false ? insertPartIdentity(left.looseFlange) : null }, right: { connection: right.connection, part: right.part ? insertPartIdentity(right.part) : null, looseFlange: right.looseFlange && engineering.looseFlangeInBom?.include !== false ? insertPartIdentity(right.looseFlange) : null }, sensor: { requested: input.withSensorNipple, dn: input.withSensorNipple ? engineering.sensorNipple?.dn ?? null : null, gender: input.withSensorNipple ? engineering.sensorNipple?.threadGender ?? null : null, part: sensor ? insertPartIdentity(sensor) : null, plug: sensorPlug?.physicalIdentity ?? null }, baseLengthMm, axialLeftMm, axialRightMm, ...(machining.length ? { flangeBores: machining.map(operation => ({ side: operation.side, targetBoreMm: operation.targetBoreMm })) } : {}) };
+  const sideNipple = input.withSensorNipple && engineering.sensorNipple?.orientation === "side";
+  const physicalConfiguration: InsertConfiguration = { version: 1, ...(compact ? { construction: "compact-threaded" as const } : threadedPipe ? { construction: "pipe-threaded" as const } : {}), dnLarge, dnSmall, pn, material, geometry: base.geometry, base: insertPartIdentity(base), left: { connection: left.connection, part: left.part ? insertPartIdentity(left.part) : null, looseFlange: left.looseFlange && engineering.looseFlangeInBom?.include !== false ? insertPartIdentity(left.looseFlange) : null }, right: { connection: right.connection, part: right.part ? insertPartIdentity(right.part) : null, looseFlange: right.looseFlange && engineering.looseFlangeInBom?.include !== false ? insertPartIdentity(right.looseFlange) : null }, sensor: { ...(sideNipple ? { orientation: "side" as const } : {}), requested: input.withSensorNipple, dn: input.withSensorNipple ? engineering.sensorNipple?.dn ?? null : null, gender: input.withSensorNipple ? engineering.sensorNipple?.threadGender ?? null : null, part: sensor ? insertPartIdentity(sensor) : null, plug: sensorPlug?.physicalIdentity ?? null }, baseLengthMm, axialLeftMm, axialRightMm, ...(machining.length ? { flangeBores: machining.map(operation => ({ side: operation.side, targetBoreMm: operation.targetBoreMm })) } : {}) };
   const configuration = { ...physicalConfiguration, seating };
+  const descriptionAssumptions = assumptions.filter(item => item.code !== "tank-nipple-pressure-check");
   const name = insertName(base.geometry, dnLarge, dnSmall, material, left.connection, right.connection, input.withSensorNipple, left.part?.thread, right.part?.thread);
-  return { identityKey: `insert:v1:${JSON.stringify(physicalConfiguration)}`, configuration, catalogVersion: catalog.version, name, dnLarge, dnSmall, pn, material, geometry: base.geometry, leftConnection: left.connection, rightConnection: right.connection, threadLeft: left.connection === "threaded" ? left.part?.thread ?? null : null, threadRight: right.connection === "threaded" ? right.part?.thread ?? null : null, withSensorNipple: input.withSensorNipple, baseLengthMm, totalLengthMm, complete, warnings: uniqueWarnings, ...(assumptions.length ? { assumptions } : {}), ...(assemblyDecisions.length ? { assemblyDecisions } : {}), bom, welds, dimensions, ...(machining.length ? { machining } : {}), weldLengthMm, weldCost, price: complete ? bom.reduce((sum, row) => sum + row.cost!, 0) : null, description: `${insertGeometryLabel(base.geometry)} исполнение; ${insertConnectionLabel(left.connection)} / ${insertConnectionLabel(right.connection)}; PN${pn ?? "?"}; основа: ${base.name}${machining.length ? `; предусмотрена расточка фланцев: ${machining.length} шт.` : ""}; ${input.withSensorNipple ? "со сгоном" : "без сгона"}${assemblyDecisions.length ? `; ${assemblyDecisions.map(item => item.message).join(" ")}` : ""}${sensor?.pressureAcceptance ? `; давление сгона принято ${sensor.pressureAcceptance.pressureBar} бар при температуре среды до +${sensor.pressureAcceptance.maxTemperatureC} °C` : ""}${assumptions.length ? `; ${assumptions.map(item => item.message).join(" ")}` : ""}` };
+  return { identityKey: `insert:v1:${JSON.stringify(physicalConfiguration)}`, configuration, catalogVersion: catalog.version, name, dnLarge, dnSmall, pn, material, geometry: base.geometry, leftConnection: left.connection, rightConnection: right.connection, threadLeft: left.connection === "threaded" ? left.part?.thread ?? null : null, threadRight: right.connection === "threaded" ? right.part?.thread ?? null : null, withSensorNipple: input.withSensorNipple, baseLengthMm, totalLengthMm, complete, warnings: uniqueWarnings, ...(assumptions.length ? { assumptions } : {}), ...(assemblyDecisions.length ? { assemblyDecisions } : {}), bom, welds, dimensions, ...(machining.length ? { machining } : {}), weldLengthMm, weldCost, price: complete ? bom.reduce((sum, row) => sum + row.cost!, 0) : null, description: `${insertGeometryLabel(base.geometry)} исполнение; ${insertConnectionLabel(left.connection)} / ${insertConnectionLabel(right.connection)}; PN${pn ?? "?"}; основа: ${base.name}${machining.length ? `; предусмотрена расточка фланцев: ${machining.length} шт.` : ""}; ${sideNipple ? engineering.sensorNipple!.source : input.withSensorNipple ? "со сгоном" : "без сгона"}${assemblyDecisions.length ? `; ${assemblyDecisions.map(item => item.message).join(" ")}` : ""}${sensor?.pressureAcceptance ? `; давление сгона принято ${sensor.pressureAcceptance.pressureBar} бар при температуре среды до +${sensor.pressureAcceptance.maxTemperatureC} °C` : ""}${descriptionAssumptions.length ? `; ${descriptionAssumptions.map(item => item.message).join(" ")}` : ""}` };
 }
 
 export function coreGenerateInsertCandidates(request: InsertRequest, originalCatalog: InsertCatalog): InsertCalculation[] {
   const input = parseInsertRequest(request);
   const catalog = { ...originalCatalog, parts: deduplicateInsertParts(originalCatalog.parts) };
   const dns = new Set(catalog.nominalDns.filter(dn => dn >= input.dnFrom && dn <= input.dnTo));
-  const bases = catalog.parts.filter(part => (part.kind === "pipe" || part.kind === "reducer") && dns.has(part.dn) && input.materials.includes(part.material) && (part.kind === "pipe" || part.dnSmall === null || part.dnSmall < part.dn) && (part.geometry !== "eccentric" || input.includeEccentric));
+  const straightOnly = input.withSensorNipple && catalog.engineering.sensorNipple?.orientation === "side";
+  const bases = catalog.parts.filter(part => (part.kind === "pipe" || (!straightOnly && part.kind === "reducer")) &&
+    dns.has(part.dn) && input.materials.includes(part.material) &&
+    (part.kind === "pipe" || part.dnSmall === null || part.dnSmall < part.dn) &&
+    (part.geometry !== "eccentric" || input.includeEccentric));
   const rows = new Map<string, InsertCalculation>();
   for (const base of bases) {
+    if (base.excludedFromStandardInserts) continue;
     const dnSmall = base.kind === "pipe" ? base.dn : base.dnSmall;
     const leftEnds = endsFor(base.dn, base.pn, base.material, catalog, base.outerDiameter);
     const rightEnds = endsFor(dnSmall, base.pn, base.material, catalog, base.kind === "pipe" ? base.outerDiameter : base.outerDiameterSmall);
@@ -640,14 +733,36 @@ export function coreGenerateInsertCandidates(request: InsertRequest, originalCat
   }
   if (catalog.engineering.compactThreaded) {
     const stubs = catalog.parts.filter(p => p.kind === "threadEnd" && validThreadEnd(p) && dns.has(p.dn) && input.materials.includes(p.material));
+    const compactFits = new Set<string>();
+    const shortBodies: Array<{ slot: string; left: End; right: End; pn: number }> = [];
     for (const base of stubs) for (const pn of [10, 16, 25]) {
       if (!positive(base.pn) || base.pn < pn) continue;
       const left: End = { connection: "threaded", part: base, warnings: [] };
-      for (const right of endsFor(base.dn, pn, base.material, catalog, base.outerDiameter)) {
+      const adapter = catalog.engineering.flangedEndExclusions?.compactPumpAdapter;
+      const pumpAdapter = !input.withSensorNipple && adapter?.dn === base.dn && adapter?.pn === pn;
+      for (const right of endsFor(base.dn, pn, base.material, catalog, base.outerDiameter, pumpAdapter)) {
         if (right.connection === "threaded" && right.part && insertPartIdentity(base).localeCompare(insertPartIdentity(right.part)) > 0) continue;
         if (catalog.engineering.connectionPairs?.length && !catalog.engineering.connectionPairs.some(pair => pair.left === "threaded" && pair.right === right.connection)) continue;
         const result = calculateVariant(base, left, right, input, catalog, pn);
         rows.set(result.identityKey, result);
+        if (straightOnly) {
+          const slot = insertVariantSlot(result);
+          if (result.complete) compactFits.add(slot);
+          else if (result.dimensions.some(d => d.name === tankBodyMinimum)) shortBodies.push({ slot, left, right, pn });
+        }
+      }
+    }
+    // Keep a ready-made body when it fits. Otherwise weld a measured pipe cut
+    // between the original threaded end and a mating end for this pipe diameter.
+    for (const { slot, left, right, pn } of shortBodies) {
+      if (compactFits.has(slot)) continue;
+      for (const pipe of bases) {
+        if (pipe.kind !== "pipe" || pipe.excludedFromStandardInserts || pipe.material !== left.part!.material || pipe.dn !== left.part!.dn || pipe.pn !== pn) continue;
+        for (const mate of endsFor(pipe.dn, pn, pipe.material, catalog, pipe.outerDiameter)) {
+          if (mate.connection !== right.connection || mate.connection === "threaded" && mate.part?.id !== right.part?.id) continue;
+          const result = calculateVariant(pipe, left, mate, input, catalog, pn, true);
+          rows.set(result.identityKey, result);
+        }
       }
     }
   }

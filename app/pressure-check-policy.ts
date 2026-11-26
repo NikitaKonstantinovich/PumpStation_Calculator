@@ -1,7 +1,7 @@
 import type { SettingsEntity, SpecItem } from "./project-config";
 
-/** Missing flag keeps pressure validation enabled for existing projects. */
-export const pressureChecksEnabled = (settings: Pick<SettingsEntity, "pressureChecksEnabled">) => settings.pressureChecksEnabled !== false;
+/** Only an explicit project setting enables pressure validation. */
+export const pressureChecksEnabled = (settings: Pick<SettingsEntity, "pressureChecksEnabled">) => settings.pressureChecksEnabled === true;
 
 /** Restore only the status that existed before pressure checks were applied. */
 export function withoutPressureChecks(item: SpecItem): SpecItem {

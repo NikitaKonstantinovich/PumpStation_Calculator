@@ -1,4 +1,5 @@
-import { evaluatePlan, evaluateProduct } from "./runtime";
+import { productEvaluator } from "./runtime";
+export { productEvaluator } from "./runtime";
 import { applyParameterWrites } from "./form-actions";
 import { productSlice, type ProductPlan } from "./product";
 import { planSourceDependencies, type CatalogSource } from "./workspace-sources";
@@ -28,7 +29,7 @@ export function writeControl(data:WorkspaceData, control:WorkspaceControl, enabl
   return {...data,tools:Object.fromEntries(Object.entries(data.tools).map(([id,t])=>[id,values[id]===t.values?t:{...t,values:values[id]}]))};
 }
 /** Menu availability evaluates guard predicates without running the tool's other outputs. */
-export function toolAvailable(program:ToolProgram,id:string,contexts:Record<string,ToolContext>,availableSources?:ReadonlySet<CatalogSource>):boolean {
+export function toolAvailable(program:ToolProgram,id:string,contexts:Record<string,ToolContext>,availableSources?:ReadonlySet<CatalogSource>, evaluate?: ReturnType<typeof productEvaluator>):boolean {
   const plan=program.plans[id];
   if(!plan)return false;
   const guards=plan.steps.filter(s=>s.id.startsWith(id+"/") && s.operation==="circuit.guard");
@@ -43,12 +44,8 @@ export function toolAvailable(program:ToolProgram,id:string,contexts:Record<stri
       const predicate=productSlice(probe,{result:["value"]},root,id);
       if(planSourceDependencies(program,predicate).some(source=>!availableSources.has(source)))continue;
     }
-    if(evaluatePlan(probe,contexts[id],{},contexts).value!==true)return false;
+    evaluate ??= productEvaluator(program, contexts);
+    if(evaluate.predicate(id, guard, probe)!==true)return false;
   }
   return true;
-}
-/** One calculation per instrument for all its open windows, invalidated with contexts. */
-export function productEvaluator(program:ToolProgram,contexts:Record<string,ToolContext>) {
-  const results=new Map<string,Evaluation>();
-  return (id:string)=>{let result=results.get(id);if(!result){result=evaluateProduct(program,id,contexts);results.set(id,result);}return result;};
 }

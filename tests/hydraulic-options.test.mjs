@@ -67,15 +67,18 @@ test("tank defaults off; 8 L direct, 50/80/100 L hose and three matched mounting
     assert.equal(Boolean(part(tank, "tank-top-cap")), volume === 100);
     const c = result.entities["station-collectors"].discharge.configuration;
     assert.equal(c.instrumentPorts.find(port => port.id === "tank").dn, 20);
-    assert.equal(Boolean(part(tank,"tank-diameter-transition")),volume!==8);
+    assert.equal(part(tank,"tank-diameter-transition"),undefined);
     const bom = calculateCollector(c, resources.components.collectorCatalog).bom;
     assert.equal(bom.filter(row => row.role === "instrument-tank").length, 1);
-    assert.equal(bom.filter(row => row.role === "instrument-tank-plug").length, 0);
+    assert.equal(bom.filter(row => row.role === "instrument-tank-plug").length, volume === 8 ? 0 : 1);
+    const portId = volume === 8 ? "discharge:tank" : "discharge:insertion-tank";
+    assert.deepEqual(tank.hydraulicAssembly.ports, [portId]);
+    const port = result.entities["station-spec"].hydraulicPorts.entries.find(e => e.port.id === portId);
+    assert.equal(port.status, "occupied");
+    assert.equal(port.port.dn, volume === 8 ? 20 : 25);
     if (volume !== 8) {
-      assert.equal(part(tank,"tank-diameter-transition").equipmentId,"резьбовые-фитинги-002-r0227");
-      assert.equal(part(tank,"tank-diameter-transition").price,90.89);
-      assert.equal(part(tank,"tank-diameter-transition").quantity,1);
-      assert.equal(part(tank,"tank-thread-seals").quantity,.3);
+      assert.equal(part(tank,"tank-valve").equipmentId,"шаровые-краны-001-r0195");
+      assert.equal(part(tank,"tank-thread-seals").quantity,.2);
       assert.equal(part(tank, "tank-hose").details, "Длина не задана");
       assert.equal(part(tank, "tank-hose").price, 2350.94);
       assert.equal(part(tank, "tank-mount-bolts").quantity, 3);

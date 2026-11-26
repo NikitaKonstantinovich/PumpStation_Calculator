@@ -2,7 +2,7 @@ import { channelBounds, resolveChannelRules } from "./channel-common";
 import type { ChannelGeometry, ChannelInputs, ChannelProfile, ChannelPump, ChannelRules } from "./channel-types";
 import { pumpRowEnvelope, type FrameEstimate } from "./estimate";
 import { positive, type PumpPlan } from "./types";
-import { roundVerticalFrame, VERTICAL_FRAME_MIN_WIDTH_MM, verticalFramePump } from "./vertical-channel";
+import { roundVerticalFrameWidth, VERTICAL_FRAME_MIN_WIDTH_MM, verticalFramePump } from "./vertical-channel";
 
 export type ChannelEstimate = FrameEstimate & Pick<ChannelGeometry, "profile" | "heightMm" | "members">;
 type EstimatePump = ChannelPump & { plan?: PumpPlan; flangeSpanMm?: number };
@@ -28,10 +28,11 @@ export function estimateChannelFrame(
     return positive(depth) ? depth + 2 * rules.edgeMarginMm : null;
   });
   if (!depths.every(positive)) return null;
-  const round = vertical?roundVerticalFrame:(value: number) => Math.ceil(value / rules.roundingMm) * rules.roundingMm;
+  const roundHorizontal = (value: number) => Math.ceil(value / rules.roundingMm) * rules.roundingMm;
   const margin = vertical ? rules.edgeMarginMm : Math.max(rules.edgeMarginMm, b + rules.pumpWeldOffsetMm);
-  const lengthMm = round(Math.max(row.spanMm + 2 * margin, 2 * rules.anchorEndMm + 1, vertical ? 2 * b * row.count : 3 * b));
-  const widthMm = round(Math.max(...depths, vertical ? VERTICAL_FRAME_MIN_WIDTH_MM : 4*b));
+  const requiredLength = Math.max(row.spanMm + 2 * margin, 2 * rules.anchorEndMm + 1, vertical ? 2 * b * row.count : 3 * b);
+  const lengthMm = vertical ? Number(requiredLength.toFixed(6)) : roundHorizontal(requiredLength);
+  const widthMm = vertical ? roundVerticalFrameWidth(Math.max(...depths, VERTICAL_FRAME_MIN_WIDTH_MM)) : roundHorizontal(Math.max(...depths, 4*b));
   // Use nominal member positions to count end joints. This sketch stays in the costing stage.
   const members: ChannelEstimate["members"] = [];
   const add = (id: string, axis: "x" | "y", start: number, end: number, cross: number) =>

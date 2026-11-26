@@ -8,6 +8,18 @@ const { cadComponentRows, cadTransform, createCadManifest, cadReady, snapshotKey
 const pose = (position = [0,0,0], rotation = [0,0,0]) => ({position,rotation});
 const component = (extra = {}) => ({ id:"a",name:"Pump",kind:"pump",...pose([2100,-75,300],[10,20,35]),hidden:false,opacity:1,locked:false,
   cadSource:{path:"Equipment/fixture.step",hash:"a".repeat(64)},parameters:{length:100,width:50,height:80,diameter:40,routeOffset:0},ports:[],...extra });
+
+test("SMART stand exports the actual face drilling, without a blank-stand warning", async () => {
+  const {assets} = JSON.parse(await readFile(new URL("../data/smart-cabinet-stand-models.json", import.meta.url)));
+  const stand = component({kind:"equipment",name:"PSs2l",meshUrl:assets.left.meshUrl,
+    cadSource:{path:assets.left.source,hash:assets.left.sourceHash},
+    frameDrilling:{version:1,normal:"-x",top:0,thickness:3,holes:[{point:[0,1142,-21],diameter:9,id:"h1",owner:"stand"}]}});
+  const manifest = createCadManifest(project([stand]));
+  assert.equal(manifest.instances[0].appearance, "metal");
+  assert.equal(manifest.instances[0].material, "Оцинкованная сталь");
+  assert.deepEqual(manifest.instances[0].geometry, {kind:"smart-drilled-stand",hash:assets.left.sourceHash,holes:[{point:[0,1142,-21],diameter:9}]});
+  assert.deepEqual(manifest.warnings.filter(note=>/сверл|отверст/i.test(note)),[]);
+});
 const project = components => ({project:{id:"p",name:"Station",updatedAt:"2026-11-01T12:00:00Z"},entities:{"station-model":{editor:{assembly:{version:1,sourceFingerprint:"fixture",components}}}}});
 const applySw = (p,t) => [0,1,2].map(j => p.reduce((sum,n,i)=>sum+n*t[3*i+j],0)+1000*t[9+j]);
 const close = (a,b) => a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-8,`${a} != ${b}`));
@@ -38,6 +50,16 @@ test("export snapshots manual positions and hidden parts without mutating or reb
   close(m.instances[0].transform.slice(9,12),[2.1,-.075,.3]);
   source.entities["station-model"].editor.assembly.components[0].position[0]=999;
   assert.equal(m.instances[0].transform[9],2.1);
+});
+test("the display mesh of a dimensionally fitted CHLF(T) is distinct from a native STEP in the CAD manifest", () => {
+  const hash = "a".repeat(64);
+  const meshUrl = "/model-assets/model-" + hash + "-v1.stl";
+  const fitted = component({ id: "fitted", meshUrl, chlftReferenceHash: hash, cadSource: undefined });
+  const native = component({ id: "native", meshUrl, cadSource: { hash, path: "Equipment/reference.step" } });
+  const { instances } = createCadManifest(project([fitted, native]));
+  assert.equal(instances[0].geometry.kind, "unavailable");
+  assert.match(instances[0].geometry.reason, /STEP типоразмера/);
+  assert.deepEqual(instances[1].geometry, { kind: "native", hash, source: "Equipment/reference.step" });
 });
 test("nested insertion uses component, piece and original mesh bases exactly once", () => {
   const c=component({kind:"equipment",cadSource:undefined,rotation:[0,0,90],insertion:{hiddenPieceIds:["p1"],template:{issues:[],geometry:{pieces:[{

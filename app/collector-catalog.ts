@@ -2,6 +2,7 @@ import type { CollectorCatalog, CollectorComponent, ComponentKind } from "./coll
 import { selectJointFasteners } from "./line-spec-parts";
 import fastenerReference from "./suction-fasteners.json";
 import { readPipePaintingRates } from "./component-painting.ts";
+import { collectorThreadEnds } from "./collector-threaded-outlets";
 
 type Field = { column: string; headerPath: string[]; value: unknown };
 type Item = { id: string; catalogId: string; tableId: string; family: string; sourceSheet: string; sourceRow: number; fields: Field[]; prices: Array<{ amount: number; currency: string; sourceColumn: string; label: string }> };
@@ -9,7 +10,7 @@ export type BindingCatalog = { source: { sha256: string; importedAt: string }; i
 const number = (value: unknown) => { const match = String(value ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/); return match ? Number(match[0]) : null; };
 const field = (item: Item, pattern: RegExp) => item.fields.find(v => pattern.test(v.headerPath.at(-1) ?? ""))?.value;
 export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
-  const components: CollectorComponent[] = [];
+  const components: CollectorComponent[] = collectorThreadEnds(data.items);
   for (const item of data.items) {
     // Compact insertion ends are purchased one-thread stubs, not the existing collector sgons.
     if (["Резьбовой конец вставки", "Фланец вставки"].includes(String(field(item, /^Назначение$/i)))) continue;
@@ -41,19 +42,21 @@ export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
       requiredPipeOuterDiameterMm: number(field(item, /^Наружный диаметр трубы для проверки посадки, мм$/i)) ?? undefined,
       source: supplierUrl ? `${supplierUrl}; ${field(item, /^Условия цены$/i) ?? "цена с НДС"}; дата ${priceDate ?? "неизвестна"}${documentUrl ? `; паспорт: ${documentUrl}` : ""}` : `${item.sourceSheet}!строка ${item.sourceRow}${price ? `, цена ${price.sourceColumn}${item.sourceRow}` : ""}${nippleRef ? `; Ø: ${nippleRef.source}` : ""}` });
   }
-  // Same standard bolt selection as the station's 017W joints, using live catalogue dimensions and hardware.
+  // Only flanged branches use the 017W hardware references.
   const valveBolts: NonNullable<CollectorCatalog["valveBolts"]> = [];
-  for (const material of ["st20", "aisi304"] as const) for (const { dn, pn } of fastenerReference) {
-    const selected = selectJointFasteners(data, material, dn, pn, true);
+  for (const material of ["st20", "aisi304"] as const) for (const { dn, pn, wafer017WLength } of fastenerReference) {
+    const selected = selectJointFasteners(data, material, dn, pn, { gaskets: 0, thickness: wafer017WLength, allowStudFallback: true });
     if (!selected) continue;
     const warnings = [...selected.warnings], label = `Затвор 017W DN${dn} PN${pn} ${material === "st20" ? "СТ20" : "AISI304"}`;
     if (!selected.stack.thickness || selected.stack.thickness <= 0) warnings.push(`${label}: отсутствует длина корпуса затвора`);
     if (!selected.nutWidth) warnings.push(`${label}: нет размера гайки М${selected.diameter}`);
     if (!selected.washerWidth) warnings.push(`${label}: нет толщины шайбы М${selected.diameter}`);
     if (!selected.flangeThickness) warnings.push(`${label}: не подтверждена толщина фланцевого пакета`);
-    if (!selected.standardLength) warnings.push(`${label}: нет стандартного болта М${selected.diameter}${selected.length ? ` длиной не менее ${selected.length} мм` : " с подтверждённой длиной"}`);
-    valveBolts.push({ dn, pn, material, model: "017W", length: selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
-      source: `${label}; ${selected.source}; без прокладок у затвора, гайка, шайба, выступ резьбы 5 мм; выбранный болт: ${selected.bolt?.id ?? "не найден"}`, warnings: [...new Set(warnings)] });
+    if (!selected.standardLength) warnings.push(`${label}: нет подходящего болта или шпильки М${selected.diameter}`);
+    const fastener = selected.stack.fastener === "stud" ? "stud" : "bolt";
+    const mounting = fastener === "stud" ? "шпилька, гайка и шайба с каждого конца, выступ резьбы по 5 мм" : "болт, гайка, шайба, выступ резьбы 5 мм";
+    valveBolts.push({ dn, pn, material, model: "017W", fastener, length: selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
+      source: `${label}; ${selected.source}; без прокладок у затвора; ${mounting}; крепёж: ${selected.bolt?.id ?? "не найден"}`, warnings: [...new Set(warnings)] });
   }
-  return { version: `collector:v4:017W-no-gaskets:${data.source.sha256}:${data.source.importedAt}`, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) };
+  return { version: `collector:v6:branch-connection:${data.source.sha256}:${data.source.importedAt}`, threadEndsIncluded: true, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) };
 }

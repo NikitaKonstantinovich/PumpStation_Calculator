@@ -81,7 +81,7 @@ test("disabled option uses exactly one female cap in collector BOM and 3D; toggl
     const off=prepare({volume,on:false}),on=prepare({volume}),card=off.p.entities["station-collectors"].discharge;
     const port=card.configuration.instrumentPorts.find(p=>p.id==="tank");assert.equal(port.state,"capped");assert.equal(port.dn,20);
     assert.equal(card.calculation.bom.find(r=>r.role==="instrument-tank").quantity,1);assert.equal(card.calculation.bom.find(r=>r.role==="instrument-tank-plug").quantity,1);
-    assert.ok(!on.p.entities["station-collectors"].discharge.calculation.bom.some(r=>r.role==="instrument-tank-plug"));
+    assert.equal(on.p.entities["station-collectors"].discharge.calculation.bom.filter(r=>r.role==="instrument-tank-plug").length,volume>=50?1:0);
     const c=off.assembly.components.find(c=>c.id==="collector-discharge"),shape=c.collector.template.pieces.find(p=>p.id==="instrument-tank-0-plug").shape;
     assert.equal(shape.kind,"mesh");assert.equal(tankRow(off.p),undefined);
     const locked=model.editComponent(on.assembly,{id:c.id,patch:{locked:true}}),merged=model.mergeAssembly(locked,off.assembly);
@@ -105,7 +105,7 @@ test("8 L tank sits on the actual DN20 valve with both threaded connections and 
   for(const body of [tank,valve])close(model.distance(body.position,longer.components.find(c=>c.id===body.id).position),75);
 });
 
-test("50/80/100 L retain 200 mm envelope gap and frame support, with transition and hose in specification only",()=>{
+test("50/80/100 L retain 200 mm envelope gap and frame support with a DN25 hose and capped collector port",()=>{
   for(const volume of [50,80,100]){
     const {p,assembly:a}=prepare({volume}),tank=a.components.find(c=>c.id==="tank-discharge"),last=a.components.filter(c=>c.kind==="pump").at(-1),frame=a.components.find(c=>c.kind==="frame");
     assert.equal(active(a).length,1);assert.equal(tank.tankMount.parentId,last.id);assert.equal(tank.tankMount.mode,"floor");assert.ok(tank.meshUrl);
@@ -113,8 +113,9 @@ test("50/80/100 L retain 200 mm envelope gap and frame support, with transition 
     assert.ok(!a.components.some(c=>c.id==="tank-discharge-hose"||c.id==="tank-discharge-valve"));
     assert.ok(!a.lineJoints?.some(j=>j.id.startsWith("tank-joint-")));
     const product=tankRow(p);assert.equal(product.quantity,1);assert.equal(product.hydraulicAssembly.parts.find(p=>p.assemblyRole==="tank-hose").quantity,1);
-    assert.equal(product.hydraulicAssembly.parts.find(p=>p.assemblyRole==="tank-diameter-transition").quantity,1);
-    assert.equal(a.components.find(c=>c.id==="collector-discharge").ports.find(p=>p.id==="instrument-tank-0").dn,20);
+    assert.ok(!product.hydraulicAssembly.parts.some(p=>p.assemblyRole==="tank-diameter-transition"));
+    const collectorPort=a.components.find(c=>c.id==="collector-discharge").ports.find(p=>p.id==="instrument-tank-0");
+    assert.equal(collectorPort.dn,20);assert.notEqual(collectorPort.occupiedBy,"tank");
     const b=model.editComponent(a,{id:last.id,patch:{rotation:[0,0,45]}}),pump=b.components.find(c=>c.id===last.id),updated=b.components.find(c=>c.id===tank.id);
     close(model.componentBounds(b,updated)[1]-model.componentBounds(b,pump)[4],200);
     assert.deepEqual(tankJoints(b),[]);

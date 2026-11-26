@@ -1,4 +1,5 @@
 import standards from "../data/component-insert-standards.json";
+import welded from "../data/st20-welded-reducer-lengths.json";
 import type { InsertPart } from "./component-insert-calculations";
 
 export type StandardFlatFlangeDimensions = (typeof standards.flangeDimensions)[number];
@@ -17,6 +18,29 @@ export function selectStandardFlatFlangeDimensions(input: {
   return standards.flangeDimensions.find(row => row.dn === input.dn && row.pn === input.pn && row.type === "01" && row.series === 1 && row.face === "B" && row.material === input.material) ?? null;
 }
 
+function adoptWeldedReducerLength(part: InsertPart): void {
+  const { pn, wallThickness, wallThicknessSmall } = part;
+  if (!pn || ![10, 16, 25].includes(pn) || !wallThickness || !wallThicknessSmall ||
+    (part.geometry !== "concentric" && part.geometry !== "eccentric")) return;
+  const row = welded.rows.find(row => row.dn === part.dn && row.dnSmall === part.dnSmall &&
+    row.outer === part.outerDiameter && row.outerSmall === part.outerDiameterSmall);
+  if (!row) return;
+  const wall = Math.min(wallThickness, wallThicknessSmall);
+  const ost34 = `ОСТ 34 10.753-97, таблица ${part.geometry === "concentric" ? 2 : 3}`;
+  const options = [];
+  if (pn <= 16 && wall >= 10) options.push({ length: row.ost34Pn16, source: `${ost34}, PN16. ${welded.ost34}` });
+  if (wall >= row.ost34Wall25) options.push({ length: row.ost34Pn25, source: `${ost34}, PN25. ${welded.ost34}` });
+  const requiredWall = pn <= 16 ? row.ost36Wall16 : row.ost36Wall25;
+  if (row.ost36 && requiredWall && wall >= requiredWall) options.push({ length: row.ost36, source: `ОСТ 36-22-77, таблица размеров. ${welded.ost36}` });
+  if (!options.length) return;
+  const selected = options.reduce((longest, option) => option.length > longest.length ? option : longest);
+  const lengths = [...new Set(options.map(option => option.length))].sort((a, b) => a - b);
+  const source = `Проектное решение 23.11.2026. Для Ø${row.outer}/${row.outerSmall} мм принята осевая длина ${selected.length} мм по ${selected.source} Табличные длины для выбора: ${lengths.join(" / ")} мм. Стенки, материал и PN взяты из исходной позиции.`;
+  part.lengthMm = selected.length;
+  part.dimensionSources.lengthMm = source;
+  part.standardLengthSource = source;
+}
+
 /** The standard supplies only the adopted axial length. The catalog part retains its own ends and PN. */
 export function adoptStandardSteelReducerLength(part: InsertPart): void {
   const { outerDiameter, outerDiameterSmall } = part;
@@ -30,19 +54,16 @@ export function adoptStandardSteelReducerLength(part: InsertPart): void {
   }).filter(candidate => candidate.maxDelta <= 4)
     .sort((left, right) => left.maxDelta - right.maxDelta || left.totalDelta - right.totalDelta);
   const nearest = candidates[0];
-  if (!nearest) return;
+  if (!nearest) return adoptWeldedReducerLength(part);
   const closest = candidates.filter(candidate => candidate.maxDelta === nearest.maxDelta && candidate.totalDelta === nearest.totalDelta);
   const sameWalls = closest.filter(({ reference }) => reference.wallPairs.some(([large, small]) =>
     large === part.wallThickness && small === part.wallThicknessSmall));
   const matches = sameWalls.length ? sameWalls : closest;
   const lengths = [...new Set(matches.map(({ reference }) => reference.lengthMm))].sort((a, b) => a - b);
-  if (lengths.length !== 1) {
-    part.warnings.push(`ГОСТ 17378-2001: для перехода Ø${outerDiameter}/Ø${outerDiameterSmall} мм найдены длины ${lengths.join(" / ")} мм. Нужна длина конкретного исполнения по паспорту или чертежу.`);
-    return;
-  }
-  const match = matches[0];
+  const match = matches.find(candidate => candidate.reference.lengthMm === lengths[lengths.length - 1])!;
   const { reference, largeDelta, smallDelta } = match;
-  const source = `Проектное решение 16.11.2026: длина по ГОСТ 17378-2001, таблица ${reference.execution}, PDF стр. ${reference.page}, Ø${reference.outerDiameter}/Ø${reference.outerDiameterSmall} мм. Отклонения наружных диаметров ${largeDelta}/${smallDelta} мм при допуске до 4 мм на каждом конце. ${standards.sources[0].url}`;
+  const choice = lengths.length > 1 ? ` По решению от 23.11.2026 из табличных длин ${lengths.join(" / ")} мм выбрана большая, ${reference.lengthMm} мм.` : "";
+  const source = `Проектное решение 16.11.2026: длина по ГОСТ 17378-2001, таблица ${reference.execution}, PDF стр. ${reference.page}, Ø${reference.outerDiameter}/Ø${reference.outerDiameterSmall} мм. Отклонения наружных диаметров ${largeDelta}/${smallDelta} мм при допуске до 4 мм на каждом конце.${choice} ${standards.sources[0].url}`;
   part.lengthMm = reference.lengthMm;
   part.dimensionSources.lengthMm = source;
   part.standardLengthSource = source;

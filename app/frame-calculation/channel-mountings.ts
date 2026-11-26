@@ -2,14 +2,12 @@ import reviewed from "../../data/horizontal-frame-mounts.json";
 import mbl from "../../data/onis-mbl-fasteners-reviewed.json";
 import { crvMounting } from "../model-editor/crv-mounting";
 import type { Pump } from "../pump-catalog";
+import { pumpFrameOrientation } from "../pump-orientation";
 import { positive, type Mounting } from "./types";
 import type { ChannelPumpMount } from "./channel-types";
 const reviewedRows = [...reviewed.rows, ...mbl.rows];
 
-export function pumpFrameOrientation(pump:Pump|undefined): "horizontal"|"vertical"|undefined {
- const value=pump?.mounting?.orientation??pump?.dimensions?.installation_orientation??pump?.dimensions?.orientation;
- return value==="horizontal"||value==="vertical"?value:undefined;
-}
+export { pumpFrameOrientation };
 
 export function inlineNeedsThroughBolts(mounting:Mounting|null|undefined):boolean {
  return mounting?.verified===true&&positive(mounting.clampHeightMm??mounting.footThicknessMm)&&

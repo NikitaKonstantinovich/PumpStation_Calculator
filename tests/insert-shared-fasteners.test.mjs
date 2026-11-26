@@ -10,24 +10,28 @@ const source = JSON.parse(await readFile(new URL("../public/binding-components.j
 const calculate = (data = source, patch = {}) => generateInsertCalculations({ dnFrom: 100, dnTo: 100, materials: ["st20"], withSensorNipple: false, includeEccentric: false,
   ...patch }, makeInsertCatalog(data));
 const dimension = (row, name) => row.dimensions.find(dimension => dimension.name === name)?.value;
-const checkStack = (dn, pn) => {
-  const selected = selectJointFasteners(source, "st20", dn, pn, true);
-  return { gaskets: 2, thickness: selected.reference.wafer010CLength, fastener: "stud", source: selected.reference.checkValveSource };
+const valveStack = (dn, pn, model = "017W-line-spec") => {
+  const { reference } = selectJointFasteners(source, "st20", dn, pn, true);
+  return model === "010C-line-spec"
+    ? { gaskets: 2, thickness: reference.wafer010CLength, fastener: "stud", source: reference.checkValveSource }
+    : { gaskets: 0, thickness: reference.wafer017WLength, allowStudFallback: true };
 };
 
 test("insert and line hardware select the same valve bolt and check-valve stud for every DN, PN and material", () => {
   const catalog = makeInsertCatalog(source);
   for (const reference of catalog.engineering.boltReferences.filter(ref => !ref.endPartId)) {
-    const stack = reference.model === "010C-line-spec" ? checkStack(reference.dn, reference.pn) : true;
+    const stack = valveStack(reference.dn, reference.pn, reference.model);
     const selected = selectJointFasteners(source, reference.material, reference.dn, reference.pn, stack);
     const line = [];
     lineSpecParts(line, "suction", "fixture", { material: reference.material }, source, { components: [] })
       .fasteners("valve", reference.dn, reference.pn, 1, stack);
-    const bolt = line.find(row => row.assemblyRole === (stack === true ? "valve-bolts" : "valve-studs"));
+    const bolt = line.find(row => row.assemblyRole === (reference.fastener === "stud" ? "valve-studs" : "valve-bolts"));
     assert.equal(reference.componentId, bolt.equipmentId ?? null);
     assert.equal(reference.minimumLengthMm, selected.length);
     assert.equal(reference.standardLengthMm, selected.standardLength);
     assert.equal(bolt.quantity, selected.reference.holes);
+    assert.equal(line.find(row => row.assemblyRole === "valve-nuts").quantity, bolt.quantity * selected.ends);
+    assert.equal(line.find(row => row.assemblyRole === "valve-washers").quantity, bolt.quantity * selected.ends);
   }
 });
 
@@ -66,7 +70,7 @@ test("DN125 PN16 accepts exactly 2 mm bolt shortfall and selects the next catalo
   assert.equal(extended.boltShortfall, null);
 });
 
-test("large nuts and washers are not zeroed and an absent standard bolt stays incomplete", () => {
+test("DN500 PN25 sizes the fallback stud for two nuts, two washers and both thread projections", () => {
   const selected = selectJointFasteners(source, "st20", 500, 25, true);
   assert.equal(selected.diameter, 33);
   assert.equal(selected.nutWidth, 26);
@@ -74,9 +78,66 @@ test("large nuts and washers are not zeroed and an absent standard bolt stays in
   assert.equal(selected.length, 267);
   assert.equal(selected.standardLength, null);
   const row = calculate(source, { dnFrom: 500, dnTo: 500 }).find(row => row.geometry === "straight" && row.pn === 25);
-  assert.equal(row.baseLengthMm, null);
+  assert.equal(row.complete, true);
+  assert.equal(dimension(row, "017W DN500 PN25: расчётный минимум крепежа"), 267 + 26 + 5 + 5);
+  const hardware = row.dimensions.find(value => value.name === "017W DN500 PN25: полная длина выбранного крепежа");
+  assert.match(hardware.source, /гаек 2 ×.*шайб 2 ×.*шпилька метизы-006-r0147/);
+  assert.equal(hardware.value, 1000);
+  assert.equal(dimension(row, "Минимальный внутренний зазор между фланцами"), 1100);
+  assert.equal(row.baseLengthMm, 1194);
+  assert.equal(row.totalLengthMm, 1204);
+  assert.ok(row.price > 0);
+});
+
+test("stainless DN250 PN25 uses the shortest fitting M27 stud for the valve and preserves the tank option", () => {
+  const selected = selectJointFasteners(source, "aisi304", 250, 25, valveStack(250, 25));
+  assert.equal(selected.bolt?.id, "метизы-007-r0215");
+  assert.equal(selected.stack.fastener, "stud");
+  assert.equal(selected.ends, 2);
+  assert.equal(selected.length, 68 + 66 + 2 * (22 + 4 + 5));
+  assert.equal(selected.standardLength, 250);
+
+  for (const withSensorNipple of [false, true]) {
+    const row = calculate(source, { dnFrom: 250, dnTo: 250, materials: ["aisi304"], withSensorNipple })
+      .find(item => item.pn === 25 && item.geometry === "straight");
+    assert.ok(row.complete && row.price > 0, row.warnings.join("; "));
+    assert.equal(row.price, row.bom.reduce((sum, part) => sum + part.cost, 0));
+    assert.equal(row.bom.some(part => part.role === "sensor-nipple"), withSensorNipple);
+    assert.equal(dimension(row, "017W DN250 PN25: расчётный минимум крепежа"), 196);
+    assert.equal(dimension(row, "010C DN250 PN25: расчётный минимум крепежа"), 248);
+    assert.equal(dimension(row, "017W DN250 PN25: полная длина выбранного крепежа"), 250);
+    assert.equal(dimension(row, "010C DN250 PN25: полная длина выбранного крепежа"), 250);
+    assert.equal(dimension(row, "Фактический внутренний зазор между фланцами"), 275);
+    assert.equal(row.baseLengthMm, 333);
+    assert.equal(row.totalLengthMm, 343);
+  }
+});
+
+test("an available M27 bolt takes priority and a short M27 stud cannot use the bolt tolerance", () => {
+  const resized = (id, name, length) => {
+    const stock = structuredClone(source.items.find(item => item.id === id));
+    stock.id = `test-${id}-${length}`;
+    stock.fields.find(f => f.headerPath.at(-1) === "Наименование").value = name;
+    stock.fields.find(f => /^Длина (?:болта|шпильки), мм$/.test(f.headerPath.at(-1))).value = length;
+    return stock;
+  };
+  const bolt = resized("метизы-001-r0059", "Болт М27х165 TEST", 165);
+  const selected = selectJointFasteners({ items: [...source.items, bolt] }, "aisi304", 250, 25, valveStack(250, 25));
+  assert.equal(selected.bolt?.id, bolt.id);
+  assert.equal(selected.ends, 1);
+  assert.equal(selected.length, 165);
+
+  const short = resized("метизы-007-r0215", "Шпилька М27х195 TEST", 195);
+  const items = source.items.filter(item => !item.fields.some(f => f.headerPath.at(-1) === "Диаметр резьбы, мм" && f.value === 27) ||
+    !item.fields.some(f => f.headerPath.at(-1) === "Наименование" && /^Шпилька /.test(f.value)));
+  const incomplete = { ...source, items: [...items, short] };
+  const missing = selectJointFasteners(incomplete, "aisi304", 250, 25, valveStack(250, 25));
+  assert.equal(missing.bolt, undefined);
+  const row = calculate(incomplete, { dnFrom: 250, dnTo: 250, materials: ["aisi304"], withSensorNipple: true })
+    .find(item => item.pn === 25 && item.geometry === "straight");
+  assert.equal(row.complete, false);
+  assert.equal(row.totalLengthMm, null);
   assert.equal(row.price, null);
-  assert.ok(row.warnings.some(reason => /М33.*267/.test(reason)));
 });
 
 test("a missing nut or unsupported material stack cannot acquire a steel bolt length", () => {
@@ -146,7 +207,7 @@ test("pump reducer ignores valve lengths at both DN while keeping bore-fit valid
   assert.equal(row.baseLengthMm, reducer.lengthMm);
   assert.equal(row.totalLengthMm, reducer.lengthMm + 10);
   assert.equal(row.bom.filter(item => item.kind === "pipe").length, 0);
-  assert.equal(row.price, null);
+  assert.ok(row.price > 0);
   assert.ok(row.warnings.every(reason => !/Недостаточный внутренний зазор/.test(reason)));
   assert.equal(dimension(row, "Фактический внутренний зазор между фланцами"), undefined); // b300=32, b250=31, two recesses=10
   const smallerCheck = catalog.engineering.boltReferences.find(ref => ref.model === "010C-line-spec" && ref.dn === 250 && ref.pn === 16 && ref.material === "st20" && ref.endPartId);
@@ -158,6 +219,7 @@ test("pump reducer ignores valve lengths at both DN while keeping bore-fit valid
   // A different manufactured reducer retains its own catalogue length.
   reducer.lengthMm = 493;
   reducer.dimensionSources.lengthMm = "TEST manufactured reducer, not GOST catalogue data";
+  for (const flange of catalog.parts.filter(p => p.kind === "weldFlange" && p.material === "st20" && p.dn === 250)) flange.boreDiameterMm = reducer.outerDiameterSmall - 1;
   const boundary = generateInsertCalculations(request, catalog).find(row => row.bom.some(item => item.componentId === reducer.id));
   assert.ok(boundary.warnings.every(reason => !reason.includes("Недостаточный внутренний зазор")));
   assert.equal(dimension(boundary, "Фактический внутренний зазор между фланцами"), undefined);

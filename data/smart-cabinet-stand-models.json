@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "revision": "smart-stand-wds-v1",
+  "assets": {
+    "left": {
+      "componentId": "frame-hardware-stand-smart-left",
+      "source": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка под ШУ Smart/Стойка левая 1500х250 WDs.SLDPRT",
+      "sourceHash": "3e49bc33c4d92a535accb68ed001007af98011d07c82b44e6c220435cf894d5d",
+      "meshUrl": "/model-assets/model-3e49bc33c4d92a535accb68ed001007af98011d07c82b44e6c220435cf894d5d-v1.stl",
+      "meshHash": "b09f928287ddad1189231b0332a59ae8f76e4c4a521fc45056f9f617362703f8",
+      "bounds": [
+        0.0,
+        0.0,
+        -40.0,
+        250.0,
+        1500.0,
+        0.0
+      ],
+      "heightMm": 1500,
+      "sheetMm": 3,
+      "mountingPoints": [
+        [
+          21.5,
+          0,
+          -20.0
+        ],
+        [
+          221.5,
+          0,
+          -20.0
+        ]
+      ],
+      "mountingCenter": [
+        121.5,
+        0.0,
+        -20.0
+      ],
+      "cabinetPoints": [
+        [
+          0.0,
+          921.0,
+          -21.0
+        ],
+        [
+          0.0,
+          1043.5,
+          -21.0
+        ],
+        [
+          0.0,
+          1479.0,
+          -21.0
+        ]
+      ],
+      "cabinetFaceFlatZMm": [
+        -40.0,
+        -6.0
+      ],
+      "cabinetBoreMm": 11.5,
+      "drillingSource": {
+        "source": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка под ШУ Smart/PSs2l.step",
+        "sourceHash": "a804a1ffae2d1dd4528b14cf30c1b731134b7087f9d8db9b2c931a6db5bd40b3"
+      }
+    },
+    "right": {
+      "componentId": "frame-hardware-stand-smart-right",
+      "source": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка под ШУ Smart/Стойка правая 1500х250 WDs.SLDPRT",
+      "sourceHash": "6a8fb52aeafc8323f55ee43114e2d66a08ba0ea5269f89557713ee947eba7a0c",
+      "meshUrl": "/model-assets/model-6a8fb52aeafc8323f55ee43114e2d66a08ba0ea5269f89557713ee947eba7a0c-v1.stl",
+      "meshHash": "a04922a6069da865f6fc0474845728efac195d79dc15e819c3a2f95ac310c6a5",
+      "bounds": [
+        0.0,
+        0.0,
+        0.0,
+        250.0,
+        1500.0,
+        40.0
+      ],
+      "heightMm": 1500,
+      "sheetMm": 3,
+      "mountingPoints": [
+        [
+          21.5,
+          0,
+          20.0
+        ],
+        [
+          221.5,
+          0,
+          20.0
+        ]
+      ],
+      "mountingCenter": [
+        121.5,
+        0.0,
+        20.0
+      ],
+      "cabinetPoints": [
+        [
+          0.0,
+          921.0,
+          21.0
+        ],
+        [
+          0.0,
+          1043.5,
+          21.0
+        ],
+        [
+          0.0,
+          1479.0,
+          21.0
+        ]
+      ],
+      "cabinetFaceFlatZMm": [
+        6.0,
+        40.0
+      ],
+      "cabinetBoreMm": 11.5,
+      "drillingSource": {
+        "source": "Equipment/FabricatedParts/3D/Стойки под шкафы/Стойка под ШУ Smart/PSs2r.step",
+        "sourceHash": "322ccf4192fc1180752692c76e4ba9dd56b343caa7b48509869b4256b0f81e30"
+      }
+    }
+  }
+}

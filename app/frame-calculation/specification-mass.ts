@@ -16,7 +16,7 @@ function massRole(row: SpecItem): MassRole | undefined {
     case "primaryPump": case "secondaryPump": case "suctionCollector": case "dischargeCollector": case "frame":
       return row.option;
   }
-  if (row.insertionRequirement || row.insertionAssembly || /^(primary|secondary)-(?:adapter|reducer|insertion|pump-insertion|after-vibration-insertion|insertion-reducer)$/.test(row.assemblyRole ?? "")) return "insertion";
+  if (row.elevationInsertion || row.insertionRequirement || row.insertionAssembly || /^(primary|secondary)-(?:adapter|reducer|insertion|pump-insertion|after-vibration-insertion|insertion-reducer)$/.test(row.assemblyRole ?? "")) return "insertion";
 }
 
 /** The visible specification is the physical ledger; expand only assemblies it owns. */
@@ -41,11 +41,13 @@ export function specificationMassParts(work:StationWork,options:{includeFrame?:b
     const result:Part={id,role:row.assemblyRole??row.option??"component",name:row.name,quantity:row.quantity,...(required?{massRole:required}:{}),...(options.includeFrame?{unit:row.unit}:{}),unitMassKg:pump?.weightKg??cabinet?.weightKg??selectedMass?.kg??null,unitPriceRub:row.price??null,componentId:row.equipmentId,source:selectedMass?(selectedMass.estimated?"Расчётная масса. ":"")+selectedMass.source:pump?(pump.weightEstimated?"Расчётная масса. ":"")+(pump.weightSource??"Закреплённое исполнение насоса"):cabinet?"Каталог готовых шкафов; внутренние комплектующие включены":undefined};
     if(row.hydraulicAssembly?.accounting==="assembly"){
       result.children=row.hydraulicAssembly.parts.filter(p=>p.assemblyRole!=="collector-interface").map((p,i)=>part(p,id+"/hydraulic/"+i));result.massAccounting="children";
+    } else if(row.elevationInsertion){
+      result.children=bom(row.elevationInsertion.parts.map(p=>({...p,kind:p.role.startsWith("weld-")?"welding":p.role.startsWith("painting")?"painting":p.role==="flange-boring"?"machining":p.role})),id);result.massAccounting="children";
     } else if(row.insertionAssembly){
       result.children=bom(installedInsertionBom(row.insertionAssembly),id);result.massAccounting="children";
     } else if(row.option==="suctionCollector"||row.option==="dischargeCollector"){
       const card=collectors[row.option==="suctionCollector"?"suction":"discharge"];
-      if(card.calculation&&card.status!=="stale"){result.children=bom(card.calculation.bom,id);result.massAccounting="children";}
+      if(card.calculation&&card.status!=="stale"){result.children=bom(row.elevationCollectorAdjustment?.bom??card.calculation.bom,id);result.massAccounting="children";}
     }
     // Hydraulic nodes may explicitly flag a nonphysical accounting interface.
     if(row.assemblyRole?.endsWith("collector-interface"))result.unitMassKg=0;

@@ -23,6 +23,30 @@ test('unknown or incomplete geometry is still omitted',()=>{
   const r=cadContents({components:[{...base,insertion:{hiddenPieceIds:[],template:{geometry:{pieces},issues:[]}}}]});
   assert.ok(r.instances.every(i=>i.geometry.kind==='unavailable'));
 });
+test('a saved insertion exports its welded pressure-switch nipple at the sensor seat',()=>{
+  for (const [article, innerMm] of [['сгоны-резьба-001-r0005', undefined], ['сгоны-резьба-002-r0017', 16.1]]) {
+    const nipple = {...piece('sensor-nipple', {kind:'tube', lengthMm:60, outerMm:21.3, ...(innerMm ? {innerMm} : {})}),
+      componentId:article, position:[75,0,54], rotation:[0,-90,0]};
+    const insertion = {...base, insertion:{hiddenPieceIds:['sensor-nipple'], template:{geometry:{pieces:[nipple]},issues:[]}}};
+    const {instances} = cadContents({components:[insertion]});
+    assert.equal(instances.length, 1);
+    const [part] = instances;
+    assert.deepEqual(part.geometry, {...nipple.shape, kind:'insertion-nipple'});
+    assert.equal(part.equipmentId, article);
+    assert.equal(part.pieceId, nipple.id);
+    assert.equal(part.hidden, true);
+    assert.equal(part.subassembly.id, insertion.id);
+    assert.deepEqual(part.transform, cadTransform(insertion, nipple));
+  }
+});
+test('tank insertion exports its DN25 side connection in the installed pose',()=>{
+  const nipple={...piece("sensor-nipple",{kind:"tube",outerMm:33.4,innerMm:27.4,lengthMm:40}),
+    componentId:"thread-end:newkey-nk-ne25-4",position:[60,25,0],rotation:[0,0,90],ports:[{id:"thread",purpose:"tank",dn:25}]};
+  const insertion={...base,insertion:{hiddenPieceIds:[],template:{geometry:{pieces:[nipple]},issues:[]}}};
+  const [instance]=cadContents({components:[insertion]}).instances;
+  assert.equal(instance.geometry.kind,"insertion-nipple");assert.equal(instance.geometry.dn,25);
+  assert.equal(instance.equipmentId,nipple.componentId);assert.deepEqual(instance.transform,cadTransform(insertion,nipple));
+});
 test('WAV 8 layout exports at the saved mounting pose and remains explicitly a layout model',()=>{
   const c={...base,id:'tank',tankMount:{role:'tank',volume:8},bounds:[-100,-100,0,100,100,311]};
   const r=cadContents({components:[c]});

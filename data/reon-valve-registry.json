@@ -3,250 +3,260 @@
   "models": [
     {
       "key": "equipment:reon:rsv811-red-dn25",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            16,
             0,
-            0
+            0,
+            -17.5
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            48,
             0,
-            0
+            0,
+            17.5
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 32 мм; по STEP 35.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn25",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            16,
             0,
-            0
+            0,
+            -17.5
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            48,
             0,
-            0
+            0,
+            17.5
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 32 мм; по STEP 35.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn32",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            16,
             0,
-            0
+            0,
+            -17.5
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            48,
             0,
-            0
+            0,
+            17.5
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 32 мм; по STEP 35.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn32",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN25.step",
-      "sourceHash": "a3c661d91048cbe030954d365b65a66459e32616d9910991acc332b74917f22d",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN25-32.step",
+      "sourceHash": "3550c525d5a3a2c93c6ef815613202b07358584d81b5c417793925ce0d7ac70a",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            16,
             0,
-            0
+            0,
+            -17.5
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            48,
             0,
-            0
+            0,
+            17.5
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 32 мм; по STEP 35.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn40",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN40.step",
-      "sourceHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN40.step",
+      "sourceHash": "2a317893bab529abc971396443631c5ef19fb6bd79f0bcfa3ae8e59f86c44fc6",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            0,
-            0,
-            0
+            -18.08555,
+            -12.428535,
+            -18.09
           ],
           "axis": [
             0,
-            -1,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            0,
-            42,
-            0
+            -18.08555,
+            -12.428535,
+            18.09
           ],
           "axis": [
             0,
-            1,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
-        "Строительная длина по каталогу 37 мм; по STEP 42.000 мм."
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 37 мм; по STEP 36.180 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn40",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN40.step",
-      "sourceHash": "114eb23185007bb97078e006b73f3d31b9cc453592b30f4308470727a16181ae",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN40.step",
+      "sourceHash": "2a317893bab529abc971396443631c5ef19fb6bd79f0bcfa3ae8e59f86c44fc6",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            0,
-            0,
-            0
+            -18.08555,
+            -12.428535,
+            -18.09
           ],
           "axis": [
             0,
-            -1,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            0,
-            42,
-            0
+            -18.08555,
+            -12.428535,
+            18.09
           ],
           "axis": [
             0,
-            1,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
-        "Строительная длина по каталогу 37 мм; по STEP 42.000 мм."
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 37 мм; по STEP 36.180 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn50",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN50.step",
-      "sourceHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN50.step",
+      "sourceHash": "7477fdb9558fb71b3b125a7b352af27acd15013c2d140848ac3b9bcb14cec8a3",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
@@ -255,12 +265,12 @@
           "point": [
             0,
             0,
-            0
+            -21.5
           ],
           "axis": [
             0,
-            -1,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
@@ -268,227 +278,237 @@
           "id": "outlet",
           "point": [
             0,
-            42,
-            0
+            0,
+            21.5
           ],
           "axis": [
             0,
-            1,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-blue-dn50",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN50.step",
-      "sourceHash": "1a3e2969029b682aead04ef33ce2e6917a998935bffbd6c80da997db6491124a",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
             0,
-            0,
-            0
-          ],
-          "axis": [
-            0,
-            -1,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            0,
-            42,
-            0
-          ],
-          "axis": [
-            0,
-            1,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-red-dn65",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN65.step",
-      "sourceHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -22.5,
-            22.5,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            22.5,
-            22.5,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-blue-dn65",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN65.step",
-      "sourceHash": "41a6b3070a5e11e0412750b4a6b797841e5e2019a892f4ed6d17e3d0c85c110f",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -22.5,
-            22.5,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            22.5,
-            22.5,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-red-dn80",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN80.step",
-      "sourceHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -23,
-            0,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            23,
-            0,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 42 мм; по STEP 43.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn50",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN50.step",
+      "sourceHash": "7477fdb9558fb71b3b125a7b352af27acd15013c2d140848ac3b9bcb14cec8a3",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -21.5
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            21.5
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 42 мм; по STEP 43.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN65.step",
+      "sourceHash": "0d142081d5db294d91b73c0813dfb972a63b765b8969a94fac06d9e97762c278",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn65",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN65.step",
+      "sourceHash": "0d142081d5db294d91b73c0813dfb972a63b765b8969a94fac06d9e97762c278",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn80",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN80.step",
+      "sourceHash": "87db2a9577408f3ee06d63136864e76b5406447cbfd107f25ccc696f51a526cd",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -23
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            23
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn80",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN80.step",
-      "sourceHash": "289a55d3e27524cf724b3eb506707be4f997f7836b0f7fdcfd4bf5e689d3cecc",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN80.step",
+      "sourceHash": "87db2a9577408f3ee06d63136864e76b5406447cbfd107f25ccc696f51a526cd",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            -23,
             0,
-            0
+            0,
+            -23
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            23,
             0,
-            0
+            0,
+            23
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 45 мм; по STEP 46.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn100",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN100.step",
-      "sourceHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN100.step",
+      "sourceHash": "dcf48f66fd537e19ae8092ddf7ed951139dc86193501f28030f00da3ea301403",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
@@ -497,39 +517,39 @@
           "point": [
             0,
             0,
-            0
+            -26
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            50,
             0,
-            0
+            0,
+            26
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
-        "Строительная длина по каталогу 52 мм; по STEP 50.000 мм."
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn100",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN100.step",
-      "sourceHash": "eabc16919a224de72014b29ee2a2214a5213d8252dce58da5eb9d88dc7d6959f",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN100.step",
+      "sourceHash": "dcf48f66fd537e19ae8092ddf7ed951139dc86193501f28030f00da3ea301403",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
@@ -538,363 +558,373 @@
           "point": [
             0,
             0,
-            0
+            -26
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            50,
             0,
-            0
+            0,
+            26
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
-        "Строительная длина по каталогу 52 мм; по STEP 50.000 мм."
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn125",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN125.step",
-      "sourceHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN125.step",
+      "sourceHash": "25579bf1f7cec9fcbd64c357b1a9107c575b9022d9a19ce5233524f5e86db26c",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            -27.5,
             0,
-            0
+            0,
+            -28
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            27.5,
             0,
-            0
+            0,
+            28
           ],
           "axis": [
-            1,
             0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-blue-dn125",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN125.step",
-      "sourceHash": "013defcbd942594295c1a855c25fc6d36bb3e645a0b8c64a19f8cb7727f0dd00",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -27.5,
             0,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            27.5,
-            0,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-red-dn150",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN150.step",
-      "sourceHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -28,
-            0,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            28,
-            0,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-blue-dn150",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN150.step",
-      "sourceHash": "cfcbba232863c2252ea43f5e5b840174cdc0eb3264109735d6dadb8e9b2eafa3",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -28,
-            0,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            28,
-            0,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
-          ],
-          "provisional": false
-        }
-      ],
-      "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
-      ]
-    },
-    {
-      "key": "equipment:reon:rsv811-red-dn200",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN200.step",
-      "sourceHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
-      "units": "mm",
-      "mapping": "series_geometry_review",
-      "ports": [
-        {
-          "id": "inlet",
-          "point": [
-            -30,
-            0,
-            0
-          ],
-          "axis": [
-            -1,
-            0,
-            0
-          ],
-          "provisional": false
-        },
-        {
-          "id": "outlet",
-          "point": [
-            30,
-            0,
-            0
-          ],
-          "axis": [
-            1,
-            0,
-            0
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 55 мм; по STEP 56.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn125",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN125.step",
+      "sourceHash": "25579bf1f7cec9fcbd64c357b1a9107c575b9022d9a19ce5233524f5e86db26c",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -28
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            28
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 55 мм; по STEP 56.000 мм."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN150.step",
+      "sourceHash": "d7929afd1e70a3fd6cb38e674bbb6bb254ea5ee0bd7ce0a999a23e41f64184cf",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -28
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            28
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-blue-dn150",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN150.step",
+      "sourceHash": "d7929afd1e70a3fd6cb38e674bbb6bb254ea5ee0bd7ce0a999a23e41f64184cf",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -28
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            28
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811."
+      ]
+    },
+    {
+      "key": "equipment:reon:rsv811-red-dn200",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN200.step",
+      "sourceHash": "9a97bcf4f28853a43a3df81d64ad98c2b64dd0f7c2cb01884bea57feb81cca0b",
+      "units": "mm",
+      "mapping": "series_geometry_review",
+      "ports": [
+        {
+          "id": "inlet",
+          "point": [
+            0,
+            0,
+            -30
+          ],
+          "axis": [
+            0,
+            0,
+            -1
+          ],
+          "provisional": false
+        },
+        {
+          "id": "outlet",
+          "point": [
+            0,
+            0,
+            30
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "provisional": false
+        }
+      ],
+      "warnings": [
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 61 мм; по STEP 60.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn200",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN200.step",
-      "sourceHash": "b3d52d1bf11d89154022983bd97c8aae1bf749a1faea1719302a1732e373ea04",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN200.step",
+      "sourceHash": "9a97bcf4f28853a43a3df81d64ad98c2b64dd0f7c2cb01884bea57feb81cca0b",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            -30,
             0,
-            0
+            0,
+            -30
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            30,
             0,
-            0
+            0,
+            30
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 61 мм; по STEP 60.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn250",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN250.step",
-      "sourceHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN250.step",
+      "sourceHash": "8e69c922aeb80db2be8f158d8a3a0455680f092da842c9d5fe25545392fcef79",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            -34,
             0,
-            0
+            0,
+            -34
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            34,
             0,
-            0
+            0,
+            34
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 66 мм; по STEP 68.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn250",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN250.step",
-      "sourceHash": "86b20919555ace4a1590d5d81ae079a026ec381c0cc53e94b20e1ac68d0c5418",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN250.step",
+      "sourceHash": "8e69c922aeb80db2be8f158d8a3a0455680f092da842c9d5fe25545392fcef79",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
         {
           "id": "inlet",
           "point": [
-            -34,
             0,
-            0
+            0,
+            -34
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            34,
             0,
-            0
+            0,
+            34
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
         "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
         "Строительная длина по каталогу 66 мм; по STEP 68.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-red-dn300",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN300.step",
-      "sourceHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN300.step",
+      "sourceHash": "8f4a838d8547e70d3b99a2b5f2c6ae42536ed89fa6a6907232528f2e348c8ca1",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
@@ -903,38 +933,40 @@
           "point": [
             0,
             0,
-            0
+            -39
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            75,
             0,
-            0
+            0,
+            39
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 75 мм; по STEP 78.000 мм."
       ]
     },
     {
       "key": "equipment:reon:rsv811-blue-dn300",
-      "source": "Equipment/Valves/3D/REON/RSV811-DN300.step",
-      "sourceHash": "87ade938b9b6064535780c73543938785e249025a699f27e19eb9a391d3cf1eb",
+      "source": "Equipment/Valves/3D/REON/RSV81-DN300.step",
+      "sourceHash": "8f4a838d8547e70d3b99a2b5f2c6ae42536ed89fa6a6907232528f2e348c8ca1",
       "units": "mm",
       "mapping": "series_geometry_review",
       "ports": [
@@ -943,32 +975,34 @@
           "point": [
             0,
             0,
-            0
+            -39
           ],
           "axis": [
-            -1,
             0,
-            0
+            0,
+            -1
           ],
           "provisional": false
         },
         {
           "id": "outlet",
           "point": [
-            75,
             0,
-            0
+            0,
+            39
           ],
           "axis": [
-            1,
             0,
-            0
+            0,
+            1
           ],
           "provisional": false
         }
       ],
       "warnings": [
-        "STEP производителя; геометрия и монтажные торцы проверены."
+        "STEP производителя; геометрия и монтажные торцы проверены.",
+        "Геометрия RSV81 применяется к позиции RSV811. Данные позиции берутся из каталога RSV811.",
+        "Строительная длина по каталогу 75 мм; по STEP 78.000 мм."
       ]
     },
     {

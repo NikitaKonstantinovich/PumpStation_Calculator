@@ -201,6 +201,20 @@ test("a second-circuit instance can be rewired without changing primary selectio
   assert.deepEqual(withEvaluationProgram(program,()=>withCircuit(true,calc)),[{tag:"second"}]);
 });
 
+test("published secondCandidates honours the vertical execution condition supplied by the panel",async()=>{
+  const program=compilePublication(initialDocument(),"vertical-second");
+  const {withCircuit}=await store.load("engineering/runtime"),{buildPumpSelection}=await store.load("pump-selection");
+  const catalogue=["horizontal_multistage","vertical_multistage"].map(type=>({
+    id:type,type,manufacturer:"Test",model:type,medium:"water",curve:[[0,30],[10,20],[20,10]],
+  }));
+  const duty={flowRate:10,head:20,staticHead:0,workingPumpCount:1};
+  const candidates=(secondary,requireVerticalPump)=>withEvaluationProgram(program,()=>withCircuit(secondary,()=>
+    buildPumpSelection(catalogue,{...duty,contour:secondary?"secondary":"primary",requireVerticalPump},{manufacturerDiscounts:{}}).candidates.map(row=>row.pump.id)));
+  assert.deepEqual(candidates(true,true),["vertical_multistage"]);
+  assert.deepEqual(candidates(true,false),catalogue.map(pump=>pump.id));
+  assert.deepEqual(candidates(false,true),catalogue.map(pump=>pump.id));
+});
+
 test("hierarchical migration preserves existing custom rules and rejects incompatible or recursive container boundaries",async()=>{
   const {legacyDocument,upgradeDocument}=await store.load("engineering/templates"),{compileTree}=await store.load("engineering/hierarchy");
   const old=legacyDocument();old.types.find(t=>t.id==="resolve.port").formulas.port="catalog ?? override";
