@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
+import chlft from "../data/pump-catalog/chlft.json" with { type: "json" };
+import { buildChlftPump } from "../app/chlft-catalog.mjs";
 
-const { buildPumpSelection, evaluatePumpCandidates, comparePumpCandidates, preferredOperatingPoint, OPERATING_POINT_PERCENT_EPSILON, headReserveClass } =
+const { buildPumpSelection, evaluatePumpCandidates, comparePumpCandidates, preferredOperatingPoint, OPERATING_POINT_PERCENT_EPSILON, headReserveClass, isHighTemperatureChlft } =
   await loadTs(new URL("../app/pump-selection.ts", import.meta.url));
 const { operatingPoint, selectionHeadAtFlow, usablePump } = await loadTs(new URL("../app/pump-catalog.ts", import.meta.url));
 const { createProject, parseProjectConfig } = await loadTs(new URL("../app/project-config.ts", import.meta.url));
@@ -18,6 +20,28 @@ const pump = (id, overrides = {}) => ({
 const select = (catalogue, mode = "distance", overrides = {}, filters = {}) => buildPumpSelection(catalogue, { ...input, ...overrides }, settings, filters, mode);
 const ids = result => result.candidates.map(candidate => candidate.pump.id);
 const close = (actual, expected, tolerance = 1e-7) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
+
+test("only standard CHLF(T) factory offers are available for a new selection in either circuit", () => {
+  for (const model of chlft.models) {
+    for (const offer of model.offers) {
+      const pump = buildChlftPump(model, offer, chlft.source);
+      assert.equal(isHighTemperatureChlft(pump), offer.temperature === "high", offer.article);
+      assert.equal(isHighTemperatureChlft({ ...pump, article: undefined, execution: undefined }), offer.temperature === "high");
+    }
+  }
+  const model = chlft.models.find(model => model.model === "CHLF(T)20-20");
+  const pumps = model.offers.filter(offer => offer.phase === 3).map(offer => buildChlftPump(model, offer, chlft.source));
+  const hot = pumps.find(isHighTemperatureChlft);
+  assert.equal(isHighTemperatureChlft({ ...hot, series: "CDM" }), false);
+  for (const contour of ["main", "secondary"]) {
+    const request = { contour, flowRate: 40, head: 20, staticHead: 0, workingPumpCount: 2 };
+    const result = select(pumps, "price", request);
+    assert.deepEqual(ids(result), ["CNP:CHLFT:CHLFT20-20LSWPC"]);
+    close(result.candidates[0].purchasePriceRub, 42300.96, .01);
+    assert.equal(result.selectedPumpId, ids(result)[0]);
+    assert.equal(select([hot], "distance", request).selectedPumpId, undefined);
+  }
+});
 
 test("the vertical secondary constraint applies before the display limit and respects the inline installation", () => {
   const catalogue = [

@@ -38,6 +38,8 @@ export type PumpDataset = {
   filters: Record<string, string>;
   criteria: Record<string, unknown>;
   rows: PumpRow[];
+  /** Previously offered executions retained only to resolve a saved selection. */
+  previousSelectionRows?: PumpRow[];
   total: number;
   totalGroups?: number;
   issues: string[];

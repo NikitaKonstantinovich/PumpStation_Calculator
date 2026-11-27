@@ -1,6 +1,6 @@
 import type { Step } from "../engineering/engine";
 import { withEvaluationProgram } from "../engineering/runtime";
-import { coreFilterSelectionCatalog, coreReserveCandidates, coreMeasureCandidates, comparePumpCandidates, type PumpSelectionInput } from "../pump-selection";
+import { coreFilterSelectionCatalog, coreReserveCandidates, coreMeasureCandidates, comparePumpCandidates, isHighTemperatureChlft, type PumpSelectionInput } from "../pump-selection";
 import { coreUsablePump, pumpHasNonRoundFlange, PUMP_ROUND_FLANGE_REQUIRED } from "../pump-catalog";
 import { pumpTypeLabel } from "../pump-filters";
 import { isVerticalPump, SECONDARY_VERTICAL_REQUIRED } from "../pump-orientation";
@@ -109,12 +109,17 @@ function selectionProof(value: unknown): SelectionProof | null {
   const proof = record(value);
   return ["variantId", "snapshotId", "requestKey"].every(key => typeof proof[key] === "string" && (proof[key] as string).length > 0) ? proof as SelectionProof : null;
 }
+function rowForSelection(data: PumpDataset, id: string | null) {
+  if (!id) return undefined;
+  return data.rows.find(row => row.variantId === id) ??
+    (data.stage === "ranked" ? data.previousSelectionRows?.find(row => row.variantId === id) : undefined);
+}
 export function validatePumpSelection(data: PumpDataset, value: unknown, bindingKey = "", node = "", catalogue?: CatalogSnapshot): SelectionState {
   const proof = selectionProof(value),
     id = proof?.variantId ?? null;
   let message = "Исполнение не выбрано",
     valid = false;
-  const row = data.rows.find(row => row.variantId === id);
+  const row = rowForSelection(data, id);
   const pump = row?.item.pump ?? (id && catalogue?.id === data.snapshotId ? catalogue.items.find(item => item.variantId === id)?.pump : undefined);
   if (value != null && !proof) message = "Подтверждение выбора повреждено. Выберите исполнение заново";
   else if (proof && proof.snapshotId !== data.snapshotId) message = "Выбор относится к другому снимку каталога. Требуется повторное подтверждение";
@@ -379,13 +384,20 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
         const source = dataset(v.candidates);
         if (!["measured", "ranked"].includes(source.stage) && source.request) throw Error("Подключите оценённые рабочие точки кандидатов");
         if (!Number.isInteger(v.limit) || v.limit as number < 1 || v.limit as number > 1000) throw Error("Количество строк должно быть целым от 1 до 1000");
-        const ranked = [...source.rows].sort((a, b) => a.candidate && b.candidate ? comparePumpCandidates(a.candidate, b.candidate, v.mode === "price" ? "price" : "distance") : a.variantId.localeCompare(b.variantId));
-        const groups = groupPumpResults(ranked);
+        const limit = v.limit as number;
+        const previous = source.stage === "ranked" ? source.previousSelectionRows ?? [] : [];
+        const ranked = [...source.rows, ...previous].sort((a, b) => a.candidate && b.candidate ? comparePumpCandidates(a.candidate, b.candidate, v.mode === "price" ? "price" : "distance") : a.variantId.localeCompare(b.variantId));
+        const offered = ranked.filter(row => !isHighTemperatureChlft(row.item.pump));
+        const groups = groupPumpResults(offered);
+        // A saved execution must still satisfy the original ranking limit and hydraulic checks.
+        const previousSelectionRows = offered.length === ranked.length ? [] : groupPumpResults(ranked)
+          .slice(0, limit).flat().filter(row => isHighTemperatureChlft(row.item.pump));
         return output({
           ...source,
           stage: "ranked",
-          rows: groups.slice(0, v.limit as number).flat(),
-          total: ranked.length,
+          rows: groups.slice(0, limit).flat(),
+          previousSelectionRows,
+          total: offered.length,
           totalGroups: groups.length
         }, step);
       }
@@ -458,7 +470,7 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
         const data = dataset(v.candidates),
           b = realBinding(v.binding, true),
           selection = selectedView(data, b, step, context),
-          row = selection.valid ? data.rows.find(row => row.variantId === selection.variantId) : undefined;
+          row = selection.valid ? rowForSelection(data, selection.variantId) : undefined;
         return {
           value: row?.item ?? null,
           selection,
@@ -471,6 +483,7 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
         const data = dataset(v.candidates),
           b = realBinding(v.binding, true),
           selection = selectedView(data, b, step, context),
+          tableRows = pumpResultTableRows(data.rows.filter(row => !isHighTemperatureChlft(row.item.pump)), selection.variantId),
           issues = selection.stale ? [diagnostic(step, selection.message, "warning", b.key)] : [];
         return {
           value: {
@@ -478,11 +491,11 @@ export function executePumpOperation(step: Step, v: Values, context: ToolContext
             node: step.id,
             label: text(v.title) || "Результаты подбора",
             binding: b,
-            rows: pumpResultTableRows(data.rows, selection.variantId),
+            rows: tableRows,
             columnsSpec: tableColumns(v),
-            total: data.totalGroups ?? groupPumpResults(data.rows).length,
+            total: data.totalGroups ?? tableRows.length,
             selection,
-            hint: !data.request ? "Заполните корректные условия подбора" : data.rows.length ? "" : data.request.requireVerticalPump ? "Подходящих вертикальных насосов для второго контура не найдено" : "Подходящих насосов в этом снимке каталога не найдено",
+            hint: !data.request ? "Заполните корректные условия подбора" : tableRows.length ? "" : data.request.requireVerticalPump ? "Подходящих вертикальных насосов для второго контура не найдено" : "Подходящих насосов в этом снимке каталога не найдено",
             issues
           } satisfies View,
           issues

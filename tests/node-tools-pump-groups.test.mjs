@@ -16,11 +16,11 @@ const item = (id, efficiencyClass, extra = {}) => ({
     curve: [[0, 30], [10, 20], [20, 10]], article: id, electric: { efficiencyClass, currentA: efficiencyClass === "IE2" ? 7 : 6 },
     price: 1000, priceKind: "net", priceCurrency: "RUB", ...extra }
 });
-function fixture() {
-  const snapshot = { sourceId: "pump_catalog_v2", id: "a".repeat(64), status: "ready", issues: [], items: [
-    item("ie2", "IE2"), item("ie3", "IE3", {price: 1100}), item("ie4", "IE4", {price: 1200}),
-    {...item("next", "IE3", {model: "CDM10-3", execution: "CDM10-3FSWPC", price: 2000}), modelId: "cdm10-3"},
-  ] };
+function fixture(items = [
+  item("ie2", "IE2"), item("ie3", "IE3", {price: 1100}), item("ie4", "IE4", {price: 1200}),
+  {...item("next", "IE3", {model: "CDM10-3", execution: "CDM10-3FSWPC", price: 2000}), modelId: "cdm10-3"},
+]) {
+  const snapshot = { sourceId: "pump_catalog_v2", id: "a".repeat(64), status: "ready", issues: [], items };
   const context = {values: {}, defaults: {}, role: "admin", resources: {pump_catalog_v2: snapshot}};
   const run = (operation, inputs) => executePumpOperation({id: operation, operation}, inputs, context);
   const catalog = run("pump.catalog", {source: "pump_catalog_v2"}).value;
@@ -33,6 +33,35 @@ function fixture() {
   const table = id => run("pump.table", {candidates: ranked, binding: binding(id ? proof(id) : null), preset: "price"}).value;
   return {run, snapshot, measured, ranked, binding, proof, table};
 }
+
+test("high-temperature CHLF(T) is hidden before the result limit and a saved execution keeps its price", () => {
+  const family = { series: "CHLF(T)", model: "CHLF(T)20-20", type: "horizontal_multistage" };
+  const standard = "CHLFT20-20LSWPC", hot = "CHLFT20-20LSWPR";
+  const f = fixture([
+    item(standard, "IE3", { ...family, execution: standard, price: 42300.96 }),
+    item(hot, "IE3", { ...family, execution: hot, price: 44439.77 }),
+    item("other", "IE3", { price: 50000, fluid: { temperatureMaxC: 105 } }),
+  ]);
+  const saved = { variantId: hot, snapshotId: f.measured.snapshotId, requestKey: f.measured.requestKey };
+  assert.deepEqual(f.ranked.rows.map(row => row.variantId), [standard, "other"]);
+  assert.equal(f.ranked.total, 2);
+  for (const data of [f.measured, f.ranked]) {
+    const table = f.run("pump.table", { candidates: data, binding: f.binding(saved) }).value;
+    assert.deepEqual(table.rows.map(row => row.variantId), [standard, "other"]);
+    assert.equal(table.total, 2);
+    assert.equal(table.selection.valid, true);
+    const selected = f.run("pump.select", { candidates: data, binding: f.binding(saved) });
+    assert.equal(selected.value.pump.article, hot);
+    assert.equal(selected.selection.purchasePriceRub, 44439.77);
+    assert.equal(validatePumpSelection(data, { ...saved, requestKey: "changed" }).valid, false);
+  }
+  const one = f.run("pump.rank", { candidates: f.measured, mode: "price", limit: 1 }).value;
+  assert.equal(validatePumpSelection(one, saved).valid, false);
+  const onlyHot = fixture([item(hot, "IE3", { ...family, execution: hot })]);
+  assert.deepEqual(onlyHot.table().rows, []);
+  assert.equal(onlyHot.table().total, 0);
+  assert.match(onlyHot.table().hint, /не найдено/);
+});
 
 test("same designation uses one result slot while every IE2/IE3/IE4 article stays selectable", () => {
   const f = fixture(), before = JSON.stringify(f.snapshot);

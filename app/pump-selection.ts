@@ -3,6 +3,7 @@ import { cataloguePurchasePriceRub, operatingPoint, selectionHeadAtFlow, usableP
 import { matchesPumpFilters, type PumpFilters } from "./pump-filters";
 import { MAX_WORKING_PUMPS } from "./pump-counts";
 import { isVerticalPump } from "./pump-orientation";
+import chlftCatalogue from "../data/pump-catalog/chlft.json";
 
 export type PumpSortMode = "distance" | "price";
 export type PumpSelectionInput = {
@@ -22,6 +23,15 @@ export const OPERATING_POINT_PERCENT_EPSILON = 1e-7;
 export const MINIMUM_HEAD_RESERVE_PERCENT = -5;
 export const PUMP_RESULT_LIMIT = 100;
 export const HEAD_RESERVE_WARNING_PERCENT = 15;
+
+const highTemperatureChlftArticles = new Set(chlftCatalogue.models.flatMap(model =>
+  model.offers.filter(offer => offer.temperature === "high").map(offer => offer.article)));
+
+export function isHighTemperatureChlft(pump: Pump): boolean {
+  if (pump.manufacturer !== "CNP" || pump.series !== "CHLF(T)") return false;
+  const article = pump.article || pump.execution || pump.id.replace(/^CNP:CHLFT:/, "");
+  return highTemperatureChlftArticles.has(article);
+}
 
 export function headReserveClass(reserve: number) {
   return reserve < 0 ? "danger" : reserve > HEAD_RESERVE_WARNING_PERCENT ? "warning" : "good";
@@ -119,7 +129,8 @@ export function comparePumpCandidates(a: PumpSelectionCandidate, b: PumpSelectio
 
 export function buildPumpSelection(catalogue: readonly Pump[], input: PumpSelectionInput, settings: PriceSettings, filters: PumpSelectionFilters = {}, mode: PumpSortMode = "distance") {
   // Calculate each point and price once, before the comparator and the display limit.
-  const ranked = evaluatePumpCandidates(catalogue, input, settings, filters).sort((a, b) => comparePumpCandidates(a, b, mode));
+  const offered = catalogue.filter(pump => !isHighTemperatureChlft(pump));
+  const ranked = evaluatePumpCandidates(offered, input, settings, filters).sort((a, b) => comparePumpCandidates(a, b, mode));
   return {
     candidates: ranked.slice(0, PUMP_RESULT_LIMIT),
     selectedPumpId: ranked.find(candidate => candidate.point !== null)?.pump.id,
