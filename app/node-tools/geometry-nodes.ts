@@ -3,6 +3,7 @@ import type { Step } from "../engineering/engine";
 import type { ModelEntity, ProjectConfig, SettingsEntity, SpecEntity } from "../project-config";
 import { removeLegacyFireRelayModels } from "../model-editor/instrument-assemblies";
 import { editorWithoutSeparateCabinet } from "../model-editor/separate-cabinet";
+import { removeNonFireReonControls } from "../model-editor/valve-controls";
 import type { Pump } from "../pump-catalog";
 import { canUseGeometry } from "../user-types";
 import type { ParameterBinding, ToolContext, Values, View } from "./schema";
@@ -27,14 +28,14 @@ export function executeGeometry(step:Step,v:Values,context:ToolContext):Values|u
     const editor = model.editor;
     if (editor?.assembly) {
       const spec = (data.project.entities["station-spec"] as SpecEntity | undefined)?.items;
-      const separate = (data.project.entities["station-settings"] as SettingsEntity | undefined)?.cabinetSeparate === true;
-      const assembly = removeLegacyFireRelayModels(editor.assembly, spec);
+      const settings = data.project.entities["station-settings"] as SettingsEntity | undefined;
+      const assembly = removeNonFireReonControls(removeLegacyFireRelayModels(editor.assembly, spec), settings?.stationType, spec);
       let cleaned = editor;
       if (assembly !== editor.assembly) {
         const selectedId = assembly.components.some(c => c.id === editor.selectedId) ? editor.selectedId : null;
         cleaned = { ...editor, assembly, selectedId };
       }
-      cleaned = editorWithoutSeparateCabinet(cleaned, separate, spec);
+      cleaned = editorWithoutSeparateCabinet(cleaned, settings?.cabinetSeparate === true, spec);
       // The graph validates the original parameter binding; the editor consumes the cleaned model.
       if (cleaned !== editor) model = { ...model, editor: cleaned };
     }

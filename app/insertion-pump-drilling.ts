@@ -6,7 +6,6 @@ import { installedPumpFlange } from "./pump-mating-flange";
 import { stampedShape } from "./model-editor/stamped-flanges";
 import type { Drilling } from "./pump-vibration-drilling";
 import flanges from "../data/flange-dimensions.json";
-import stamps from "../data/stamped-loose-flanges.json";
 
 /** Read the installed pump-side flange, including its actual stamped execution.
  * Never infer an eight-hole counterpart solely from its nominal DN. */
@@ -15,7 +14,7 @@ export function insertionPumpDrilling(row: SpecItem, database: { items: Assembly
   if (!a) return;
   const execution = installedPumpFlange(a);
   if (execution) {
-    const d = stamps.parts["65"].dimensions;
+    const d = execution.part.dimensions;
     return { holes: d.boltHoles, circle: d.boltCircleMm, diameter: d.boltHoleMm, source: execution.source };
   }
   const c = a.snapshot.calculation, side = a.reversed ? "right" : "left";

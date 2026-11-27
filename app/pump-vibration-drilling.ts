@@ -16,7 +16,8 @@ function drilling(m?: Mount): Drilling | undefined {
 }
 export function pumpVibrationDrilling(id: string | undefined, side: "inlet" | "outlet") {
   const hash = models[id ?? ""]?.profile.sourceHash;
-  return drilling((pumpMounts as Record<string,Record<string,Mount>>)[hash]?.[side]);
+  return drilling((pumpMounts as Record<string,Record<string,Mount>>)[hash]?.[side] ??
+    (mounts.models as Record<string,Record<string,Mount>>)[hash]?.[side]);
 }
 export function vibrationDrilling(item: AssemblyComponent, pn: number) {
   const execution = vibrationExecution(item,pn);

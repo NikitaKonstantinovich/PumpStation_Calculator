@@ -291,6 +291,34 @@ test("manual DN settings propagate into collector recommendation while stale pum
   const next=evaluateProduct(program,spec.id,ctx);assert(!next.value?.project?.entities["station-spec"]?.items.some(item=>item.option==="primaryPump"&&item.status==="selected"));
 });
 
+test("questionnaire duty changes propagate to both collectors while the circuit valves keep their own sizes", () => {
+  const { program, dn, collectors } = chain(), ctx = contexts(program);
+  ctx.settings.values = { ...settings, stationType: "combined", "main.flowRate": 50, "main.workingPumpCount": 2,
+    "secondary.flowRate": 80, "secondary.head": 20, "secondary.workingPumpCount": 4, "secondary.reservePumpCount": 2 };
+  for (const [simultaneous, flow, size] of [[false,80,125], [true,130,200], [false,80,125]]) {
+    ctx.settings.values.combinedCircuitsSimultaneous = simultaneous;
+    const data = evaluateProduct(program, dn.id, ctx).value;
+    const cards = evaluateProduct(program, collectors.id, ctx).value.entity;
+    assert.equal(data.collectors.flow, flow);
+    for (const side of ["suction", "discharge"]) {
+      const field = side + "CollectorDn", card = cards[side];
+      assert.equal(data.collectors[field], size);
+      assert.equal(data.project.entities["station-dn"][field], null, "automatic DN remains automatic in the project settings");
+      assert.equal(card.recommended.dn, size);
+      assert.equal(card.configuration.dn, size);
+      assert.equal(card.configuration.primary.dn, 80);
+      assert.equal(card.configuration.secondary.dn, 65);
+    }
+  }
+  ctx[dn.id].values = {dnOverrides: { suctionCollectorDn: 150, dischargeCollectorDn: 250 }};
+  ctx.settings.values.combinedCircuitsSimultaneous = true;
+  const fixed = evaluateProduct(program, collectors.id, ctx).value.entity;
+  assert.equal(fixed.suction.recommended.dn, 150);
+  assert.equal(fixed.discharge.recommended.dn, 250);
+  ctx[dn.id].values = {dnOverrides: evaluateProduct(program, dn.id, ctx).value.resetOverrides};
+  assert.equal(evaluateProduct(program, collectors.id, ctx).value.entity.suction.recommended.dn, 200);
+});
+
 test("base role cannot mutate DN through an actual binding or a forged editable binding",()=>{
   const {program,dn}=chain(),ctx=selectedContexts(program,"base"),result=evaluateProduct(program,dn.id,ctx),binding=result.bindings.find(b=>b.toolId===dn.id&&b.key==="dnOverrides");
   assert(binding);assert.equal(binding.permission,"all");assert.equal(binding.editable,false);

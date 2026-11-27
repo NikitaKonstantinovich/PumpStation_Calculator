@@ -4,6 +4,8 @@ import type { InsertResultRow } from "./component-insert-types";
 import { suctionCatalogItems, type AssemblyComponent } from "./suction-catalog";
 import { isLegacyNomenclature } from "./component-nomenclature";
 import { insertionBomIssues, insertionPrice, type CalculatedInsertion } from "./calculated-insertion";
+import { insertionFlangeSeries } from "./galvanized-insert-flanges";
+import { insertVariantSlot } from "./component-insert-variants";
 
 export type SavedInsertion = {
   id: string; identity_key: string; name: string; configuration_json: string; calculation_json: string;
@@ -44,10 +46,33 @@ export function insertionLegacyConflict(row: InsertCalculation, items: AssemblyC
   return null;
 }
 
-export async function readSavedInsertions(): Promise<SavedInsertion[]> {
+// Use an actually published successor for the picker. Old project snapshots and
+// exact-ID geometry requests can still read the original physical product.
+export function insertionFlangeSuccessors(records: SavedInsertion[]): Map<string, SavedInsertion> {
+  const current = new Map<string, SavedInsertion>(), old: [string, string][] = [];
+  for (const record of records) {
+    const row = JSON.parse(record.calculation_json) as InsertCalculation;
+    const series = insertionFlangeSeries(row);
+    if (!series) continue;
+    const seats = row.configuration.seating;
+    const slot = JSON.stringify([insertVariantSlot(row), seats?.flanged, seats?.collar]);
+    if (series === "previous") old.push([record.id, slot]);
+    else if (row.complete && row.price !== null) {
+      const last = current.get(slot);
+      if (!last || record.price_updated_at > last.price_updated_at ||
+          (record.price_updated_at === last.price_updated_at && record.id < last.id)) current.set(slot, record);
+    }
+  }
+  return new Map(old.flatMap(([id, slot]) => current.has(slot) ? [[id, current.get(slot)!] as const] : []));
+}
+
+export async function readSavedInsertions(includeSuperseded = false): Promise<SavedInsertion[]> {
   const result = await db().prepare("SELECT * FROM component_insertions ORDER BY name,identity_key").all<SavedInsertion>();
   if (!result.success) throw new Error("Не удалось прочитать сохранённые вставки.");
-  return result.results ?? [];
+  const records = result.results ?? [];
+  if (includeSuperseded) return records;
+  const replaced = insertionFlangeSuccessors(records);
+  return records.filter(record => !replaced.has(record.id));
 }
 
 export function matchInsertionRows(rows: InsertCalculation[], saved: SavedInsertion[], imported: AssemblyComponent[] = []): InsertResultRow[] {
@@ -100,7 +125,7 @@ export function savedInsertionComponent(saved: SavedInsertion, currentCatalogVer
 
 export class InsertionSourceChanged extends Error {}
 
-export async function saveInsertion(row: InsertResultRow, userId: string, expectedSourceRevision: number): Promise<"created" | "updated"> {
+export async function saveInsertion(row: InsertResultRow, userId: string | null, expectedSourceRevision: number): Promise<"created" | "updated"> {
   const compositionIssues=insertionBomIssues(row);
   if(compositionIssues.length)throw new Error(compositionIssues.join(" "));
   if (!row.exportable || !row.complete || row.pn === null || row.price === null || row.baseLengthMm === null || row.totalLengthMm === null || row.weldLengthMm === null || row.weldCost === null) throw new Error(row.conflict ?? (row.warnings.join("; ") || "Расчёт неполный."));

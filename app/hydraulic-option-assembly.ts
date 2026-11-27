@@ -12,7 +12,6 @@ import { commonDischargeHead } from "./discharge-spec";
 import { field, itemName, lineSpecParts, number } from "./line-spec-parts";
 import { componentPressureLimit } from "./suction-pressure";
 import { equipmentFlangeThickness } from "./line-joint-stack";
-import { jointFlangeThickness } from "./joint-flange-dimensions";
 import { derivedFlangeRows } from "./flange-verification";
 import { hydraulicProductName, hydraulicProductPrice, hydraulicProductSummary, selectHydraulicProduct, type HydraulicProductRequirement } from "./hydraulic-option-selection";
 import { withHydraulicProductReview } from "./hydraulic-product-review";
@@ -143,9 +142,9 @@ export function coreBuildHydraulicOptions(project: ProjectConfig, resources: { i
       if (collector.connection !== "flanged") parts.add("plug-connection-error", "Несовместимое окончание коллектора", 1, "Для фланцевой заглушки требуется фланцевое окончание; резьбовое окончание несовместимо.");
       if (!collector.dn) { parts.add("connection", "Комплект подключения заглушки", 1, "DN коллектора не определён"); return; }
       parts.gasket("plug-gasket", collector.dn, collector.pn, 1);
-      const pair = jointFlangeThickness(database, collector.material, collector.dn, collector.pn).thicknessMm;
+      const end = parts.collectorSideThickness(collector.dn, collector.pn);
       const blind = equipmentFlangeThickness(product);
-      parts.fasteners("plug-fasteners", collector.dn, collector.pn, 1, { gaskets: 1, thickness: 0, flangeThickness: pair !== null && blind !== null ? pair / 2 + blind : null, source: "Существующий концевой фланец коллектора + толщина выбранной глухой заглушки; концевой фланец и его сварка учтены в коллекторе." });
+      parts.fasteners("plug-fasteners", collector.dn, collector.pn, 1, { gaskets: 1, thickness: 0, flangeThickness: end !== null && blind !== null ? end + blind : null, source: "Концевой фланец коллектора и выбранная глухая заглушка" }, true);
     });
     if (separationEnabled(settings) && (collector.sectionBreaks ?? 0) > 0) build("separator", "isolatingValves", "Затвор разделительный с рукояткой", collector.sectionBreaks!, { kind: "isolating-valve", pressureBar, dn: collector.dn, pn: collector.pn, color: "red", actuator: "handle" }, Array.from({ length: collector.sectionBreaks! }, (_, i) => `${side}:between-${i + 1}-${i + 2}`), (parts, product, findings) => {
       if (!collector.dn) { parts.add("connection", "Комплект подключения затвора", 1, "DN коллектора не определён"); return; }

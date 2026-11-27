@@ -14,5 +14,33 @@
       {"column":"SOURCE","headerPath":["Источник цены"],"value":"Розничная цена 76,70 ₽/шт., без доставки; проверено 15.11.2026. https://grover-sk.ru/catalog/metizy/bolty/din_933/din_933_8.8_ots/bolty_m16/bolty_m16x140/bolt_din_933_polnaya_rezba_8.8_ots_m16h140/"}
     ],
     "prices": [{"label":"Цена, ₽/шт. (Гровер, 15.11.2026)","amount":76.7,"currency":"RUB"}]
+  },
+  {
+    "id": "hardware-1001-58969-000", "catalogId": "метизы", "tableId": "hardware-web-2026-11-27",
+    "family": "Шайба уменьшенная DIN433 Ц", "sourceSheet": "1001 КРЕПЕЖ, 58969-000", "sourceRow": 1,
+    "fields": [
+      {"column":"NAME","headerPath":["Наименование"],"value":"Шайба М16 DIN433 Ц 17×28×2,5"},
+      {"column":"DIAMETER","headerPath":["Диаметр резьбы, мм"],"value":16},
+      {"column":"WIDTH","headerPath":["Ширина, мм"],"value":2.5},
+      {"column":"ID","headerPath":["Внутренний диаметр, мм"],"value":17},
+      {"column":"OD","headerPath":["Наружный диаметр, мм"],"value":28},
+      {"column":"ARTICLE","headerPath":["Артикул"],"value":"58969-000"},
+      {"column":"SOURCE","headerPath":["Источник цены"],"value":"5,13 ₽/шт. в упаковке 200 шт., проверено 27.11.2026. https://1001krep.ru/shajba-din-433-m16-17x28x2-5-mm-artikul-58969"}
+    ],
+    "prices": [{"label":"Цена, ₽/шт. (1001 КРЕПЕЖ, 27.11.2026)","amount":5.13,"currency":"RUB"}]
+  },
+  {
+    "id": "hardware-1001-56459-000", "catalogId": "метизы", "tableId": "hardware-web-2026-11-27",
+    "family": "Шайба уменьшенная DIN433 Ц", "sourceSheet": "1001 КРЕПЕЖ, 56459-000", "sourceRow": 2,
+    "fields": [
+      {"column":"NAME","headerPath":["Наименование"],"value":"Шайба М24 DIN433 Ц 25×39×4"},
+      {"column":"DIAMETER","headerPath":["Диаметр резьбы, мм"],"value":24},
+      {"column":"WIDTH","headerPath":["Ширина, мм"],"value":4},
+      {"column":"ID","headerPath":["Внутренний диаметр, мм"],"value":25},
+      {"column":"OD","headerPath":["Наружный диаметр, мм"],"value":39},
+      {"column":"ARTICLE","headerPath":["Артикул"],"value":"56459-000"},
+      {"column":"SOURCE","headerPath":["Источник цены"],"value":"7,79 ₽/шт. в упаковке 200 шт., проверено 27.11.2026. Таблица модификаций DIN 433, артикул 56459-000. https://1001krep.ru/shajba-din-433-m16-17x28x2-5-mm-artikul-58969"}
+    ],
+    "prices": [{"label":"Цена, ₽/шт. (1001 КРЕПЕЖ, 27.11.2026)","amount":7.79,"currency":"RUB"}]
   }
 ]

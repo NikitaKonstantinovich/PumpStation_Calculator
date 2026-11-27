@@ -63,14 +63,15 @@ test("PN10/16/25 nipples retain geometry and exact cost; PN25 carries the explic
     assert.equal(row.baseLengthMm, base.baseLengthMm); assert.equal(row.totalLengthMm, base.totalLengthMm);
     if (base.complete) assert.ok(Math.abs(row.price - base.price - nipple.cost - plug.cost - weld.cost) < 1e-8);
     else assert.equal(row.price, null);
+    const fitting = (row.assumptions ?? []).filter(a => a.code === "sensor-pn25-pressure");
+    assert.deepEqual((row.assumptions ?? []).filter(a => a.code !== "sensor-pn25-pressure"), base.assumptions ?? []);
+    assert.equal(fitting.length, row.pn === 25 ? 1 : 0);
     if (row.pn === 25) {
-      assert.equal(row.assumptions.length, 1);
-      assert.equal(row.assumptions[0].code, "sensor-pn25-pressure");
-      assert.match(row.assumptions[0].message, /при 25 бар не подтверждена/);
-      assert.match(row.assumptions[0].source, /Решение пользователя/);
-      assert.ok(row.description.includes(row.assumptions[0].message));
-      assert.ok(nipple.source.includes(row.assumptions[0].message));
-    } else assert.equal(row.assumptions, undefined);
+      assert.match(fitting[0].message, /при 25 бар не подтверждена/);
+      assert.match(fitting[0].source, /Решение пользователя/);
+      assert.ok(row.description.includes(fitting[0].message));
+      assert.ok(nipple.source.includes(fitting[0].message));
+    }
   }
   for (const material of input.materials) for (const pn of [10,16,25]) assert.ok(rows.some(row => row.material === material && row.pn === pn && row.complete));
 });

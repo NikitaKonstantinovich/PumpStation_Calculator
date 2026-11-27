@@ -10,6 +10,7 @@ import { suctionCatalogItems, withLineFlangeHardware, type AssemblyComponent } f
 import { selectSuctionInstruments } from "./suction-instruments";
 import { lineSpecParts, field, number, itemDn, itemName } from "./line-spec-parts";
 import { addPumpConnectionAssembly } from "./line-vibration";
+import { cdmPumpDrilling, pumpFlangeSeat } from "./pump-flange-seat";
 import { PUMP_LINE_RULES_REVISION } from "./line-insertion";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
 import { flangeStack, equipmentFlangeThickness } from "./line-joint-stack";
@@ -39,20 +40,24 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
   for(const secondary of circuits) {
     const input=e[secondary?"system-input-2":"system-input"] as InputEntity;
     if(!input.calculated) continue;
-    const h=suctionHydraulics(dn,input,settings,secondary,pumps?.find(p=>p.id===input.selectedPumpId)), prefix=secondary?"secondary":"primary", title=secondary?"Контур 2":"Контур 1", count=(input.workingPumpCount??0)+(input.reservePumpCount??0), branch=secondary?collector.secondary:collector.primary;
+    const selectedPump = pumps?.find(p => p.id === input.selectedPumpId);
+    const h=suctionHydraulics(dn,input,settings,secondary,selectedPump), prefix=secondary?"secondary":"primary", title=secondary?"Контур 2":"Контур 1", count=(input.workingPumpCount??0)+(input.reservePumpCount??0), branch=secondary?collector.secondary:collector.primary;
     const errors=[...h.errors];
     if(branch && (branch.dn!==h.dn || branch.connection!==h.connection || branch.pn!==h.pn)) errors.push("Параметры отвода коллектора не совпадают с арматурой. Исправьте переопределения в конструкторе коллекторов.");
     if(errors.length || !h.port) {add(`${prefix}-error`,`${title}: ошибка комплектации всасывающей линии`,1,errors.join(" "),undefined,"компл.");continue;}
     const p=h.port, v=h.dn, pn=h.pn;
-    const threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "inlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "valve" });
+    const pumpSeat = p.connection === "flanged" ? pumpFlangeSeat(selectedPump, "inlet") : undefined;
+    const pumpGrid = cdmPumpDrilling(selectedPump,"inlet",pumpSeat);
+    const threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "inlet", pumpSeat, pumpGrid, valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "valve" });
     if(h.connection==="flanged") {
       if(h.valveType!=="butterfly") gasket(`${prefix}-valve-gaskets`,v,pn,2*count);
       const outward=rows.find(row=>row.insertionRequirement&&row.assemblyRole?.startsWith(`${prefix}-`));
       const generic=valveFlangeGrip(jointFlangeThickness(database,collector.material,v,pn).thicknessMm,jointFlangeThickness(database,collector.material,v,pn,undefined,undefined,undefined,true).thicknessMm);
       const pump = !settings.vibrationCompensators && p.connection === "flanged" && p.dn === v
-        ? parts.pumpFlangeReference(v, pn) : undefined;
+        ? pumpSeat ?? parts.pumpFlangeReference(v, pn) : undefined;
       const before=pump ? pump.thickness : outward?.insertionAssembly?valveFlangeGrip(parts.insertionEndThickness(outward,"to"),parts.insertionEndThickness(outward,"to",true)):outward&&generic!==null?generic/2:null;
-      const after=generic===null?null:generic/2;
+      const after=parts.collectorSideThickness(v,pn,generic);
+      const mounting = pump ? {pumpSeat:pumpSeat?.pumpSeat,holes:pumpSeat?.holes,pumpDrilling:pumpGrid,pumpThickness:pump.thickness} : {};
       const valve=database.items.find(item=>item.id===valves.find(row=>row.option===`${prefix}SuctionValve`)?.equipmentId);
       const source="Стык всасывающей арматуры. Учитываются корпус выбранной арматуры и толщины обоих соседних фланцев.";
       if(h.valveType==="butterfly"){
@@ -60,18 +65,20 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
         const is017W=/\b017W\b/i.test(valve?.family??"");
         const thickness=valve?number(field(valve,/^(?:Строительная длина|Толщина межфланцевого элемента|L), мм$/i))??(is017W?reference?.wafer017WLength??null:null):null;
         const actual=waferFastenerLength(valve,v,pn,thickness);
-        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:0,thickness:actual.thickness,flangeThickness:flangeStack(before,after),allowStudFallback:is017W,source:[source,pump?.source,reference?.source,actual.source].filter(Boolean).join(" ")});
+        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:0,thickness:actual.thickness,flangeThickness:flangeStack(before,after),allowStudFallback:true,...mounting,source:[source,pump?.source,reference?.source,actual.source].filter(Boolean).join(" ")},true);
       }else{
         const integral=equipmentFlangeThickness(valve);
-        fasteners(`${prefix}-valve-inlet-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),source:[source,pump?.source].filter(Boolean).join(" ")});
-        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(after,integral),source});
+        fasteners(`${prefix}-valve-inlet-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),...mounting,source:[source,pump?.source].filter(Boolean).join(" ")});
+        fasteners(`${prefix}-valve-fasteners`,v,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(after,integral),source},true);
       }
-      if ((flangeValveBrand(settings)==="reon" ? needsLineValveControls(settings,secondary) : !secondary&&(settings.stationType==="fire"||settings.stationType==="combined")) && h.valveType==="butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, valve, flangeValveBrand(settings));
+      if (h.valveType === "butterfly" && needsLineValveControls(settings, secondary)) {
+        addValveLimitSwitches(parts, database.items, prefix, count, v, valve, flangeValveBrand(settings));
+      }
     }
     if(threads) flax(`${prefix}-flax`,count*threads*.1,`${title} · ${count} нас. × ${threads} резьбовых соединения × 0,1 м`);
   }
   if(collector.dn) {
-    if(collector.connection==="flanged") {gasket("network-gaskets",collector.dn,collector.pn,settings.collectorPlugs?1:2);fasteners("network-fasteners",collector.dn,collector.pn,settings.collectorPlugs?1:2);}
+    if(collector.connection==="flanged") {gasket("network-gaskets",collector.dn,collector.pn,settings.collectorPlugs?1:2);fasteners("network-fasteners",collector.dn,collector.pn,settings.collectorPlugs?1:2,false,true);}
     else flax("network-flax",settings.collectorPlugs ? .1 : .2,"Два подключения коллектора к сети × 0,1 м, независимо от числа насосов");
   }
   const instruments=settings.stationType==="fire"||settings.stationType==="combined"?2:1;

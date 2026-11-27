@@ -13,7 +13,7 @@ import math
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-def inspect(task):
+def inspect(task, inspect_seat=None, inspect_other=None):
     from OCP.STEPControl import STEPControl_Reader
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID, TopAbs_IN, TopAbs_ON
     from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -131,7 +131,8 @@ def inspect(task):
             outer=c['lo'] if sign<0 else c['hi']
             # KMS steel rings are recessed behind the outer elastomer faces.
             # Search the end quarter, but record measured cylinder ends, not L.
-            search_depth=profile.get('mountingSearchDepth',4)
+            # The measured CDM200 raised face is 4.5 mm ahead of its bore entries.
+            search_depth=profile.get('mountingSearchDepth',5 if '/CDM/CDM200-' in profile['source'] else 4)
             if 8 <= c['diameter'] <= 50 and 30 <= radius <= 250 and 8 <= c['hi']-c['lo'] <= 70 and abs(outer-x)<=search_depth and solids and all(empty_point(t,c['y'],c['z']) for t in (c['lo']-.1,(c['lo']+c['hi'])/2,c['hi']+.1)):
                 candidates.append(c)
         if len(candidates)<4 or len(candidates)>24:
@@ -151,6 +152,12 @@ def inspect(task):
         if back is None:continue
         mounts[port['id']]={'source':f"STEP {profile['source']}; SHA256 {digest}; cylindrical through walls and planar back bearing lands around every hole", 'face':[outer,y,z], 'axis':port['axis'],
                             'holes':[[outer,c['y'],c['z']] for c in candidates], 'holeDiameter':first['diameter'], 'thickness':abs(back-outer), 'holeKind':'through'}
+        if inspect_seat is not None:
+            inspect_seat(port, mounts[port['id']], back, planes, solids)
+    if inspect_other is not None:
+        for port in ports:
+            if port['id'] not in mounts:
+                inspect_other(port, planes, solids)
     for mount in mounts.values():
         native = lambda p: [p[order.index(i)] for i in range(3)]
         mount['face'] = native(mount['face'])
@@ -188,7 +195,13 @@ def main():
             task=futures[f]
             try:
                 pump, result, error=f.result()
-                if result and result['ports']: data['models'][result['hash']]=result['ports']
+                if result and result['ports']:
+                    previous=data['models'].get(result['hash'],{})
+                    for side,mount in result['ports'].items():
+                        old=previous.get(side,{})
+                        if old.get('seat') and all(old.get(k)==mount.get(k) for k in ('axis','face','holes','holeDiameter','thickness','holeKind')):
+                            mount['seat']=old['seat']
+                    data['models'][result['hash']]=result['ports']
                 else: data['models'].pop(task[2]['sourceHash'],None)
                 checked=list(result['ports']) if result else []
                 missing=[p['id'] for p in task[2]['ports'] if p['id'] not in checked]

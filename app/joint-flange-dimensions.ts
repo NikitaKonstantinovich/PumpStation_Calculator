@@ -1,3 +1,4 @@
+import { galvanizedInsertFlangeId, galvanizedInsertFamily } from "./galvanized-insert-flanges";
 import type { BindingCatalog } from "./collector-catalog";
 import type { AssemblyComponent } from "./suction-catalog";
 import { flangeKinds } from "./collector-calculations";
@@ -36,15 +37,18 @@ function calculateJointFlangeThickness(database: Database, material: "st20" | "a
   const sources: string[] = [], warnings: string[] = [], dimensions: Array<{ name: string; value: number; unit: "мм"; source: string }> = [];
   const partThicknesses = new Map<string, number>();
   const adoptedHoleCounts: number[] = [];
+  const boltCircles = new Set<number>();
   let oneSide = 0, found = false;
   const necks: Array<{ neck: number; lip: number }> = [];
   for (const kind of kinds) {
+    const galvanized = kind === "looseFlange" && !!looseFlangeComponentId && looseFlangeComponentId === galvanizedInsertFlangeId(material, size, pn);
     let items = candidates.filter(item => flangeRowDn(item) === size && (kind === "collar" && collarComponentId
       ? item.id === collarComponentId && (pressures.get(item.id) ?? 0) >= pn : weldFlangeComponentId
         ? item.id === weldFlangeComponentId && (pressures.get(item.id) === pn || supplierFlangeFor(item, database.source?.sha256)?.compatiblePns.includes(pn))
         : pressures.get(item.id) === pn && (kind !== "looseFlange" || !looseFlangeComponentId || item.id === looseFlangeComponentId))
-      && (material === "aisi304" ? /AISI\s*304/i : /(?:сталь|ст[.\s]*)\s*20/i).test(item.family)
-      && (kind === "collar" ? item.catalogId === "воротники" : item.catalogId === "фланцы" && (kind === "looseFlange" ? /свободн/i : /плоск/i).test(item.family)));
+      && (galvanized ? item.catalogId === "фланцы" && item.family === galvanizedInsertFamily :
+        (material === "aisi304" ? /AISI\s*304/i : /(?:сталь|ст[.\s]*)\s*20/i).test(item.family)
+        && (kind === "collar" ? item.catalogId === "воротники" : item.catalogId === "фланцы" && (kind === "looseFlange" ? /свободн/i : /плоск/i).test(item.family))));
     if (kind === "weldFlange" && !weldFlangeComponentId) {
       items = items.filter(item => field(item, "Назначение") !== "Фланец вставки" && !item.id.startsWith("st20-ready-bore:"));
       const pipeDiameters = new Set(candidates.filter(item => item.catalogId === "трубы" && flangeRowDn(item) === size && pressures.get(item.id) === pn
@@ -80,6 +84,7 @@ function calculateJointFlangeThickness(database: Database, material: "st20" | "a
         warnings.push(...result.warnings);
         if (result.standard && result.dimensions.holes) adoptedHoleCounts.push(result.dimensions.holes);
         const d = result.dimensions;
+        if (!result.warnings.length && d.boltCircleMm) boltCircles.add(d.boltCircleMm);
         if (d.thicknessMm) partThicknesses.set(item.id, d.thicknessMm);
         let thickness = d.thicknessMm, source = result.source;
         if (useStampedSeat && kind === "looseFlange" && !result.warnings.length) {
@@ -102,5 +107,5 @@ function calculateJointFlangeThickness(database: Database, material: "st20" | "a
   }
   const holeCounts = new Set(adoptedHoleCounts);
   if (holeCounts.size > 1) warnings.push(`Несколько вариантов сверловки фланцев DN${size} PN${pn}; требуется определённое исполнение`);
-  return { found, thicknessMm: Number.isFinite(oneSide) && oneSide > 0 ? 2 * oneSide : null, holes: holeCounts.size === 1 ? adoptedHoleCounts[0] : null, source: [...sources, `Проверка таблицы фланцев: ${flanges.verifiedAt}; исходные данные воротников: ${collars.providedAt}`].join("; "), warnings: [...new Set(warnings)], dimensions, partThicknesses };
+  return { found, thicknessMm: Number.isFinite(oneSide) && oneSide > 0 ? 2 * oneSide : null, holes: holeCounts.size === 1 ? adoptedHoleCounts[0] : null, boltCircle: boltCircles.size === 1 ? [...boltCircles][0] : undefined, source: [...sources, `Проверка таблицы фланцев: ${flanges.verifiedAt}; исходные данные воротников: ${collars.providedAt}`].join("; "), warnings: [...new Set(warnings)], dimensions, partThicknesses };
 }

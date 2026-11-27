@@ -1,4 +1,5 @@
 import type { BindingCatalog } from "./collector-catalog";
+import { galvanizedFlangeModel } from "./galvanized-insert-flanges";
 
 type Item = Pick<BindingCatalog["items"][number], "id" | "catalogId" | "family" | "fields"> & Partial<Pick<BindingCatalog["items"][number], "tableId" | "sourceRow">>;
 export type FlangeDimensions = Partial<Record<"thicknessMm" | "boreDiameterMm" | "radialChamferMm" | "pipeOuterDiameterMm" | "outerDiameterMm" | "boltCircleMm" | "boltHoleDiameterMm" | "holes" | "faceHeightMm" | "faceDiameterMm", number>>;
@@ -61,6 +62,19 @@ export function readFlangeDimensions(item: Item, pn: number | null, reference: F
   const row = flangeReferenceFor(item, pn, reference, sourceSha256);
   const dimensions: FlangeDimensions = {};
   const warnings: string[] = [];
+  const press = row && galvanizedFlangeModel(item, pn, sourceSha256);
+  if (press) {
+    const d = press.dimensions;
+    const modelDimensions: FlangeDimensions = { thicknessMm: d.lengthMm, boreDiameterMm: d.innerMm,
+      outerDiameterMm: d.outerMm, boltCircleMm: d.boltCircleMm, boltHoleDiameterMm: d.boltHoleMm, holes: d.boltHoles };
+    for (const [key, expected] of Object.entries(modelDimensions)) {
+      const [column, label] = FLANGE_FIELDS[key as keyof FlangeDimensions];
+      if (item.fields.some(f => (f.column === column || f.headerPath.at(-1) === label) && number(f.value) !== expected)) {
+        return { dimensions, standard: null, source: "", warnings: [`Размер «${label}» фланца ${item.id} расходится с выбранным исполнением ПФСОР Ц.`] };
+      }
+    }
+    return { dimensions: modelDimensions, standard: "ПФСОР Ц", source: press.basis, warnings };
+  }
   const standard = value(item, FLANGE_STANDARD_LABEL);
   if ((row?.standard && standard !== row.standard) || (item.fields.some(field => field.column === FLANGE_STANDARD) && (!row?.standard || standard !== row.standard))) {
     return { dimensions, standard: null, source: "", warnings: [`Принятое исполнение фланца не подтверждено для текущего DN/PN/источника: ${item.id}`] };

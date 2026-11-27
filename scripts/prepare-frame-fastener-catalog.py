@@ -13,7 +13,7 @@ def item(ident,name,fields=None):
 for side,label in [('left','левая'),('right','правая')]:
     item('frame-hardware-stand-'+side,'Стойка шкафа управления '+label,{'Источник':'Комплектация задана пользователем: одна левая и одна правая стойка','Исполнение':side})
 for length in [25,35]:
-    item(f'frame-hardware-bolt-m8-{length}',f'Болт М8×{length}',{'Диаметр резьбы, мм':8,'Длина, мм':length,'Источник':'Размер задан пользователем'})
+    item(f'frame-hardware-bolt-m8-{length}',f'Болт М8×{length}',{'Диаметр резьбы, мм':8,'Длина болта, мм':length,'Источник':'Размер задан пользователем'})
 for width in [600,800]:
     item(f'frame-hardware-profile-{width}',f'Профиль С-образный 40×40×20, L={width} мм',{'Источник':'Задано пользователем; учёт в штуках, цена не зависит от длины','Длина, мм':width})
 # Steel, flat head, open end, page 22. L2 is the installed projection below
@@ -24,7 +24,7 @@ for d,lo,hi,head,tail,code in [(6,3,5.5,1.5,9.3,'23301060055'),(8,3,5.5,1.5,11,'
 # Complete the M12 length series needed by the reviewed raised pump bases.
 # Standard sizes, not an assertion that these are already priced/stocked.
 for length in [45,50,55,60,65,70,75,80]:
-    item(f'frame-hardware-bolt-m12-{length}',f'Болт М12×{length} DIN933 Ц 8,8',{'FRAME_PUMP_FASTENER':True,'Диаметр резьбы, мм':12,'Длина, мм':length,'Источник':'Размерный ряд DIN 933; полная резьба. Цена и масса поставщика не заданы.','Справочный каталог':'https://www.fabory.com/en_NL/hexagon-head-screw-din-933-steel-zinc-plated-8-8-m12x60-s%3D19/p/01210120060'})
+    item(f'frame-hardware-bolt-m12-{length}',f'Болт М12×{length} DIN933 Ц 8,8',{'FRAME_PUMP_FASTENER':True,'Диаметр резьбы, мм':12,'Длина болта, мм':length,'Источник':'Размерный ряд DIN 933; полная резьба. Цена и масса поставщика не заданы.','Справочный каталог':'https://www.fabory.com/en_NL/hexagon-head-screw-din-933-steel-zinc-plated-8-8-m12x60-s%3D19/p/01210120060'})
 items.extend(json.loads((app/'data/frame-pump-standard-bolts.json').read_text(encoding='utf-8')))
 # Preserve reviewed prices, source notes, CAD and technical edits. Regeneration
 # supplements the seed; it must never reset an already reviewed catalogue.

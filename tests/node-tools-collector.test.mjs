@@ -24,7 +24,11 @@ function run(operation, values = {}, ctx = context) {
 function catalog() {
   const components = [], sizes = { 15: [21.3, 17.3], 20: [26.9, 22.9], 50: [60.3, 56.3], 80: [88.9, 83.9], 100: [114.3, 108.3], 150: [159, 153] };
   for (const material of ["aisi304", "st20"]) for (const [size, [outerDiameter, innerDiameter]] of Object.entries(sizes)) for (const pn of [10, 16, 25]) for (const kind of ["pipe", "weldFlange", "looseFlange", "collar", "nipple", "plug"]) components.push({ id: `${material}-${kind}-${size}-${pn}`, kind, name: `${kind} DN${size}`, dn: Number(size), pn, material, threadGender: kind === "plug" ? "female" : undefined, outerDiameter, innerDiameter, price: kind === "pipe" ? 1000 : 100, source: "TEST FIXTURE ONLY" });
-  return { version: "collector-fixture-v1", components, bolts: [], valveBolts: Object.keys(sizes).flatMap(dn => [10, 16, 25].flatMap(pn => ["st20", "aisi304"].map(material => ({ dn: Number(dn), pn, material, model: "017W", length: 50, minimumLengthMm: 49, componentId: "fixture-bolt", diameter: 16, source: "TEST FIXTURE ONLY", warnings: [] })))), paintingRates: Object.keys(sizes).map(dn => ({ id: "paint-" + dn, dn: Number(dn), material: "st20", pricePerMeter: 250, source: "TEST FIXTURE ONLY", warnings: [] })) };
+  for (const [dn,id] of [[50,"фланцы-004-r0078"],[80,"фланцы-004-r0080"],[100,"фланцы-004-r0081"],[150,"фланцы-004-r0083"]]) {
+    components.push({ ...components.find(p => p.id === `st20-looseFlange-${dn}-16`), id, name: `ПФСОР Ц DN${dn}` });
+  }
+  const valveBolts = Object.keys(sizes).flatMap(dn => [10, 16, 25].flatMap(pn => ["st20", "aisi304"].map(material => ({ dn: Number(dn), pn, material, model: "017W", length: 50, minimumLengthMm: 49, componentId: "fixture-bolt", diameter: 16, source: "TEST FIXTURE ONLY", warnings: [] }))));
+  return { version: "collector-fixture-v1", components, bolts: [], valveBolts, galvanizedValveBolts: valveBolts.filter(ref => ref.material === "aisi304" && ref.pn === 16), paintingRates: Object.keys(sizes).map(dn => ({ id: "paint-" + dn, dn: Number(dn), material: "st20", pricePerMeter: 250, source: "TEST FIXTURE ONLY", warnings: [] })) };
 }
 function fixture() {
   const project = createProject("Node collector fixture", { id: "fixture", timestamp: "2026-01-01T00:00:00Z" });
@@ -43,6 +47,17 @@ function cached(f, type = "suction") {
   card.databaseStatus = "found"; card.database = { id: "saved-fixture", code: card.code, configuration: card.configuration, price: calculations[type].price, priceUpdatedAt: new Date(Date.now() - 60_000).toISOString(), source: "TEST FIXTURE ONLY", calculation: calculations[type] };
   return state;
 }
+
+test("constructor uses the incoming header diameters while the project retains its automatic choices", () => {
+  const { dn } = fixture();
+  const settings = dn.project.entities["station-dn"];
+  settings.suctionCollectorDn = settings.dischargeCollectorDn = null;
+  const received = run("collector.recommend", {dn: {...dn, collectors: {suctionCollectorDn: 150, dischargeCollectorDn: 200}}}).recommendations;
+  assert.equal(received.recommendations.suction.dn, 150);
+  assert.equal(received.recommendations.discharge.dn, 200);
+  assert.equal(received.project.entities["station-dn"].suctionCollectorDn, null);
+  assert.equal(received.project.entities["station-dn"].dischargeCollectorDn, null);
+});
 
 test("collector graph preserves the original recommendation, quantities, geometry, BOM and welding calculations", () => {
   const f = fixture(), before = JSON.stringify(f);

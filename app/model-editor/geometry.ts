@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { channelFrameObject } from "./channel-frame-renderer";
 import { pipePoints, type Assembly, type Component, type Vec3 } from "./model";
 import { frameBoxes } from "./snap-geometry";
-import { pieceObject, ringGeometry, type InsertionRenderCache } from "./insertion-renderer";
+import { pieceObject, ringGeometry, flangeFaceGeometry, type InsertionRenderCache } from "./insertion-renderer";
+import { gridForCdmOutline } from "./cdm-drawing-mount";
 import { collectorObject, type CollectorRenderCache } from "./collector-renderer";
 import { fastenerObject } from "./fastener-renderer";
 import { frameHardwareObject, frameProfileObject } from "./frame-hardware-renderer";
@@ -73,6 +74,7 @@ function geometryInputs(c: Component): unknown[] {
   if (hasTankShell(c)) return [...inputs, "tank-shell", c.bounds];
   if (c.line || c.shape) return [...inputs, "piece", c.shape, c.line?.fidelity, c.line?.auxiliary];
   if (isChlftComponent(c)) return [...inputs, c.equipmentId, c.bounds, c.ports, c.chlftReferenceHash, c.cadSource?.hash];
+  if (c.kind==="pump" && !c.meshUrl && c.equipmentId?.startsWith("CNP:CDM:")) return [...inputs,c.bounds,c.parameters,c.pumpGeometry,c.ports];
   return [...inputs, c.bounds, c.parameters, c.pumpGeometry?.envelope, c.pumpGeometry?.schematic];
 }
 
@@ -186,6 +188,15 @@ export function componentObject(assembly: Assembly, c: Component, insertionCache
       mat.wireframe = !c.pumpGeometry.schematic; mat.transparent = true; mat.opacity *= c.pumpGeometry.schematic ? .65 : .5; mat.color.set(0xe3a145);
     }
     const b = c.bounds ?? [-p.length / 2, -p.width / 2, -p.height / 2, p.length / 2, p.width / 2, p.height / 2];
+    if (c.kind === "pump" && !c.meshUrl) for(const port of c.ports) {
+      const grid=gridForCdmOutline(c.equipmentId,port);
+      if(!grid) continue;
+      const face=new THREE.Mesh(flangeFaceGeometry({kind:"flange",outerMm:grid.outer,innerMm:grid.dn,
+        boltCircleMm:grid.circle,boltHoles:grid.holes,boltHoleMm:grid.bore}),material(opaque));
+      face.material.side=THREE.DoubleSide;
+      face.position.copy(vector(port.point));group.add(face);
+      mat.transparent=true;mat.opacity=.12;mat.depthWrite=false;
+    }
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(b[3] - b[0], b[4] - b[1], b[5] - b[2]), mat);
     mesh.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
     group.add(mesh);

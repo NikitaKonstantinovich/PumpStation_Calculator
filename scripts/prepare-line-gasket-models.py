@@ -86,11 +86,15 @@ def main():
                 target = FRONTEND/'public/model-assets'/f'model-{digest}-v1.stl'
                 if not valid_stl(target):
                     convert_step(path, target)
-                rows.append({"componentId": item['id'], "name": fields.get('Наименование'), "dn": dn, "modelPn": pn, "execution": "А", "source": path.relative_to(ROOT).as_posix(), "sourceHash": digest, "geometry": geometry})
+                equivalent = {}
+                if (digest == "99cc5bd89fb09f9b4755b3a4c420371546e8d60f91d5c9c2fb1d2e2edc87c63c"
+                        and (dn, pn, geometry['outer'], geometry['inner'], geometry['thickness']) == (25, 10, 69, 29, 2)):
+                    equivalent = {"equivalentPns": [16, 25, 40], "equivalenceSource": "ГОСТ 15180-86, таблица 3. Размеры исполнения А DN25 для PN10–40 одинаковы: Ø69 × Ø29 мм."}
+                rows.append({"componentId": item['id'], "name": fields.get('Наименование'), "dn": dn, "modelPn": pn, "execution": "А", "source": path.relative_to(ROOT).as_posix(), "sourceHash": digest, **equivalent, "geometry": geometry})
             audit.append({"source": path.relative_to(ROOT).as_posix(), "measured": geometry})
         except Exception as error:
             audit.append({"source": path.relative_to(ROOT).as_posix(), "error": str(error)})
-    result = {"version": 1, "source": "B-Rep исходных STEP пользователя; миллиметры; один solid, два соосных цилиндра и две торцевые плоскости. Применять только к указанному DN/исполнению/PN модели и толщине каталога.", "rows": rows, "audit": audit}
+    result = {"version": 1, "source": "B-Rep исходных STEP пользователя, миллиметры. Измерены два соосных цилиндра и две торцевые плоскости одного тела. Совместимость другого PN требует указанного для этой строки размерного основания.", "rows": rows, "audit": audit}
     (FRONTEND/'data/line-gasket-models.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({"bindings": len(rows), "audited": len(audit), "errors": [a for a in audit if 'error' in a]}, ensure_ascii=False))
 

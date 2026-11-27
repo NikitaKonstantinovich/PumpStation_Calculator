@@ -35,7 +35,7 @@ import { FRAME_SUPPORT_REVISION, frameSupportCandidates, supportFasteners, suppo
 import { loadVerticalChannelSupports } from "./channel-supports";
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const field=componentField,number=numeric,itemMass=componentMass;
-const BENT_FRAME_REVISION="bent-frame-horizontal-pumps-v1";
+const BENT_FRAME_REVISION="bent-frame-cabinet-stand-length-v2";
 const VERTICAL_FRAME_CONSTRUCTION_REVISION="vertical-frame-bent-under-100-v1";
 export function readMounting(value:unknown):Mounting|null {
  const m=object(value),b=object(m.bounds);

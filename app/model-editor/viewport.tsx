@@ -469,8 +469,12 @@ class Scene {
         const outline = current.line?.fidelity === "outline" && piece.id === "line-body";
         setMaterialOpacity(finish, current.opacity * (current.collector?.pieceOpacities?.[piece.id] ?? 1) * (outline ? .55 : 1));
         if (outline) finish.color.setHex(0xd1a24c);
-        // The stainless backing ring is a separate part, including inside a coloured fitting.
-        if(stamped){ finish.color.setHex(0xb7c2c9); finish.metalness=.55; finish.roughness=.38; }
+        if (stamped) {
+          const zinc = stamped.finish === "galvanized";
+          finish.color.setHex(zinc ? 0xb8bdc0 : 0xb7c2c9);
+          finish.metalness = zinc ? .65 : .55;
+          finish.roughness = zinc ? .48 : .38;
+        }
         const mesh = new THREE.Mesh(geometry.clone(), finish);
         if(!stamped){mesh.position.fromArray(piece.shape.modelPosition ?? [0, 0, 0]); mesh.rotation.set(...(piece.shape.modelRotation ?? [0, 0, 0]).map(a => a * Math.PI / 180) as Vec3);}
         target.add(mesh); this.highlight(); this.requestSnap();

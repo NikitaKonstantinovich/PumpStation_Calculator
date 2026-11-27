@@ -16,6 +16,18 @@ function project() {
 }
 const collect = p => collectProjectIssues(p, [pump], null, []);
 
+test("collector velocity warnings use the common flow once per side", () => {
+  const p = project();
+  Object.assign(p.entities["station-settings"], {stationType: "combined", combinedCircuitsSimultaneous: false});
+  Object.assign(p.entities["system-input"], {flowRate: 50});
+  Object.assign(p.entities["system-input-2"], p.entities["system-input"]);
+  Object.assign(p.entities["station-dn"], {suctionCollectorDn: 100, dischargeCollectorDn: 100});
+  const headerWarnings = () => collect(p).filter(i => i.tool === "dn" && i.id.endsWith("CollectorDn")).map(i => i.id).sort();
+  assert.deepEqual(headerWarnings(), []);
+  p.entities["station-settings"].combinedCircuitsSimultaneous = true;
+  assert.deepEqual(headerWarnings(), ["dn/collectors/dischargeCollectorDn", "dn/collectors/suctionCollectorDn"]);
+});
+
 test("collects errors and warnings from closed tools, including specification and failed databases", () => {
   const p = project(); p.workspace.windows = [];
   p.entities["system-input"].flowRate = -1;

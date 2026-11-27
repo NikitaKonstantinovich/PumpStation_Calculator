@@ -1,4 +1,5 @@
 import { flangeKinds, positive, pumpCount, WELD_RATES, type CollectorBomItem, type CollectorCalculation, type CollectorComponent, type CollectorConfiguration } from "./collector-calculations";
+import { compatibleWeldDiameters as compatible } from "./collector-threaded-outlets";
 import type { ComponentItem, ComponentsDatabase } from "./component-database-types";
 import { field, itemDn, itemName, number, price } from "./line-spec-parts";
 import { planFlangeBoring, readFlangeBoringRates, type FlangeBoringPolicy } from "./component-flange-boring";
@@ -32,8 +33,6 @@ const stock = (i: ComponentItem | undefined, label: string): Stock => ({
   source: i ? String(field(i, /^Источник цены$|^Источник URL$|^Ссылка$/i) || i.id) : "",
 });
 const materialOf = (i: ComponentItem) => /AISI\s*304/i.test(i.family) ? "aisi304" : /(?:сталь|ст[.\s]*)\s*20/i.test(i.family) ? "st20" : null;
-// Approved butt-weld limit in CONFIRMED_INSERT_ENGINEERING, exclusive, 16.11.2026.
-const compatible = (a: number | null, b: number | null) => positive(a) && positive(b) && Number(Math.abs(a - b).toFixed(9)) < 4;
 const componentStock = (v: Database["collectorCatalog"]["components"][number] | undefined, label: string): Stock => ({
   componentId: v?.id ?? null, name: v?.name ?? label, unitPriceRub: positive(v?.price) ? v.price : null, source: v?.source || v?.id || "",
 });
@@ -67,7 +66,8 @@ export function elevationInsertionFittings(database: Database, request: Request)
   const issues: string[] = [], bendIssues: string[] = [], endPieces: ElevationEndPiece[] = [], machining: Stock[] = [];
   const find = (kind: Database["collectorCatalog"]["components"][number]["kind"], dn: number, pipeOd?: number | null) => {
     const options = database.collectorCatalog.components.filter(v => v.kind === kind && v.material === material && v.pn === pn && v.dn === dn);
-    const pinned = collectorCalculation?.bom.find(v => v.role === `branch${circuit}-${kind}`)?.componentId;
+    const extension = kind === "pipe" && dn === branchDn ? collectorCalculation?.bom.find(v => v.role === `branch${circuit}-extension`) : undefined;
+    const pinned = (extension ?? collectorCalculation?.bom.find(v => v.role === `branch${circuit}-${kind}`))?.componentId;
     return options.find(v => v.id === pinned && (!pipeOd || !v.requiredPipeOuterDiameterMm || Math.abs(v.requiredPipeOuterDiameterMm-pipeOd)<.001))
       ?? options.find(v => positive(pipeOd) && positive(v.requiredPipeOuterDiameterMm) && Math.abs(v.requiredPipeOuterDiameterMm-pipeOd)<.001)
       ?? options.find(v => !v.requiredPipeOuterDiameterMm);
@@ -241,13 +241,19 @@ export function reallocateElevationCollectorTerminals(calculation: CollectorCalc
   const replacementRole = threaded && `branch${threaded.fittings.circuit}`;
   const replaced = threaded ? counts[threaded.fittings.circuit] ?? 0 : 0;
   const replacement = threaded && replaced > 0 ? threaded : undefined;
+  const extension = replacement && calculation.bom.find(row => row.role === `${replacementRole}-extension`);
   let intact = 0;
   for (const index of [1,2] as const) {
     const circuit = index === 1 ? configuration.primary : configuration.secondary;
     if (!circuit) continue;
     if (replacement && index === replacement.fittings.circuit) {
       intact = pumpCount(circuit) - replaced;
-      pipeMetres.set(`painting-branch${index}`, (intact * (replacement.original.lengthMm ?? 0) + replacement.cutMm) / 1000);
+      const cut = extension?.cutLengthMm ?? 0;
+      if (extension) {
+        pipeMetres.set(extension.role, intact * cut / 1000);
+        remaining.set(`${replacementRole}-thread-weld`, intact);
+      }
+      pipeMetres.set(`painting-branch${index}`, (intact * ((replacement.original.lengthMm ?? 0) + cut) + replacement.cutMm) / 1000);
       continue;
     }
     if (circuit.connection === "flanged" && positive(counts[index]))
@@ -263,7 +269,8 @@ export function reallocateElevationCollectorTerminals(calculation: CollectorCalc
   if (!remaining.size && !pipeMetres.size) return calculation;
   const welds = calculation.welds.flatMap(w => {
     if (replacement && w.role === `${replacementRole}-joint` && positive(replacement.original.outerDiameter) && positive(replacement.fittings.outerDiameterMm)) {
-      const lengthMm = 1.4 * Math.PI * (intact * replacement.original.outerDiameter + replaced * replacement.fittings.outerDiameterMm);
+      const intactOuter = extension ? replacement.fittings.outerDiameterMm : replacement.original.outerDiameter;
+      const lengthMm = 1.4 * Math.PI * (intact * intactOuter + replaced * replacement.fittings.outerDiameterMm);
       return [lengthMm === w.lengthMm ? w : {...w, lengthMm, cost:w.cost * (lengthMm / w.lengthMm)}];
     }
     const count = remaining.get(w.role);
@@ -286,6 +293,7 @@ export function reallocateElevationCollectorTerminals(calculation: CollectorCalc
         source:`${pipe.source}. Длина заготовки от седла до сварного стыка вставки.` }];
     }
     const metres = pipeMetres.get(row.role);
+    if (row === extension && metres === 0) return [];
     if (metres !== undefined && row.quantity !== null && Math.abs(metres-row.quantity) > 1e-9)
       return [{...row,quantity:metres,cost:row.unitPrice === null ? null : row.unitPrice * metres,
         source:`${row.source ?? ""}. Длина патрубков с учётом положения коллектора: ${Number((metres*1000).toFixed(3))} мм суммарно.`}];

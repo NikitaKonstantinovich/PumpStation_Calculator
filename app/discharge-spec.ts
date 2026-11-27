@@ -10,10 +10,11 @@ import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-p
 import { resolvePumpPortData } from "./pump-ports";
 import { componentPressureLimit } from "./suction-pressure";
 import { suctionCatalogItems, withLineFlangeHardware, type AssemblyComponent } from "./suction-catalog";
-import { field, number, itemDn, itemName, lineSpecParts } from "./line-spec-parts";
+import { field, number, itemDn, itemName, lineSpecParts, type JointStack } from "./line-spec-parts";
 import fastenerReference from "./suction-fasteners.json";
 import { selectDischargeInstruments } from "./suction-instruments";
 import { addPumpConnectionAssembly, selectStraightThreadedNipple, selectThreadedUnion } from "./line-vibration";
+import { cdmPumpDrilling, pumpFlangeSeat } from "./pump-flange-seat";
 import { PUMP_LINE_RULES_REVISION, selectLineInsertion as selectDischargeInsertion } from "./line-insertion";
 import { flangeStack, equipmentFlangeThickness } from "./line-joint-stack";
 import { jointFlangeThickness } from "./joint-flange-dimensions";
@@ -58,7 +59,7 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
   const { add, gasket, flax, flanges, fasteners } = parts;
   // Each wafer gets its OWN bolt stack. Integral flanges require two independent
   // joints and their actual flange thickness, not the wafer's face-to-face size.
-  const valveJoints = (role: string, size: number, pn: number, count: number, item: AssemblyComponent | undefined, before: number | null, after: number | null, pumpSource?: string, butterfly = false) => {
+  const valveJoints = (role: string, size: number, pn: number, count: number, item: AssemblyComponent | undefined, before: number | null, after: number | null, pumpSource?: string, butterfly = false, mounting?: Pick<JointStack,"pumpDrilling"|"pumpSeat"|"holes"|"pumpThickness">) => {
     const is017W = /\b017W\b/i.test(item?.family ?? "");
     const wafer = Boolean(item && /межфланц/i.test(item.family)) || is017W;
     const flanged = Boolean(item && !wafer && /фланц/i.test(item.family));
@@ -78,11 +79,11 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
     const inletSource = [source, pumpSource].filter(Boolean).join(" ");
     if(wafer) {
       const actual=waferFastenerLength(item,size,pn,thickness);
-      fasteners(`${role}-fasteners`,size,pn,count,{gaskets:butterfly?0:2,thickness:actual.thickness,flangeThickness:flangeStack(before,after),fastener:check010?"stud":"bolt",allowStudFallback:is017W,source:[inletSource,actual.source].filter(Boolean).join(" ")});
+      fasteners(`${role}-fasteners`,size,pn,count,{gaskets:butterfly?0:2,thickness:actual.thickness,flangeThickness:flangeStack(before,after),fastener:check010?"stud":"bolt",allowStudFallback:true,...mounting,source:[inletSource,actual.source].filter(Boolean).join(" ")},role.endsWith("-valve"));
     }
     else {
-      fasteners(`${role}-pump-fasteners`,size,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),source:inletSource});
-      fasteners(`${role}-fasteners`,size,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(after,integral),source});
+      fasteners(`${role}-pump-fasteners`,size,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(before,integral),allowStudFallback:butterfly,...mounting,source:inletSource});
+      fasteners(`${role}-fasteners`,size,pn,count,{gaskets:1,thickness:0,flangeThickness:flangeStack(after,integral),allowStudFallback:butterfly,source},role.endsWith("-valve"));
     }
   };
   const circuits = [false, ...(secondaryAllowed(collector) ? [true] : [])].filter(secondary => {
@@ -91,7 +92,8 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
   });
   for (const secondary of circuits) {
     const input = e[secondary ? "system-input-2" : "system-input"] as InputEntity;
-    const h = dischargeHydraulics(dn,input,settings,secondary,pumps?.find(p=>p.id===input.selectedPumpId)), prefix = secondary ? "secondary" : "primary", title = secondary ? "Контур 2" : "Контур 1";
+    const selectedPump = pumps?.find(p => p.id === input.selectedPumpId);
+    const h = dischargeHydraulics(dn,input,settings,secondary,selectedPump), prefix = secondary ? "secondary" : "primary", title = secondary ? "Контур 2" : "Контур 1";
     const count = (input.workingPumpCount ?? 0) + (input.reservePumpCount ?? 0), branch = secondary ? collector.secondary : collector.primary;
     const errors = [...h.errors];
     if (!branch || branch.dn !== h.dn || branch.connection !== h.connection || branch.pn !== h.pn) errors.push("Параметры отвода напорного коллектора не совпадают с арматурой. Исправьте переопределения в конструкторе коллекторов.");
@@ -100,7 +102,9 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
       continue;
     }
     const p = h.port, v = h.dn, pn = h.pn;
-    let threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "outlet", valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "check" });
+    const pumpSeat = p.connection === "flanged" ? pumpFlangeSeat(selectedPump, "outlet") : undefined;
+    const pumpGrid = cdmPumpDrilling(selectedPump,"outlet",pumpSeat);
+    let threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "outlet", pumpSeat, pumpGrid, valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "check" });
     const hasTank = usesTankInsertion(settings) && secondary === circuits.at(-1);
     const selected = (option: string) => database.items.find(item => item.id === valves.find(row => row.option === option)?.equipmentId);
     const outward = rows.find(row => row.insertionRequirement && row.assemblyRole?.startsWith(`${prefix}-`));
@@ -124,9 +128,10 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
           flanges(`${group}-between-valves-flanges`, v, pn, 2 * quantity, between);
           const generic = valveFlangeGrip(jointFlangeThickness(database,collector.material,v,pn).thicknessMm,jointFlangeThickness(database,collector.material,v,pn,undefined,undefined,undefined,true).thicknessMm);
           const end = (row:SpecItem|undefined,side:"from"|"to") => row?.insertionAssembly ? valveFlangeGrip(parts.insertionEndThickness(row,side),parts.insertionEndThickness(row,side,true)) : row && generic !== null ? generic / 2 : null;
-          const pump = !settings.vibrationCompensators && p.connection === "flanged" && p.dn === v ? parts.pumpFlangeReference(v, pn) : undefined;
-          valveJoints(`${group}-check`, v, pn, quantity, checkValve, pump ? pump.thickness : end(outward,"to"), end(between,"from"), pump?.source);
-          valveJoints(`${group}-valve`, v, pn, quantity, shutoffValve, end(between,"to"), generic === null ? null : generic / 2, undefined, h.valveType === "butterfly");
+          const pump = !settings.vibrationCompensators && p.connection === "flanged" && p.dn === v ? pumpSeat ?? parts.pumpFlangeReference(v, pn) : undefined;
+          valveJoints(`${group}-check`, v, pn, quantity, checkValve, pump ? pump.thickness : end(outward,"to"), end(between,"from"), pump?.source, false,
+            pump && {pumpDrilling:pumpGrid,pumpSeat:pumpSeat?.pumpSeat,holes:pumpSeat?.holes,pumpThickness:pump.thickness});
+          valveJoints(`${group}-valve`, v, pn, quantity, shutoffValve, end(between,"to"), parts.collectorSideThickness(v,pn,generic), undefined, h.valveType === "butterfly");
         } else if (tank && tankUnion) {
           const union = selectThreadedUnion(database.items, v, pn);
           add(`${group}-valve-union`, union?.family ?? `Сгон разъёмный ВР/НР DN${v}`, quantity,
@@ -139,7 +144,9 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
       if (hasTank) for (const row of rows.slice(firstRow)) row.pumpPlacement = tank ? "last" : "except-last";
     }
     if (!flanged) threads += 2;
-    if (flanged && (flangeValveBrand(settings)==="reon" ? needsLineValveControls(settings,secondary) : !secondary&&(settings.stationType==="fire"||settings.stationType==="combined")) && h.valveType==="butterfly") addValveLimitSwitches(parts, database.items, prefix, count, v, shutoffValve, flangeValveBrand(settings));
+    if (flanged && h.valveType === "butterfly" && needsLineValveControls(settings, secondary)) {
+      addValveLimitSwitches(parts, database.items, prefix, count, v, shutoffValve, flangeValveBrand(settings));
+    }
     if (threads) flax(`${prefix}-flax`, (count * threads + Number(tankUnion)) * .1,
       `${title} · ${count} нас. × ${threads} резьбовых соединений${tankUnion ? " + 1 стык американки у вставки бака" : ""} × 0,1 м`);
   }
@@ -147,7 +154,7 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
   if (collector.dn) {
     if (collector.connection === "flanged") {
       gasket("network-gaskets", collector.dn, collector.pn, settings.collectorPlugs ? 1 : 2);
-      fasteners("network-fasteners", collector.dn, collector.pn, settings.collectorPlugs ? 1 : 2);
+      fasteners("network-fasteners", collector.dn, collector.pn, settings.collectorPlugs ? 1 : 2, false, true);
     } else flax("network-flax", settings.collectorPlugs ? .1 : .2, "Два подключения коллектора к сети × 0,1 м, независимо от числа насосов");
   }
   const instruments = settings.stationType === "fire" || settings.stationType === "combined" ? 2 : 1;

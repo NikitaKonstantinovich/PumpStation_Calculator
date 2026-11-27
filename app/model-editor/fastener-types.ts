@@ -1,6 +1,6 @@
 import type { Vec3 } from "./model";
 
-export const FASTENER_REVISION = "flange-fasteners-v7-standard-bolt-tolerance";
+export const FASTENER_REVISION = "flange-fasteners-v9-cdm-grids-valve-studs";
 export type HardwareItem = { id: string; name: string; kind: "bolt" | "stud" | "nut" | "washer"; diameter: number; length: number; source: string };
 export type FastenerCatalog = { version: 1; items: HardwareItem[] };
 /** CAD mounting metadata is keyed by source hash. Points are in native model mm. */
@@ -9,6 +9,10 @@ export type FlangeMount = {
   axis: Vec3; face: Vec3; holeKind: "through" | "threaded" | "unknown";
   openings?: { start: Vec3; end: Vec3; diameter: number }[];
   bearingInner?: number; bearingOuter?: number; previousStampGrip?: number;
+  /** Native rear land and swept clearance, in mm from the bearing plane. */
+  seat?: { point: Vec3; bolt: number; washerOD: number; washer: number; flats: number; nut: number;
+    landRadius: number; exitRadius: number; washerClear: boolean; hexClear: boolean; boreClear: boolean;
+    projection: number; blockedProjection?: number; washerID?: number; din433Clear?: boolean };
 };
 export type FastenerBinding = {
   version: 1; members: string[]; jointIds: string[];

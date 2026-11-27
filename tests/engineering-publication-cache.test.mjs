@@ -8,7 +8,25 @@ const auth = new URL("../app/auth-server.ts", import.meta.url);
 const replacements = { [auth.href]: "let current; export const db=()=>current; export const useDatabase=value=>{current=value;};" };
 const { useDatabase } = await loadTs(auth, replacements);
 const { readProgram } = await loadTs(new URL("../app/engineering/publication-server.ts", import.meta.url), replacements);
+const { runPlan } = await loadTs(new URL("../app/engineering/engine.ts", import.meta.url));
 const schema = await readFile(new URL("../drizzle/0015_engineering_graphs.sql", import.meta.url), "utf8");
+
+test("installed collector-flow formula follows the common duty and preserves custom publications", async t => {
+  const store = fixture(t);
+  store.sql.exec(await readFile(new URL("../drizzle/0016_station_instruments.sql", import.meta.url), "utf8"));
+  useDatabase(store.database);
+  const factory = await readProgram("engineering-station-v2");
+  const config = {type: "suction", stationType: "combined", primary: {flow: 50}, secondary: {flow: 80}, simultaneous: false};
+  const duty = (program, c) => runPlan(program.plans.collectorFlow, {c}).value;
+  assert.equal(duty(factory, config).flow, 80);
+  assert.equal(duty(factory, {...config, simultaneous: true}).flow, 130);
+  assert.equal(duty(factory, {...config, secondary: {flow: null}}).flow, null);
+  assert.equal(duty(factory, {...config, stationType: "fire", jockey: true, simultaneous: true}).flow, 80);
+  const original = JSON.parse(store.sql.prepare("SELECT program FROM engineering_versions WHERE id=?").get("engineering-station-v2").program);
+  original.plans.collectorFlow.steps.find(s => s.id === "combine").expressions.flow = {literal: 99};
+  store.insert("custom-duty", JSON.stringify(original));
+  assert.equal(duty(await readProgram("custom-duty"), config).flow, 99);
+});
 
 function fixture(t) {
   const sql = new DatabaseSync(":memory:");

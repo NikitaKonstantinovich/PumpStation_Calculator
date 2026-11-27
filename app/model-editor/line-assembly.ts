@@ -340,6 +340,7 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
           bounds: g.bounds, shape: g.shape, meshUrl: g.meshUrl, cadSource: g.cadSource,
           ...(g.template ? { insertion: { template: g.template, hiddenPieceIds: [] } } : {}),
           line: { version: 1, circuit, pumpId: pump.id, side, role, specPosition: row.position, equipmentId: row.equipmentId, instance: index, quantity, sequence: entry.sequence, fidelity: g.fidelity, length: g.length, issues,
+            ...(row.pumpFlangeThicknessMm ? {pumpFlangeThicknessMm:row.pumpFlangeThicknessMm} : {}),
             ports: auxiliary ? null : [a.id, b.id], baseline: { position: [0, 0, 0], rotation }, geometryRevision: inlineDischarge ? g.revision + INLINE_DISCHARGE_UPRIGHT_REVISION : g.revision, auxiliary } };
         if (!c.bounds) {
           if (g.shape?.kind === "mesh" && g.shape.meshBounds) c.bounds = transformedBounds(g.shape.meshBounds, g.shape.modelRotation ?? [0,0,0], g.shape.modelPosition ?? [0,0,0]);
@@ -356,11 +357,12 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
             interrupted = true;
             break;
           }
-          provisional ||= !g.length || a.provisional === true || b.provisional === true;
+          provisional ||= a.provisional === true;
           const thread = a.connection === "threaded" || previousPort.connection === "threaded";
           const seat = a.connection === "weld" || a.connection === "collar" && a.plane !== "mating-face";
           joints.push({ id: `${id}-in`, a: previous, b: { componentId: id, portId: a.id }, provisional: provisional || thread && !overlap,
             kind: thread ? "thread" : seat ? "seat" : "face", overlap, ...(overlap ? { axialThreadFit: true } : {}) });
+          provisional ||= !g.length || b.provisional === true || (thread && !overlap);
           if (seat && !g.template && g.mountingDepth === undefined && !g.insertionBodies?.length) c.line!.issues.push("Посадка стыка со вставкой требует сохранённого расчёта; осевое перекрытие не назначено");
           point = world(c, b.point); axis = b.axis ? norm(rotate(b.axis, c.rotation)) : axis;
           // An unresolved mounting length stays provisional. It adds no invented

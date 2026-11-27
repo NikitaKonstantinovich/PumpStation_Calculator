@@ -2,7 +2,7 @@ import { isReonButterfly, reonControlKitId, type FlangeValveBrand } from "./reon
 import type { AssemblyComponent } from "./suction-catalog";
 import { field, itemDn, type lineSpecParts } from "./line-spec-parts";
 
-export const VALVE_LIMIT_SWITCHES_REVISION = "valve-limit-positions-v3-reon-kits";
+export const VALVE_LIMIT_SWITCHES_REVISION = "valve-limit-positions-v4-fire-pump-kits";
 
 /** User-confirmed replacement of the former 3000 RUB kit: one bracket and
  * two TZ-8111 PROxima switches per valve. Prices belong to separate catalogue

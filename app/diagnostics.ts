@@ -7,7 +7,7 @@ import type { CollectorsEntity } from "./collector-project";
 import type { SmartCabinet } from "./smart-cabinet-types";
 import { selectionHeadAtFlow, operatingPoint, usablePump } from "./pump-catalog";
 import { HEAD_RESERVE_WARNING_PERCENT, headReserveClass } from "./pump-selection";
-import { suctionHydraulics, dischargeHydraulics, recommendedDn, flowVelocity, dnVelocityLimit, pressureCheckWarning } from "./dn-defaults";
+import { collectorDnFields, collectorDnTitles, stationCollectorDns, suctionHydraulics, dischargeHydraulics, flowVelocity, dnVelocityLimit, pressureCheckWarning } from "./dn-defaults";
 import { calculateCollector, matchesCollectorConfiguration, configurationWarnings, collectorBranchDiameterErrors, collectorPressureChecks, collectorVelocityWarning } from "./collector-calculations";
 import { pumpSketchFor } from "./pump-sketches";
 import { pressureChecksEnabled } from "./pressure-check-policy";
@@ -85,7 +85,17 @@ export function coreCollectProjectIssues(project: ProjectConfig, catalogue: Pump
   const dn = project.entities["station-dn"] as DnEntity;
   const add = (tool: PanelKind, suffix: string, severity: IssueSeverity, message: string, subject?: string, code?: ToolIssue["code"]) => result.push({ id: `${tool}/${suffix}`, tool, severity, message, subject, ...(code ? { code } : {}) });
   const primaryInput = project.entities["system-input"] as InputEntity;
-  const inputs = [{ input: primaryInput, secondary: false }, ...(secondaryToolsEnabled(settings) ? [{ input: project.entities["system-input-2"] as InputEntity, secondary: true }] : [])];
+  const secondaryInput = project.entities["system-input-2"] as InputEntity;
+  const inputs = [{ input: primaryInput, secondary: false }, ...(secondaryToolsEnabled(settings) ? [{ input: secondaryInput, secondary: true }] : [])];
+  const checkSpeed = (id: string, subject: string, flow: number, size: number, kind: "collectors" | "valves") => {
+    const velocity = flowVelocity(flow, size), limit = dnVelocityLimit(size, velocityRulesFor(settings.baseValues?.values, kind));
+    if (velocity > limit + 1e-9) add("dn", id, "warning", `DN${size}: скорость ${velocity.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} м/с превышает предел ${limit} м/с. Увеличьте диаметр.`, subject, "velocity-exceeded");
+  };
+  const shared = stationCollectorDns(dn, settings, primaryInput.flowRate, secondaryInput.flowRate);
+  for (const field of collectorDnFields) {
+    const size = shared[field];
+    if (primaryInput.calculated && shared.flow !== null && size !== null) checkSpeed(`collectors/${field}`, collectorDnTitles[field], shared.flow, size, "collectors");
+  }
   for (const { input, secondary } of inputs) {
     result.push(...pumpIssues(input, secondary?"input2":"input", catalogue));
     const valid=inputIssues(input,secondary?"input2":"input").length===0&&input.calculated;
@@ -95,16 +105,9 @@ export function coreCollectProjectIssues(project: ProjectConfig, catalogue: Pump
     suction.errors.forEach((message, index) => add("dn", `${circuit}/suction/${index}`, "error", message, subject));
     discharge.errors.forEach((message, index) => add("dn", `${circuit}/discharge/${index}`, "error", message, subject));
     if (suction.inletPressureCheck && pressureCheckWarning(suction.inletPressureCheck)) add("dn", `${circuit}/pressure`, suction.inletPressureCheck.status === "exceeded" ? "error" : "warning", suction.inletPressureCheck.message, subject);
-    const flow = input.flowRate!, perPump = flow / input.workingPumpCount!;
-    const rows = secondary ? [["secondarySuctionCollectorDn", flow], ["secondaryDischargeCollectorDn", flow], ["secondarySuctionValveDn", perPump], ["secondaryDischargeValveDn", perPump]] as const :
-      [["suctionCollectorDn", flow], ["dischargeCollectorDn", flow], ["suctionValveDn", perPump], ["dischargeValveDn", perPump]] as const;
-    for (const [field, rowFlow] of rows) {
-      const rules = velocityRulesFor(settings.baseValues?.values, field.endsWith("CollectorDn") ? "collectors" : "valves");
-      const size = field.endsWith("SuctionValveDn") || field === "suctionValveDn" ? suction.dn : field.endsWith("DischargeValveDn") || field === "dischargeValveDn" ? discharge.dn : dn[field] ?? recommendedDn(rowFlow, rules);
-      const velocity = flowVelocity(rowFlow, size), limit = dnVelocityLimit(size, rules);
-      const rowLabel = field.toLowerCase().includes("suction") ? "Всасывающая линия" : "Напорная линия";
-      if (velocity > limit + 1e-9) add("dn", `${circuit}/${field}`, "warning", `DN${size}: скорость ${velocity.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} м/с превышает предел ${limit} м/с. Увеличьте диаметр.`, `${subject} · ${rowLabel}`, "velocity-exceeded");
-    }
+    const perPump = input.flowRate! / input.workingPumpCount!;
+    checkSpeed(`${circuit}/${secondary ? "secondarySuctionValveDn" : "suctionValveDn"}`, `${subject} · Всасывающая линия`, perPump, suction.dn, "valves");
+    checkSpeed(`${circuit}/${secondary ? "secondaryDischargeValveDn" : "dischargeValveDn"}`, `${subject} · Напорная линия`, perPump, discharge.dn, "valves");
   }
   if (pressureChecksEnabled(settings) && (settings.inletHead === null || settings.inletHead === undefined)) add("settings", "inlet-head", "warning", "Напор на входе не указан; проверка допустимого давления не выполнена.");
   for (const [key, label] of [["usdRate", "Курс доллара"], ["cnyRate", "Курс юаня"]] as const) if (!Number.isFinite(settings[key]) || settings[key] <= 0) add("settings", `rates/${key}`, "error", `${label} должен быть больше нуля.`);

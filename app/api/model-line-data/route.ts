@@ -11,6 +11,7 @@ import binding from "../../../public/binding-components.json";
 import type { LineCatalog } from "../../model-editor/line-types";
 import type { InsertCalculation } from "../../component-insert-calculations";
 import { fastenerCatalog } from "../../fastener-catalog";
+import { readFrameCatalog } from "../../frame-calculation/catalog-store-server";
 import { geometryAccessError } from "../../geometry-access-server";
 
 /** Read-only selected geometry. No calculation/export or client-supplied geometry is trusted. */
@@ -23,8 +24,9 @@ export async function POST(request: Request) {
     const body = JSON.parse(raw);
     if (!Array.isArray(body.ids) || body.ids.length > 1000 || body.ids.some((id: unknown) => typeof id !== "string" || !id || id.length > 240)) return json({ error: "Некорректный список оборудования." }, 400);
     const source = await currentInsertSource(), catalog = await currentInsertCatalog(source), context = insertionGeometryContext(source, catalog);
-    const saved = await readSavedInsertions();
-    const items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems, ...saved.map(savedInsertionComponent)].map(item => [item.id, item]));
+    const [saved, frames] = await Promise.all([readSavedInsertions(true), readFrameCatalog()]);
+    const frameHardware = frames.items.filter(item => item.catalogId === "метизы");
+    const items = new Map([...binding.items, ...source.items, ...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems, ...saved.map(savedInsertionComponent), ...frameHardware].map(item => [item.id, item]));
     const result: LineCatalog = { version: 1, revision: catalog.version, items: {}, issues: [], fasteners: fastenerCatalog([...items.values()]) };
     for (const id of new Set<string>(body.ids)) {
       const item = items.get(id); if (!item) { result.issues.push(`Нет записи каталога: ${id}`); continue; }

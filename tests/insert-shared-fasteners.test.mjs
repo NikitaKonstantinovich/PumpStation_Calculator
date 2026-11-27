@@ -3,9 +3,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 
-const { selectJointFasteners, lineSpecParts } = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
+const { selectJointFasteners, lineSpecParts, price } = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
 const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
 const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
+const { galvanizedInsertFlangeId } = await loadTs(new URL("../app/galvanized-insert-flanges.ts", import.meta.url));
 const source = JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8"));
 const calculate = (data = source, patch = {}) => generateInsertCalculations({ dnFrom: 100, dnTo: 100, materials: ["st20"], withSensorNipple: false, includeEccentric: false,
   ...patch }, makeInsertCatalog(data));
@@ -17,14 +18,55 @@ const valveStack = (dn, pn, model = "017W-line-spec") => {
     : { gaskets: 0, thickness: reference.wafer017WLength, allowStudFallback: true };
 };
 
+test("DN200 PN16, four 186 mm bolt packages switch to 48 priced M20×215 studs and 96 nuts and washers", () => {
+  const stack={gaskets:2,thickness:89,flangeThickness:69,allowStudFallback:true,source:"Контрольный пакет DN200 PN16"};
+  const withoutFallback=selectJointFasteners(source,"st20",200,16,{...stack,allowStudFallback:false});
+  assert.equal(withoutFallback.length,186);
+  const rows=[];
+  lineSpecParts(rows,"discharge","test",{material:"st20"},source,{components:[]}).fasteners("valve-fasteners",200,16,4,stack);
+  assert.deepEqual(rows.map(r=>[r.assemblyRole,r.quantity]),[["valve-fasteners-studs",48],["valve-fasteners-nuts",96],["valve-fasteners-washers",96]]);
+  assert.match(rows[0].name,/М20х215/);
+  assert.match(rows[0].details,/не менее 210 мм/);
+  assert.equal(rows[0].price,201.1);
+  assert.ok(rows.every(r=>r.status==="selected"&&r.price>0));
+});
+
+test("a bolt without a piece price switches to a stud, retaining unknown cost when all suitable studs are unpriced", () => {
+  const stack={gaskets:0,thickness:45,flangeThickness:40,allowStudFallback:true};
+  const priced=selectJointFasteners(source,"st20",80,16,stack);
+  assert.equal(priced.ends,1);
+  const render=items=>selectJointFasteners({items},"st20",80,16,stack);
+  const invalid=["Цена, ₽/кг","Цена, ₽/м (отрезок)","Цена за килограмм","Цена за метр","Цена за упаковку"].map(label=>({label,currency:"RUB",amount:50}));
+  invalid.push({label:"Цена",currency:"RUB",amount:0});
+  const pack={label:"Цена, ₽/100шт",currency:"RUB",amount:630};
+  const piece={label:"Цена, ₽/шт",currency:"RUB",amount:7};
+  assert.equal(price({prices:[pack,piece]}),7);
+  assert.equal(price({prices:[pack]}),6.3);
+  const items=source.items.map(i=>i.id===priced.bolt.id?{...i,prices:invalid}:i);
+  const fallback=render(items);
+  assert.equal(fallback.ends,2);
+  assert.ok(fallback.length>priced.length && fallback.standardLength>=fallback.length);
+  const duplicate={...priced.bolt,id:"test-priced-duplicate"};
+  assert.equal(render([...items,duplicate]).bolt.id,duplicate.id);
+  const rows=[];
+  const noStudPrices = items.map(i => i.fields.some(f => f.headerPath.at(-1)==="Наименование" && /^Шпилька /i.test(String(f.value))) ? {...i,prices:[]} : i);
+  lineSpecParts(rows,"suction","test",{material:"st20"},{items:noStudPrices},{components:[]})
+    .fasteners("valve-fasteners",80,16,1,stack);
+  assert.equal(rows[0].assemblyRole,"valve-fasteners-studs");
+  assert.equal(rows[0].price,null);
+  assert.equal(rows[0].status,"clarify");
+});
+
 test("insert and line hardware select the same valve bolt and check-valve stud for every DN, PN and material", () => {
   const catalog = makeInsertCatalog(source);
   for (const reference of catalog.engineering.boltReferences.filter(ref => !ref.endPartId)) {
     const stack = valveStack(reference.dn, reference.pn, reference.model);
-    const selected = selectJointFasteners(source, reference.material, reference.dn, reference.pn, stack);
+    const ring = galvanizedInsertFlangeId(reference.material, reference.dn, reference.pn);
+    const selected = selectJointFasteners(source, reference.material, reference.dn, reference.pn, stack, undefined, undefined, ring);
     const line = [];
     lineSpecParts(line, "suction", "fixture", { material: reference.material }, source, { components: [] })
-      .fasteners("valve", reference.dn, reference.pn, 1, stack);
+      .fasteners("valve", reference.dn, reference.pn, 1, ring ? { ...stack, flangeThickness: selected.flangeThickness,
+        holes: selected.reference.holes, source: selected.source } : stack);
     const bolt = line.find(row => row.assemblyRole === (reference.fastener === "stud" ? "valve-studs" : "valve-bolts"));
     assert.equal(reference.componentId, bolt.equipmentId ?? null);
     assert.equal(reference.minimumLengthMm, selected.length);
@@ -147,7 +189,7 @@ test("a missing nut or unsupported material stack cannot acquire a steel bolt le
   assert.equal(row.baseLengthMm, null);
   assert.ok(row.warnings.some(reason => /размера гайки М16/.test(reason)));
   const missingFlange=structuredClone(source);
-  missingFlange.items.find(item=>item.id==="фланцы-006-r0118").fields=missingFlange.items.find(item=>item.id==="фланцы-006-r0118").fields.filter(field=>field.column!=="CALC_FLANGE_B");
+  missingFlange.items=missingFlange.items.filter(item=>item.id!==galvanizedInsertFlangeId("aisi304", 100, 16));
   const stainless = calculate(missingFlange, { materials: ["aisi304"] }).find(row => row.geometry === "straight" && row.pn === 16);
   assert.equal(stainless.baseLengthMm, null);
   assert.ok(stainless.warnings.some(reason => /толщины фланцев AISI304/.test(reason)));

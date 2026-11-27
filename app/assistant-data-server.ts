@@ -27,7 +27,7 @@ const pick = (value: unknown, keys: string[]) => Object.fromEntries(keys.map(key
   return [key, typeof item === "string" ? item.slice(0, 300) : typeof item === "boolean" ? item : number(item)];
 }));
 const settingKeys = ["stationType", "inletHead", "pressureChecksEnabled", "combinedCircuitsSimultaneous", "membraneTank", "membraneTankVolume", "vibrationCompensators", "collectorPlugs", "isolatingValves", "jockeyPump", "usdRate", "cnyRate"];
-const dnKeys = ["suctionCollectorDn", "dischargeCollectorDn", "suctionValveDn", "dischargeValveDn", "collectorMaterial", "connectionType", "pn", "suctionValveType", "dischargeValveType", "secondarySuctionCollectorDn", "secondaryDischargeCollectorDn", "secondarySuctionValveDn", "secondaryDischargeValveDn", "secondaryConnectionType", "secondaryPn"];
+const dnKeys = ["suctionCollectorDn", "dischargeCollectorDn", "suctionValveDn", "dischargeValveDn", "collectorMaterial", "connectionType", "pn", "suctionValveType", "dischargeValveType", "secondarySuctionValveDn", "secondaryDischargeValveDn", "secondaryConnectionType", "secondaryPn"];
 const safeDiscounts = (raw: unknown) => Object.fromEntries(Object.entries(object(raw)).slice(0, 50).filter(([key,value]) => key.length <= 80 && number(value) !== null));
 const page = <T,>(items: T[], offset: number, limit: number) => ({ total: items.length, offset, nextOffset: offset + limit < items.length ? offset + limit : null, items: items.slice(offset, offset + limit) });
 class DataError extends Error {}

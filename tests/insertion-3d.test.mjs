@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
+import * as THREE from "three";
 import { loadTs } from "./load-ts.mjs";
 const fixture = JSON.parse(await readFile(new URL("./fixtures/insertion-3d.json", import.meta.url), "utf8"));
 const authUrl = new URL("../app/auth-server.ts", import.meta.url);
@@ -219,6 +220,71 @@ test("tank insertion preview uses a calculated straight body and a side-facing f
   closeVec(partPose(fallbackPiece,fallbackPiece.ports[0].point),fallback.geometry.ports.find(p => p.purpose === "tank").point);
 });
 
+test("a centred DN25 takeoff opens only the near wall, fits its full stock length and has one priced weld", async () => {
+  const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
+  const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
+  const source = JSON.parse(await readFile(new URL("../public/component-insert-source.json", import.meta.url), "utf8"));
+  const catalog = makeInsertCatalog(source);
+  for (const dn of [25, 50]) {
+    const rows = generateInsertCalculations({
+      dnFrom: dn, dnTo: dn, materials: ["st20"], withSensorNipple: true, includeEccentric: false,
+    }, catalog);
+    const rightEnd = dn === 25 ? "threaded" : "flanged";
+    const row = rows.find(r => r.complete && r.pn === 16 && r.leftConnection === "threaded" && r.rightConnection === rightEnd);
+    assert.ok(row);
+    const template = await server.insertion3d(row, source, catalog, null, 0);
+    const { pieces, ports, joints } = template.geometry;
+    const body = pieces.find(p => p.id === "base"), nipple = pieces.find(p => p.id === "sensor-nipple");
+    const radius = body.shape.outerMm / 2, bore = nipple.shape.innerMm, outer = nipple.shape.outerMm;
+    const center = body.position[0] + body.shape.lengthMm / 2, blank = nipple.shape.lengthMm;
+    const start = Math.sqrt(radius ** 2 - (outer / 2) ** 2), end = start + blank;
+    const socket = ports.find(p => p.purpose === "tank");
+    closeVec(nipple.position, [center, start, 0]);
+    closeVec(socket.point, [center, end, 0]);
+    closeVec(partPose(nipple, nipple.ports.find(p => p.id === "thread").point), socket.point);
+    closeVec(partPose(nipple, nipple.ports.find(p => p.id === "saddle").point),
+      partPose(body, body.ports.find(p => p.id === "tank-weld").point));
+    assert.equal(joints.filter(j => j.kind === "saddle" && j.confirmed).length, 1);
+    assert.deepEqual(row.bom.filter(p => p.role === "sensor-nipple").map(p => p.quantity), [1]);
+    const welds = row.welds.filter(w => w.role === "sensor-weld");
+    assert.equal(welds.length, 1);
+    assert.ok(welds[0].cost > 0);
+    close(welds[0].lengthMm, Math.PI * outer);
+    const dimension = name => row.dimensions.find(d => d.name === name).value;
+    close(dimension("Ось бокового сгона от торца основной трубы"), body.shape.lengthMm / 2);
+    close(dimension("Диаметр отверстия в стенке под сгон DN25"), bore);
+    close(dimension("Вылет сгона после седловой подрезки"), end - radius);
+
+    const cache = new renderer.InsertionRenderCache(), object = cache.get(core.insertionComponent(template, "tee"));
+    object.updateMatrixWorld(true);
+    const mainMesh = object.children.find(o => o.userData.pieceId === "base").children[0];
+    const hitY = x => new THREE.Raycaster(new THREE.Vector3(x, end + 2, 0), new THREE.Vector3(0, -1, 0))
+      .intersectObject(mainMesh, false)[0]?.point.y;
+    close(hitY(center), -body.shape.innerMm / 2);
+    close(hitY(center + bore / 2 + 0.2), radius);
+    assert.ok(object.children.find(o => o.userData.pieceId === "sensor-nipple").children.some(o => o.isLineLoop));
+    renderer.disposeInsertionObject(object);
+    cache.dispose();
+
+    // An already placed side outlet retains its ID and occupation when the old flat-ended template is reopened.
+    const legacy = structuredClone(template), g = legacy.geometry;
+    g.ruleVersion = 4;
+    g.joints = g.joints.filter(j => j.kind !== "saddle");
+    for (const piece of g.pieces) piece.ports = piece.ports.filter(p => p.id !== "tank-weld" && p.id !== "saddle");
+    g.pieces.find(p => p.id === "sensor-nipple").position[1] = radius;
+    const tank = g.ports.find(p => p.id === "tank");
+    tank.point[1] = radius + blank;
+    tank.occupiedBy = "tank";
+    const restored = validation.parseInsertionTemplate(legacy);
+    assert.ok(restored);
+    assert.notEqual(restored.geometryKey, legacy.geometryKey);
+    const restoredPort = restored.geometry.ports.find(p => p.id === "tank");
+    closeVec(restoredPort.point, socket.point);
+    assert.equal(restoredPort.occupiedBy, "tank");
+    assert.deepEqual(validation.parseInsertionTemplate(restored), restored);
+  }
+});
+
 test("an extended threaded tank insert keeps the stock nipple, flange seat and free side port in its saved 3D geometry", async () => {
   const { makeInsertCatalog } = await loadTs(new URL("../app/component-insert-catalog.ts", import.meta.url));
   const { generateInsertCalculations } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
@@ -281,12 +347,17 @@ test("PN16 tank nipples yield a complete PN25 layout and four exportable CAD par
     closeVec(outlet.point, partPose(branch, [part.lengthMm, 0, 0]));
     const component = core.insertionComponent(template, "pump-insert");
     const { instances } = cadContents({components: [component]});
-    assert.deepEqual(instances.map(i => i.geometry.kind), ["tube", "flange", "flange", "insertion-nipple"]);
+    assert.deepEqual(instances.map(i => i.geometry.kind), ["collector-main", "flange", "flange", "collector-branch"]);
+    const main = instances.find(i => i.pieceId === "base");
     const exported = instances.find(i => i.pieceId === "sensor-nipple");
     assert.equal(exported.equipmentId, part.id);
-    assert.equal(exported.geometry.dn, 25);
-    assert.equal(exported.geometry.lengthMm, part.lengthMm);
-    assert.deepEqual(exported.transform, cadTransform(component, branch));
+    assert.equal(exported.geometry.branch.thread.designation, "G1");
+    assert.equal(exported.geometry.branch.blankLengthMm, part.lengthMm);
+    assert.deepEqual(main.geometry.branches, [exported.geometry.branch]);
+    assert.deepEqual(exported.geometry.branch.origin, [0,0,0]);
+    const pipe = template.geometry.pieces.find(p => p.id === "base");
+    assert.deepEqual(exported.transform, cadTransform(component,{position:[pipe.position[0]+pipe.shape.lengthMm/2,0,0],rotation:[0,0,0]}));
+    assert.deepEqual(main.transform, exported.transform);
   }
 });
 

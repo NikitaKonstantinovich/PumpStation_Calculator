@@ -1,0 +1,3531 @@
+{
+  "version": 1,
+  "sourceSha256": "f68b4519e1e6786982e026472d49553d70159e87154417c02f53b9ced3a1464c",
+  "rows": [
+    {
+      "componentId": "переходы-003-r0195",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN40"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 48.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 3.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (48,3 х 42,4 х 3,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-48.3x3.6-42.4x3.6-L64.step",
+      "modelSha256": "34c32e33c77c6f3804a2ab925d03a90778023e336f2082daedb8a88d03af81ba",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 48.3,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 3.6,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 64.0,
+        "cylindricalLengthLargeMm": 11.7617,
+        "cylindricalLengthSmallMm": 9.3285
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -2.95,
+          64.0
+        ]
+      ],
+      "offsetMm": 2.95,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0201",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN50"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 60.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 4
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (60,3 х 42,4 х 4) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-60.3x4-42.4x3.6-L76.step",
+      "modelSha256": "2b970b5e5aa3695bfc6b33b6610197ff35b2fd8328514ce871fb2f194f87443f",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 60.3,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 4,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 76.0,
+        "cylindricalLengthLargeMm": 11.977,
+        "cylindricalLengthSmallMm": 9.8937
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -8.95,
+          76.0
+        ]
+      ],
+      "offsetMm": 8.95,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0204",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN50"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 60.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 4
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (60,3 х 48,3 х 4) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-60.3x4-48.3x3.6-L76.step",
+      "modelSha256": "c5e4dfabb0afb9f22054b49d82c2ea4e9db3138a44529de93a0d5ae5a331e64e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 60.3,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 4,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 76.0,
+        "cylindricalLengthLargeMm": 13.0014,
+        "cylindricalLengthSmallMm": 10.3989
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -6.0,
+          76.0
+        ]
+      ],
+      "offsetMm": 6.0,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0207",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (76,1 х 42,4 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-76.1x5-42.4x3.6-L89.step",
+      "modelSha256": "0360c0791f05ffe6b5050eeba7e71376c7bc63c5ce252e1e074cc86122b2700b",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 5,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 11.5521,
+        "cylindricalLengthSmallMm": 10.7589
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -16.85,
+          89.0
+        ]
+      ],
+      "offsetMm": 16.85,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0210",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (76,1 х 48,3 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-76.1x5-48.3x3.6-L89.step",
+      "modelSha256": "da3643f9335c03f81197b6740cdafd011c8c13a9a685cd9e861d06903821c1a7",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 5,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 12.526,
+        "cylindricalLengthSmallMm": 10.8926
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -13.9,
+          89.0
+        ]
+      ],
+      "offsetMm": 13.9,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0213",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (76,1 х 60,3 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-76.1x5-60.3x4-L89.step",
+      "modelSha256": "5b0bfacc2409df6a75cbdf922d33916fd8c0d69121ee82205775d4f7370f989b",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 5,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 14.6922,
+        "cylindricalLengthSmallMm": 11.7775
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -7.9,
+          89.0
+        ]
+      ],
+      "offsetMm": 7.9,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0216",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (88,9 х 48,3 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-88.9x5.6-48.3x3.6-L89.step",
+      "modelSha256": "0f367259f00c18329d8d0042a4efafa2bf942e0ef93554242a2ea3a81ed0b6aa",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 9.2678,
+        "cylindricalLengthSmallMm": 9.6044
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -20.3,
+          89.0
+        ]
+      ],
+      "offsetMm": 20.3,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0219",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (88,9 х 60,3 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-88.9x5.6-60.3x4-L89.step",
+      "modelSha256": "975ed7199ea38821eb1b96f1f7314c6fbd21144486afb42110ec76faca163e33",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 11.4803,
+        "cylindricalLengthSmallMm": 9.9534
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -14.3,
+          89.0
+        ]
+      ],
+      "offsetMm": 14.3,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0222",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 76.1
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (88,9 х 76,1 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-88.9x5.6-76.1x5-L89.step",
+      "modelSha256": "4e5d7a63e4386ed900a722d7abb76da8ca832e455de8828b1f1ed228ab793806",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 76.1,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 5,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 14.8402,
+        "cylindricalLengthSmallMm": 11.7064
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -6.4,
+          89.0
+        ]
+      ],
+      "offsetMm": 6.4,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0225",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN100"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 114.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (114,3 х 60,3 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-114.3x6.3-60.3x4-L102.step",
+      "modelSha256": "0a8fb6ec5a6e37b5b4134ae869d88ad5ffeffa5aa34e7f26731919d50ce8485e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 114.3,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 102.0,
+        "cylindricalLengthLargeMm": 8.0556,
+        "cylindricalLengthSmallMm": 9.8075
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -27.0,
+          102.0
+        ]
+      ],
+      "offsetMm": 27.0,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0228",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN100"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 114.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 76.1
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (114,3 х 76,1 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-114.3x6.3-76.1x5-L102.step",
+      "modelSha256": "b6fac4609572b368866e841543dcc9e633c761237bd28dc5b01017629167396f",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 114.3,
+      "outerDiameterSmall": 76.1,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5,
+      "dimensions": {
+        "lengthMm": 102.0,
+        "cylindricalLengthLargeMm": 11.1045,
+        "cylindricalLengthSmallMm": 10.1311
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -19.1,
+          102.0
+        ]
+      ],
+      "offsetMm": 19.1,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0231",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN100"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 114.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (114,3 х 88,9 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-114.3x6.3-88.9x5.6-L102.step",
+      "modelSha256": "b024f6e128ec28c333fc58c250c1658600014bc10c63f84af24fd502c3fd1df1",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 114.3,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 102.0,
+        "cylindricalLengthLargeMm": 13.964,
+        "cylindricalLengthSmallMm": 11.3142
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -12.7,
+          102.0
+        ]
+      ],
+      "offsetMm": 12.7,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0234",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 76.1
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (139,7 х 76,1 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-139.7x6.3-76.1x5-L127.step",
+      "modelSha256": "a3cfc16f5772f88f674794f4affc230331526f34adbc9cd0c925bd3a8eb1b65e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 76.1,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 10.9518,
+        "cylindricalLengthSmallMm": 12.4495
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -31.8,
+          127.0
+        ]
+      ],
+      "offsetMm": 31.8,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0237",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (139,7 х 88,9 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-139.7x6.3-88.9x5.6-L127.step",
+      "modelSha256": "afc8bb75fa5644b47bc22b43b7dfb5e123afcd06ce1c693d0336a25a3a12c250",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 13.3803,
+        "cylindricalLengthSmallMm": 12.6711
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -25.4,
+          127.0
+        ]
+      ],
+      "offsetMm": 25.4,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0240",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (139,7 х 114,3 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-139.7x6.3-114.3x6.3-L127.step",
+      "modelSha256": "2e1c57f75e96122183d75499bb1256edfe196f44df106abe16b1dbaf2e5c5476",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 19.004,
+        "cylindricalLengthSmallMm": 15.0869
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -12.7,
+          127.0
+        ]
+      ],
+      "offsetMm": 12.7,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0243",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (168,3 х 88,9 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-168.3x7.1-88.9x5.6-L140.step",
+      "modelSha256": "2c62a681f7ffcb46791e57e5d419f665f6a797e35e38f972d795d9d50a722b83",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 8.8478,
+        "cylindricalLengthSmallMm": 12.2833
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -39.7,
+          140.0
+        ]
+      ],
+      "offsetMm": 39.7,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0246",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (168,3 х 114,3 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-168.3x7.1-114.3x6.3-L140.step",
+      "modelSha256": "a76cc1ed920df1c238dee34141987d072518dc530de13ed6bfd1d3a7a7c0cd7f",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 13.9616,
+        "cylindricalLengthSmallMm": 12.8658
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -27.0,
+          140.0
+        ]
+      ],
+      "offsetMm": 27.0,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0249",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (168,3 х 139,7 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-168.3x7.1-139.7x6.3-L140.step",
+      "modelSha256": "6f55592dd6ed8d2be4c9b9a7dbeacb1eba3d00f76394c61c0686e80ae8eec557",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 20.1373,
+        "cylindricalLengthSmallMm": 15.8734
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -14.3,
+          140.0
+        ]
+      ],
+      "offsetMm": 14.3,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0252",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (219,1 х 114,3 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-219.1x8-114.3x6.3-L152.step",
+      "modelSha256": "3f113c81c738132c791f44bcfc439b3708720c1095ffb392016c8982b85ca397",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 8,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 1.7302,
+        "cylindricalLengthSmallMm": 9.3635
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -52.4,
+          152.0
+        ]
+      ],
+      "offsetMm": 52.4,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0255",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (219,1 х 139,7 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-219.1x8-139.7x6.3-L152.step",
+      "modelSha256": "e845903dd8ae73dec5b0a6c175318a64ae9f7b78d7f7d96bb98fba66f0e8efec",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 8,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 6.9808,
+        "cylindricalLengthSmallMm": 9.3877
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -39.7,
+          152.0
+        ]
+      ],
+      "offsetMm": 39.7,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0258",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (219,1 х 168,3 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-219.1x8-168.3x7.1-L152.step",
+      "modelSha256": "f716d0031ac49e2bbd3e021e44306df7116519f2139435b3569d794bbaaf9f31",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 8,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 14.2711,
+        "cylindricalLengthSmallMm": 11.9307
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -25.4,
+          152.0
+        ]
+      ],
+      "offsetMm": 25.4,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0261",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN250"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 273
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 10
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (273 х 139,7 х 10) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-273x10-139.7x6.3-L178.step",
+      "modelSha256": "ce61b59758f524b275d31591845f626a5500d04f89bb8b7ee93371c9e7233000",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 273,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 10,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 178.0,
+        "cylindricalLengthLargeMm": 12.9553,
+        "cylindricalLengthSmallMm": 9.167
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -66.65,
+          178.0
+        ]
+      ],
+      "offsetMm": 66.65,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0264",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN250"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 273
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 10
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (273 х 168,3 х 10) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-273x10-168.3x7.1-L178.step",
+      "modelSha256": "efc82924280a85b96c292eef11715737bc5cda88994724f6005ef1aab3c60173",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 273,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 10,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 178.0,
+        "cylindricalLengthLargeMm": 3.6808,
+        "cylindricalLengthSmallMm": 8.8023
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -52.35,
+          178.0
+        ]
+      ],
+      "offsetMm": 52.35,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-003-r0270",
+      "family": "Переходы эксцентрические нержавеющие, AISI304",
+      "tableId": "переходы-003",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN300"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 323.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход эксцентрический (323,9 х 168,3 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-E-323.9x7.1-168.3x7.1-L203.step",
+      "modelSha256": "6bd45fd9b3a9ee3dc764da978bca760ae38de3a6ec3fc1e968398d964d63baab",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей; диаметры, стенки и ранее принятая в калькуляторе длина заданы в параметрической модели",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "eccentric",
+      "outerDiameter": 323.9,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 203.0,
+        "cylindricalLengthLargeMm": 13.3269,
+        "cylindricalLengthSmallMm": 8.8612
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.0,
+          -77.8,
+          203.0
+        ]
+      ],
+      "offsetMm": 77.8,
+      "rotation": [
+        -90,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0360",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN40"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 48.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 3.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (48,3 х 42,4 х 3,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-48.3x3.6-42.4x3.6-L64.step",
+      "modelSha256": "84bae59b93f822f0f70764ff06be1aaaf074059498d415a4ea50e930b412dce4",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 48.3,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 3.6,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 64.0,
+        "cylindricalLengthLargeMm": 12.1051,
+        "cylindricalLengthSmallMm": 9.63
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          64.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0366",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN50"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 60.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 4
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (60,3 х 42,4 х 4) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-60.3x4-42.4x3.6-L76.step",
+      "modelSha256": "9c3ee09e62f74894088cd8f3b4bd12d95f8a0af3fdc8f7facc5071df142855d2",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 60.3,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 4,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 76.0,
+        "cylindricalLengthLargeMm": 12.9993,
+        "cylindricalLengthSmallMm": 10.6126
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          76.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0369",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN50"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 60.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 4
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (60,3 х 48,3 х 4) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-60.3x4-48.3x3.6-L76.step",
+      "modelSha256": "8f66ef1e994e52f322ea10f6da93fe71933f7339238d6c7c72da670a561f4c95",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 60.3,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 4,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 76.0,
+        "cylindricalLengthLargeMm": 13.7179,
+        "cylindricalLengthSmallMm": 10.9728
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          76.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0372",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 42.4
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (76,1 х 42,4 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-76.1x5-42.4x3.6-L89.step",
+      "modelSha256": "9d88ea631060a90bbb8d3b9760cd08c9669c75182bc96d703025d70f16b4857e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 42.4,
+      "wallThickness": 5,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 13.392,
+        "cylindricalLengthSmallMm": 11.784
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0375",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (76,1 х 48,3 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-76.1x5-48.3x3.6-L89.step",
+      "modelSha256": "850f7ae7a8774733fdc462c50075d5a5f4a0066121456caa71c7c763dfa0693f",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 5,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 14.1395,
+        "cylindricalLengthSmallMm": 11.9167
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0378",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN65"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 76.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (76,1 х 60,3 х 5) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-76.1x5-60.3x4-L89.step",
+      "modelSha256": "f5b4602deb4803a3ee8d5b70c3f1b84ff664bbe0f2c30229c955f49bedc30d7e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 76.1,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 5,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 15.6991,
+        "cylindricalLengthSmallMm": 12.5753
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0381",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 48.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 3.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (88,9 х 48,3 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-88.9x5.6-48.3x3.6-L89.step",
+      "modelSha256": "5b295c1e5724c0fc97906ad1c8c3cc6066648ff09754f4bcddf82f89880b4c45",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 48.3,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 3.6,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 11.6527,
+        "cylindricalLengthSmallMm": 10.9001
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0384",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (88,9 х 60,3 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-88.9x5.6-60.3x4-L89.step",
+      "modelSha256": "43b8474a10e3bdcdd4e69c8fe9197fc5b471ecab54b13f0a505bb18a848dcf5c",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 13.4044,
+        "cylindricalLengthSmallMm": 11.2585
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0387",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN80"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 88.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 76.1
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 5.6
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (88,9 х 76,1 х 5,6) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-88.9x5.6-76.1x5-L89.step",
+      "modelSha256": "bc6afe66288bb62274171c591c119358f39867bc4fae4e5c790ad358504b426b",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 88.9,
+      "outerDiameterSmall": 76.1,
+      "wallThickness": 5.6,
+      "wallThicknessSmall": 5,
+      "dimensions": {
+        "lengthMm": 89.0,
+        "cylindricalLengthLargeMm": 15.8085,
+        "cylindricalLengthSmallMm": 12.5352
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          89.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0390",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN100"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 114.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 60.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 4
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (114,3 х 60,3 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-114.3x6.3-60.3x4-L102.step",
+      "modelSha256": "92511465acc2091364c1f161b2315b490cc7cf06ed1145282452c06645fc3962",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 114.3,
+      "outerDiameterSmall": 60.3,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 4,
+      "dimensions": {
+        "lengthMm": 102.0,
+        "cylindricalLengthLargeMm": 11.3181,
+        "cylindricalLengthSmallMm": 11.5287
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          102.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0396",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN100"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 114.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (114,3 х 88,9 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-114.3x6.3-88.9x5.6-L102.step",
+      "modelSha256": "0c4dd6ad24fb4f803c9653346fbb0c3dd797d99f6b88be056b5bb08654ef8558",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 114.3,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 102.0,
+        "cylindricalLengthLargeMm": 15.9939,
+        "cylindricalLengthSmallMm": 12.893
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          102.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0399",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 76.1
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (139,7 х 76,1 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-139.7x6.3-76.1x5-L127.step",
+      "modelSha256": "a6d0780089219f44af9f6e8543cb3e742ae64f2bf204217e813748d293b49af6",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 76.1,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 14.8578,
+        "cylindricalLengthSmallMm": 14.5772
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          127.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0402",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (139,7 х 88,9 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-139.7x6.3-88.9x5.6-L127.step",
+      "modelSha256": "d570172226a2edd6dd3f7900b8bfc6b5751f581d359a28438db72fb04cd400ca",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 16.8721,
+        "cylindricalLengthSmallMm": 14.8931
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          127.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0405",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN125"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 139.7
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 6.3
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (139,7 х 114,3 х 6,3) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-139.7x6.3-114.3x6.3-L127.step",
+      "modelSha256": "3ad17349dceded528da5f8f0c68bd5f0e6d31bfbe8b84ba4f550e7e7a5440b78",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 139.7,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 6.3,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 127.0,
+        "cylindricalLengthLargeMm": 21.0607,
+        "cylindricalLengthSmallMm": 16.7696
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          127.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0408",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 88.9
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 5.6
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (168,3 х 88,9 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-168.3x7.1-88.9x5.6-L140.step",
+      "modelSha256": "02d132877e7cf4e79cac53315db4d3223b76b55bc0daec70b0f11078b63a24c1",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 88.9,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 5.6,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 13.7538,
+        "cylindricalLengthSmallMm": 14.8748
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          140.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0411",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (168,3 х 114,3 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-168.3x7.1-114.3x6.3-L140.step",
+      "modelSha256": "6f4a1eb64f0d02fda16977be1a01f478b7e6855923a1c80c451cae75910528d3",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 18.0772,
+        "cylindricalLengthSmallMm": 15.661
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          140.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0414",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN150"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 168.3
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (168,3 х 139,7 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-168.3x7.1-139.7x6.3-L140.step",
+      "modelSha256": "bd757970b4b86aed819b402b811c97460f4230df868807bf6bd09eec79bbe39e",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 168.3,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 140.0,
+        "cylindricalLengthLargeMm": 22.6617,
+        "cylindricalLengthSmallMm": 17.9688
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          140.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0417",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 114.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (219,1 х 114,3 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-219.1x8-114.3x6.3-L152.step",
+      "modelSha256": "de728675816ce194d48431ad095695b8525a786fe50c5af1b46066e7f87e50e2",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 114.3,
+      "wallThickness": 8,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 8.2975,
+        "cylindricalLengthSmallMm": 12.7896
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          152.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0420",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (219,1 х 139,7 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-219.1x8-139.7x6.3-L152.step",
+      "modelSha256": "307d4b84f4e95310252f0d9b6e3327b31f37712fa6beebf2bddc5fcdd8324214",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 8,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 13.2054,
+        "cylindricalLengthSmallMm": 13.3565
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          152.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0423",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN200"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 219.1
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 8
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (219,1 х 168,3 х 8) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-219.1x8-168.3x7.1-L152.step",
+      "modelSha256": "869c3d886175c34cee27b530602b5985b443cf1d4bcdd49fabd7c7b7ffd318c5",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 219.1,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 8,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 152.0,
+        "cylindricalLengthLargeMm": 19.1471,
+        "cylindricalLengthSmallMm": 15.6761
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          152.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0426",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN250"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 273
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 139.7
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 10
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 6.3
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (273 х 139,7 х 10) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-273x10-139.7x6.3-L178.step",
+      "modelSha256": "2e54dce3b639f3acf276b3d5483b25eadd55569b80b49877702edf9c9e1d03f6",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 273,
+      "outerDiameterSmall": 139.7,
+      "wallThickness": 10,
+      "wallThicknessSmall": 6.3,
+      "dimensions": {
+        "lengthMm": 178.0,
+        "cylindricalLengthLargeMm": 6.0024,
+        "cylindricalLengthSmallMm": 13.3342
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          178.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0429",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN250"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 273
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 10
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (273 х 168,3 х 10) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-273x10-168.3x7.1-L178.step",
+      "modelSha256": "661c3ac39b3905411278c08f3139297bcbcaa775460f762a09f1954e6451a98f",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 273,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 10,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 178.0,
+        "cylindricalLengthLargeMm": 11.7103,
+        "cylindricalLengthSmallMm": 13.7524
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          178.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "componentId": "переходы-005-r0435",
+      "family": "Переходы концентрические нержавеющие, AISI304",
+      "tableId": "переходы-005",
+      "matchFields": [
+        {
+          "column": "B",
+          "label": "DN",
+          "value": "DN300"
+        },
+        {
+          "column": "C",
+          "label": "PN",
+          "value": "PN16"
+        },
+        {
+          "column": "D",
+          "label": "Диаметр, мм",
+          "value": 323.9
+        },
+        {
+          "column": "E",
+          "label": "Диаметр меньший, мм",
+          "value": 168.3
+        },
+        {
+          "column": "F",
+          "label": "Толщина 1, мм",
+          "value": 7.1
+        },
+        {
+          "column": "G",
+          "label": "Толщина 2, мм",
+          "value": 7.1
+        },
+        {
+          "column": "H",
+          "label": "Наименование",
+          "value": "Переход концентрический (323,9 х 168,3 х 7,1) мм AISI304"
+        }
+      ],
+      "modelPath": "Equipment/Piping/3D/Элементы трубопроводов/Переходы/КОМПАС-3D PN16 и PN25/GOST17378-K-323.9x7.1-168.3x7.1-L203.step",
+      "modelSha256": "7e210030771d55f346e73129ab0553f2d6a81c0f34cc02e6326c5f3356b929ca",
+      "units": "mm",
+      "method": "Штатный шаблон ASCON PARTLib PLib_Reduced_type_union_GOST_17378_1401, КОМПАС-3D v21; OpenCascade: проверены валидное тело, торцы, стенки, полные цилиндрические участки и смещение осей; диаметры, стенки и ранее принятая в калькуляторе длина заданы в параметрической модели",
+      "cadOrigin": "kompas-partlib",
+      "geometry": "concentric",
+      "outerDiameter": 323.9,
+      "outerDiameterSmall": 168.3,
+      "wallThickness": 7.1,
+      "wallThicknessSmall": 7.1,
+      "dimensions": {
+        "lengthMm": 203.0,
+        "cylindricalLengthLargeMm": 4.7739,
+        "cylindricalLengthSmallMm": 13.8646
+      },
+      "ports": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          203.0
+        ]
+      ],
+      "offsetMm": 0,
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    }
+  ]
+}

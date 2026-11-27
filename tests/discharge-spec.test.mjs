@@ -30,6 +30,29 @@ const rowsOf = p => p.entities["station-spec"].items;
 const role = (rows, name) => rows.find(row => row.generatedBy === "discharge-line" && row.assemblyRole === name);
 const fill = (p, db = database, force = true) => refresh(synchronizeCollectors(p), db, force);
 
+test("DN200 PN40 CDM nozzles report Ø320/Ø295 in the PN16 specification and retain all priced rods on both sides", async () => {
+  const { buildSuctionSpec }=await loadTs(new URL("../app/suction-spec.ts",import.meta.url));
+  for (const [family,article,page] of [["185","1100365404",71],["215","1100365420",73]]) {
+    const port={dn:200,connection_type:"flanged",layout:"inline_opposed",pn_nominal_bar:40,axis_height_mm:200,
+      face_to_face_mm:615,installation_source:"CDM_CDMF_220626.pdf, стр. "+page};
+    const pump={id:"CNP:CDM:"+article,model:"CDM"+family+"-1-B",article,manufacturer:"CNP",series:"CDM",type:"vertical_multistage",inlet:port,outlet:port};
+    const project=fixture({pumpDn:200,valveDn:200,count:4}),e=project.entities,dn=e["station-dn"];
+    e["system-input"].selectedPumpId=pump.id;
+    Object.assign(dn,{suctionValveDn:200,suctionValveType:"butterfly",pumpDischargePort:{...dn.pumpDischargePort,pumpId:pump.id},
+      pumpSuctionPort:{...dn.pumpDischargePort,pumpId:pump.id}});
+    const current=synchronizeCollectors(project),settings=current.entities["station-settings"];
+    const valves=buildValveSpecItems(database,dn,e["system-input"],e["system-input-2"],settings,"st20");
+    for(const [compute,role] of [[buildSuctionSpec,"primary-valve-fasteners"],[buildDischargeSpec,"primary-check-fasteners"]]){
+      const rows=compute(current,database,catalog,valves,[pump]);
+      const rod=rows.find(r=>r.assemblyRole===role+"-studs"||r.assemblyRole===role+"-bolts");
+      assert.ok(rod,JSON.stringify(rows.map(r=>[r.assemblyRole,r.details])));
+      assert.match(rod.details,/PN40.*Ø320.*PN16.*Ø295/);
+      assert.equal(rod.quantity,48);assert.ok(rod.price>0);assert.equal(rod.status,"confirmation");
+      assert.ok(rows.some(r=>r.assemblyRole===role+"-nuts" && r.price>0));
+    }
+  }
+});
+
 test("vibration option refreshes both lines without legacy duplicates and survives reload and count changes", () => {
   const p = fixture();
   p.entities["station-settings"].vibrationCompensators = true;
@@ -125,6 +148,33 @@ test("DN25 threaded secondary follows the pump-to-collector order on both lines 
       assert.equal(union.quantity,1);
       assert.equal(union.pumpPlacement,"last");
     }
+  }
+});
+
+test("both secondary CDM3-10 nozzles select four priced M12×55 bolts with the measured pump seat", async () => {
+  const pumps = JSON.parse(await readFile(new URL("../public/pumps.json", import.meta.url), "utf8"));
+  const modern = JSON.parse(await readFile(new URL("../data/prepared-pump-cad-models.json", import.meta.url), "utf8")).models;
+  const id = "CNP:CDM:1100092239", entry = modern[id];
+  const pump = { ...pumps.find(p => p.id === "95"), id, article: entry.article, execution: entry.execution,
+    power: entry.powerKw, frequencyHz: entry.frequencyHz };
+  const hardware = JSON.parse(await readFile(new URL("../data/frame-fasteners-import.json", import.meta.url), "utf8")).items;
+  const { catalog: insertCatalog, component, generateInsertCalculations } = await import("./fixtures/station-insertions.mjs");
+  const adapter = generateInsertCalculations({ dnFrom: 25, dnTo: 25, materials: ["st20"], withSensorNipple: false,
+    includeEccentric: false }, insertCatalog).find(c => c.pn === 16 && c.leftConnection === "threaded" && c.rightConnection === "flanged");
+  const db = { ...database, items: [...database.items, ...hardware, component(adapter, "dn25-pump-adapter")] };
+  const p = secondCircuit(fixture({ type: "combined" }), { dn: 25, count: 1 });
+  Object.assign(p.entities["system-input-2"], { selectedPumpId: id, workingPumpCount: 1, reservePumpCount: 0, staticHead: 0 });
+  const port = { pumpId: id, dn: 25, connection: "flanged", maxPressure: 25, source: "CDM3-10" };
+  Object.assign(p.entities["station-dn"], { secondaryPumpSuctionPort: port, secondaryPumpDischargePort: port });
+  const rows = rowsOf(refresh(synchronizeCollectors(p), db, true, [pump], true));
+  for (const side of ["suction", "discharge"]) {
+    const group = kind => rows.find(r => r.section === side && r.assemblyRole === "secondary-pump-fasteners-" + kind);
+    const bolt = group("bolts");
+    assert.equal(bolt.equipmentId, "frame-hardware-bolt-m12-55");
+    assert.ok(bolt.price > 0);
+    assert.match(bolt.description, /опоры крепежа 18 мм/);
+    assert.match(bolt.description, /Со стороны вставки до опоры крепежа 16 мм/);
+    for (const kind of ["bolts", "nuts", "washers"]) assert.equal(group(kind).quantity, 4);
   }
 });
 
@@ -240,7 +290,8 @@ test("each wafer thickness independently controls its bolt length", () => {
   const row = role(long, "primary-check-fasteners-bolts");
   assert.ok(boltLength(long) >= Number(row.details.match(/не менее ([\d.]+)/)[1]));
   assert.ok(row.price < 1000, "piece price, not kilogram price");
-  assert.equal(role(build(fixture({ pumpDn: 65 }), withLength(100)), "primary-check-fasteners-bolts").price, null, "unavailable long bolt remains unresolved");
+  const fallback = role(build(fixture({ pumpDn: 65 }), withLength(100)), "primary-check-fasteners-studs");
+  assert.ok(fallback.price > 0, "a longer wafer body uses a priced stud when the bolt is unavailable");
 });
 
 test("integral flanged check uses two joints; its flange thickness controls bolts", () => {

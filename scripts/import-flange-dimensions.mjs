@@ -2,7 +2,8 @@ import { DatabaseSync } from "node:sqlite";
 import { readFile, mkdir, realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { importComponentDimensions } from "./import-collar-dimensions.mjs";
-import { mergeFlangeDimensions, flangeManagedColumns, FLANGE_REVIEW } from "../app/flange-dimensions.ts";
+import { loadTs } from "../tests/load-ts.mjs";
+const { mergeFlangeDimensions, flangeManagedColumns, FLANGE_REVIEW } = await loadTs(new URL("../app/flange-dimensions.ts", import.meta.url));
 
 const index = process.argv.indexOf("--database");
 if (index < 0 || !process.argv[index + 1]) throw new Error("Usage: node --experimental-strip-types scripts/import-flange-dimensions.mjs --database path.sqlite");

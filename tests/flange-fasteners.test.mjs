@@ -81,6 +81,35 @@ test("017W uses the specified studs and two nuts and washers in 3D on both regul
   }
 });
 
+test("DN200 valve uses the specified M20x215 stud through every hole with hardware on both faces",()=>{
+  const assembly=pair(), valve=assembly.components.find(c=>c.id==="gasket");
+  for(const face of assembly.components.filter(c=>c.shape?.kind==="flange")) {
+    Object.assign(face.shape,{lengthMm:face.id==="a"?34:35,outerMm:340,innerMm:200,boltHoles:12,boltHoleMm:22,boltCircleMm:295});
+    face.ports[0].dn=200;
+  }
+  const seals=[0,91].map((x,i)=>({...structuredClone(valve),id:"seal-"+i,position:[x,0,0]}));
+  assembly.components.push(...seals);
+  assembly.components.find(c=>c.id==="b").position[0]=93;
+  valve.name="Клапан REON RSV32-T DN200";
+  valve.line.role="primaryCheckValve";
+  valve.position[0]=2;valve.shape.lengthMm=89;valve.ports[1].point[0]=89;
+  const order=["a","seal-0",valve.id,"seal-1","b"];
+  assembly.lineJoints=order.slice(1).map((id,i)=>({id:"face-"+i,kind:"face",overlap:0,provisional:false,
+    a:{componentId:order[i],portId:i===0?"left":"right"},b:{componentId:id,portId:"left"}}));
+  const stock=hardware.items.find(h=>h.kind==="stud"&&h.diameter===20&&h.length===215);
+  assert.ok(stock);
+  assembly.components.push({...valve,id:"specified-studs",equipmentId:stock.id,ports:[],shape:undefined,
+    line:{...valve.line,role:"primary-check-fasteners-studs",quantity:12}});
+  const group=rebuildFasteners(assembly).components.find(c=>c.fastener);
+  assert.equal(group.fastener.status,"ready",group.fastener.issues.join(" "));
+  assert.equal(group.fastener.grip,162);
+  assert.equal(group.fastener.minimumLength,210);
+  assert.equal(group.fastener.hardware.rod.id,stock.id);
+  const object=fastenerObject(group);
+  assert.deepEqual(object.children.map(mesh=>mesh.count),[12,24,24]);
+  disposeObject(object);
+});
+
 test("saved DN65 PN16 joint adopts the eight rods in its specification and still verifies both flanges",()=>{
   const a=pair(), faces=a.components.filter(c=>c.shape?.kind==="flange");
   for(const c of faces){
@@ -150,7 +179,18 @@ test("real CDM assembly groups wafer packages once and preserves pump flow and m
   const groups=a.components.filter(c=>c.fastener);
   assert.ok(groups.length>=6);
   assert.equal(groups.length,6);
-  assert.ok(groups.every(c=>c.fastener.status==="ready"),groups.map(c=>c.fastener.issues).flat().join("\n"));
+  const pumpSets=groups.filter(g=>g.fastener.members.some(id=>a.components.find(c=>c.id===id)?.kind==="pump"));
+  assert.equal(pumpSets.length,4);
+  for (const {fastener:b} of pumpSets) {
+    assert.equal(b.status,"ready",b.issues.join(" "));
+    assert.equal(b.hardware.washer.id,"hardware-1001-58969-000");
+    assert.equal(b.dimensions.washerOuter,28);
+    assert.ok(b.sources.some(s=>s.includes("проверена по STEP во всех отверстиях")));
+  }
+  const mounted=a.components.find(c=>c.kind==="pump");
+  assert.ok(mounted.ports.filter(p=>p.id==="inlet"||p.id==="outlet").every(p=>p.provisional===false));
+  assert.doesNotMatch(mounted.sourceNote,/Монтажная пригодность модели не подтверждена|монтажные размеры требуют проверки/i);
+  assert.ok(groups.filter(g=>!pumpSets.includes(g)).every(g=>g.fastener.status==="ready"));
   assert.equal(groups.filter(c=>c.fastener.dimensions.ends===2).length,2);
   assert.ok(groups.some(c=>c.fastener.members.some(id=>a.components.find(p=>p.id===id)?.insertion?.template.geometry.pieces.some(p=>/-loose$/.test(p.id)&&p.shape.kind==="flange"))),"included loose insert flange is a package support");
   assert.ok(!a.components.some(c=>/between-valves-flanges-looseFlange/.test(c.id)),"no duplicate standalone insertion flange");
@@ -163,7 +203,7 @@ test("real CDM assembly groups wafer packages once and preserves pump flow and m
 });
 
 test("stud hardware remains outside the entire package; washers and nuts have open bores",async()=>{
-  const {assembly}=await realStation(),c=assembly.components.find(c=>c.fastener?.dimensions?.ends===2),b=c.fastener,d=b.dimensions;
+  const {assembly}=await realStation("425",100),c=assembly.components.find(c=>c.fastener?.status==="ready"&&c.fastener.dimensions?.ends===2),b=c.fastener,d=b.dimensions;
   const object=fastenerObject(c);object.updateMatrixWorld(true);
   const [rod,washer,nut]=object.children;
   assert.equal(rod.count,8);assert.equal(washer.count,16);assert.equal(nut.count,16);
@@ -257,10 +297,15 @@ test("KMS has two independent eight-bolt joints; native STEP offsets do not brid
   const kms=assembly.components.filter(c=>c.line?.role.endsWith("-vibration-compensator"));
   assert.equal(kms.length,4);
   const groups=assembly.components.filter(c=>c.fastener);
-  assert.equal(groups.length,14);assert.ok(groups.every(c=>c.fastener.status==="ready"),groups.flatMap(c=>c.fastener.issues).join(";"));
+  assert.equal(groups.length,14);
+  assert.equal(groups.filter(c=>c.fastener.status==="ready").length,14);
   for(const c of kms) {
     const pair=groups.filter(g=>g.fastener.members.includes(c.id));
     assert.equal(pair.length,2);assert.ok(pair.every(g=>g.fastener.count===8&&g.fastener.dimensions.ends===1));
+    const pumpEnd=pair.find(g=>g.name.endsWith("к насосу")).fastener;
+    assert.equal(pumpEnd.status,"ready",pumpEnd.issues.join(" "));
+    assert.equal(pumpEnd.dimensions.washerOuter,28);
+    assert.equal(pair.find(g=>g.name.endsWith("к вставке")).fastener.status,"ready");
     assert.ok(pair.every(g=>g.fastener.grip>40&&g.fastener.grip<50),"use the recessed steel ring, not the 135 mm full body");
     assert.equal(pair.find(g=>g.name.endsWith("к насосу")).fastener.hardware.rod.length,70);
     assert.equal(pair.find(g=>g.name.endsWith("к вставке")).fastener.hardware.rod.length,65); // Original DN80 stamping: 16 mm from collar to bolt seat.
@@ -282,7 +327,7 @@ test("KMS has two independent eight-bolt joints; native STEP offsets do not brid
 });
 
 test("four pumps keep 96 rods in twelve distinct sets after reopening and repeated rebuild",async()=>{
-  const {assembly}=await realStation("371",80,"aisi304",4);
+  const {assembly}=await realStation("425",100,"aisi304",4);
   const groups=assembly.components.filter(c=>c.fastener);
   assert.equal(groups.length,12);assert.equal(new Set(groups.map(c=>c.id)).size,12);
   assert.ok(groups.every(c=>c.fastener.status==="ready"));

@@ -169,7 +169,8 @@ test("provides a persisted DN calculator with SP velocity defaults", async () =>
   assert.match(projectConfig, /export type ValvePn = 10 \| 16 \| 25/);
   assert.match(projectConfig, /"station-dn": \{ kind: "dn"/);
   assert.match(projectConfig, /collectorMaterial:rawDn\.collectorMaterial==="st20"/);
-  assert.match(projectConfig, /secondarySuctionCollectorDn:number\|null/);
+  assert.match(projectConfig, /secondarySuctionValveDn:number\|null/);
+  assert.doesNotMatch(projectConfig, /secondary(?:Suction|Discharge)CollectorDn:number\|null/);
   assert.match(projectConfig, /secondaryConnectionType:ValveConnection\|null/);
   assert.match(styles, /\.dn-calculator__grid/);
   assert.match(styles, /\.dn-calculator__controls/);

@@ -1,5 +1,6 @@
 import type { Bounds, Vec3 } from "./model";
 import { spacingFingerprint } from "../pump-spacing";
+import { fitInsertionTakeoff } from "./insertion-takeoff";
 
 export type ConnectionPoint = {
   id: string; point: Vec3; axis: Vec3; up: Vec3; provisional: boolean;
@@ -30,7 +31,7 @@ export type InsertionGeometry = {
   version: 1; ruleVersion: number; kind: "straight" | "concentric" | "eccentric" | "elevation";
   baseLengthMm: number; totalLengthMm: number; eccentricAngleDeg: number;
   pieces: InsertionPiece[]; ports: ConnectionPoint[]; bounds: Bounds;
-  joints: Array<{ a: { piece: string; port: string }; b: { piece: string; port: string }; kind: "seat" | "butt" | "thread"; confirmed: boolean }>;
+  joints: Array<{ a: { piece: string; port: string }; b: { piece: string; port: string }; kind: "seat" | "butt" | "thread" | "saddle"; confirmed: boolean }>;
 };
 export type InsertionTemplate = {
   version: 1; geometryKey: string; geometry: InsertionGeometry;
@@ -75,7 +76,8 @@ export function parseInsertionTemplate(raw: unknown): InsertionTemplate | null {
   const t = obj(raw), g = obj(t.geometry), s = obj(t.source);
   // Production signs this cache key with unpadded base64url SHA-256; older snapshots use hex.
   const cacheKey = g.kind === "elevation" ? /^elevation-v1-[a-f0-9]{2,16}$/ : /^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/;
-  if (t.version !== 1 || !text(t.geometryKey, 64) || !cacheKey.test(t.geometryKey) || g.version !== 1 || !finite(g.ruleVersion)
+  const upgradedTankKey = g.kind === "straight" && g.ruleVersion === 5 && /^tank-v5-[a-f0-9]{2,16}$/.test(String(t.geometryKey));
+  if (t.version !== 1 || !text(t.geometryKey, 64) || !(cacheKey.test(t.geometryKey) || upgradedTankKey) || g.version !== 1 || !finite(g.ruleVersion)
     || !["straight", "concentric", "eccentric", "elevation"].includes(String(g.kind)) || !finite(g.baseLengthMm) || g.baseLengthMm <= 0 || !finite(g.totalLengthMm) || g.totalLengthMm <= 0
     || !finite(g.eccentricAngleDeg) || !Array.isArray(g.bounds) || g.bounds.length !== 6 || !g.bounds.every(finite) || ![0, 1, 2].every(i => (g.bounds as number[])[i + 3] > (g.bounds as number[])[i])
     || !Array.isArray(g.pieces) || !g.pieces.length || g.pieces.length > 16 || !Array.isArray(g.ports) || g.ports.length > 8 || !Array.isArray(g.joints) || g.joints.length > 16
@@ -105,7 +107,7 @@ export function parseInsertionTemplate(raw: unknown): InsertionTemplate | null {
   if (g.ports.some(v => !parseConnectionPoint(v))) return null;
   for (const rawJoint of g.joints) {
     const j = obj(rawJoint);
-    if (!["seat", "butt", "thread"].includes(String(j.kind))) return null;
+    if (!["seat", "butt", "thread", "saddle"].includes(String(j.kind))) return null;
     for (const end of [j.a, j.b]) {
       const e = obj(end), piece = g.pieces.find(p => obj(p).id === e.piece);
       if (!ids.has(String(e.piece)) || !(obj(piece).ports as ConnectionPoint[]).some(p => p.id === e.port)) return null;
@@ -113,5 +115,9 @@ export function parseInsertionTemplate(raw: unknown): InsertionTemplate | null {
   }
   const template = structuredClone(t) as InsertionTemplate;
   if (template.geometry.kind === "elevation") template.geometryKey = elevationGeometryKey(template.geometry);
+  if ((template.geometry.ruleVersion < 5 || upgradedTankKey) && fitInsertionTakeoff(template.geometry)) {
+    template.geometry.ruleVersion = 5;
+    template.geometryKey = spacingFingerprint(template.geometry).replace("spacing-v1:", "tank-v5-");
+  } else if (upgradedTankKey) return null;
   return template;
 }

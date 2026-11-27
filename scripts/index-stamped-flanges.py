@@ -20,7 +20,7 @@ from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 
 FRONTEND = Path(__file__).resolve().parents[1]
-ROOT = next(parent for parent in FRONTEND.parents if (parent / 'Equipment').is_dir())
+ROOT = next((parent for parent in FRONTEND.parents if (parent / 'Equipment').is_dir()), FRONTEND.parent)
 DATA = FRONTEND/'data'
 ASSETS = FRONTEND/'public/model-assets'
 HECO = ROOT/'Equipment/Piping/3D/HECO/Pressed'
@@ -38,7 +38,10 @@ def measure(path):
     r=STEPControl_Reader(); assert int(r.ReadFile(str(path)))==1
     r.SetSystemLengthUnit(1); assert r.TransferRoots()
     solid,=shapes(r.OneShape(),TopAbs_SOLID)
-    if not BRepCheck_Analyzer(solid).IsValid(): raise ValueError(f'Invalid B-rep: {path}')
+    return measure_solid(solid)
+
+def measure_solid(solid):
+    if not BRepCheck_Analyzer(solid).IsValid(): raise ValueError('Invalid flange B-rep')
     x,y,z,X,Y,Z=bounds(solid)
     assert x==0 and -y==Y==Z==-z and X>0
     holes=set(); central=set(); levels=set()

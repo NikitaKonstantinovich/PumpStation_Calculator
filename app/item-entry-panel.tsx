@@ -8,6 +8,7 @@ import { MANUAL_PUMP_CURVES, MANUAL_PUMP_FIELDS, MANUAL_PUMP_GROUPS, browserAsse
 import "./item-entry.css";
 import { PumpFileUpload } from "./pump-file-upload";
 import { PUMP_FILE_KINDS, pumpFilePathKey, type PumpFileKind, type PumpFileReference } from "./pump-files";
+import { IS_BETA } from "./release-policy";
 
 export function ItemEntryPanel({ actor, onBack, onSaved }: { actor: AccountUser; onBack: () => void; onSaved: (pump: Pump) => void }) {
   const [draft, setDraft] = useState<ManualPumpDraft>(() => manualPumpDraft());
@@ -75,7 +76,8 @@ export function ItemEntryPanel({ actor, onBack, onSaved }: { actor: AccountUser;
       setSelected(record); setDraft(manualPumpDraft(record.pump)); setFiles(record.pump.assets?.files ?? {});
       setRecords(current => [record, ...current.filter(item => item.pump.id !== record.pump.id)]);
       onSaved(record.pump);
-      setNotice(`Насос «${record.pump.model}» сохранён в базе. ${manualPumpStatus(record.pump)}.`);
+      const refreshHint = IS_BETA ? "" : " Для применения в сохранённом проекте выберите «Действия продукта» → «Обновить каталог насосов».";
+      setNotice(`Насос «${record.pump.model}» сохранён в базе. ${manualPumpStatus(record.pump)}.${refreshHint}`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось сохранить насос."); }
     finally { setBusy(false); }
   };

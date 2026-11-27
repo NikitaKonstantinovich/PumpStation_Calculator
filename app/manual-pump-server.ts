@@ -19,7 +19,8 @@ export async function readManualPumps(ids?: string[]): Promise<ManualPumpRecord[
     ? db().prepare(`SELECT ${columns} FROM manual_pumps WHERE id IN (${ids.map(() => "?").join(",")}) ORDER BY updated_at DESC,id`).bind(...ids)
     : db().prepare(`SELECT ${columns} FROM manual_pumps ORDER BY updated_at DESC,id`);
   const rows = await query.all<StoredPump>();
-  return (rows.results ?? []).map(decode);
+  if (rows.success === false || !Array.isArray(rows.results)) throw new Error("Не удалось прочитать вручную заведённые насосы.");
+  return rows.results.map(decode);
 }
 export async function saveManualPump(actorId: string, body: { id?: unknown; revision?: unknown; data?: unknown }, update = false): Promise<ManualPumpRecord> {
   if (update && (typeof body.id !== "string" || !/^manual-[0-9a-f-]{36}$/i.test(body.id) || !Number.isSafeInteger(body.revision) || Number(body.revision) < 1)) throw new ManualPumpError("Укажите ID и ревизию сохранённой записи.");

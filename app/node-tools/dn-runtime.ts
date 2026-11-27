@@ -4,8 +4,8 @@ import { stationProjectName } from "../station-project-name";
 import { secondaryCircuitEnabled } from "./circuit-nodes";
 import type { Step } from "../engineering/engine";
 import { withEvaluationProgram } from "../engineering/runtime";
-import { velocityRulesFor, type AppliedBaseValues } from "../base-values";
-import { coreFlowVelocity, coreRecommendedDn, defaultCollectorMaterial, dnVelocityLimit } from "../dn-defaults";
+import { velocityRulesFor, type AppliedBaseValues, type VelocityRule } from "../base-values";
+import { collectorDnFields, collectorDnTitles, coreFlowVelocity, defaultCollectorMaterial, dnVelocityLimit, sharedCollectorOverrides, stationCollectorDns } from "../dn-defaults";
 import { coreGetCircuitDnConfig } from "../station-hydraulic-calculation";
 import { isCalculated } from "../calculated-input";
 import { normalizeHydraulicOptions } from "../hydraulic-option-config";
@@ -15,7 +15,7 @@ import { pumpPortField, type PumpPortData, type PumpPortOverride } from "../pump
 import { pumpThreadDn } from "../pump-thread-size";
 import type { CatalogItem } from "./catalog-schema";
 import type { ParameterBinding, ToolContext, Values, View } from "./schema";
-import type { DnCircuit, DnContext, DnResult } from "./dn-nodes";
+import type { DnCircuit, DnContext, DnResult, DnSpeed, StationCollectorDns } from "./dn-nodes";
 
 const primitiveProgram = { version: "node-dn-primitives", plans: {}, args: {} };
 export const withDnPrimitives = <T,>(run: () => T): T => withEvaluationProgram(primitiveProgram, run);
@@ -24,14 +24,15 @@ const finite = (value: unknown): value is number => typeof value === "number" &&
 const positive = (value: unknown): value is number => finite(value) && value > 0;
 export const dnSecondaryEnabled = (settings: SettingsEntity) => secondaryCircuitEnabled(settings);
 export function defaultDnOverrides(): DnEntity {
-  return { kind: "dn", suctionCollectorDn: null, dischargeCollectorDn: null, suctionValveDn: null, dischargeValveDn: null, collectorMaterial: null, connectionType: null, pn: null, suctionValveType: null, dischargeValveType: null, secondarySuctionCollectorDn: null, secondaryDischargeCollectorDn: null, secondarySuctionValveDn: null, secondaryDischargeValveDn: null, secondaryConnectionType: null, secondaryPn: null, secondarySuctionValveType: null, secondaryDischargeValveType: null };
+  return { kind: "dn", suctionCollectorDn: null, dischargeCollectorDn: null, suctionValveDn: null, dischargeValveDn: null, collectorMaterial: null, connectionType: null, pn: null, suctionValveType: null, dischargeValveType: null, secondarySuctionValveDn: null, secondaryDischargeValveDn: null, secondaryConnectionType: null, secondaryPn: null, secondarySuctionValveType: null, secondaryDischargeValveType: null };
 }
-export function normalizeDnOverrides(value: unknown): DnEntity {
+export function normalizeDnOverrides(value: unknown, twoCircuits = false): DnEntity {
   const raw = record(value), result = defaultDnOverrides();
-  for (const key of ["suctionCollectorDn", "dischargeCollectorDn", "suctionValveDn", "dischargeValveDn", "secondarySuctionCollectorDn", "secondaryDischargeCollectorDn", "secondarySuctionValveDn", "secondaryDischargeValveDn"] as const) {
+  for (const key of [...collectorDnFields, "suctionValveDn", "dischargeValveDn", "secondarySuctionValveDn", "secondaryDischargeValveDn"] as const) {
     if (raw[key] != null && (!positive(raw[key]) || !Number.isInteger(raw[key]) || raw[key] > 1200)) throw Error("Укажите корректный DN от 1 до 1200 · " + key);
     result[key] = raw[key] == null ? null : raw[key] as number;
   }
+  Object.assign(result, sharedCollectorOverrides({ ...raw, ...result }, twoCircuits));
   for (const [keys, allowed] of [[ ["collectorMaterial"], ["st20", "aisi304"] ], [ ["connectionType", "secondaryConnectionType"], ["threaded", "flanged"] ], [ ["suctionValveType", "dischargeValveType", "secondarySuctionValveType", "secondaryDischargeValveType"], ["ball", "butterfly"] ], [ ["pn", "secondaryPn"], [10, 16, 25] ]] as const) for (const key of keys) {
     if (raw[key] != null && !(allowed as readonly unknown[]).includes(raw[key])) throw Error("Недопустимое значение настройки DN · " + key);
     Object.assign(result, { [key]: raw[key] ?? null });
@@ -83,7 +84,7 @@ function inputFrom(source: unknown, request: unknown, pump: Pump | undefined, wa
   return input;
 }
 export function buildDnContext(values: Values, context: ToolContext): DnContext {
-  const warnings: string[] = [], rawSettings = record(values.settings), settings = settingsFrom(values.settings, values.baseSettings, warnings), entity = normalizeDnOverrides(values.overrides);
+  const warnings: string[] = [], rawSettings = record(values.settings), settings = settingsFrom(values.settings, values.baseSettings, warnings), entity = normalizeDnOverrides(values.overrides, dnSecondaryEnabled(settings));
   if (values.hydraulicOptions != null) settings.hydraulicOptions = normalizeHydraulicOptions(values.hydraulicOptions);
   if (rawSettings.bentFrameThickness === "3") settings.bentFrameThickness = "3";
   const cabinetSize = parseCabinetSize(rawSettings.cabinetSize);
@@ -108,18 +109,18 @@ export function buildDnContext(values: Values, context: ToolContext): DnContext 
   const ready = validSettings && isCalculated(input);
   return { status: ready ? "ready" : "empty", message: ready ? "" : "Сначала задайте рабочую точку и подключите настройки проекта.", settings, input, secondaryInput, entity, effectiveEntity, ports, pumps: [main.pump, second.pump].filter((pump): pump is Pump => !!pump), warnings: [...new Set(warnings)] };
 }
+function dnSpeed(flow: number, dn: number, rules?: VelocityRule[]): DnSpeed {
+  const velocity = coreFlowVelocity(flow, dn), limit = dnVelocityLimit(dn, rules);
+  return { velocity, limit, valid: velocity <= limit + 1e-9 };
+}
 export function calculateDnCircuit(context: DnContext, secondary = false): DnCircuit | null {
   if (context.status !== "ready" || secondary && !dnSecondaryEnabled(context.settings)) return null;
   return withDnPrimitives(() => {
     const input = secondary ? context.secondaryInput : context.input, pump = context.pumps.find(pump => pump.id === input.selectedPumpId);
     const result = coreGetCircuitDnConfig(context.effectiveEntity, input, context.settings, secondary, pump);
     if (!result) return null;
-    return { ...result, speeds: Object.fromEntries(result.rows.map(row => {
-      const dn = result.values[row.field], velocity = coreFlowVelocity(row.flow, dn);
-      const rules = velocityRulesFor(context.settings.baseValues?.values, row.field.endsWith("CollectorDn") ? "collectors" : "valves");
-      const limit = dnVelocityLimit(dn, rules);
-      return [row.field, { velocity, limit, valid: velocity <= limit + 1e-9 }];
-    })) };
+    const rules = velocityRulesFor(context.settings.baseValues?.values, "valves");
+    return { ...result, speeds: Object.fromEntries(result.rows.map(row => [row.field, dnSpeed(row.flow, result.values[row.field], rules)])) };
   });
 }
 export function dnProject(context: DnContext): ProjectConfig {
@@ -127,20 +128,29 @@ export function dnProject(context: DnContext): ProjectConfig {
   return { schemaVersion: 1, project: { id: "node-station", name: stationProjectName({...context.settings,main:input,secondary:second}, context.pumps.find(p=>p.id===input.selectedPumpId), context.pumps.find(p=>p.id===second.selectedPumpId)) ?? "Насосная установка", createdAt: "", updatedAt: "" }, workspace: { zoom: 100, mode: "grid", gridHeightScreens: 1, grid: { columns: 1, rows: 1, columnSizes: [1], rowSizes: [1], cells: [null] }, windows: [] }, station: { ...(input.selectedPumpId ? { selectedPumpId: input.selectedPumpId, selectedPumpModel: input.selectedPumpModel } : {}), ...(isCalculated(input) ? { workingPumpCount: input.workingPumpCount, reservePumpCount: input.reservePumpCount, totalPumpCount: input.workingPumpCount + input.reservePumpCount } : {}), ...(second.selectedPumpId ? { secondaryPumpId: second.selectedPumpId, secondaryPumpModel: second.selectedPumpModel } : {}), ...(isCalculated(second) ? { secondaryWorkingPumpCount: second.workingPumpCount, secondaryReservePumpCount: second.reservePumpCount, secondaryTotalPumpCount: second.workingPumpCount + second.reservePumpCount } : {}) }, entities: { "station-settings": context.settings, "system-input": input, "system-input-2": second, "station-dn": context.effectiveEntity, "station-spec": { kind: "spec", identityVersion: 1, items: [] } } };
 }
 export function buildDnResult(context: DnContext, primary: DnCircuit | null, secondary: DnCircuit | null, node = "dn"): DnResult {
-  const resetOverrides = { ...context.entity, collectorMaterial: defaultCollectorMaterial(context.settings) }, messages = [...context.warnings];
+  const resetOverrides = { ...context.entity, suctionCollectorDn: null, dischargeCollectorDn: null, collectorMaterial: defaultCollectorMaterial(context.settings) }, messages = [...context.warnings];
   const velocityMessages = new Set<string>();
-  withDnPrimitives(() => { for (const circuit of [primary, secondary]) if (circuit) {
-    const rules = velocityRulesFor(context.settings.baseValues?.values, "collectors");
-    for (const row of circuit.rows) resetOverrides[row.field] = row.field.endsWith("CollectorDn") ? coreRecommendedDn(circuit.stationFlow, rules) : null;
+  const shared = withDnPrimitives(() => stationCollectorDns(context.effectiveEntity, context.settings, context.input.flowRate, context.secondaryInput.flowRate));
+  const collectors: StationCollectorDns = { ...shared, speeds: {} };
+  const rules = velocityRulesFor(context.settings.baseValues?.values, "collectors");
+  for (const field of collectorDnFields) {
+    const dn = collectors[field];
+    if (collectors.flow === null || dn === null) continue;
+    const speed = dnSpeed(collectors.flow, dn, rules);
+    collectors.speeds[field] = speed;
+    if (!speed.valid) velocityMessages.add(collectorDnTitles[field] + " — скорость выше допустимой.");
+  }
+  for (const circuit of [primary, secondary]) if (circuit) {
+    for (const row of circuit.rows) resetOverrides[row.field] = null;
     resetOverrides[circuit.connectionField] = null; resetOverrides[circuit.pnField] = 16; resetOverrides[circuit.suctionTypeField] = null; resetOverrides[circuit.dischargeTypeField] = null;
     messages.push(...circuit.suction.errors, ...circuit.discharge.errors);
     if (circuit.suction.inletPressureCheck && ["missing-head", "unknown-limit", "exceeded"].includes(circuit.suction.inletPressureCheck.status)) messages.push(circuit.suction.inletPressureCheck.message);
     for (const row of circuit.rows) if (!circuit.speeds[row.field].valid) {
       const message = circuit.title + ": " + row.title + " — скорость выше допустимой.";
-      messages.push(message); velocityMessages.add(message);
+      velocityMessages.add(message);
     }
-  } });
-  return { context, primary, secondary, project: dnProject(context), pumps: context.pumps, resetOverrides, issues: [...new Set(messages)].map(message => ({ key: "", node, message, severity: "warning", ...(velocityMessages.has(message) ? { code: "velocity-exceeded" as const } : {}) })) };
+  }
+  return { context, collectors, primary, secondary, project: dnProject(context), pumps: context.pumps, resetOverrides, issues: [...new Set([...messages, ...velocityMessages])].map(message => ({ key: "", node, message, severity: "warning", ...(velocityMessages.has(message) ? { code: "velocity-exceeded" as const } : {}) })) };
 }
 export function executeDnOperation(step: Step, values: Values, context: ToolContext): Values | undefined {
   if (step.operation === "station.dnContext") { const result = buildDnContext(values, context); return { context: result, issues: result.warnings.map(message => ({ key: "", node: step.id, message, severity: "warning" })) }; }

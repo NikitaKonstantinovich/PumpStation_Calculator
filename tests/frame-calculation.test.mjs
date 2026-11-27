@@ -67,6 +67,24 @@ test('766 mm native 1800 stand span is fitted inside the chosen blank; otherwise
  const before=JSON.stringify(pump);layoutFrame([pump],600,null,r);assert.equal(JSON.stringify(pump),before);
 });
 
+test('stand selection can skip two blanks and shifts the pump drilling only once',()=>{
+ const mount={...mounting,bounds:{...mounting.bounds,minX:-50,maxX:50},
+  holes:mounting.holes.map(h=>({...h,x:Math.sign(h.x)*35}))};
+ const row={...pump,type:'horizontal_multistage',count:3,spacingMm:200,mounting:mount};
+ const smart={widthMm:500,heightMm:500,depthMm:200};
+ const separate=layoutFrame([row],600,null,r,true,smart);
+ assert.equal(separate.lengthMm,600);
+ assert.equal(separate.stands.length,0);
+ const mounted=layoutFrame([row],600,null,r,false,smart);
+ assert.equal(mounted.lengthMm,800);
+ assert.deepEqual(mounted.stands.map(s=>s.x),[20,580]);
+ assert.deepEqual(mounted.issues,[]);
+ for(const [i,p] of mounted.pumps.entries()){
+  assert.equal(p.x,mounted.pumps[0].x+200*i);
+  assert.deepEqual(mounted.holes.filter(h=>h.owner===p.id).map(h=>h.x),mount.holes.map(h=>h.x+p.x));
+ }
+});
+
 test('full 40 mm stand foot fits between bodies and smaller gaps are reported after centering',()=>{
  const wide={...pump,spacingMm:460,mounting:{...mounting,holes:[[-200,-100],[-200,100],[200,-100],[200,100]].map(([x,y],i)=>({id:String(i),owner:'pump',x,y,diameterMm:11})),bounds:{minX:-210,maxX:210,minY:-120,maxY:120}}};
  assert(layoutFrame([wide],600,null,{...r,minStandGap:50}).issues.some(i=>i.code==='stand-placement'));
@@ -79,6 +97,9 @@ test('full 40 mm stand foot fits between bodies and smaller gaps are reported af
  assert(layout.pumps.every(p=>x+20<=p.bounds.minX||x-20>=p.bounds.maxX));
  const blocked=layoutFrame([{...wide,spacingMm:459}],600,null,r);
  assert(blocked.issues.some(i=>i.code==='stand-placement'&&i.message.includes('≥20 мм')));
+ assert.equal(blocked.lengthMm,1000);
+ assert.equal(blocked.issues.filter(i=>i.code==='stand-placement').length,1);
+ assert(!blocked.holes.some(h=>h.owner.startsWith('stand-')));
  assert.equal(blocked.stands.length,0);assert.equal(blocked.stationAlignment,'centered');
  assert.equal(blocked.pumps[0].bounds.minX,blocked.lengthMm-blocked.pumps.at(-1).bounds.maxX);
 });

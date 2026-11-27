@@ -13,7 +13,7 @@ function projectFor(stationType, dn = 50) {
   for (const id of ["system-input", "system-input-2"]) Object.assign(p.entities[id], { flowRate: 10, head: 30, workingPumpCount: 1, reservePumpCount: 1, calculated: true });
   Object.assign(p.entities["station-dn"], {
     suctionCollectorDn: dn, dischargeCollectorDn: dn, suctionValveDn: dn, dischargeValveDn: dn,
-    secondarySuctionCollectorDn: dn, secondaryDischargeCollectorDn: dn, secondarySuctionValveDn: dn, secondaryDischargeValveDn: dn,
+    secondarySuctionValveDn: dn, secondaryDischargeValveDn: dn,
     connectionType: null, secondaryConnectionType: null,
   });
   return p;

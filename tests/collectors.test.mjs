@@ -19,7 +19,11 @@ function fixtureCatalog() {
   for (const material of ["aisi304", "st20"]) for (const [size, [outerDiameter, innerDiameter]] of Object.entries(sizes)) for (const pn of [10,16,25]) for (const kind of ["pipe", "weldFlange", "looseFlange", "collar", "nipple", "plug"]) {
     components.push({ id: `${material}-${kind}-${size}-${pn}`, name: `${kind} DN${size}`, kind, dn: Number(size), pn, material, threadGender: kind === "plug" ? "female" : undefined, outerDiameter, innerDiameter, price: kind === "pipe" ? 1000 : 100, source: "TEST FIXTURE ONLY" });
   }
-  return { version: "fixture-1", components, valveBolts: Object.keys(sizes).flatMap(dn => [10,16,25].flatMap(pn => ["st20","aisi304"].map(material => ({ dn: Number(dn), pn, material, model: "017W", length: 50, minimumLengthMm: 49, componentId: "fixture-bolt", diameter: 16, source: "TEST FIXTURE ONLY", warnings: [] })))), paintingRates: Object.keys(sizes).map(dn => ({ id: `painting-${dn}`, dn: Number(dn), material: "st20", pricePerMeter: { 100: 800, 80: 650, 50: 450 }[dn] ?? 250, source: "TEST FIXTURE ONLY", warnings: [] })), bolts: Object.keys(sizes).flatMap(dn => [10,16,25].map(pn => ({ dn: Number(dn), pn, length: 50, source: "TEST FIXTURE ONLY" }))) };
+  for (const [dn,id] of [[50,"фланцы-004-r0078"],[80,"фланцы-004-r0080"],[100,"фланцы-004-r0081"],[150,"фланцы-004-r0083"]]) {
+    components.push({ ...components.find(p => p.id === `st20-looseFlange-${dn}-16`), id, name: `ПФСОР Ц DN${dn}` });
+  }
+  const valveBolts = Object.keys(sizes).flatMap(dn => [10,16,25].flatMap(pn => ["st20","aisi304"].map(material => ({ dn: Number(dn), pn, material, model: "017W", length: 50, minimumLengthMm: 49, componentId: "fixture-bolt", diameter: 16, source: "TEST FIXTURE ONLY", warnings: [] }))));
+  return { version: "fixture-1", components, valveBolts, galvanizedValveBolts: valveBolts.filter(ref => ref.material === "aisi304" && ref.pn === 16), paintingRates: Object.keys(sizes).map(dn => ({ id: `painting-${dn}`, dn: Number(dn), material: "st20", pricePerMeter: { 100: 800, 80: 650, 50: 450 }[dn] ?? 250, source: "TEST FIXTURE ONLY", warnings: [] })), bolts: Object.keys(sizes).flatMap(dn => [10,16,25].map(pn => ({ dn: Number(dn), pn, length: 50, source: "TEST FIXTURE ONLY" }))) };
 }
 const catalog = fixtureCatalog();
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
@@ -128,7 +132,7 @@ function commonSuctionProject(stationType = "combined") {
   Object.assign(p.entities["station-settings"], { stationType, jockeyPump: stationType === "fire" });
   Object.assign(p.entities["system-input"], { flowRate: 50 });
   Object.assign(p.entities["system-input-2"], { flowRate: 50, workingPumpCount: 2, reservePumpCount: 3 });
-  Object.assign(p.entities["station-dn"], { secondarySuctionCollectorDn: 100, secondarySuctionValveDn: 80 });
+  Object.assign(p.entities["station-dn"], { suctionCollectorDn: null, dischargeCollectorDn: null, secondarySuctionValveDn: 80 });
   return model.synchronizeCollectors(p);
 }
 
@@ -149,28 +153,30 @@ test("common suction uses 50 or 100 m3/h and recommends DN100 or DN150", () => {
   }
 });
 
-test("jockey flow, working pumps and reserves never increase common suction flow", () => {
+test("jockey and fire circuits use the larger total flow irrespective of working and reserve counts", () => {
   let p = commonSuctionProject("fire");
-  for (const flowRate of [5, 50, 200, null]) {
+  for (const [flowRate, flow, dn, diameter] of [[5,50,100,108.3], [50,50,100,108.3], [100,100,150,153], [null,null,null,null]]) {
     Object.assign(p.entities["system-input-2"], { flowRate, workingPumpCount: 4, reservePumpCount: 5 });
     p.entities["station-settings"].combinedCircuitsSimultaneous = true;
     p = model.synchronizeCollectors(p);
     const c = p.entities["station-collectors"].suction.configuration;
-    assert.equal(collectorFlow(c).flow, 50);
-    assert.equal(c.dn, 100);
-    near(calculateCollector(c, catalog).velocities.collector, flowSpeed(50, 108.3));
+    assert.equal(collectorFlow(c).flow, flow);
+    assert.equal(c.dn, dn);
+    assert.equal(calculateCollector(c, catalog).velocities.collector, flowSpeed(flow, diameter));
   }
 });
 
-test("fire-only common suction uses first circuit even when second is larger or missing", () => {
+test("alternating combined circuits require both flows and size both collectors for the larger one", () => {
   let p = commonSuctionProject();
   for (const flow of [200, null]) {
     p.entities["system-input-2"].flowRate = flow;
     p = model.synchronizeCollectors(p);
-    const c = p.entities["station-collectors"].suction.configuration;
-    assert.equal(collectorFlow(c).flow, 50);
-    assert.equal(c.dn, 100);
-    assert.equal(collectorFlow({ ...c, simultaneous: true }).flow, flow === null ? null : 250);
+    for (const side of ["suction", "discharge"]) {
+      const c = p.entities["station-collectors"][side].configuration;
+      assert.equal(collectorFlow(c).flow, flow);
+      assert.equal(c.dn, flow === null ? null : 200);
+      assert.equal(collectorFlow({ ...c, simultaneous: true }).flow, flow === null ? null : 250);
+    }
   }
   p.entities["station-settings"].combinedCircuitsSimultaneous = true;
   p = model.synchronizeCollectors(p);
@@ -193,6 +199,23 @@ test("manual common DN survives mode changes and reload with an excess velocity 
   assert.match(calc.collectorVelocityWarning(250, 2.1), /2 м\/с/);
   assert.equal(calc.collectorVelocityWarning(300, 3), null);
   assert.match(calc.collectorVelocityWarning(300, 3.1), /3 м\/с/);
+});
+
+test("opening a project with former per-circuit sizes recalculates the headers and keeps manual branches and constructor choices", () => {
+  const original = commonSuctionProject();
+  original.entities["station-settings"].combinedCircuitsSimultaneous = true;
+  Object.assign(original.entities["station-dn"], { suctionCollectorDn: 80, secondarySuctionCollectorDn: 100,
+    dischargeCollectorDn: 100, secondaryDischargeCollectorDn: 80, secondaryDischargeValveDn: 50 });
+  original.entities["station-collectors"].suction.overrides.dn = 200;
+  const p = projectModule.parseProjectConfig(JSON.parse(JSON.stringify(original)));
+  const cards = p.entities["station-collectors"];
+  assert.equal(cards.suction.recommended.dn, 150);
+  assert.equal(cards.suction.configuration.dn, 200);
+  assert.equal(cards.discharge.configuration.dn, 150);
+  assert.equal(cards.discharge.configuration.secondary.dn, 50);
+  assert.equal(Object.hasOwn(p.entities["station-dn"], "secondaryDischargeCollectorDn"), false);
+  p.entities["station-dn"].suctionCollectorDn = 125;
+  assert.equal(projectModule.parseProjectConfig(p).entities["station-collectors"].suction.recommended.dn, 125);
 });
 
 test("legacy simultaneous boolean restores common suction mode and invalidates old calculation", () => {
@@ -222,12 +245,12 @@ test("utility and SMART common suction retain single-circuit sizing rules", () =
   }
 });
 
-test("old maximum-flow calculation is stale even when collector DN and configuration match", () => {
+test("old fire-only calculation is stale even when collector DN and configuration match", () => {
   let p = commonSuctionProject();
-  p.entities["system-input-2"].flowRate = 60;
+  p.entities["system-input-2"].flowRate = 55;
   p = model.synchronizeCollectors(p);
   const state = p.entities["station-collectors"].suction;
-  state.calculation = { ...calculateCollector(state.configuration, catalog), flow: 60 };
+  state.calculation = { ...calculateCollector(state.configuration, catalog), flow: 50 };
   state.calculationSourceFingerprint = state.sourceFingerprint;
   p = projectModule.parseProjectConfig(JSON.parse(JSON.stringify(p)));
   assert.equal(p.entities["station-collectors"].suction.configuration.dn, 100);

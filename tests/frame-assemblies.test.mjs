@@ -117,6 +117,31 @@ test('horizontal bent frames turn the cabinet, both stands and their fasteners a
  }
 });
 
+test('three EDH20-20 pumps at 350 mm select the 1100 mm blank with both SMART stands in the specification and 3D',async()=>{
+ const catalog=await json('data/horizontal-pump-installation-reviewed.json');
+ const {mounting:mount}=catalog.rows.find(row=>row.manufacturer==='Aquastrong'&&row.designation==='EDH20-20');
+ const {result,p,a}=prepare({
+  stationType:'smart',width:null,pumpType:'horizontal_multistage',count:2,reserve:1,power:2.2,spacing:350,mount
+ });
+ const {layout,variant}=result;
+ assert.equal(variant.id,'bent-frame-410-1100-4-blue');
+ assert.equal(layout.lengthMm,variant.lengthMm);
+ assert.deepEqual(layout.pumps.map(pump=>pump.x),[200,550,900]);
+ assert.deepEqual(layout.stands.map(stand=>stand.x),[20,686.5]);
+ assert.equal(layout.cabinetMount.mode,'profiles');
+ assert(!result.issues.some(issue=>issue.code==='stand-placement'));
+ const rows=p.entities['station-spec'].items;
+ assert.equal(rows.find(row=>row.option==='frame').equipmentId,variant.id);
+ assert.equal(rows.find(row=>row.option==='controlCabinet').equipmentId,'SMART-3-1,6-2,2');
+ for(const side of ['left','right']){
+  const row=rows.find(row=>row.assemblyRole==='frame/stand-'+side);
+  assert.equal(row.quantity,1);
+  assert.equal(stands(a).find(stand=>stand.id==='frame-stand-'+side).equipmentId,row.equipmentId);
+ }
+ assert.equal(a.components.find(c=>c.id==='frame').equipmentId,variant.id);
+ assert(a.components.some(c=>c.frameMount?.role==='cabinet'));
+});
+
 test('three horizontal multistage pumps keep the second cabinet stand between pumps two and three',()=>{
  const mount={...mounting,bounds:{...mounting.bounds,minX:-100,maxX:100},holes:mounting.holes.map(h=>({...h,x:Math.sign(h.x)*80}))};
  const scenario={pumpType:'horizontal_multistage',count:2,reserve:1,mount};

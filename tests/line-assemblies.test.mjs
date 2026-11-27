@@ -623,6 +623,14 @@ test("gasket CAD is matched by execution, catalogue identity, thickness and requ
   assert.equal(lineGeometry(bad,cat,context).gasketModels.length,0);
   p.entities["station-spec"].items[0].details = "DN65 · соединение PN16";
   assert.ok(build(p,{...empty,items:{[item.id]:g}}).components.filter(c => c.line).every(c => c.shape === undefined));
+  const a25 = binding.items.find(row => row.id === "прокладки-001-r0006");
+  const models = lineGeometry(a25,cat,context).gasketModels;
+  assert.deepEqual(models.map(m => m.pn).sort((a,b)=>a-b),[10,16,25,40]);
+  assert.equal(new Set(models.map(m=>m.shape.modelHash)).size,1);
+  assert.match(models.find(m=>m.pn===16).source,/15180-86, таблица 3/);
+  const restricted = structuredClone(a25);
+  restricted.fields.find(f=>f.headerPath.at(-1)==="Совместимые PN").value="10/25";
+  assert.deepEqual(lineGeometry(restricted,cat,context).gasketModels.map(m=>m.pn),[10,25]);
 });
 
 test("pipe wall geometry has an open bore and actual annular end faces", async () => {

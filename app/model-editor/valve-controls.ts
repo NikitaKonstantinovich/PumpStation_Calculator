@@ -1,7 +1,7 @@
 import importedMounts from "../../data/valve-control-mounts.json";
 import reonModels from "../../data/reon-valve-models.json";
-import { reonControlKitId } from "../reon-valves";
-import type { ProjectConfig, SpecEntity, SpecItem } from "../project-config";
+import { needsLineValveControls, reonControlKitId } from "../reon-valves";
+import type { ProjectConfig, SettingsEntity, SpecEntity, SpecItem, StationType } from "../project-config";
 import type { Assembly, Bounds, Component, Vec3 } from "./model";
 
 export const VALVE_CONTROL_REVISION = `${importedMounts.revision}:${reonModels.controls.revision}`;
@@ -49,6 +49,33 @@ export function followValveControls(assembly: Assembly, editedId?: string): Asse
     const binding = editedId===c.id ? { ...c.valveControl, ...relativePose(parent,c), manual: true } : c.valveControl;
     return { ...c, ...composeValvePose(parent,binding), valveControl: binding, ...(c.line ? { line: { ...c.line, baseline: composeValvePose(parent,binding) } } : {}) };
   }) };
+}
+
+/** Saved scenes can contain automatic pump kits from the previous selection rule. */
+export function removeNonFireReonControls(assembly: Assembly, stationType: StationType | undefined, rows: readonly SpecItem[] = []): Assembly {
+  if (!stationType) return assembly;
+  const needsKit = (secondary: boolean) => needsLineValveControls({ stationType }, secondary);
+  const obsolete = (role?: string) => role === "primary-limit-switches-kit" && !needsKit(false)
+    || role === "secondary-limit-switches-kit" && !needsKit(true);
+  const removed = new Set<string>();
+  for (const c of assembly.components) {
+    if (c.sourceKey === "manual") continue;
+    if (c.line) {
+      if (obsolete(c.line.role)) removed.add(c.id);
+    } else if (c.equipmentId?.startsWith("reon:rsv811-kv-")) {
+      // Mounted controls without a pump line belong to a common separating valve.
+      if (c.valveControl) {
+        if (!needsKit(false)) removed.add(c.id);
+      } else if (c.id.startsWith("spec-")) {
+        const row = rows.find(r => r.equipmentId === c.equipmentId && c.id.startsWith(`spec-${r.position}-equipment:${r.equipmentId}-`));
+        // A staging copy can outlive its row when a recalculation renumbers the BOM.
+        if (row ? obsolete(row.assemblyRole) : rows.length > 0 || !needsKit(false)) removed.add(c.id);
+      }
+    }
+  }
+  if (!removed.size) return assembly;
+  return { ...assembly, components: assembly.components.filter(c => !removed.has(c.id)),
+    ...(assembly.lineJoints && { lineJoints: assembly.lineJoints.filter(j => !removed.has(j.a.componentId) && !removed.has(j.b.componentId)) }) };
 }
 
 /** Only controls actually present in the specification are expanded. No costs or
@@ -101,5 +128,6 @@ export function addValveControls(assembly: Assembly, project: ProjectConfig): As
       });
     }
   }
-  return { ...assembly, components: [...assembly.components.filter(c=>!removed.has(c.id)), ...children] };
+  return removeNonFireReonControls({ ...assembly, components: [...assembly.components.filter(c=>!removed.has(c.id)), ...children] },
+    (project.entities["station-settings"] as SettingsEntity)?.stationType, rows);
 }

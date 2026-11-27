@@ -10,6 +10,7 @@ import { migrateSpecificationItems } from "./specification-items";
 import type { PumpPortOverride } from "./pump-ports";
 import { pressureChecksEnabled } from "./pressure-check-policy";
 import { defaultProjectSettings } from "./default-settings";
+import { hasSecondCollectorCircuit, sharedCollectorOverrides } from "./dn-defaults";
 import { parseCabinetSize, type CabinetSize } from "./control-cabinet-dimensions";
 import { legacyBaseSnapshot, type AppliedBaseValues } from "./base-values";
 
@@ -96,6 +97,7 @@ export type SpecItem = {
   insertionAssembly?: { snapshot: import("./calculated-insertion").CalculatedInsertion; reversed: boolean; accounting: "assembly"; externalFlanges?: { from?: string; to?: string }; sensorConnection?: "fire-pressure-switch"; pumpFlangeExecution?: "dn65-pn16-four-hole" };
   assemblyRole?: string;
   pumpPlacement?: "last" | "except-last";
+  pumpFlangeThicknessMm?: number;
   sourceFingerprint?: string;
   position: string;
   name: string;
@@ -138,8 +140,6 @@ export type DnEntity = {
   pn:ValvePn|null;
   suctionValveType:ShutoffValveType|null;
   dischargeValveType:ShutoffValveType|null;
-  secondarySuctionCollectorDn:number|null;
-  secondaryDischargeCollectorDn:number|null;
   secondarySuctionValveDn:number|null;
   secondaryDischargeValveDn:number|null;
   secondaryConnectionType:ValveConnection|null;
@@ -205,7 +205,7 @@ export function createProject(name = "Новая насосная станция
       "pump-sketch": { kind: "sketch" },
       "pump-sketch-2": { kind: "sketch" },
       "station-settings": defaultProjectSettings(seed?.baseValues),
-      "station-dn": { kind: "dn", suctionCollectorDn: null, dischargeCollectorDn: null, suctionValveDn: null, dischargeValveDn: null, collectorMaterial: null, connectionType:null, pn:null, suctionValveType:null, dischargeValveType:null, secondarySuctionCollectorDn:null, secondaryDischargeCollectorDn:null, secondarySuctionValveDn:null, secondaryDischargeValveDn:null, secondaryConnectionType:null, secondaryPn:null, secondarySuctionValveType:null, secondaryDischargeValveType:null },
+      "station-dn": { kind: "dn", suctionCollectorDn: null, dischargeCollectorDn: null, suctionValveDn: null, dischargeValveDn: null, collectorMaterial: null, connectionType:null, pn:null, suctionValveType:null, dischargeValveType:null, secondarySuctionValveDn:null, secondaryDischargeValveDn:null, secondaryConnectionType:null, secondaryPn:null, secondarySuctionValveType:null, secondaryDischargeValveType:null },
       "station-spec": { kind: "spec", identityVersion: 1, items: migrateSpecificationItems(DEFAULT_SPEC_ITEMS) },
       "station-components": { kind: "components" },
       "station-control-cabinet": { kind: "cabinet" },
@@ -249,7 +249,7 @@ export function parseProjectConfig(raw: unknown, preserveCalculation = false): P
   const savedSpecRows = (entities["station-spec"] as SpecEntity)?.items;
   const modelRows = Array.isArray(savedSpecRows) ? savedSpecRows : [];
   const editor = rawModel?.editor && editorWithoutSeparateCabinet(
-    normalizeEditor(rawModel.editor, false, modelRows), rawSettings.cabinetSeparate === true, modelRows
+    normalizeEditor(rawModel.editor, false, modelRows, rawSettings.stationType ?? "utility"), rawSettings.cabinetSeparate === true, modelRows
   );
   entities["station-model"] = { kind: "model", view: { rotation: finite(rawModel?.view?.rotation, 0), zoom: finite(rawModel?.view?.zoom, 1) }, mode: rawModel?.mode === "editor" ? "editor" : "preview", ...(editor ? { editor } : {}) };
 
@@ -265,8 +265,9 @@ export function parseProjectConfig(raw: unknown, preserveCalculation = false): P
   const connection = (value:unknown):ValveConnection|null => value==="threaded"||value==="flanged"?value:null;
   const pn = (value:unknown):ValvePn|null => value===10||value===16||value===25?value:null;
   const valveType = (value:unknown):ShutoffValveType|null => value==="butterfly"||value==="ball"?value:null;
-  entities["station-dn"] = { kind:"dn", suctionCollectorDn:savedDn(rawDn.suctionCollectorDn), dischargeCollectorDn:savedDn(rawDn.dischargeCollectorDn), suctionValveDn:savedDn(rawDn.suctionValveDn), dischargeValveDn:savedDn(rawDn.dischargeValveDn), collectorMaterial:rawDn.collectorMaterial==="st20"||rawDn.collectorMaterial==="aisi304"?rawDn.collectorMaterial:null, connectionType:connection(rawDn.connectionType), pn:pn(rawDn.pn), suctionValveType:valveType(rawDn.suctionValveType), dischargeValveType:valveType(rawDn.dischargeValveType), secondarySuctionCollectorDn:savedDn(rawDn.secondarySuctionCollectorDn), secondaryDischargeCollectorDn:savedDn(rawDn.secondaryDischargeCollectorDn), secondarySuctionValveDn:savedDn(rawDn.secondarySuctionValveDn), secondaryDischargeValveDn:savedDn(rawDn.secondaryDischargeValveDn), secondaryConnectionType:connection(rawDn.secondaryConnectionType), secondaryPn:pn(rawDn.secondaryPn), secondarySuctionValveType:valveType(rawDn.secondarySuctionValveType), secondaryDischargeValveType:valveType(rawDn.secondaryDischargeValveType) };
   const parsedSettings = entities["station-settings"] as SettingsEntity;
+  const sharedDn = sharedCollectorOverrides(rawDn, hasSecondCollectorCircuit(parsedSettings));
+  entities["station-dn"] = { kind:"dn", suctionCollectorDn:savedDn(sharedDn.suctionCollectorDn), dischargeCollectorDn:savedDn(sharedDn.dischargeCollectorDn), suctionValveDn:savedDn(rawDn.suctionValveDn), dischargeValveDn:savedDn(rawDn.dischargeValveDn), collectorMaterial:rawDn.collectorMaterial==="st20"||rawDn.collectorMaterial==="aisi304"?rawDn.collectorMaterial:null, connectionType:connection(rawDn.connectionType), pn:pn(rawDn.pn), suctionValveType:valveType(rawDn.suctionValveType), dischargeValveType:valveType(rawDn.dischargeValveType), secondarySuctionValveDn:savedDn(rawDn.secondarySuctionValveDn), secondaryDischargeValveDn:savedDn(rawDn.secondaryDischargeValveDn), secondaryConnectionType:connection(rawDn.secondaryConnectionType), secondaryPn:pn(rawDn.secondaryPn), secondarySuctionValveType:valveType(rawDn.secondarySuctionValveType), secondaryDischargeValveType:valveType(rawDn.secondaryDischargeValveType) };
   const cabinetSize = parseCabinetSize(rawSettings.cabinetSize);
   if (typeof rawSettings.pumpCableLengthM === "number" && Number.isFinite(rawSettings.pumpCableLengthM) && rawSettings.pumpCableLengthM > 0) parsedSettings.pumpCableLengthM = rawSettings.pumpCableLengthM;
   if (cabinetSize) parsedSettings.cabinetSize = cabinetSize;

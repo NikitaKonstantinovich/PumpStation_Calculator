@@ -36,7 +36,7 @@ function branchRise(card: CollectorCardState, components: ComponentsDatabase | u
     const id = card.calculation?.bom.find(item => item.role === role)?.componentId;
     return id ? components?.collectorCatalog?.components.find(item => item.id === id && (item.kind === "pipe" || item.kind === "threadEnd"))?.outerDiameter : undefined;
   };
-  const primary = pipe("branch1-pipe"), secondary = pipe("branch2-pipe");
+  const primary = pipe("branch1-pipe"), secondary = pipe("branch2-extension") ?? pipe("branch2-pipe");
   return positive(primary) && positive(secondary) ? (primary - secondary) / 2 : undefined;
 }
 

@@ -10,7 +10,7 @@ import { SMART_STAND_MIN_SPAN } from "./smart-cabinet";
 import { cabinetMountPoint } from "./cabinet-pose";
 import { verticalFramePump } from "../pump-orientation";
 
-export const VERTICAL_CHANNEL_REVISION = "vertical-channel-frame-v5";
+export const VERTICAL_CHANNEL_REVISION = "vertical-channel-frame-v6";
 export { verticalFramePump };
 export const VERTICAL_FRAME_MIN_WIDTH_MM = 500;
 export const roundVerticalFrameWidth = (value: number) => Math.ceil((value - 1e-8) / 50) * 50;

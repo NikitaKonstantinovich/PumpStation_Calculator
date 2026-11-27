@@ -14,6 +14,8 @@ const result = await build({
   stdin: {
     resolveDir: root,
     contents: `export { Scene } from "./app/model-editor/viewport";
+      export { addValveControls } from "./app/model-editor/valve-controls";
+      export { reonControlKitId } from "./app/reon-valves";
       export { emptyEditor, editComponent, createHistory, execute, undo, redo, buildAssembly, recoverChlftDrawing } from "./app/model-editor/model";
       export { createProject } from "./app/project-config";
       export { rebuildFasteners } from "./app/model-editor/flange-fasteners";
@@ -45,7 +47,7 @@ const result = await build({
   }],
 });
 const {
-  Scene, emptyEditor, editComponent, createHistory, execute, undo, redo, rebuildFasteners, Box3, Vector3, buildAssembly, recoverChlftDrawing, createProject,
+  Scene, emptyEditor, editComponent, createHistory, execute, undo, redo, rebuildFasteners, Box3, Vector3, buildAssembly, recoverChlftDrawing, createProject, addValveControls, reonControlKitId,
 } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 function mount(t, callbacks = {}) {
@@ -113,6 +115,39 @@ function component(id, kind, patch = {}) {
 }
 
 const assembly = (components, patch = {}) => ({ version: 1, sourceFingerprint: "viewport-test", components, ...patch });
+
+test("the viewport removes the REON platform and both switch meshes when the pump changes to domestic duty", async t => {
+  const models = JSON.parse(await readFile(join(root, "data/reon-valve-models.json"), "utf8"));
+  const body = models.rows.find(row => row.series === "RSV811" && row.dn === 80);
+  const line = { version: 1, circuit: 1, pumpId: "pump-1", side: "suction", instance: 0, quantity: 1, fidelity: "cad",
+    sequence: 75, length: body.length, issues: [], ports: null, baseline: { position: [0, 0, 0], rotation: [0, 0, 0] }, geometryRevision: body.sourceHash };
+  const valve = component("valve", "equipment", { equipmentId: "reon:rsv811-red-dn80", line: { ...line, role: "primarySuctionValve", specPosition: "03.01" },
+    shape: { kind: "mesh", meshUrl: body.meshUrl, meshBounds: body.bounds, modelHash: body.sourceHash, modelRotation: body.rotation, modelPosition: body.position } });
+  const kit = component("kit", "equipment", { equipmentId: reonControlKitId(80), line: { ...line, role: "primary-limit-switches-kit", specPosition: "03.32" } });
+  const project = createProject("RSV811 DN80");
+  project.entities["station-spec"].items = [{ position: kit.line.specPosition, section: "suction", equipmentId: kit.equipmentId }];
+  project.entities["station-settings"].stationType = "fire";
+  const base = assembly([valve, kit]);
+  const fire = addValveControls(base, project);
+  const controls = fire.components.filter(c => c.valveControl);
+  assert.deepEqual(controls.map(c => c.valveControl.role), ["bracket", "switch-1", "switch-2"]);
+  const errors = [];
+  t.mock.method(globalThis, "fetch", async url => new Response(await readFile(join(root, "public/model-assets", basename(url)))));
+  const { scene, update, object } = mount(t, { onAssetError: error => errors.push(error) });
+  update(fire);
+  await Promise.all([body.meshUrl, ...controls.map(c => c.meshUrl)].map(url => scene.mesh(url)));
+  await setImmediate();
+  assert.deepEqual(errors, []);
+  const bodyGroup = object(valve.id);
+  for (const group of [bodyGroup, ...controls.map(c => object(c.id))]) {
+    assert.ok(meshes(group).some(mesh => mesh.geometry.attributes.position.count > 36));
+  }
+  project.entities["station-settings"].stationType = "utility";
+  update(addValveControls(base, project));
+  assert.equal(object(valve.id), bodyGroup);
+  assert.ok(controls.every(c => !object(c.id)));
+  assert.equal(object(kit.id), undefined);
+});
 
 test("the viewport loads the real CHLFT20-20LSWPC mesh on reopening a drawing-only scene", async t => {
   const catalog = JSON.parse(await readFile(join(root,"data/pump-catalog/chlft.json"),"utf8"));

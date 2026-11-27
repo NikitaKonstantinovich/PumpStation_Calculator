@@ -9,6 +9,7 @@ import type { Port } from "./model-editor/model";
 import { field, number, itemDn } from "./line-spec-parts";
 import valveDimensions from "./suction-fasteners.json";
 import gasketModels from "../data/line-gasket-models.json";
+import { gasketPressures } from "./sealing-selection";
 import reonModels from "../data/reon-valve-models.json";
 import { isReonButterfly } from "./reon-valves";
 import valveModels from "../data/line-valve-models.json";
@@ -176,7 +177,14 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
     const gasketOuter = get(/^Наружный диаметр(?: прокладки)?, мм$/i), gasketInner = get(/^Внутренний диаметр(?: прокладки)?, мм$/i);
     if (positive(result.length) && positive(gasketOuter) && positive(gasketInner) && gasketInner < gasketOuter) shape = { kind: "tube", lengthMm: result.length, outerMm: gasketOuter, innerMm: gasketInner };
     else result.issues.push("Не подтверждены наружный/внутренний диаметры и толщина прокладки");
-    result.gasketModels = gasketModels.rows.filter(r => r.componentId === item.id && r.name === field(item, /^Наименование$/i) && r.dn === result.dn && r.execution === field(item, /^Исполнение$/i) && Math.abs(r.geometry.thickness - (result.length ?? 0)) < 1e-5).map(r => ({ pn: r.modelPn, length: r.geometry.thickness, source: `${gasketModels.source}; ${r.source}`, shape: { kind: "mesh", meshUrl: `/model-assets/model-${r.sourceHash}-v1.stl`, modelHash: r.sourceHash, meshBounds: r.geometry.bounds as Bounds, modelPosition: r.geometry.position as Vec3, modelRotation: r.geometry.rotation as Vec3 } }));
+    const pressures = gasketPressures(item);
+    result.gasketModels = gasketModels.rows.filter(r => r.componentId === item.id && r.name === field(item, /^Наименование$/i) &&
+      r.dn === result.dn && r.execution === field(item, /^Исполнение$/i) && Math.abs(r.geometry.thickness - (result.length ?? 0)) < 1e-5)
+      .flatMap(r => [r.modelPn, ...(r.equivalentPns ?? [])].filter(pn => pressures.includes(pn)).map(pn => ({
+        pn, length: r.geometry.thickness, source: [gasketModels.source, r.source, pn !== r.modelPn && r.equivalenceSource].filter(Boolean).join(" "),
+        shape: { kind: "mesh" as const, meshUrl: `/model-assets/model-${r.sourceHash}-v1.stl`, modelHash: r.sourceHash,
+          meshBounds: r.geometry.bounds as Bounds, modelPosition: r.geometry.position as Vec3, modelRotation: r.geometry.rotation as Vec3 }
+      })));
   }
   // This existing reference is specific to the selected valve model, not a generic DN length.
   if (!positive(result.length) && /\b017W\b|\b010[СC]\b|\b012F\b/i.test(item.family)) {

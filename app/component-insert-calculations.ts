@@ -1,10 +1,12 @@
 import { engineeringOperation, registerOperation } from "./engineering/runtime";
+import { saddleStartMm } from "./collector-threaded-outlets";
 import { flangeKinds, positive, THREAD_SIZES, WELD_RATES } from "./collector-calculations";
 import type { InsertPaintingRate } from "./component-painting";
 import type { SensorPressureAcceptance } from "./component-sensor-nipples";
 import { planFlangeBoring, type FlangeBoringPolicy, type FlangeBoringRate, type FlangeBoringOperation } from "./component-flange-boring";
 import { insertVariantSlot, selectInsertVariants } from "./component-insert-variants";
 import { minimumStandardBoltLength } from "./joint-fastener-length";
+import { galvanizedInsertFlangeId, looseFlangeBoringNote } from "./galvanized-insert-flanges";
 
 export type InsertMaterial = "aisi304" | "st20";
 export type InsertConnection = "flanged" | "collar" | "threaded";
@@ -20,6 +22,8 @@ export type InsertPart = {
   thicknessMm: number | null; thread: string | null; threadGender: "male" | "female" | null;
   threadLengthMm?: number | null;
   boreDiameterMm?: number | null;
+  finish?: "galvanized";
+  stockBoreMm?: number;
   requiredPipeOuterDiameterMm?: number;
   supportedPipeOuterDiametersMm?: number[];
   lipOuterDiameterMm?: number | null;
@@ -57,6 +61,7 @@ export type InsertReducerSeatingApproval = { id: string; reducerId: string; redu
 export type InsertEngineering = {
   connectionPairs: Array<{ left: InsertConnection; right: InsertConnection; source: string }> | null;
   flangedEndExclusions?: { dns: number[]; source: string; compactPumpAdapter?: { dn: number; pn: number } };
+  galvanizedLooseFlanges?: boolean;
   straightLength: { model: string; basis: "standard-bolt" | "minimum-bolt"; source: string } | null;
   endRules: InsertEndRule[];
   looseFlangeInBom: { include: boolean; source: string } | null;
@@ -103,7 +108,7 @@ export type InsertCalculation = {
   machining?: FlangeBoringOperation[];
   extension?: { side: "left"; componentId: string | null; lengthMm: number | null };
   /** Nonblocking project assumptions, persisted in the audit but not physical identity. */
-  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "tank-nipple-pressure-check" | "flange-nominal-fit" | "reducer-analogue-length" | "standard-reducer-length"; message: string; source: string }>;
+  assumptions?: Array<{ code: "extension-wall-mismatch" | "sensor-pn25-pressure" | "tank-nipple-pressure-check" | "flange-nominal-fit" | "loose-flange-boring" | "reducer-analogue-length" | "standard-reducer-length"; message: string; source: string }>;
   assemblyDecisions?: Array<{ code: "reducer-flange-seating"; ruleId: string; side: "left" | "right"; depthMm: number; message: string; source: string }>;
   selection?: { slot: string; candidateCount: number; reason: string; source: string; alternatives: Array<{ identityKey: string; componentIds: string[]; complete: boolean }> };
 };
@@ -206,7 +211,8 @@ export function insertPartIdentity(part: InsertPart): string {
     part.lengthMm, part.thicknessMm, part.boreDiameterMm ?? null, part.cylindricalLengthLargeMm ?? null, part.cylindricalLengthSmallMm ?? null, part.thread, part.threadGender, part.standard,
     ...(part.lipOuterDiameterMm == null ? [] : [{ lipOuterDiameterMm: part.lipOuterDiameterMm }]),
     ...(part.compatiblePns ? [{ compatiblePns: [...part.compatiblePns].sort((a, b) => a - b) }] : []),
-    ...(part.threadLengthMm == null ? [] : [{ threadLengthMm: part.threadLengthMm }])]);
+    ...(part.threadLengthMm == null ? [] : [{ threadLengthMm: part.threadLengthMm }]),
+    ...(part.finish ? [{ finish: part.finish, stockBoreMm: part.stockBoreMm }] : [])]);
 }
 
 export function deduplicateInsertParts(parts: InsertPart[]): InsertPart[] {
@@ -240,12 +246,15 @@ function endsFor(dn: number | null, pn: number | null, material: InsertMaterial,
   const collars = selection ? catalog.parts.filter(part => part.kind === "collar" && part.id === selection.componentId
     && part.dn === dn && part.material === material && part.pn === selection.partPn && part.pn >= pn!
     && part.wallThickness === selection.wallThicknessMm && hasSource(selection.source)) : parts.filter(part => connection === "collar" && part.kind === "collar");
-  const flanges = parts.filter(part => part.kind === "looseFlange");
+  const galvanizedId = catalog.engineering.galvanizedLooseFlanges && galvanizedInsertFlangeId(material, dn, pn);
+  const flanges = galvanizedId
+    ? catalog.parts.filter(part => part.id === galvanizedId && part.kind === "looseFlange" && part.finish === "galvanized" && part.pn === pn && part.dn === dn)
+    : parts.filter(part => part.kind === "looseFlange" && !part.finish);
   if (selection && !collars.length) ends.push({ connection: "collar", warnings: [`Нет подтверждённого выбранного воротника ${selection.componentId}: DN${dn}, стенка ${selection.wallThicknessMm} мм, PN${selection.partPn}, для вставки PN${pn}; автоматическая замена другим исполнением запрещена`] });
   for (const part of collars) {
     if (catalog.engineering.looseFlangeInBom?.include === false) ends.push({ connection: "collar", part, warnings: [] });
     else if (flanges.length) for (const looseFlange of flanges) ends.push({ connection: "collar", part, looseFlange, warnings: [] });
-    else ends.push({ connection: "collar", part, warnings: [`Нет свободного фланца DN${dn} PN${pn} ${insertMaterialLabel(material)}`] });
+    else ends.push({ connection: "collar", part, warnings: [galvanizedId ? `Нет оцинкованного свободного фланца ПФСОР Ц DN${dn} PN${pn}` : `Нет свободного фланца DN${dn} PN${pn} ${insertMaterialLabel(material)}`] });
   }
   for (const part of parts.filter(part => part.kind === "threadEnd" && validThreadEnd(part))) ends.push({ connection: "threaded", part, warnings: [] });
   // A missing mating part must be visible rather than silently dropping the base geometry.
@@ -482,7 +491,14 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     if (end.connection === "collar") {
       if (!engineering.looseFlangeInBom || !hasSource(engineering.looseFlangeInBom.source)) warnings.push("Не подтверждено включение свободных фланцев в состав и стоимость");
       // Free flanges never contribute to axial length or a second collar weld.
-      if (engineering.looseFlangeInBom?.include !== false) addPart(`${role}-looseFlange`, end.looseFlange, 1);
+      if (engineering.looseFlangeInBom?.include !== false) {
+        const ring = end.looseFlange;
+        addPart(`${role}-looseFlange`, ring, 1);
+        if (ring?.stockBoreMm && ring.boreDiameterMm) {
+          const message = `Оцинкованный фланец DN${ring.dn} (${endLabel} конец). ${looseFlangeBoringNote(ring.dn, ring.stockBoreMm, ring.boreDiameterMm)}`;
+          assumptions.push({ code: "loose-flange-boring", message, source: ring.source });
+        }
+      }
     }
     const weldedButt = end.connection === "collar" || purchasedStub;
     const tolerance = engineering.weldOuterDiameterTolerance;
@@ -629,6 +645,21 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
             } else warnings.push("Для бокового сгона требуется более длинная основа.");
           } else if (positive(baseLengthMm) && baseLengthMm <= limit) warnings.push("Боковой сгон не помещается посередине основы между резьбой, торцами и посадками концевых деталей.");
         }
+        if (tankNipple && base.geometry === "straight") {
+          addDimension("Ось бокового сгона от торца основной трубы", positive(baseLengthMm) ? baseLengthMm / 2 : null, tankLengthRule);
+          const bore = positive(sensor.outerDiameter) && positive(sensor.wallThickness) && sensor.outerDiameter > 2 * sensor.wallThickness
+            ? Number((sensor.outerDiameter - 2 * sensor.wallThickness).toFixed(9)) : null;
+          addDimension("Диаметр отверстия в стенке под сгон DN25", bore,
+            "Отверстие в ближней стенке по внутреннему диаметру выбранного сгона. " + (sensor.dimensionSources.wallThickness ?? ""));
+          if (bore === null) warnings.push("Для отверстия под сгон DN25 нужны наружный диаметр и толщина стенки сгона.");
+          if (positive(midDiameter) && positive(sensor.outerDiameter) && sensor.outerDiameter <= midDiameter) {
+            const stock = tankNippleLayoutLength(sensor);
+            const projection = stock.value + saddleStartMm(midDiameter, sensor.outerDiameter, 0) - midDiameter / 2;
+            addDimension("Вылет сгона после седловой подрезки", positive(projection) ? projection : null,
+              `От наружной поверхности основной трубы до резьбового торца. Полная длина заготовки ${stock.value} мм. ${stock.source}`);
+            if (!positive(projection)) warnings.push("Длины заготовки сгона DN25 недостаточно для седловой подрезки.");
+          }
+        }
       }
       if (sensor) {
         if (allowedWithWarning(sensor)) {
@@ -648,7 +679,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         }
         if (specification.orientation === "side") {
           const length = tankNippleLayoutLength(sensor);
-          addDimension("Компоновочная длина бокового сгона", length.value, length.source);
+          addDimension("Компоновочная длина бокового сгона", length.value, `Полная длина заготовки до седловой подрезки. ${length.source}`);
         } else if (positive(sensor.lengthMm) && hasSource(sensor.dimensionSources.lengthMm)) {
           addDimension("Справочная длина сгона (не влияет на расчёт вставки)", sensor.lengthMm, sensor.dimensionSources.lengthMm);
         }
@@ -665,7 +696,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
         }
       }
     }
-    weld("sensor-weld", specification?.orientation === "side" ? "Приварка бокового сгона DN25 для мембранного бака" : "Приварка сгона", 1, sensor?.outerDiameter ?? null, "collector-calculations.ts: πD на приварной сгон");
+    weld("sensor-weld", specification?.orientation === "side" ? "Приварка бокового сгона DN25 для мембранного бака" : "Приварка сгона", 1, sensor?.outerDiameter ?? null, specification?.orientation === "side" ? "Седловое соединение по наружной поверхности трубы. В стоимость входит один шов πD по наружному диаметру сгона." : "collector-calculations.ts: πD на приварной сгон");
     addDimension("Наружный диаметр сгона", sensor?.outerDiameter ?? null, sensor?.dimensionSources.outerDiameter ?? null);
   }
   if (base.kind === "pipe") addDimension("Длина трубы", baseLengthMm, pipeLengthSource);

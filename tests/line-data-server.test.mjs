@@ -43,6 +43,31 @@ test("geometry endpoint is read-only, authenticated, full-only and does not requ
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM component_insertions").get().n,before);
 });
 
+test("line geometry includes published M12 stock used by the pump flange specification", async () => {
+  const { readFrameCatalog } = await loadTs(new URL("../app/frame-calculation/catalog-store-server.ts", import.meta.url), replacements);
+  const current = await readFrameCatalog();
+  const source = JSON.parse(await readFile(new URL("../data/frame-fasteners-import.json", import.meta.url), "utf8"));
+  const bolt = source.items.find(item => item.id === "frame-hardware-bolt-m12-55");
+  const published = "line-test-m12";
+  sqlite.prepare("INSERT INTO frame_catalog_versions(id,payload,author) VALUES(?,?,?)")
+    .run(published, JSON.stringify([bolt]), "test");
+  const setVersion = sqlite.prepare("UPDATE frame_catalog_state SET version=?,revision=? WHERE id=1");
+  try {
+    const before = await (await api.POST(request([bolt.id]))).json();
+    setVersion.run(published, current.revision + 1);
+    const response = await api.POST(request([bolt.id]));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.deepEqual(data.issues, []);
+    assert.ok(data.items[bolt.id]);
+    assert.deepEqual(data.fasteners.items.filter(item => item.id === bolt.id).map(item => [item.kind, item.diameter, item.length]),
+      [["bolt", 12, 55]]);
+    assert.notEqual(data.revision, before.revision);
+  } finally {
+    setVersion.run(current.version, current.revision);
+  }
+});
+
 test("geometry endpoint serves real pipe wall data without inventing cut length or trusting request geometry", async () => {
   const part = globalThis.__lineServer.catalog.parts.find(p => p.kind === "pipe" && p.wallThickness && p.outerDiameter);
   const response = await api.POST(request([part.id]));assert.equal(response.status,200);

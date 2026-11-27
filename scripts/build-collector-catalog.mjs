@@ -7,7 +7,7 @@ import { mergeSealingSupplement } from "./sealing-supplement.mjs";
 import { mergeInstrumentValve } from "./instrument-valve-supplement.mjs";
 import { mergeReducerDimensions } from "./reducer-dimensions-supplement.mjs";
 import { mergeCollarDimensions } from "../app/component-collar-dimensions.ts";
-import { mergeFlangeDimensions } from "../app/flange-dimensions.ts";
+const { mergeFlangeDimensions } = await loadTs(new URL("../app/flange-dimensions.ts", import.meta.url));
 import { mergeSensorNipples } from "../app/component-sensor-nipples.ts";
 import { mergePipePainting } from "./pipe-painting-supplement.mjs";
 import { mergeCadDimensions } from "../app/component-cad-dimensions.ts";

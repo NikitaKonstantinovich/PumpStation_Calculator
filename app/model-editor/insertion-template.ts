@@ -7,8 +7,9 @@ import { stampedShape, stampMissing } from "./stamped-flanges";
 import projectFittings from "../../data/dn65-project-fittings.json";
 import type { ConnectionPoint, InsertionGeometry, InsertionPiece, InsertionShape, InsertionTemplate } from "./insertion-types";
 import { eccentricOffset } from "./eccentric-offset";
+import { fitInsertionTakeoff, INSERTION_SADDLE_NOTE } from "./insertion-takeoff";
 
-export const INSERTION_3D_RULE_VERSION = 4;
+export const INSERTION_3D_RULE_VERSION = 6;
 export { INSERTION_SENSOR_LENGTH_MM };
 export const INSERTION_3D_DECISIONS = "Свободный фланец виден как вспомогательная деталь. Эксцентриситет по одной прямой наружной образующей. При угле 0° ровная сторона сверху, скос снизу.";
 export type InsertModelBinding = { hash: string; bounds: Bounds; rotation: Vec3; position: Vec3; source: string };
@@ -64,7 +65,8 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   const wallSmall = base.wallThicknessSmall;
   const smallInner = row.geometry === "straight" ? inner : positive(wallSmall) && d > 2 * wallSmall ? d - 2 * wallSmall : undefined;
   const body = add("base", base, [al, 0, 0], [0, 0, 0], { kind: row.geometry === "straight" ? "tube" : "reducer-outline", lengthMm: B, outerMm: D, innerMm: inner, smallOuterMm: d, smallInnerMm: smallInner, offset }, row.geometry === "straight" && inner ? "parametric" : "outline");
-  if (!applyModel(body, base) && row.geometry !== "straight") warnings.push(`${base.id}: точной CAD-модели нет; показана компоновочная оболочка по торцам и длине, без подтверждения профиля и скруглений.`);
+  const tankTakeoff = cfg.sensor?.requested && cfg.sensor.dn === 25 && cfg.sensor.orientation === "side";
+  if (!tankTakeoff && !applyModel(body, base) && row.geometry !== "straight") warnings.push(`${base.id}: точной CAD-модели нет; показана компоновочная оболочка по торцам и длине, без подтверждения профиля и скруглений.`);
   if (!inner || !smallInner) issues.push(`${base.id}: не подтверждена толщина стенки для полной геометрии основы.`);
   body.ports = [point("left-weld", [0, 0, 0], [-1, 0, 0], row.dnLarge, "weld", body.source, "weld"), point("right-weld", [B, offset[1], offset[2]], [1, 0, 0], row.dnSmall ?? row.dnLarge, "weld", body.source, "weld")];
   const ends = [{ side: "left", c: cfg.left, axial: al, dn: row.dnLarge, od: D, origin: [0, 0, 0] as Vec3, rotation: [0, 0, 0] as Vec3, axis: [-1, 0, 0] as Vec3 }, { side: "right", c: cfg.right, axial: ar, dn: row.dnSmall ?? row.dnLarge, od: d, origin: [L, offset[1], offset[2]] as Vec3, rotation: [0, 0, 180] as Vec3, axis: [1, 0, 0] as Vec3 }];
@@ -136,9 +138,9 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
     const bodyRadius = (D + d) / 4;
     const center: Vec3 = [al + B / 2, offset[1] / 2 + axis[1] * bodyRadius, offset[2] / 2 + axis[2] * bodyRadius];
     const tube = add("sensor-nipple", nipple, center, tank ? [0, 0, 90] : [0, -90, 0], nipple && positive(nipple.outerDiameter) && positive(length) ? { kind: "tube", lengthMm: length, outerMm: nipple.outerDiameter, ...(threaded ? { innerMm: nipple.outerDiameter - 2 * wall, thread: { pitchMm: 25.4 / (tank ? 11 : 14), lengthMm: Math.min(18, length / 2), depthMm: Math.min(.9, wall * .45) } } : {}) } : { kind: "marker" }, "outline");
-    tube.source += tank ? ". Боковой сгон DN25 для мембранного бака от 50 л. Монтажный вылет отсчитывается от наружной поверхности основы до торца сгона. Профиль сварного шва и глубина вварки относятся к изготовлению." : ". Сгон DN15 направлен вверх.";
+    tube.source += tank ? `. Боковой сгон DN25 для мембранного бака от 50 л. ${INSERTION_SADDLE_NOTE}` : ". Сгон DN15 направлен вверх.";
     if (tank && nipple) tube.source += positive(nipple.pn) ? ` Каталожное исполнение сгона PN${nipple.pn}.` : " PN сгона в каталоге не указан.";
-    if (tankLength) tube.source += ` Компоновочная длина ${tankLength.value} мм. ${tankLength.source}`;
+    if (tankLength) tube.source += ` Длина заготовки ${tankLength.value} мм. ${tankLength.source}`;
     tube.source += ` Наружная резьба ${thread}, компоновочный винтовой профиль.`;
     const projection = positive(length) ? length : 0;
     const outlet = point(purpose, [center[0], center[1] + axis[1] * projection, center[2] + axis[2] * projection], axis, dn, "threaded", tube.source, purpose);
@@ -162,8 +164,11 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   }
   // Conservative envelope for fitting the camera; never used as the finished axial length.
   const radius = Math.max(D / 2, ...pieces.map(p => (p.shape.lipOuterMm ?? p.shape.outerMm ?? 0) / 2));
-  const bounds: Bounds = [0, Math.min(0, offset[1]) - radius, Math.min(0, offset[2]) - radius, L, Math.max(Math.max(0, offset[1]) + radius, ...ports.map(p => p.point[1])), Math.max(radius + Math.max(0, offset[2]), ...ports.map(p => p.point[2] + (p.purpose === "sensor" ? 15 : 0)))];
-  return { version: 1, geometry: { version: 1, ruleVersion: INSERTION_3D_RULE_VERSION, kind: row.geometry, baseLengthMm: B, totalLengthMm: L, eccentricAngleDeg: angle, pieces, ports, joints, bounds }, source: { recordId: record?.id ?? null, identityKey: row.identityKey, revision: record?.revision ?? 0, name: row.name, pn, material, price: row.price }, status: issues.length ? "incomplete" : "layout", issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
+  const bounds: Bounds = [0, Math.min(0, offset[1]) - radius, Math.min(0, offset[2]) - radius, L, Math.max(0, offset[1]) + radius, Math.max(radius + Math.max(0, offset[2]), ...ports.map(p => p.point[2] + (p.purpose === "sensor" ? 15 : 0)))];
+  const geometry: InsertionGeometry = { version: 1, ruleVersion: INSERTION_3D_RULE_VERSION, kind: row.geometry, baseLengthMm: B, totalLengthMm: L, eccentricAngleDeg: angle, pieces, ports, joints, bounds };
+  if (tankTakeoff && !fitInsertionTakeoff(geometry)) issues.push("По размерам основы и сгона DN25 невозможно построить седловую врезку со сквозным проходом.");
+  bounds[4] = Math.max(bounds[4], ...ports.map(p => p.point[1]));
+  return { version: 1, geometry, source: { recordId: record?.id ?? null, identityKey: row.identityKey, revision: record?.revision ?? 0, name: row.name, pn, material, price: row.price }, status: issues.length ? "incomplete" : "layout", issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
 }
 
 /** Only physical data participates: a price/name/source-record revision change must reuse geometry. */

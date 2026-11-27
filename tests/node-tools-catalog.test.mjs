@@ -8,6 +8,19 @@ import { basename, dirname, join, resolve } from "node:path";
 import { readCatalogSnapshot, nodeCatalogService } from "../services/local-storage/node-catalog.mjs";
 import { catalogSnapshotCache } from "../services/local-storage/node-catalog-cache.mjs";
 import { loadTs } from "./load-ts.mjs";
+import { applyCdmCatalogScope } from "../app/cdm-catalog.mjs";
+
+test("old snapshots exclude oval CDM executions and their issues while preserving round siblings and other series", () => {
+  const item=(id,series,type)=>({variantId:id,pump:{id,manufacturer:"CNP",series,inlet:{connection_type:type},outlet:{connection_type:type}}});
+  const snapshot={items:[item("oval","CDM","oval_flange"),item("round","CDM","flanged"),item("other","CDMF","oval_flange")],
+    issues:[{variantId:"oval"},{variantId:"other"}],status:"ready"};
+  const scoped=applyCdmCatalogScope(snapshot);
+  assert.deepEqual(scoped.items.map(i=>i.variantId),["round","other"]);
+  assert.deepEqual(scoped.issues,[{variantId:"other"}]);
+  assert.equal(snapshot.items.length,3);
+  assert.equal(applyCdmCatalogScope(scoped),scoped);
+  assert.equal(applyCdmCatalogScope({...snapshot,items:[snapshot.items[0]]}).status,"empty");
+});
 
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), "pumpstation-node-catalog-")), path = join(directory, "catalog.sqlite");
@@ -619,13 +632,105 @@ async function serverFixture() {
     class Statement {constructor(query,params=[]){this.query=query;this.params=params;}bind(...params){return new Statement(this.query,params);}async first(){return sql.prepare(this.query).get(...this.params)??null;}async all(){return{results:sql.prepare(this.query).all(...this.params)};}async run(){return{meta:{changes:sql.prepare(this.query).run(...this.params).changes}};}}
     const state={db:{prepare:query=>new Statement(query),async batch(statements){sql.exec("BEGIN");try{const result=[];for(const statement of statements)result.push(await statement.run());sql.exec("COMMIT");return result;}catch(e){sql.exec("ROLLBACK");throw e;}}},service:undefined};
     globalThis[unique]=state;
-    const base=new URL("../app/",import.meta.url),server=await loadTs(new URL("node-tools/catalog-server.ts",base),{
+    const base=new URL("../app/",import.meta.url),replacements={
       [new URL("auth-server.ts",base).href]:`export const db=()=>globalThis.${unique}.db;`,
       [new URL("node-tools/catalog-binding-server.ts",base).href]:`export const catalogService=()=>globalThis.${unique}.service;`
-    });
-    return {server,state,sql,snapshot:readCatalogSnapshot(f.path),async close(){delete globalThis[unique];sql.close();await f.close();}};
+    };
+    const server=await loadTs(new URL("node-tools/catalog-server.ts",base),replacements);
+    return {server,state,sql,snapshot:readCatalogSnapshot(f.path),manualStore:()=>loadTs(new URL("manual-pump-server.ts",base),replacements),async close(){delete globalThis[unique];sql.close();await f.close();}};
   } catch(e) {delete globalThis[unique];sql.close();await f.close();throw e;}
 }
+
+test("saved manual pumps participate in both circuits and edits reach only new catalogue pins", async () => {
+  const f = await serverFixture();
+  try {
+    f.state.service = { fetch: async url => Response.json(new URL(url).pathname === "/version"
+      ? { sourceId: f.snapshot.sourceId, id: f.snapshot.id } : f.snapshot) };
+    const original = await f.server.catalogSnapshot();
+    const { saveManualPump } = await f.manualStore();
+    const data = { model: "Модель", manufacturer: "Ручной ввод", series: "Серия", type: "vertical_multistage",
+      curve: "0; 45\n10; 30\n20; 0", price: "50", priceCurrency: "RUB", article: "Р-1" };
+    const saved = await saveManualPump("admin", { data });
+    for (const fields of [{ model: "Неактивный", active: false }, { model: "Подбор отключён", selectable: false },
+      { model: "Без кривой", curve: "" }, { model: "Канализационный", medium: "wastewater" }]) {
+      await saveManualPump("admin", { data: { ...data, ...fields } });
+    }
+    const pin = await f.server.catalogVersion();
+    assert.notEqual(pin, original.id);
+    const snapshot = await f.server.catalogSnapshot(pin);
+    assert.deepEqual(await f.server.catalogSnapshot(), snapshot);
+    assert.equal(await f.server.catalogVersion(), pin);
+    assert.deepEqual(snapshot.items.slice(0, original.items.length), original.items);
+    const manual = snapshot.items.find(item => item.variantId === saved.pump.id);
+    assert.deepEqual(manual.pump, saved.pump);
+    assert.equal(manual.frequencyHz, null);
+    assert.ok(manual.curveSetId);
+
+    const { executePumpOperation, validatePumpSelection } = await loadTs(new URL("../app/node-tools/pump-runtime.ts", import.meta.url));
+    function select(snapshot, contour, filters = {}) {
+      const context = { resources: { pump_catalog_v2: snapshot } };
+      const run = (operation, inputs) => executePumpOperation({ id: operation, operation }, inputs, context).value;
+      const catalog = run("pump.catalog", { source: snapshot.sourceId });
+      const request = { contour, requireVerticalPump: contour === "secondary", flowRate: 10, head: 30, staticHead: 0, workingPumpCount: 1, medium: "water" };
+      const filtered = run("pump.filter", { catalog, request, ...filters });
+      const reserved = run("pump.reserve", { candidates: filtered, minimum: -5 });
+      const measured = run("pump.measure", { candidates: reserved, pricing: {} });
+      return run("pump.rank", { candidates: measured, mode: "price", limit: 100 });
+    }
+    for (const contour of ["main", "secondary"]) {
+      const ranked = select(snapshot, contour);
+      assert.deepEqual(ranked.rows.map(row => row.variantId), [saved.pump.id, "variant-one", "variant-two"]);
+      assert.deepEqual(ranked.rows[0].candidate.point, ranked.rows[1].candidate.point);
+      assert.equal(ranked.rows[0].purchasePriceRub, 50);
+      assert.equal(validatePumpSelection(ranked, { variantId: saved.pump.id, snapshotId: pin, requestKey: ranked.requestKey }).valid, true);
+      assert.deepEqual(select(snapshot, contour, { manufacturer: data.manufacturer }).rows.map(row => row.variantId), [saved.pump.id]);
+    }
+
+    await saveManualPump("admin", { id: saved.pump.id, revision: saved.revision, data: { ...data, selectable: false } }, true);
+    const updated = await f.server.catalogSnapshot();
+    assert.notEqual(updated.id, pin);
+    assert.equal(await f.server.catalogVersion(), updated.id);
+    assert.ok(select(updated, "main").rows.every(row => row.variantId !== saved.pump.id));
+    f.state.service = undefined;
+    assert.deepEqual(await f.server.catalogSnapshot(original.id), original);
+    assert.deepEqual(await f.server.catalogSnapshot(pin), snapshot);
+    const pinned = await f.server.pinnedCatalogPumps(pin, [saved.pump.id, "variant-one"]);
+    assert.deepEqual(pinned.get(saved.pump.id), saved.pump);
+    assert.deepEqual(pinned.get("variant-one"), original.items.find(item => item.variantId === "variant-one").pump);
+    assert.equal(await f.server.catalogSnapshot(original.id, original), original);
+    assert.equal(await f.server.catalogSnapshot(pin, snapshot), snapshot);
+    for (const archive of [original.id, pin]) {
+      f.sql.exec("SAVEPOINT append_chunk");
+      f.sql.prepare("INSERT INTO node_catalog_chunks(snapshot_id,ordinal,payload) SELECT ?,max(ordinal)+1,'[{}]' FROM node_catalog_chunks WHERE snapshot_id=?").run(archive,archive);
+      await assert.rejects(() => f.server.catalogSnapshot(pin, snapshot), error => error.status === 503);
+      f.sql.exec("ROLLBACK TO append_chunk; RELEASE append_chunk");
+    }
+  } finally { await f.close(); }
+});
+
+test("a first catalogue pin includes existing manual entries even with an empty imported source", async () => {
+  const f = await serverFixture();
+  try {
+    const empty = { ...f.snapshot, id: "e".repeat(64), status: "empty", items: [] };
+    f.state.service = { fetch: async url => Response.json(new URL(url).pathname === "/version"
+      ? { sourceId: empty.sourceId, id: empty.id } : empty) };
+    const { saveManualPump } = await f.manualStore();
+    const { pump } = await saveManualPump("admin", { data: { model: "Ручной насос", curve: "0; 40\n20; 10" } });
+    const pin = await f.server.catalogVersion();
+    const snapshot = await f.server.catalogSnapshot(pin);
+    assert.notEqual(pin, empty.id);
+    assert.equal(snapshot.status, "ready");
+    assert.deepEqual(snapshot.items.map(item => item.pump), [pump]);
+    assert.equal((await f.server.catalogSnapshot(empty.id)).status, "empty");
+
+    const prepare = f.state.db.prepare;
+    f.state.db.prepare = sql => sql.includes("FROM manual_pumps")
+      ? { all: async () => ({ success: false }) } : prepare(sql);
+    await assert.rejects(() => f.server.catalogVersion(), error => error.status === 503);
+    await assert.rejects(() => f.server.catalogSnapshot(), error => error.status === 503);
+    assert.deepEqual(await f.server.catalogSnapshot(pin), snapshot);
+  } finally { await f.close(); }
+});
 
 test("historic CHLF pins resolve CHLF(T) across catalogue and spacing without rewriting stored variants", async () => {
   const f = await serverFixture();

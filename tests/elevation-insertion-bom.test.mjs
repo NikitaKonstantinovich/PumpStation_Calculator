@@ -171,3 +171,32 @@ test("a welded DN25 offset transfers the purchased thread to the ball valve and 
     }
   }
 });
+
+test("routing an extended eccentric outlet transfers only its own end and butt weld to the insertion", () => {
+  const primary = {working:2,reserve:0,spacing:500,dn:80,pn:16,connection:"flanged",flow:60};
+  const config = {type:"suction",eccentric:true,material:"st20",dn:125,pn:16,connection:"flanged",stationType:"fire",jockey:true,
+    primary,secondary:{...primary,dn:25,working:1,reserve:1,spacing:400,flow:3,connection:"threaded"}};
+  const base = calculateCollector(config,db.collectorCatalog);
+  const get = (calc,role) => calc.bom.find(b=>b.role === role);
+  const original = db.collectorCatalog.components.find(c=>c.id === get(base,"branch2-pipe").componentId);
+  const fittings = elevationInsertionFittings(db,{...request,side:"suction",branchDn:25,valveDn:25,collectorCalculation:base});
+  assert.equal(fittings.pipe.componentId,get(base,"branch2-extension").componentId);
+  const insertion = forRoute(fittings,185,60);
+  assert.equal(insertion.parts.find(r=>r.role==="threadEnd").componentId,original.id);
+  assert.ok(insertion.parts.find(r=>r.role==="weld-threadEnd").cost > 0);
+  for (const count of [1,2]) {
+    const intact = 2-count, cutMm = 66.75*count;
+    const adjust = c=>reallocateElevationCollectorTerminals(c,{2:count},config,{}, {original,fittings,cutMm});
+    const installed = adjust(base);
+    assert.deepEqual(installed,adjust(installed));
+    near(get(installed,"branch2-extension")?.quantity ?? 0,intact*.067);
+    near(get(installed,"branch2-weld-stub").quantity,cutMm/1000);
+    near(get(installed,"branch2-pipe")?.quantity ?? 0,intact);
+    near(get(installed,"painting-branch2").quantity,(intact*105+cutMm)/1000);
+    const butt = installed.welds.find(w=>w.role==="branch2-thread-weld");
+    assert.equal(butt?.count ?? 0,intact);
+    near(butt?.lengthMm ?? 0,2*Math.PI*fittings.outerDiameterMm*intact);
+    near(installed.welds.find(w=>w.role==="branch2-joint").lengthMm,2*1.4*Math.PI*fittings.outerDiameterMm);
+    near(get(installed,"welding").cost,installed.welds.reduce((sum,w)=>sum+w.cost,0));
+  }
+});

@@ -9,6 +9,25 @@ const { createProject } = await loadTs(new URL("app/project-config.ts", root));
 const pumps = JSON.parse(await readFile(new URL("public/pumps.json", root), "utf8"));
 const profiles = JSON.parse(await readFile(new URL("public/model-assets/manifest.json", root), "utf8"));
 const none = { version: 1, profiles: {} };
+test("CDM120 keeps its registered STEP when the drawing identifies both symmetric faces", async () => {
+  const id = "CNP:CDM:1100104957";
+  const { profile, ...record } = JSON.parse(await readFile(new URL("data/prepared-pump-cad-models.json", root), "utf8")).models[id];
+  const port = { dn:125, axis_height_mm:180, face_to_face_mm:380, layout:"inline_opposed", installation_source:"CDM_CDMF_220626.pdf, стр. 67" };
+  const pump = {...record,id,power:record.powerKw,type:"vertical_multistage",inlet:port,outlet:port};
+  const result = resolveStationPumpLayout(pump,profile);
+  assert.equal(result.info.envelope,"cad");
+  assert.deepEqual(result.ports.map(p => p.id),["inlet","outlet"]);
+  assert.match(result.note,/по схеме каталога/);
+  const project = createProject();
+  Object.assign(project.entities["system-input"],{selectedPumpId:id,workingPumpCount:1,reservePumpCount:0});
+  const scene = model.buildAssembly(project,[pump],none).components.find(c=>c.kind==="pump");
+  assert.equal(scene.meshUrl,profile.meshUrl);
+  assert.deepEqual(scene.ports.map(p=>p.id),["inlet","outlet"]);
+  const shifted = profile.ports.map((p,i) => i ? {...p,point:[p.point[0]+1,0,0]} : p);
+  for (const wrong of [{...profile,ports:shifted},{...profile,sourceHash:"0".repeat(64)}]) {
+    assert.notEqual(resolveStationPumpLayout(pump,wrong).info.envelope,"cad");
+  }
+});
 test("CDM10-4 recovers confirmed roles from the same STEP even when sold as a model reference", async () => {
   const data = JSON.parse(await readFile(new URL("data/prepared-pump-cad-models.json", root), "utf8"));
   const { profile } = data.models["CNP:CDM:1100092298"];

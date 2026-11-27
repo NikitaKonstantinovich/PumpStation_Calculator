@@ -1,5 +1,6 @@
 import { db } from "../auth-server";
 import { INITIAL_VERSION, type Publication } from "./runtime";
+import { upgradeCollectorFlowProgram } from "./collector-flow-formulas";
 export class GraphError extends Error {
   constructor(message: string, readonly status = 400, readonly location?: {
     diagram: string;
@@ -36,7 +37,7 @@ export async function readProgram(id?: string | null): Promise<Publication> {
   }
   if (!row) throw new GraphError("Версия инженерного графа отсутствует.", 404);
   if (cached && row.id === cached.id) return cached.program;
-  const program = JSON.parse(row.program) as Publication;
+  const program = upgradeCollectorFlowProgram(JSON.parse(row.program) as Publication);
   lastPublication.set(database, { id: row.id, program });
   return program;
 }

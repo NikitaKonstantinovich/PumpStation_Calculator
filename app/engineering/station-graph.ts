@@ -1,4 +1,5 @@
 import { ROOT } from "./hierarchy";
+import { collectorFlowFormulas, upgradeCollectorFlowDocument } from "./collector-flow-formulas";
 import { makeField, type DataKind, type Diagram, type Document, type Field, type NodeType, type Signature } from "./schema";
 type Section = NonNullable<NodeType["section"]>;
 type Ref = string;
@@ -55,7 +56,7 @@ export const endpointInputs: Record<string, string[]> = {
   specificationLineTotal: ["item"]
 };
 export function installStation(doc: Document, sigs: Signature[], defaults: Document) {
-  if (doc.diagrams.some(g => g.id === ROOT)) return doc;
+  if (doc.diagrams.some(g => g.id === ROOT)) return upgradeCollectorFlowDocument(doc);
   const types = [...doc.types],
     diagrams = doc.diagrams.map(g => ({
       ...g
@@ -434,6 +435,7 @@ export function installStation(doc: Document, sigs: Signature[], defaults: Docum
     const s = sig("collectorFlow"),
       q1 = f("q1", "Расход первого контура", "flow", "number", "м³/ч"),
       q2 = as(q1, "q2", "Расход второго контура"),
+      // Existing diagrams may still link the fireSuction output to other rules.
       flag = f("fireSuction", "Пожарный всас", "flag", "boolean"),
       both = as(flag, "both"),
       sum = as(flag, "sum"),
@@ -450,10 +452,8 @@ export function installStation(doc: Document, sigs: Signature[], defaults: Docum
     }, 330, 30);
     const q = as(q1, "flow"),
       label = as(mode, "label");
-    b.rule("combine", "Активные контуры, сумма или максимум", [q1, q2, flag, both, sum, mode], [q, label], {
-      flow: "if(!finite(q1) || q1 <= 0, null, if(if(fireSuction,sum,both),if(!finite(q2) || q2 <= 0,null,if(sum,q1+q2,max(q1,q2))),q1))",
-      label: 'if(fireSuction,if(sum,"Оба контура одновременно","Только пожарный контур"),if(both,mode,"Расчёт по первому контуру"))'
-    }, Object.fromEntries([q1, q2, flag, both, sum, mode].map(f => [f.key, "circuits." + f.key])), 630, 90);
+    b.rule("combine", "Активные контуры, сумма или максимум", [q1, q2, flag, both, sum, mode], [q, label], collectorFlowFormulas,
+      Object.fromEntries([q1, q2, flag, both, sum, mode].map(f => [f.key, "circuits." + f.key])), 630, 90);
     b.rule("output", "Расход коллектора", [q, label], [s.result], {
       value: 'set(set(object(),"flow",flow),"mode",label)'
     }, {

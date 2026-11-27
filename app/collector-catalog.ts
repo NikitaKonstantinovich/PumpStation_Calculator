@@ -1,5 +1,9 @@
-import type { CollectorCatalog, CollectorComponent, ComponentKind } from "./collector-calculations";
-import { selectJointFasteners } from "./line-spec-parts";
+import type { CollectorCatalog, CollectorComponent, CollectorValveBolt, ComponentKind } from "./collector-calculations";
+import { itemName, price, selectJointFasteners } from "./line-spec-parts";
+import type { AssemblyComponent } from "./suction-catalog";
+import { catalogPressures, readFlangeDimensions } from "./flange-dimensions";
+import flangeDimensions from "../data/flange-dimensions.json";
+import { galvanizedFlangeModel, galvanizedInsertFamily, galvanizedInsertFlangeId, looseFlangeBoringNote } from "./galvanized-insert-flanges";
 import fastenerReference from "./suction-fasteners.json";
 import { readPipePaintingRates } from "./component-painting.ts";
 import { collectorThreadEnds } from "./collector-threaded-outlets";
@@ -44,9 +48,18 @@ export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
   }
   // Only flanged branches use the 017W hardware references.
   const valveBolts: NonNullable<CollectorCatalog["valveBolts"]> = [];
-  for (const material of ["st20", "aisi304"] as const) for (const { dn, pn, wafer017WLength } of fastenerReference) {
-    const selected = selectJointFasteners(data, material, dn, pn, { gaskets: 0, thickness: wafer017WLength, allowStudFallback: true });
-    if (!selected) continue;
+  for (const material of ["st20", "aisi304"] as const) for (const ref of fastenerReference) {
+    const bolt = collectorValveBolt(data, material, ref);
+    if (bolt) valveBolts.push(bolt);
+  }
+  return withCollectorGalvanizedFlanges({ version: `collector:v7:pfsor:${data.source.sha256}:${data.source.importedAt}`, threadEndsIncluded: true, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) }, data);
+}
+
+type HardwareSource = { items: AssemblyComponent[]; source?: BindingCatalog["source"] };
+
+function collectorValveBolt(data: HardwareSource, material: CollectorValveBolt["material"], { dn, pn, wafer017WLength }: typeof fastenerReference[number], looseFlangeId?: string): CollectorValveBolt | null {
+    const selected = selectJointFasteners(data, material, dn, pn, { gaskets: 0, thickness: wafer017WLength, allowStudFallback: true }, undefined, undefined, looseFlangeId);
+    if (!selected) return null;
     const warnings = [...selected.warnings], label = `Затвор 017W DN${dn} PN${pn} ${material === "st20" ? "СТ20" : "AISI304"}`;
     if (!selected.stack.thickness || selected.stack.thickness <= 0) warnings.push(`${label}: отсутствует длина корпуса затвора`);
     if (!selected.nutWidth) warnings.push(`${label}: нет размера гайки М${selected.diameter}`);
@@ -55,8 +68,32 @@ export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
     if (!selected.standardLength) warnings.push(`${label}: нет подходящего болта или шпильки М${selected.diameter}`);
     const fastener = selected.stack.fastener === "stud" ? "stud" : "bolt";
     const mounting = fastener === "stud" ? "шпилька, гайка и шайба с каждого конца, выступ резьбы по 5 мм" : "болт, гайка, шайба, выступ резьбы 5 мм";
-    valveBolts.push({ dn, pn, material, model: "017W", fastener, length: selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
-      source: `${label}; ${selected.source}; без прокладок у затвора; ${mounting}; крепёж: ${selected.bolt?.id ?? "не найден"}`, warnings: [...new Set(warnings)] });
+    return { dn, pn, material, model: "017W", fastener, length: selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
+      source: `${label}; ${selected.source}; без прокладок у затвора; ${mounting}; крепёж: ${selected.bolt?.id ?? "не найден"}`, warnings: [...new Set(warnings)] };
+}
+
+/** Pinned station catalogues keep the original product cards and their own prices. */
+export function withCollectorGalvanizedFlanges(catalog: CollectorCatalog, data: HardwareSource): CollectorCatalog {
+  if (catalog.galvanizedValveBolts) return catalog;
+  const press = data.items.filter(item => item.family === galvanizedInsertFamily && item.catalogId === "фланцы");
+  const pressures = catalogPressures(press);
+  const rings: CollectorComponent[] = [];
+  for (const item of press) {
+    const pn = pressures.get(item.id) ?? null;
+    const stock = galvanizedFlangeModel(item, pn, data.source?.sha256);
+    if (!stock || stock.pumpSide) continue;
+    const verified = readFlangeDimensions(item, pn, flangeDimensions, data.source?.sha256);
+    if (verified.warnings.length || !verified.dimensions.boreDiameterMm) continue;
+    const boring = looseFlangeBoringNote(stock.dn, stock.stockBoreMm, verified.dimensions.boreDiameterMm);
+    rings.push({ id: item.id, kind: "looseFlange", material: "st20", dn: stock.dn, pn, name: itemName(item),
+      price: price(item), outerDiameter: null, innerDiameter: null, source: [item.id, boring].filter(Boolean).join(" · ") });
   }
-  return { version: `collector:v6:branch-connection:${data.source.sha256}:${data.source.importedAt}`, threadEndsIncluded: true, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) };
+  const galvanizedValveBolts: CollectorValveBolt[] = [];
+  for (const ref of fastenerReference) {
+    const ring = galvanizedInsertFlangeId("aisi304", ref.dn, ref.pn);
+    if (!ring) continue;
+    const bolt = collectorValveBolt(data, "aisi304", ref, ring);
+    if (bolt) galvanizedValveBolts.push(bolt);
+  }
+  return { ...catalog, components: [...catalog.components, ...rings], galvanizedValveBolts };
 }

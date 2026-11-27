@@ -5,14 +5,22 @@ import { flangeHoleCenters } from "./flange-hole-pattern";
 import { PIPE_APPEARANCE } from "./pipe-appearance";
 import { threadedTubeMesh } from "./threaded-tube";
 import { stampedPart } from "./stamped-flanges";
+import { collectorMetal, type MetalMesh } from "./collector-mesh";
+import { insertionTakeoff, insertionTankOutlet } from "./insertion-takeoff";
 
-export function ringGeometry(shape: InsertionShape): THREE.BufferGeometry {
+function ringProfile(shape: InsertionShape) {
   const s = new THREE.Shape(), radius = shape.outerMm! / 2;
   s.absarc(0, 0, radius, 0, Math.PI * 2, false);
   const hole = (x: number, y: number, r: number) => { const p = new THREE.Path(); p.absarc(x, y, r, 0, Math.PI * 2, true); s.holes.push(p); };
   if (shape.innerMm) hole(0, 0, shape.innerMm / 2);
   for (const p of flangeHoleCenters(shape)) hole(-p[2], p[1], shape.boltHoleMm! / 2);
-  return new THREE.ExtrudeGeometry(s, { depth: shape.lengthMm!, bevelEnabled: false, steps: 1, curveSegments: 32 }).rotateY(Math.PI / 2);
+  return s;
+}
+export function flangeFaceGeometry(shape: InsertionShape): THREE.BufferGeometry {
+  return new THREE.ShapeGeometry(ringProfile(shape),32).rotateY(Math.PI/2);
+}
+export function ringGeometry(shape: InsertionShape): THREE.BufferGeometry {
+  return new THREE.ExtrudeGeometry(ringProfile(shape), { depth: shape.lengthMm!, bevelEnabled: false, steps: 1, curveSegments: 32 }).rotateY(Math.PI / 2);
 }
 
 /** Revolved annulus with two planar weld faces. Local inlet tangent is +X, outlet turns toward +Z. */
@@ -52,7 +60,7 @@ function reducer(s: InsertionShape): THREE.BufferGeometry {
 export function disposeInsertionObject(object: THREE.Object3D) {
   object.traverse(o => { if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose(); } });
 }
-export function pieceObject(p: InsertionPiece): THREE.Group {
+export function pieceObject(p: InsertionPiece, metal?: MetalMesh): THREE.Group {
   const group = new THREE.Group(), stock = stampedPart(p.shape);
   // Show the verified mounting envelope while the pressed profile loads.
   const s: InsertionShape = stock ? {kind:"flange",...stock.dimensions} : p.shape.stampedHash ? {kind:"marker"} : p.shape;
@@ -61,6 +69,7 @@ export function pieceObject(p: InsertionPiece): THREE.Group {
   const openTube = s.kind === "tube" && p.fidelity === "outline" && !s.innerMm;
   const pipeBody = (s.kind === "tube" || s.kind === "elbow" || s.kind === "reducer-outline") && p.fidelity !== "missing" && !openTube;
   const mat = new THREE.MeshStandardMaterial({ ...(pipeBody ? PIPE_APPEARANCE : { color: outline ? 0xd1a24c : p.auxiliary ? 0x6d8ba0 : 0xaabdc6, metalness: .35, roughness: .5 }), side: THREE.DoubleSide, transparent: outline && !pipeBody, opacity: outline && !pipeBody ? .55 : 1, wireframe: p.fidelity === "missing" });
+  if (stock?.finish === "galvanized") mat.color.setHex(0xb8bdc0);
   if (s.kind === "flange" && s.faceHeightMm && s.faceDiameterMm) {
     // x=0 is the mating face. The raised face is part of total b, never added to it.
     group.add(new THREE.Mesh(ringGeometry({ ...s, lengthMm: s.lengthMm! - s.faceHeightMm }).translate(s.faceHeightMm, 0, 0), mat));
@@ -70,8 +79,8 @@ export function pieceObject(p: InsertionPiece): THREE.Group {
     const surface = new THREE.CylinderGeometry(radius, radius, length, 32, 1, true)
       .rotateZ(-Math.PI / 2).translate(length / 2, 0, 0);
     group.add(new THREE.Mesh(surface, mat));
-  } else if (s.kind === "tube" && s.thread) {
-    const data = threadedTubeMesh(s), geometry = new THREE.BufferGeometry();
+  } else if (metal || (s.kind === "tube" && s.thread)) {
+    const data = metal ?? threadedTubeMesh(s), geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(data.positions, 3));
     geometry.setIndex(data.indices); geometry.computeVertexNormals();
     group.add(new THREE.Mesh(geometry, mat));
@@ -112,7 +121,27 @@ export class InsertionRenderCache {
     const insertion = c.insertion!, key = insertion.template.geometryKey + JSON.stringify(insertion.template.geometry, (k, v) => ["source", "name"].includes(k) ? undefined : v);
     let original = this.entries.get(key);
     if (!original) {
-      original = new THREE.Group(); for (const p of insertion.template.geometry.pieces) original.add(pieceObject(p));
+      original = new THREE.Group();
+      const geometry = insertion.template.geometry, joint = insertionTakeoff(geometry);
+      const hasTank = insertionTankOutlet(geometry);
+      const metal = joint && collectorMetal({ main: joint.main, branches: [joint.branch] });
+      for (const piece of geometry.pieces) {
+        if (hasTank && (piece.id === "base" || piece.id === "sensor-nipple")) {
+          const branchMesh = joint && metal?.branches[joint.nipple.id];
+          if (!joint || !metal?.main || !branchMesh) {
+            original.add(pieceObject({ ...piece, fidelity: "missing", shape: { kind: "marker" } }));
+            continue;
+          }
+          const object = pieceObject({ ...piece, ...joint.pose }, piece === joint.pipe ? metal.main : branchMesh);
+          if (piece === joint.nipple) {
+            const seam = metal.rings[piece.id].outer.map(point => new THREE.Vector3(...point));
+            object.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(seam), new THREE.LineBasicMaterial({ color: 0x536a76 })));
+          }
+          original.add(object);
+        } else {
+          original.add(pieceObject(piece));
+        }
+      }
       this.entries.set(key, original); this.builds++;
       if (this.entries.size > 48) { const oldest = this.entries.keys().next().value!; disposeInsertionObject(this.entries.get(oldest)!); this.entries.delete(oldest); }
     }
@@ -121,8 +150,6 @@ export class InsertionRenderCache {
       if (o instanceof THREE.Mesh || o instanceof THREE.Line) {
         o.geometry = o.geometry.clone();
         o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
-      }
-      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) { m.opacity *= c.opacity; m.transparent ||= m.opacity < 1; }
       }
       if (o.userData.pieceId) o.visible = !insertion.hiddenPieceIds.includes(o.userData.pieceId);

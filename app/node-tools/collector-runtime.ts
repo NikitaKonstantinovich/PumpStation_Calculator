@@ -10,6 +10,7 @@ import { pressureChecksEnabled } from "../pressure-check-policy";
 import type { DnEntity, ProjectConfig, SettingsEntity } from "../project-config";
 import type { CollectorConfiguration } from "../collector-calculations";
 import type { Pump } from "../pump-catalog";
+import type { CollectorDiameters } from "../dn-defaults";
 import { canEditAllSettings } from "../user-types";
 import type { Diagnostic, ParameterBinding, ToolContext, Values } from "./schema";
 import type { CollectorAction, CollectorCalculations, CollectorCommands, CollectorNodeResult, CollectorRecommendations, CollectorViewData } from "./collector-nodes";
@@ -23,11 +24,14 @@ const issue = (step: Step, message: string, key = ""): Diagnostic => ({ key, nod
 const empty = (issues: Diagnostic[] = []): CollectorNodeResult => ({ project: null, pumps: [], entity: createCollectors(), catalog: null, issues });
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, child) => child && typeof child === "object" && !Array.isArray(child) ? Object.fromEntries(Object.entries(child).sort(([a], [b]) => a.localeCompare(b))) : child);
 const physicalIdentity = (c: CollectorConfiguration): string => canonical({ type: c.type, sectionBreaks: c.sectionBreaks ?? 0, dn: c.dn, pn: c.pn, material: c.material, connection: c.connection, eccentric: c.eccentric, circuits: [c.primary, c.secondary].filter(Boolean).map(v => ({ dn: v!.dn, pn: v!.pn, connection: v!.connection, spacing: v!.spacing, count: (v!.working ?? 0) + (v!.reserve ?? 0) })), ports: c.instrumentPorts === undefined ? "legacy" : collectorInstrumentPortIdentity(c.instrumentPorts) });
-function source(value: unknown): { project: ProjectConfig; pumps: Pump[]; issues: Diagnostic[]; spacing?: import("./dn-nodes").DnResult["spacing"] } | null {
+function source(value: unknown): { project: ProjectConfig; pumps: Pump[]; issues: Diagnostic[]; spacing?: import("./dn-nodes").DnResult["spacing"]; sharedDn?: CollectorDiameters } | null {
   const v = object(value), project = v.project as ProjectConfig | undefined;
   if (v.context && object(v.context).status !== "ready") return null;
   if (!project?.entities || !project.station || !project.entities["station-settings"] || !project.entities["station-dn"] || !project.entities["system-input"] || !project.entities["system-input-2"]) return null;
-  return { project, pumps: Array.isArray(v.pumps) ? v.pumps as Pump[] : [], issues: Array.isArray(v.issues) ? v.issues as Diagnostic[] : [], spacing: v.spacing as import("./dn-nodes").DnResult["spacing"] };
+  const { suctionCollectorDn, dischargeCollectorDn } = object(v.collectors);
+  const nominal = (dn: unknown): dn is number | null => dn === null || finite(dn) && Number.isInteger(dn) && dn > 0 && dn <= 1200;
+  const sharedDn = nominal(suctionCollectorDn) && nominal(dischargeCollectorDn) ? { suctionCollectorDn, dischargeCollectorDn } : undefined;
+  return { project, pumps: Array.isArray(v.pumps) ? v.pumps as Pump[] : [], issues: Array.isArray(v.issues) ? v.issues as Diagnostic[] : [], spacing: v.spacing as import("./dn-nodes").DnResult["spacing"], sharedDn };
 }
 function catalog(value: unknown): CollectorCatalog | null {
   const c = value as CollectorCatalog | null;
@@ -57,7 +61,7 @@ function state(value: unknown): CollectorsEntity {
 function recommendations(step: Step, value: unknown): CollectorRecommendations {
   const dn = source(value);
   if (!dn) return { project: null, pumps: [], recommendations: null, issues: [issue(step, "Подключите результат инструмента «Расчёт DN»")] };
-  return { ...dn, recommendations: { suction: coreCollectorRecommendation(dn.project, "suction", dn.pumps, dn.spacing), discharge: coreCollectorRecommendation(dn.project, "discharge", dn.pumps, dn.spacing) } };
+  return { ...dn, recommendations: { suction: coreCollectorRecommendation(dn.project, "suction", dn.pumps, dn.spacing, dn.sharedDn), discharge: coreCollectorRecommendation(dn.project, "discharge", dn.pumps, dn.spacing, dn.sharedDn) } };
 }
 function resolve(step: Step, values: Values): CollectorNodeResult {
   const r = values.recommendations as CollectorRecommendations | null;
@@ -76,10 +80,11 @@ function resolve(step: Step, values: Values): CollectorNodeResult {
     const errors = [...new Set([...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, currentCatalog)])];
     const saved = previous.database;
     const sameRecord = saved && saved.code === code && physicalIdentity(saved.configuration) === physicalIdentity(configuration);
-    const databaseValid = sameRecord && currentCollectorLengthRule(saved.calculation, configuration) && saved.calculation.complete;
+    const designFlow = collectorFlow(configuration).flow;
+    const databaseValid = sameRecord && currentCollectorLengthRule(saved.calculation, configuration) && saved.calculation.complete && saved.calculation.flow === designFlow;
     const matchesSaved = saved && collectorDateValidity(saved.priceUpdatedAt) === "current" ? matchesCollectorPricingConfiguration : matchesCollectorConfiguration;
     const databaseCurrent = databaseValid && matchesSaved(configurationFingerprint(saved.configuration), configuration) && matchesSaved(saved.calculation.fingerprint, configuration) && currentCatalog && collectorCatalogCurrent(saved.calculation.catalogVersion, currentCatalog.version, saved.priceUpdatedAt);
-    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation, configuration) || calculation.flow !== collectorFlow(configuration).flow || !matchesCalculation(calculation.fingerprint, configuration) || collectorSourceFingerprint(previous.calculationSourceFingerprint) !== sourceFingerprint || !collectorCatalogCurrent(calculation.catalogVersion, currentCatalog?.version, collectorCalculationDate(previous))) || sameRecord && !databaseCurrent);
+    const stale = Boolean(calculation && (!currentCollectorLengthRule(calculation, configuration) || calculation.flow !== designFlow || !matchesCalculation(calculation.fingerprint, configuration) || collectorSourceFingerprint(previous.calculationSourceFingerprint) !== sourceFingerprint || !collectorCatalogCurrent(calculation.catalogVersion, currentCatalog?.version, collectorCalculationDate(previous))) || sameRecord && !databaseCurrent);
     entity[type] = { ...previous, recommended, configuration, code, sourceFingerprint, dnSource: r.project.entities["station-dn"] as DnEntity,
       currentCatalogVersion: currentCatalog?.version,
       spacing1: configuration.primary.spacing, spacing2: configuration.secondary?.spacing ?? previous.spacing2,

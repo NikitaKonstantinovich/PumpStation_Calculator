@@ -16,7 +16,7 @@ export type InsertionRequirement = {
   checkPressure?: boolean;
   design?: InsertionDesign;
 };
-export type InsertionFinding = { code: "missing-product" | "missing-price" | "missing-dimensions" | "incompatible" | "engineering-decision" | "incomplete-bom" | "tank-nipple-pressure-check"; message: string };
+export type InsertionFinding = { code: "missing-product" | "missing-price" | "missing-dimensions" | "incompatible" | "engineering-decision" | "incomplete-bom" | "tank-nipple-pressure-check" | "loose-flange-boring"; message: string };
 export type InsertionSelection = { item?: AssemblyComponent; reversed: boolean; exact: boolean; technicalStatus: SpecTechnicalStatus; findings: InsertionFinding[]; explanation: string; candidates: string[] };
 const finding = (code: InsertionFinding["code"], message: string): InsertionFinding => ({ code, message });
 const missingPrice = () => finding("missing-price", "В сохранённой ревизии нет подтверждённой цены готовой вставки.");
@@ -82,7 +82,7 @@ function technicalFindings(c: InsertCalculation, checkPressure = true): Insertio
   const findings = insertionBomIssues(c).map(message => finding("incomplete-bom", message));
   if (!c.complete) findings.push(finding("engineering-decision", `Расчёт вставки не завершён. ${(c.warnings ?? []).join("; ")}`));
   const assumptions = c.assumptions?.filter(a => a.code !== "standard-reducer-length" && a.code !== "flange-nominal-fit" &&
-    a.code !== "tank-nipple-pressure-check" && (checkPressure || a.code !== "sensor-pn25-pressure"));
+    a.code !== "tank-nipple-pressure-check" && a.code !== "loose-flange-boring" && (checkPressure || a.code !== "sensor-pn25-pressure"));
   if (assumptions?.length) findings.push(finding("engineering-decision", assumptions.map(a => `${a.message} Основание: ${a.source}`).join("; ")));
   return findings;
 }
@@ -90,6 +90,9 @@ function technicalFindings(c: InsertCalculation, checkPressure = true): Insertio
 function publishedInsertionNotes(snapshot: CalculatedInsertion): InsertionFinding[] {
   const notes: InsertionFinding[] = [];
   const c = snapshot.calculation;
+  for (const note of c.assumptions ?? []) {
+    if (note.code === "loose-flange-boring") notes.push(finding(note.code, note.message));
+  }
   if (isStraightTankInsertion(c.configuration)) {
     const pressure = c.assumptions?.find(a => a.code === "tank-nipple-pressure-check") ??
       tankNipplePressureCheck(c.bom?.find(part => part.role === "sensor-nipple")?.name ?? "Боковой сгон DN25",

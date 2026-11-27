@@ -45,7 +45,7 @@ export function InsertionDialog({ onClose, onAdd, preview, recordId, initialAngl
     const load = async () => {
       setBusy(true); setError(""); setAssetError(""); setTemplate(null);
       try {
-        const r = await fetch(preview ? "/api/component-insertions-3d" : `/api/component-insertions-3d?id=${encodeURIComponent(id)}&angle=${angle}`, { signal: controller.signal, cache: "no-store", ...(preview ? { method: "POST", headers: { "Content-Type": "application/json", ...(preview.graphVersion?{"X-Engineering-Version":preview.graphVersion}:{}) }, body: JSON.stringify({ ...preview, angle }) } : {}) });
+        const r = await fetch(preview ? "/api/component-insertions-3d" : `/api/component-insertions-3d?id=${encodeURIComponent(id)}&angle=${angle}&current=1`, { signal: controller.signal, cache: "no-store", ...(preview ? { method: "POST", headers: { "Content-Type": "application/json", ...(preview.graphVersion?{"X-Engineering-Version":preview.graphVersion}:{}) }, body: JSON.stringify({ ...preview, angle }) } : {}) });
         const data = await r.json(); if (!r.ok) throw new Error(data.error ?? "Не удалось подготовить шаблон.");
         const parsed = parseInsertionTemplate(data.template); if (!parsed) throw new Error("Сервер вернул некорректную геометрию шаблона.");
         if (!controller.signal.aborted) setTemplate(parsed);

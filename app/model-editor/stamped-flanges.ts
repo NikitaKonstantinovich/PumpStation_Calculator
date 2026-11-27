@@ -1,11 +1,16 @@
 import index from "../../data/stamped-loose-flanges.json";
+import galvanized from "../../data/galvanized-insert-flanges.json";
 import projectFittings from "../../data/dn65-project-fittings.json";
 import type { Assembly, Bounds, Component } from "./model";
 import type { InsertionPiece, InsertionShape } from "./insertion-types";
 
 type Dims = Partial<Pick<InsertionShape,"lengthMm"|"outerMm"|"innerMm"|"boltCircleMm"|"boltHoles"|"boltHoleMm">>;
-const catalog: Record<string,{previous:Dims;model:string|null}> = index.catalog;
-const parts: Record<string,typeof index.parts["100"]> = index.parts;
+const catalog: Record<string,{previous:Dims;model:string|null}> = { ...index.catalog };
+const parts: Record<string,typeof index.parts["100"] & { finish?: "galvanized" }> = { ...index.parts };
+for (const model of galvanized.parts) {
+  catalog[model.id] = { previous: model.dimensions, model: model.id };
+  parts[model.id] = { ...model, finish: "galvanized" };
+}
 const matches = (a:InsertionShape,b:Dims) => !a.faceDiameterMm && !a.faceHeightMm &&
   Object.entries(b).length===6 && Object.entries(b).every(([k,v])=>Math.abs((a[k as keyof Dims]??NaN)-v)<.005);
 export const stampMissing = "Нет проверенного штампованного свободного фланца для выбранной посадки и сверловки. Привяжите модель нужного DN, PN и материала.";

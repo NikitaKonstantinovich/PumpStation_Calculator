@@ -66,6 +66,8 @@ type Assembly = {
   flangeValveBrand?: FlangeValveBrand;
   pumpId?: string;
   pumpSide?: "inlet" | "outlet";
+  pumpSeat?: NonNullable<ReturnType<typeof import("./pump-flange-seat").pumpFlangeSeat>>;
+  pumpGrid?: ReturnType<typeof import("./pump-flange-seat").cdmPumpDrilling>;
 };
 
 /** RF products are straight and equal-DN. Change DN on the flanged side
@@ -128,7 +130,7 @@ export function addPumpVibrationAssembly(args: Assembly): number {
       gasket(`${prefix}-vibration-pump-gasket`, p.dn, pn, count);
       gasket(`${prefix}-vibration-insertion-gasket`, p.dn, pn, count);
     } else if (mounting?.sealingSource) row.description += ` ${mounting.sealingSource}`;
-    const pump = parts.pumpFlangeReference(p.dn, pn, insertion);
+    const pump = args.pumpSeat ?? parts.pumpFlangeReference(p.dn, pn, insertion);
     const pumpSide = vibrationBoltSeat(selected?.item, mounting, p.dn, pn, "left");
     const insertionSide = vibrationBoltSeat(selected?.item, mounting, p.dn, pn, "right");
     let end = parts.insertionEndThickness(insertion, "from", true);
@@ -137,7 +139,8 @@ export function addPumpVibrationAssembly(args: Assembly): number {
       if (!stock.warnings.length && stock.thicknessMm !== null) end = stock.thicknessMm / 2;
     }
     fasteners(`${prefix}-vibration-pump-fasteners`, p.dn, pn, count,
-      { gaskets: gasketCount, thickness: 0, flangeThickness: flangeStack(pump.thickness, pumpSide.grip), holes: drilling?.holes,
+      { gaskets: gasketCount, thickness: 0, flangeThickness: flangeStack(pump.thickness, pumpSide.grip), holes: drilling?.holes ?? args.pumpSeat?.holes, pumpSeat: args.pumpSeat?.pumpSeat,
+        pumpDrilling:args.pumpGrid, mateCircle:drilling?.circle, pumpThickness:pump.thickness,
         allowance: [pumpSide.allowance,fourOfEight ? fourOfEightVibrationNote : undefined].filter(Boolean).join(" · "),
         source: `Стык насос — виброкомпенсатор. ${pump.source} ${pumpSide.source} ${fourOfEight ? fourOfEightVibrationNote : ""}` });
     fasteners(`${prefix}-vibration-insertion-fasteners`, p.dn, pn, count,
@@ -203,13 +206,17 @@ export function addPumpInsertionJoint(args: Assembly, insertion: SpecItem) {
     insertion.description += ` ${fourOfEightInsertionNote}`;
     insertion.technicalNotes = [...(insertion.technicalNotes ?? []), fourOfEightInsertionNote];
   }
-  const pump = parts.pumpFlangeReference(p.dn, pn, insertion);
+  const mate = parts.pumpFlangeReference(p.dn, pn, insertion, !!args.pumpSeat);
+  const pump = args.pumpSeat ?? mate;
+  const mateThickness = insertion.equipmentId ? mate.thickness : null;
+  const mateSource = args.pumpSeat && (mateThickness === null ? "Размер ответного фланца вставки требует уточнения." : `Со стороны вставки до опоры крепежа ${mateThickness} мм.`);
   parts.gasket(`${prefix}-pump-gasket`, p.dn, pn, count);
   parts.fasteners(`${prefix}-pump-fasteners`, p.dn, pn, count, {
-    gaskets: 1, thickness: 0, flangeThickness: flangeStack(pump.thickness, insertion.equipmentId ? pump.thickness : null),
-    holes: drilling?.holes ?? execution?.holes,
+    gaskets: 1, thickness: 0, flangeThickness: flangeStack(pump.thickness, mateThickness),
+    holes: drilling?.holes ?? execution?.holes ?? args.pumpSeat?.holes, pumpSeat:args.pumpSeat?.pumpSeat,
+    pumpDrilling:args.pumpGrid, mateCircle:drilling?.circle, pumpThickness:pump.thickness,
     allowance: fourOfEight ? fourOfEightInsertionNote : undefined,
-    source: `Стык насос — вставка. ${pump.source} ${drilling?.source ?? execution?.source ?? ""} ${fourOfEight ? fourOfEightInsertionNote : ""}`,
+    source: ["Стык насос — вставка.", pump.source, mateSource, drilling?.source ?? execution?.source, fourOfEight && fourOfEightInsertionNote].filter(Boolean).join(" "),
   });
 }
 

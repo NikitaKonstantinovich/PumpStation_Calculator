@@ -21,13 +21,15 @@ function collectorVolumeLitres(card: CollectorCardState, catalog: CollectorCatal
     const id = calculation.bom.find(row => row.role === role)?.componentId;
     const item = catalog.components.find(row => row.id === id && (row.kind === "pipe" || row.kind === "threadEnd"));
     return item && positive(item.innerDiameter) && positive(item.outerDiameter) && item.innerDiameter < item.outerDiameter
-      ? { inner: item.innerDiameter, outer: item.outerDiameter } : null;
+      ? { inner: item.innerDiameter, outer: item.outerDiameter, length: item.lengthMm } : null;
   };
   const main = pipe("collector-pipe");
   if (!main) return null;
   let litres = tubeLitres(main.inner, calculation.lengthMm);
   for (const [index, circuit] of activeCircuits(configuration).entries()) {
-    const branch = pipe(`branch${index + 1}-pipe`);
+    const role = `branch${index + 1}`, end = pipe(`${role}-pipe`);
+    const extended = calculation.bom.some(row => row.role === `${role}-extension`);
+    const branch = extended ? pipe(`${role}-extension`) : end;
     const length = calculation.branchLengthsMm[index], count = pumpCount(circuit);
     if (!branch || !positive(length) || !positive(circuit.working) || !Number.isInteger(circuit.working) ||
         circuit.reserve === null || !Number.isInteger(circuit.reserve) || circuit.reserve < 0 || branch.outer > main.outer) return null;
@@ -36,7 +38,10 @@ function collectorVolumeLitres(card: CollectorCardState, catalog: CollectorCatal
     const offset = configuration.eccentric ? (main.outer - branch.outer) / 2 : 0;
     const wettedLength = length - Math.sqrt((main.inner / 2) ** 2 - offset ** 2);
     if (!positive(wettedLength)) return null;
-    litres += count * tubeLitres(branch.inner, wettedLength);
+    if (extended) {
+      if (!end || !positive(end.length) || wettedLength <= end.length) return null;
+      litres += count * (tubeLitres(branch.inner, wettedLength - end.length) + tubeLitres(end.inner, end.length));
+    } else litres += count * tubeLitres(branch.inner, wettedLength);
   }
   return litres;
 }

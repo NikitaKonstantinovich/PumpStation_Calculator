@@ -11,6 +11,7 @@ import collarDimensions from "../data/collar-dimensions.json";
 import { COLLAR_COLUMNS, COLLAR_LABELS, reviewCollarDimensions, collarLipThickness } from "./component-collar-dimensions";
 import flangeDimensions from "../data/flange-dimensions.json";
 import { readFlangeDimensions, acceptedFlangeMaterials } from "./flange-dimensions";
+import { galvanizedInsertFamily, galvanizedInsertFlangeId, galvanizedFlangeModel } from "./galvanized-insert-flanges";
 import { adoptStandardSteelReducerLength, selectStandardFlatFlangeDimensions } from "./component-insert-standards";
 import { selectJointFasteners } from "./line-spec-parts";
 import { minimumStandardBoltLength } from "./joint-fastener-length";
@@ -19,6 +20,7 @@ import sensorNipples from "../data/sensor-nipple-reference.json";
 import { SENSOR_FIELDS, sensorManagedColumns, sensorNippleReferenceFor, adoptedSensorPressure } from "./component-sensor-nipples";
 import { collectorInstrumentDimensions } from "./collector-instrument-dimensions";
 import cadDimensions from "../data/component-cad-dimensions.json";
+import pn16ReducerCad from "../data/insertion-pn16-reducer-cad.json";
 import kompasSteelDimensions from "../data/st20-kompas-cad-dimensions.json";
 import reducerSeatingApprovals from "../data/insert-reducer-seating-approvals.json";
 import analogDimensions from "../data/insert-analog-dimensions.json";
@@ -42,6 +44,9 @@ const materialOf = (item: Item): InsertMaterial | null => /AISI\s*304/i.test(ite
 const connectionKinds: InsertConnection[] = ["flanged", "collar", "threaded"];
 // The equipment catalogue also publishes measured steel STEP dimensions in D1.
 const steelCadDimensions = { ...kompasSteelDimensions, rows: [...cadDimensions.rows, ...kompasSteelDimensions.rows] };
+// These measured reducer bodies are already used in published PN16 assemblies.
+// Revalidate their imported CAD fields when changing the backing rings.
+const stainlessPn16Cad = { ...cadDimensions, rows: [...cadDimensions.rows, ...pn16ReducerCad.rows] };
 /** Confirmed in the user's engineering clarification; unrelated unknowns stay unresolved. */
 export const CONFIRMED_INSERT_ENGINEERING: InsertEngineering = {
   ...UNCONFIRMED_INSERT_ENGINEERING,
@@ -51,6 +56,7 @@ export const CONFIRMED_INSERT_ENGINEERING: InsertEngineering = {
   reducerSeatingApprovals: reducerSeatingApprovals.rows as InsertEngineering["reducerSeatingApprovals"],
   reducerReadyBoreSeating: reducerSeatingApprovals.readyBorePolicy,
   flangedEndExclusions: { dns: [15, 20, 25], compactPumpAdapter:{dn:25, pn:16}, source: "Для DN15, DN20 и DN25 принято резьбовое исполнение. Для обвязки насоса с фланцем DN25 PN16 и резьбовой арматурой применяется компактная прямая вставка фланец–резьба без бокового сгона." },
+  galvanizedLooseFlanges: true,
   collarSelections: collarDimensions.insertSelections as InsertEngineering["collarSelections"],
   collarAssembly: collarDimensions.assembly,
   weldOuterDiameterTolerance: { exclusiveLimitMm: 4, source: "Решение пользователя 16.11.2026: при расчёте сварных стыков вставки допускается разница наружных диаметров менее 4 мм." },
@@ -71,13 +77,14 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
   const tablePressure = new Map<string, { value: number; source: string }>();
   const rows = [...data.items].sort((a, b) => a.tableId.localeCompare(b.tableId) || a.sourceRow - b.sourceRow);
   for (const item of rows) {
-    const material = materialOf(item);
+    const pressFlange = item.tableId === "фланцы-004" && item.catalogId === "фланцы" && item.family === galvanizedInsertFamily;
+    const material = pressFlange ? "st20" : materialOf(item);
     if (!material) continue;
     let kind: InsertPartKind | null = null;
     if (item.catalogId === "трубы") kind = "pipe";
     if (item.catalogId === "переходы" && /[эе]ксцентр|концентр/i.test(item.family)) kind = "reducer";
     if (item.catalogId === "воротники") kind = "collar";
-    if (item.catalogId === "фланцы" && /свободн/i.test(item.family)) kind = "looseFlange";
+    if (pressFlange || item.catalogId === "фланцы" && /свободн/i.test(item.family)) kind = "looseFlange";
     if (item.catalogId === "фланцы" && /плоск|приварн/i.test(item.family)) kind = "weldFlange";
     if (item.catalogId === "сгоны-резьба") kind = "nipple";
     // Future catalogue records can explicitly identify an engineered threaded end.
@@ -90,6 +97,8 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
     // PN is merged only inside a source table. Nipples do not acquire a pressure from neighbours.
     if (positive(directPn)) tablePressure.set(item.tableId, { value: directPn, source: source(item, pnField) });
     const pn = directPn ?? (["collar", "weldFlange", "looseFlange"].includes(kind) ? tablePressure.get(item.tableId)?.value ?? null : null);
+    const galvanized = pressFlange ? galvanizedFlangeModel(item, pn, data.source.sha256) : undefined;
+    if (pressFlange && !galvanized) continue;
     const price = item.prices.find(price => price.currency === "RUB" && /(?:^|\/)\s*Цена(?:,|\s|$)/i.test(price.label) && (kind === "pipe" ? /₽\s*\/м|руб.*\/м/i.test(price.label) : !/\/кг|\/м(?:\.|\b)/i.test(price.label)));
     const dimensionSources: Record<string, string> = {};
     const dimension = (key: string, pattern: RegExp) => {
@@ -137,6 +146,12 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       thread, threadGender: gender === "НР" ? "male" : gender === "ВР" ? "female" : null, standard, price: positive(price?.amount) ? price.amount : null,
       source: `${source(item)}${price ? `; цена ${price.sourceColumn}${item.sourceRow}` : ""}`, dimensionSources, warnings };
     if (acceptedMaterials) part.source += `; ${acceptedMaterials.materials}; ${acceptedMaterials.source}`;
+    if (galvanized) {
+      part.finish = "galvanized";
+      part.name = `${name} · оцинкованная Ст20`;
+      part.source += `. ${galvanized.basis}`;
+      if (galvanized.stockBoreMm < galvanized.dimensions.innerMm) part.stockBoreMm = galvanized.stockBoreMm;
+    }
     if (kind === "threadEnd") {
       part.origin = "supplement";
       part.threadLengthMm = dimension("threadLengthMm", /^Длина резьбы, мм$/i);
@@ -216,7 +231,7 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       }
       if (measured.standard) part.standard = measured.standard;
       // Persisted dimensions take precedence, including invalidation of a managed field.
-      if (item.fields.some(field => field.column.startsWith("CALC_FLANGE_") && field.column !== "CALC_FLANGE_REVIEW")) {
+      if (galvanized || item.fields.some(field => field.column.startsWith("CALC_FLANGE_") && field.column !== "CALC_FLANGE_REVIEW")) {
         part.thicknessMm = measured.dimensions.thicknessMm ?? null;
         part.boreDiameterMm = measured.dimensions.boreDiameterMm ?? null;
         if (measured.dimensions.pipeOuterDiameterMm) part.requiredPipeOuterDiameterMm = measured.dimensions.pipeOuterDiameterMm;
@@ -242,7 +257,8 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       else { part.lengthMm = null; delete part.dimensionSources.lengthMm; part.warnings.push("Нормативная длина перехода устарела: изменились исходная книга или физические размеры; требуется повторная проверка ГОСТ"); }
     }
     if (part.kind === "reducer" && item.fields.some(field => field.column.startsWith("CALC_CAD_"))) {
-      const cad = readCadDimensions(item, data.source.sha256, material === "st20" ? steelCadDimensions : cadDimensions);
+      const reference = material === "st20" ? steelCadDimensions : part.pn === 16 ? stainlessPn16Cad : cadDimensions;
+      const cad = readCadDimensions(item, data.source.sha256, reference);
       for (const key of ["cylindricalLengthLargeMm", "cylindricalLengthSmallMm"] as const) {
         if (cad.dimensions[key] !== undefined) { part[key] = cad.dimensions[key]; part.dimensionSources[key] = cad.source; }
       }
@@ -310,7 +326,7 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       const selected = selectJointFasteners(data, part.material, part.dn, part.pn!,
         check ? { gaskets: 2, thickness: reference?.wafer010CLength ?? null, fastener: "stud", source: reference?.checkValveSource }
           : { gaskets: 0, thickness: reference?.wafer017WLength ?? null, allowStudFallback: true },
-        collarSelection?.componentId, endPartId);
+        collarSelection?.componentId, endPartId, effectiveEngineering.galvanizedLooseFlanges ? galvanizedInsertFlangeId(part.material, part.dn, part.pn) : undefined);
       if (!selected) return [];
       const stud = selected.stack.fastener === "stud";
       const warnings: string[] = [...selected.warnings];
@@ -329,7 +345,7 @@ export function makeInsertCatalog(data: BindingCatalog, engineering: InsertEngin
       }));
     });
   }
-  return { version: `${data.source.sha256}:${data.source.importedAt}:included-loose-flanges-v1`, parts: usable, nominalDns, materials: [...new Set(parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.material))].sort(), engineering: effectiveEngineering, issues: [], sensorPlugs, standardBolts, valveReferences: valveReference.rows, paintingRates: readInsertPaintingRates(data), flangeBoringRates: readFlangeBoringRates(data) };
+  return { version: `${data.source.sha256}:${data.source.importedAt}:pfsor-pn16-v1`, parts: usable, nominalDns, materials: [...new Set(parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.material))].sort(), engineering: effectiveEngineering, issues: [], sensorPlugs, standardBolts, valveReferences: valveReference.rows, paintingRates: readInsertPaintingRates(data), flangeBoringRates: readFlangeBoringRates(data) };
 }
 
 /** No collector two-flange bolt table is accepted here. The caller must supply a verified valve stack. */

@@ -107,23 +107,37 @@ export function coreBuildCollectorTemplate(card:CollectorCardState, data:LineCat
   };
   let offset=0;
   activeCircuits(c).forEach((group,index)=>{
-    const n=pumpCount(group),g=geometry(`branch${index+1}-pipe`),length=calc.branchLengthsMm[index];
+    const role = `branch${index+1}`, outletRow = row(`${role}-pipe`), extension = row(`${role}-extension`);
+    const outlet = geometry(`${role}-pipe`), g = extension ? geometry(extension.role) : outlet;
+    const n=pumpCount(group),length=calc.branchLengthsMm[index];
+    const blank = extension ? extension.cutLengthMm : outletRow?.kind === "threadEnd" ? outlet?.length : undefined;
     for(let j=0;j<n&&j<100;j++) {
       const pump=pumps.filter(p=>p.circuit===index+1)[j],portId=pump?.id??`collector-branch-${index+1}-${j}`,id=`branch-${portId}`;
       const x=pump?.x??(-calc.lengthMm/2+offset+(j+.5)*group.spacing),z=c.eccentric?(mount.eccentricOffsetMm??(t.main&&positive(g?.outerDiameter)?(t.main.outerMm-g.outerDiameter)/2:0)):0;
-      const blank = row(`branch${index+1}-pipe`)?.kind === "threadEnd" && positive(g?.length) ? g.length : undefined;
       const origin:Vec3=[x,0,z];
-      const end = blank && t.main && positive(g?.outerDiameter)
+      const end = positive(blank) && t.main && positive(g?.outerDiameter)
         ? saddleStartMm(t.main.outerMm, g.outerDiameter, z) + blank
         : (positive(length)?length:0)+(mount.branchLengthReference==="surface-to-pipe-end"&&t.main?t.main.outerMm/2:0);
       const tip=add(origin,mul(axis,end));
-      const valid=positive(g?.outerDiameter)&&positive(g?.wall)&&g.wall*2<g.outerDiameter&&positive(length);
+      const valid=positive(g?.outerDiameter)&&positive(g?.wall)&&g.wall*2<g.outerDiameter&&positive(length)&&(!extension||positive(blank));
       if(valid&&t.main&&g.outerDiameter!>t.main.outerMm+1e-6){t.issues.push(`Патрубок ${index+1}.${j+1}: DN${group.dn}, Ø${g.outerDiameter} мм больше коллектора DN${c.dn}, Ø${t.main.outerMm} мм. Седловая врезка невозможна. Исправьте диаметры в конструкторе коллекторов.`);t.pieces.push(piece(id,g.equipmentId,`Патрубок ${index+1}.${j+1}`,tip,axis));}
-      else if(valid)addBranch({id,componentId:g.equipmentId,name:`Патрубок ${index+1}.${j+1}`,role:"branch",portId,circuit:index+1,origin,axis,outerMm:g.outerDiameter!,innerMm:g.outerDiameter!-2*g.wall!,endMm:end,calculatedLengthMm:length!,...(blank ? {blankLengthMm:blank} : {}),source:g.source,joint:mount.joint},!c.eccentric||c.type==="suction");
-      else {t.issues.push(`${id}: нет длины, OD или стенки выбранной трубы патрубка`);t.pieces.push(piece(id,row(`branch${index+1}-pipe`)?.componentId??id,`Патрубок ${index+1}.${j+1}`,tip,axis));}
-      const face=group.connection==="flanged"?flange(id,`branch${index+1}`,group.dn??0,group.pn,g?.outerDiameter??0,tip,axis,`Патрубок ${index+1}.${j+1}`):tip;
+      else if(valid)addBranch({id,componentId:g.equipmentId,name:`Патрубок ${index+1}.${j+1}`,role:"branch",portId,circuit:index+1,origin,axis,outerMm:g.outerDiameter!,innerMm:g.outerDiameter!-2*g.wall!,endMm:end,calculatedLengthMm:extension ? blank ?? null : length,...(positive(blank) ? {blankLengthMm:blank} : {}),source:g.source,joint:mount.joint},!c.eccentric||c.type==="suction");
+      else {t.issues.push(`${id}: нет длины, OD или стенки выбранной трубы патрубка`);t.pieces.push(piece(id,(extension ?? outletRow)?.componentId??id,`Патрубок ${index+1}.${j+1}`,tip,axis));}
+      let face=group.connection==="flanged"?flange(id,role,group.dn??0,group.pn,g?.outerDiameter??0,tip,axis,`Патрубок ${index+1}.${j+1}`):tip;
+      if (extension && valid) {
+        const terminalId = `${id}-threadEnd`;
+        const terminal = piece(terminalId, outletRow?.componentId ?? terminalId, `Сгон контура ${index+1} · DN${group.dn}`, tip, axis, outlet);
+        if (positive(outlet?.length) && positive(outlet.outerDiameter) && positive(outlet.wall) && outlet.wall * 2 < outlet.outerDiameter) {
+          face = add(tip, mul(axis, outlet.length));
+          if (terminal.shape.kind === "marker") {
+            terminal.shape = {kind:"tube", lengthMm:outlet.length, outerMm:outlet.outerDiameter, innerMm:outlet.outerDiameter - 2 * outlet.wall};
+            terminal.fidelity = "parametric";
+          }
+        } else t.issues.push(`${id}: нет размеров приварного сгона для резьбового выхода`);
+        t.pieces.push(terminal);
+      }
       if(group.connection==="threaded")t.issues.push(`${id}: плоскость и глубина резьбового подключения не подтверждены`);
-      t.ports.push({id:portId,point:face,axis,provisional:true,dn:group.dn??undefined,pn:group.pn,material:c.material,connection:group.connection,plane:group.connection==="threaded"?"thread-reference":"mating-face",source:"Монтажный шаблон коллектора v1; базы предварительные",boreMm:valid?g!.outerDiameter!-2*g!.wall!:undefined});
+      t.ports.push({id:portId,point:face,axis,provisional:true,dn:group.dn??undefined,pn:group.pn,material:c.material,connection:group.connection,plane:group.connection==="threaded"?"thread-reference":"mating-face",source:"Монтажный шаблон коллектора v1; базы предварительные",boreMm:valid && positive(outlet?.outerDiameter) && positive(outlet.wall) ? outlet.outerDiameter-2*outlet.wall : undefined});
     }offset+=n*group.spacing;
   });
   if(t.main)for(const [name,s]of [["left",-1],["right",1]] as const){const d:Vec3=[s,0,0],tip:Vec3=[s*t.main.lengthMm/2,0,0],face=c.connection==="flanged"?flange(`end-${name}`,"end",c.dn??0,c.pn,t.main.outerMm,tip,d,s<0?"Левый конец":"Правый конец"):tip;
@@ -205,10 +219,11 @@ export function extendCollectorBranches(t: CollectorTemplate, pumpIds: string[],
   const branches = t.branches.filter(b => b.role === "branch" && ids.has(b.portId));
   if (!branches.length || !(outwardMm > 0)) return t;
   const shifts = new Map(branches.map(b => [b.portId,mul(b.axis,outwardMm)]));
-  const movedPieces = new Map(branches.flatMap(b => ["weldFlange","looseFlange","collar"].map(role =>
+  const movedPieces = new Map(branches.flatMap(b => ["weldFlange","looseFlange","collar","threadEnd"].map(role =>
     [b.id + "-" + role,shifts.get(b.portId)!] as const)));
   return finishCollectorTemplate({...t,
-    branches:t.branches.map(b => shifts.has(b.portId) ? {...b,endMm:b.endMm+outwardMm,calculatedLengthMm:b.calculatedLengthMm === null ? null : b.calculatedLengthMm+outwardMm} : b),
+    branches:t.branches.map(b => shifts.has(b.portId) ? {...b,endMm:b.endMm+outwardMm,calculatedLengthMm:b.calculatedLengthMm === null ? null : b.calculatedLengthMm+outwardMm,
+      ...(b.blankLengthMm && t.pieces.some(p => p.id === b.id+"-threadEnd") ? {blankLengthMm:b.blankLengthMm+outwardMm} : {})} : b),
     ports:t.ports.map(p => shifts.has(p.id) ? {...p,point:add(p.point,shifts.get(p.id)!)} : p),
     pieces:t.pieces.map(p => movedPieces.has(p.id) ? {...p,position:add(p.position,movedPieces.get(p.id)!)} : p)});
 }
@@ -218,7 +233,7 @@ export function exposeCollectorWeld(t: CollectorTemplate, portId: string, trimMm
   const branch = t.branches.find(b => b.role === "branch" && b.portId === portId);
   if (!branch) return t;
   const root = branch.id;
-  const ends = new Set(["weldFlange", "looseFlange", "collar"].map(kind => root + "-" + kind));
+  const ends = new Set(["weldFlange", "looseFlange", "collar", "threadEnd"].map(kind => root + "-" + kind));
   if (trimMm < 0 || trimMm > 0 && !(t.main && trimMm < branch.endMm - t.main.outerMm / 2)) return t;
   const endMm = branch.endMm - trimMm;
   const tip = add(branch.origin, mul(branch.axis, endMm));
@@ -229,7 +244,7 @@ export function exposeCollectorWeld(t: CollectorTemplate, portId: string, trimMm
   return finishCollectorTemplate({...t, pieces: t.pieces.filter(p => !ends.has(p.id)),
     branches: t.branches.map(b => b === branch ? {...b, ...plain, endMm, calculatedLengthMm:b.calculatedLengthMm === null ? null : b.calculatedLengthMm - trimMm} : b),
     issues: t.issues.filter(issue => !issue.startsWith(root + ":")),
-    ports: t.ports.map(port => port.id === portId ? {...port, point:tip, boreMm:plain.innerMm ?? port.boreMm, connection:"weld", plane:"weld-end", purpose:"weld"} : port)});
+    ports: t.ports.map(port => port.id === portId ? {...port, point:tip, boreMm:plain.innerMm ?? branch.innerMm, connection:"weld", plane:"weld-end", purpose:"weld"} : port)});
 }
 export function applyCollectorTemplate(c:Component,t:CollectorTemplate):Component {
   return {...c,collector:{template:t,hiddenPieceIds:c.collector?.hiddenPieceIds.filter(id=>id==="main"||t.branches.some(b=>b.id===id)||t.pieces.some(p=>p.id===id))??[],selectedPieceId:c.collector?.selectedPieceId,manualGeometry:c.collector?.manualGeometry,pieceOpacities:c.collector?.pieceOpacities},

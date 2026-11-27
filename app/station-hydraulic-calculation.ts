@@ -13,7 +13,7 @@ import { velocityRulesFor } from "./base-values";
 import { flangeValveBrand, isDendorValve, reonValveColor, reonValveFamily, reonValveId, type FlangeValveBrand } from "./reon-valves";
 const isSecondaryEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || (settings.stationType === "fire" && settings.jockeyPump);
 
-type DnField="suctionCollectorDn"|"dischargeCollectorDn"|"suctionValveDn"|"dischargeValveDn"|"secondarySuctionCollectorDn"|"secondaryDischargeCollectorDn"|"secondarySuctionValveDn"|"secondaryDischargeValveDn";
+type DnField="suctionValveDn"|"dischargeValveDn"|"secondarySuctionValveDn"|"secondaryDischargeValveDn";
 type CircuitId="primary"|"secondary";
 type CircuitDnConfig={
   suction:ReturnType<typeof suctionHydraulics>;
@@ -31,11 +31,10 @@ export const coreGetCircuitDnConfig=(entity:DnEntity,input:InputEntity,settings:
   if(!isCalculated(input))return null;
   const stationFlow = input.flowRate, pumpFlow = stationFlow / Math.max(1, input.workingPumpCount);
   const base = settings.baseValues?.values;
-  const collectorDn = recommendedDn(stationFlow, velocityRulesFor(base, "collectors"));
   const pumpDn = recommendedDn(pumpFlow, velocityRulesFor(base, "valves"));
   const values:Record<DnField,number>={
-    suctionCollectorDn:entity.suctionCollectorDn??collectorDn,dischargeCollectorDn:entity.dischargeCollectorDn??collectorDn,suctionValveDn:entity.suctionValveDn??pumpDn,dischargeValveDn:entity.dischargeValveDn??pumpDn,
-    secondarySuctionCollectorDn:entity.secondarySuctionCollectorDn??collectorDn,secondaryDischargeCollectorDn:entity.secondaryDischargeCollectorDn??collectorDn,secondarySuctionValveDn:entity.secondarySuctionValveDn??pumpDn,secondaryDischargeValveDn:entity.secondaryDischargeValveDn??pumpDn,
+    suctionValveDn:entity.suctionValveDn??pumpDn,dischargeValveDn:entity.dischargeValveDn??pumpDn,
+    secondarySuctionValveDn:entity.secondarySuctionValveDn??pumpDn,secondaryDischargeValveDn:entity.secondaryDischargeValveDn??pumpDn,
   };
   const suction=suctionHydraulics(entity,input,settings,secondary,pump);
   const discharge=dischargeHydraulics(entity,input,settings,secondary,pump);
@@ -46,11 +45,11 @@ export const coreGetCircuitDnConfig=(entity:DnEntity,input:InputEntity,settings:
   const savedConnection=secondary?entity.secondaryConnectionType:entity.connectionType;
   const {connection,forcedFlanged,threadedAllowed}=resolveDnConnection(settings,maxValveDn,secondary,savedConnection);
   const suctionValveType:ShutoffValveType=suction.valveType,dischargeValveType:ShutoffValveType=discharge.valveType;
-  const fields=secondary?{suctionCollector:"secondarySuctionCollectorDn" as const,dischargeCollector:"secondaryDischargeCollectorDn" as const,suctionValve:"secondarySuctionValveDn" as const,dischargeValve:"secondaryDischargeValveDn" as const}:{suctionCollector:"suctionCollectorDn" as const,dischargeCollector:"dischargeCollectorDn" as const,suctionValve:"suctionValveDn" as const,dischargeValve:"dischargeValveDn" as const};
+  const fields=secondary?{suctionValve:"secondarySuctionValveDn" as const,dischargeValve:"secondaryDischargeValveDn" as const}:{suctionValve:"suctionValveDn" as const,dischargeValve:"dischargeValveDn" as const};
   const brand = flangeValveBrand(settings);
   return {suction,discharge,id:secondary?"secondary":"primary",title:secondary?(jockey?"Контур 2 · жокей-насос":"Контур 2 · совмещённая НС"):"Основной контур",stationFlow,pumpFlow,workingPumpCount:input.workingPumpCount,totalPumpCount:input.workingPumpCount+input.reservePumpCount,values,connection,pn:(secondary?entity.secondaryPn:entity.pn)??16,suctionValveType,dischargeValveType,connectionField:secondary?"secondaryConnectionType":"connectionType",pnField:secondary?"secondaryPn":"pn",suctionTypeField:secondary?"secondarySuctionValveType":"suctionValveType",dischargeTypeField:secondary?"secondaryDischargeValveType":"dischargeValveType",threadedAllowed,forcedFlanged,flangeValveBrand:brand,
     color:brand==="reon"?reonValveColor(settings):settings.stationType==="fire"||settings.stationType==="combined"&&!secondary?"red":"blue",rows:[
-    {field:fields.suctionCollector,title:"Всасывающий коллектор",subtitle:"Расход контура",flow:stationFlow},{field:fields.dischargeCollector,title:"Напорный коллектор",subtitle:"Расход контура",flow:stationFlow},{field:fields.suctionValve,title:"Арматура на всасе насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},{field:fields.dischargeValve,title:"Арматура на напоре насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},
+    {field:fields.suctionValve,title:"Арматура на всасе насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},{field:fields.dischargeValve,title:"Арматура на напоре насоса",subtitle:"Расход одного рабочего насоса",flow:pumpFlow},
   ]};
 };
 

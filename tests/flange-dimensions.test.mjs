@@ -84,7 +84,7 @@ test("accepted PN25 material does not widen bores or waive direct reducer profil
   assert.match(row.bom.find(item => item.role === "left-flanged").source, /Проектная взаимозаменяемость/);
 });
 
-test("149 flange executions get sourced thickness; unapproved large loose PN16/pressed variants remain pending", () => {
+test("reference fields keep 149 sourced thicknesses and approved PN16 press flanges resolve their CAD dimensions", () => {
   const enriched = merge(original, reference), pressures = catalogPressures(enriched.items);
   assert.equal(reference.rows.length, 168);
   assert.equal(reference.rows.filter(row => row.dimensions.thicknessMm).length, 149);
@@ -94,6 +94,12 @@ test("149 flange executions get sourced thickness; unapproved large loose PN16/p
   for (const row of reference.rows) {
     const item = enriched.items.find(item => item.id === row.componentId);
     const result = read(item, pressures.get(item.id), reference, enriched.source.sha256);
+    if (row.tableId === "фланцы-004" && row.pn === 16 && row.dn >= 25 && row.dn <= 150) {
+      assert.equal(result.standard, "ПФСОР Ц");
+      assert.ok(result.dimensions.thicknessMm > 0);
+      assert.deepEqual(result.warnings, []);
+      continue;
+    }
     assert.deepEqual(result.dimensions, row.dimensions);
     assert.equal(result.warnings.length > 0, !row.dimensions.thicknessMm);
   }

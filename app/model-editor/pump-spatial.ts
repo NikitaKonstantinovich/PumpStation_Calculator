@@ -7,7 +7,8 @@ import { horizontalPumpDrawing } from "./horizontal-pump-drawings";
 import { applyHorizontalPumpCadPorts } from "./horizontal-pump-cad";
 import { applyEndSuctionCadPorts, endSuctionDrawing } from "./end-suction-ports";
 import { applyCdmCadPorts } from "./cdm-cad-ports";
-import { requiresInlineConnectionReview } from "./prepared-pump-cad";
+import { cdmDrawingPort, cdmReferenceMount } from "./cdm-drawing-mount";
+import { preparedPumpCadModel, requiresInlineConnectionReview } from "./prepared-pump-cad";
 import { chlftExecution, chlftLayout } from "./chlft-layout";
 
 export type PumpGeometryInfo = {
@@ -94,7 +95,7 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?:
         const portPositions = catalog.ports.map(port => port.point[index % 3]);
         return index < 3 ? Math.min(fallback, ...portPositions) : Math.max(fallback, ...portPositions);
       }) as Bounds;
-      ports = drawing ? catalog.ports.map(port => ({ ...port, provisional: true })) : catalog.ports;
+      ports = drawing ? catalog.ports.map(port => ({ ...port, provisional: true })) : catalog.ports.map(p => cdmDrawingPort(pump,p));
       issues.push(...catalog.issues);
     } else if (pump.spatialData) issues.push("Некорректная размерная схема каталога; её координаты не использованы.");
     // The imported CNP CDM table explicitly places equal-height inline faces
@@ -203,6 +204,19 @@ export function resolveStationPumpLayout(pump: Pump, profile?: PumpProfile, crvI
     profile?.mapping === "inline_measured_faces" && frame?.cad?.sourceHash === profile.sourceHash) &&
     ["port-a", "port-b"].every(id => usablePort(measured.ports, id))) return measured;
   const outline = profile ? resolvePumpSpatial(pump) : measured;
+  if (profile && pump.series === "CDM" && measured.info.envelope === "cad" && outline.info.coordinateSystem === "inlet" &&
+      preparedPumpCadModel(pump)?.profile.sourceHash === profile.sourceHash &&
+      outline.ports.length === 2 && outline.ports.every(p => !!cdmReferenceMount(pump.id,outline.ports,p)) &&
+      Math.abs(measured.bounds[2]-outline.bounds[2]) < .1 &&
+      ["port-a","port-b"].every(id => {
+        const face = measured.ports.find(p => p.id === id);
+        return face?.axis && outline.ports.some(p => p.axis && p.point.every((v,i) => Math.abs(v-face.point[i]) < .02) &&
+          p.axis.every((v,i) => Math.abs(v-face.axis![i]) < .001));
+      })) {
+    const source = "Обе привалочные плоскости и одинаковая сверловка STEP совпадают с размерным чертежом. Вход и выход в компоновке приняты по схеме каталога. Маркировка потока в STEP не распознана.";
+    return { ...measured, ports: outline.ports.map(p => ({ ...p, source: p.source+" "+source })),
+      info: { ...measured.info, issues: [...outline.info.issues,source] }, note: source };
+  }
   if (requiresInlineConnectionReview(pump)) return outline;
   if (requiredPorts(pump).every(id => usablePort(outline.ports, id))) return outline;
   return completePumpLayout(pump, outline, true);

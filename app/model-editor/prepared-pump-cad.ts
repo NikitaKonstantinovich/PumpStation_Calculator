@@ -139,6 +139,11 @@ export function preparedPumpCadRevision(id?: string) {
 
 export function preparedPumpCadNote(scope: Scope) { return scopeNotes[scope]; }
 
+export function cdmReferenceProfile(id?: string) {
+  const entry = modelFor(id);
+  return entry?.manufacturer === "CNP" && entry.series === "CDM" && entry.scope === "model_reference" ? entry.profile : undefined;
+}
+
 export function* preparedPumpCadEntries() {
   for (const id of Object.keys(models)) {
     const model = modelFor(id);

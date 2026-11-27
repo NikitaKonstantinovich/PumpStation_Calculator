@@ -5,6 +5,7 @@ import { channelSection } from "./frame-calculation/channel-profiles";
 import type { Assembly, Component, Vec3 } from "./model-editor/model";
 import { removeLegacyFireRelayModels } from "./model-editor/instrument-assemblies";
 import { removeSeparateCabinet } from "./model-editor/separate-cabinet";
+import { removeNonFireReonControls } from "./model-editor/valve-controls";
 import { stampMissing, stampedPart } from "./model-editor/stamped-flanges";
 import { frameBoltSeat, frameProfileSlots } from "./model-editor/frame-hardware";
 import { supportFittingPieces } from "./model-editor/frame-supports";
@@ -16,6 +17,7 @@ import { CDM15_6_CAD_NOTE, cdm15_6CadSource } from "./model-editor/cdm15-6-cad";
 import { preparedPumpCadExportNote, preparedPumpCadIsNonRoundVariant } from "./model-editor/prepared-pump-cad";
 import { PUMP_ROUND_FLANGE_REQUIRED } from "./pump-catalog";
 import type { InsertionPiece, InsertionShape } from "./model-editor/insertion-types";
+import { insertionTakeoff, insertionTankOutlet } from "./model-editor/insertion-takeoff";
 import type { DnEntity, ModelEntity, ProjectConfig, SettingsEntity, SpecItem, SpecEntity } from "./project-config";
 
 export type CadFormat = "solidworks" | "edrawings" | "edrawings-exe";
@@ -109,7 +111,7 @@ function componentGeometry(geometry: CadGeometry): CadGeometry {
 
 function componentLabel(part: CadInstance, kind: CadComponentKind): string {
   const g = part.geometry, num = (n: number) => String(Number(n.toFixed(3))).replace(".", ",");
-  if (g.kind === "collector-main") return `Труба коллектора Ø${num(g.outerMm as number)}×${num(((g.outerMm as number)-(g.innerMm as number))/2)} мм L=${num(g.lengthMm as number)} мм`;
+  if (g.kind === "collector-main") return `Труба ${kind === "insertion" ? "вставки" : "коллектора"} Ø${num(g.outerMm as number)}×${num(((g.outerMm as number)-(g.innerMm as number))/2)} мм L=${num(g.lengthMm as number)} мм`;
   if (g.kind === "collector-branch") {
     const b = g.branch as { outerMm: number; innerMm: number; blankLengthMm?: number; endMm: number; thread?: { designation: string } };
     return `${b.thread ? "Сгон" : "Патрубок"} Ø${num(b.outerMm)}×${num((b.outerMm-b.innerMm)/2)} мм L=${num(b.blankLengthMm ?? b.endMm)} мм${b.thread ? " · " + b.thread.designation : ""}`;
@@ -196,6 +198,7 @@ export function coreCreateCadManifest(project: ProjectConfig): CadManifest {
 export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], stationType?: SettingsEntity["stationType"], stationMaterial?: string | null, cabinetSeparate = assembly?.separateCabinetEquipmentId !== undefined): Pick<CadManifest, "instances" | "warnings"> {
   if (!assembly?.components.length) throw new Error("Сначала соберите установку в 3D-редакторе.");
   assembly = removeSeparateCabinet(removeLegacyFireRelayModels(assembly, spec), cabinetSeparate, spec);
+  assembly = removeNonFireReonControls(assembly, stationType, spec);
   const instances: CadInstance[] = [], warnings = new Set<string>();
   const ids = new Set<string>();
   const positions = new Map<string, string | null>();
@@ -245,9 +248,10 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
     const steel = /ст(?:аль)?\.?\s*(?:20|3)|st20|09г2с|углеродист|carbon/i.test(grade ?? "");
     const preferred = stationType === "fire" || stationType === "combined" && c.line?.circuit !== 2 ? "red" : "blue";
     const selected = /красн/i.test(c.name) ? "red" : /син(?:ий|яя|ее|его)/i.test(c.name) ? "blue" : undefined;
-    const galvanizedStand = (geometry.kind === "native" || geometry.kind === "smart-drilled-stand")
-      && typeof geometry.hash === "string" && smartStandHashes.has(geometry.hash);
-    const appearance = galvanizedStand ? "metal" : c.channelFrame ? c.frameColor ?? "blue" : c.tankMount?.role === "tank" ? "blue" : valve && !/латун/i.test(c.name) ? selected ?? preferred : fitting ? metal ? "metal" : steel ? "red" : undefined : undefined;
+    const galvanized = (geometry.kind === "native" || geometry.kind === "smart-drilled-stand")
+      && typeof geometry.hash === "string" && smartStandHashes.has(geometry.hash)
+      || geometry.kind === "flange" && typeof geometry.stampedHash === "string" && stampedPart({kind:"flange", stampedHash:geometry.stampedHash})?.finish === "galvanized";
+    const appearance = galvanized ? "metal" : c.channelFrame ? c.frameColor ?? "blue" : c.tankMount?.role === "tank" ? "blue" : valve && !/латун/i.test(c.name) ? selected ?? preferred : fitting ? metal ? "metal" : steel ? "red" : undefined : undefined;
     if (valve && selected && selected !== preferred) warnings.add(`${c.name}: в сборке сохранено выбранное спецификацией исполнение другого цвета.`);
     const dims = geometry.kind === "collector-branch" ? geometry.branch as CadGeometry : geometry;
     let detailName = name || c.name;
@@ -262,7 +266,7 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
       if(typeof length==="number")detailName+=` L=${num(length)} мм`;
     }
     const owner=ownerOf(c,part,geometry);
-    instances.push({ id, componentId: c.id, pieceId: (c.collector || c.insertion || c.channelFrame) && part ? part : undefined, name: detailName, detailName, appearance, material: galvanizedStand ? "Оцинкованная сталь" : fitting ? grade ?? undefined : undefined,
+    instances.push({ id, componentId: c.id, pieceId: (c.collector || c.insertion || c.channelFrame) && part ? part : undefined, name: detailName, detailName, appearance, material: galvanized ? "Оцинкованная сталь" : fitting ? grade ?? undefined : undefined,
       subassembly: owner ? {id:owner.id,name:owner.name,transform:cadTransform(owner),
         kind:owner.collector ? "collector" : owner.insertion ? "insertion" : owner.channelFrame ? "channel-frame" : "frame"} : undefined,
       specPosition: c.line?.specPosition ?? c.instrumentMount?.specPosition ?? c.tankMount?.specPosition ?? /^spec-(.+?)-equipment:/.exec(c.id)?.[1] ?? positions.get(equipmentId ?? "") ?? undefined,
@@ -405,8 +409,21 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
       for (const p of t.pieces) shape(c, p, hiddenPieceIds.includes(p.id));
       for (const assumption of t.assumptions) warnings.add(`${c.name}: ${assumption}`);
     } else if (c.insertion) {
-      if (!c.insertion.template.geometry.pieces.length) add(c, "", { kind: "unavailable", reason: "Не определён состав вставки." });
-      for (const p of c.insertion.template.geometry.pieces) shape(c, p, c.insertion.hiddenPieceIds.includes(p.id));
+      const g = c.insertion.template.geometry, takeoff = insertionTakeoff(g);
+      const hasTank = insertionTankOutlet(g);
+      if (!g.pieces.length) add(c, "", { kind: "unavailable", reason: "Не определён состав вставки." });
+      for (const p of g.pieces) {
+        const hidden = c.insertion.hiddenPieceIds.includes(p.id);
+        if (takeoff && (p === takeoff.pipe || p === takeoff.nipple)) {
+          const { main, branch, pose } = takeoff;
+          const geometry = p === takeoff.pipe ? { kind: "collector-main", ...main, branches: [branch], role: "insertion-base" }
+            : { kind: "collector-branch", main, branch };
+          add(c, p.id, geometry, [pose], hidden, p.name, p.componentId);
+          if (p === takeoff.nipple && branch.thread) warnings.add("Резьба собственных деталей передаётся номинальной поверхностью без винтового профиля.");
+        } else if (hasTank && (p.id === "base" || p.id === "sensor-nipple")) {
+          add(c, p.id, { kind: "unavailable", reason: "Недостаточно размеров для седловой врезки DN25." }, [p], hidden, p.name, p.componentId);
+        } else shape(c, p, hidden);
+      }
       if (c.insertion.template.geometry.kind === "elevation") for (const warning of c.insertion.template.warnings) warnings.add(`${c.name}: ${warning}`);
       for (const issue of c.insertion.template.issues) warnings.add(`${c.name}: ${issue}`);
     } else if (c.shape) {

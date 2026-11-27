@@ -576,7 +576,8 @@ def canonical_label(part, g, entry=None):
         label += f" L={num(b.get('blankLengthMm',b['endMm']))} мм"
         if b.get("thread"): label += " · " + b["thread"]["designation"]
     elif g["kind"] == "collector-main":
-        label = f"Труба коллектора Ø{num(g['outerMm'])}×{num((g['outerMm']-g['innerMm'])/2)} мм L={num(g['lengthMm'])} мм"
+        owner = "вставки" if g.get("role") == "insertion-base" else "коллектора"
+        label = f"Труба {owner} Ø{num(g['outerMm'])}×{num((g['outerMm']-g['innerMm'])/2)} мм L={num(g['lengthMm'])} мм"
     elif g["kind"] == "channel-member" and g.get("profile", {}).get("name"):
         label = f"Швеллер {g['profile']['name']} · L={num(g['member']['end']-g['member']['start'])} мм"
     elif g["kind"] == "native" and ("/Equipment/Frames/" in "/"+g.get("source", "").replace("\\", "/") or
@@ -668,6 +669,7 @@ def prepare(root, folder):
     checked = {}
     stamped_path = data_file(root, "stamped-loose-flanges.json")
     stamped = json.loads(stamped_path.read_text(encoding="utf-8")) if stamped_path.is_file() else {"parts":{}, "catalog":{}}
+    galvanized = {r["id"]: r for r in read_catalog(root, "galvanized-insert-flanges.json").get("parts", [])}
     products = {}
     flange_catalog = data_file(root, "flange-dimensions.json")
     if flange_catalog.is_file():
@@ -702,22 +704,33 @@ def prepare(root, folder):
             physical, local_pose = canonical_geometry(g)
             key = hashlib.sha256(json.dumps(physical if kind not in ("native","catalogue") else g, sort_keys=True).encode()).hexdigest()
             stamp_row = stamped["catalog"].get(part.get("equipmentId"))
-            if stamp_row is not None and kind=="unavailable":
+            press = galvanized.get(part.get("equipmentId"))
+            if (press or stamp_row is not None) and kind=="unavailable":
                 raise SourceProblem("unsupported_geometry",g.get("reason") or "Не подтверждена установка штампованного фланца.")
-            if stamp_row is not None or g.get("stampedHash"):
-                stock = stamped["parts"].get((stamp_row or {}).get("model"))
+            if press or stamp_row is not None or g.get("stampedHash"):
+                stock = press or stamped["parts"].get((stamp_row or {}).get("model"))
                 if not stock or stock["sourceHash"]!=g.get("stampedHash") or any(
                     type(g.get(k)) not in (int,float) or abs(v-g[k])>.005 for k,v in stock["dimensions"].items()
                 ) or g.get("faceHeightMm") or g.get("faceDiameterMm"):
                     raise SourceProblem("unsupported_geometry","Нет проверенного штампованного свободного фланца для этой посадки и сверловки. Обновите страницу и проверьте выбранное исполнение.")
                 match = stock,stock["placement"]
-                label = stock["name"]+" · PN"+str(10 if part["equipmentId"].startswith("фланцы-005-") else 16)+" · нерж."
+                label = stock["name"] if press else stock["name"]+" · PN"+str(10 if part["equipmentId"].startswith("фланцы-005-") else 16)+" · нерж."
             else:
                 match = library_part(part, parts_index)
             if match:
                 entry, native_pose = match
                 digest = entry["sourceHash"]
-                if digest not in checked: checked[digest] = source(root, entry)
+                if digest not in checked:
+                    if press:
+                        packed = Path(press["source"])
+                        if packed.parent.as_posix() != "galvanized-flange-models" or packed.suffix != ".step":
+                            raise SourceProblem("source_missing", "Некорректный путь к модели ПФСОР Ц.")
+                        path = data_file(root, packed)
+                        if not path.is_file() or model_assets(root).file_hash(path) != digest:
+                            raise SourceProblem("source_changed", "Не совпадает модель оцинкованного фланца.")
+                        checked[digest] = path
+                    else:
+                        checked[digest] = source(root, entry)
                 path = checked[digest]
                 sources[str(path)] = digest
                 if (entry.get("alias") or entry.get("kind")=="collar") and "dn" not in label.lower():

@@ -12,6 +12,7 @@ import { withComponentMasses } from "../component-mass-catalog";
 import { withElectricalKitCatalog } from "../electrical-kit-catalog";
 import { withCollectorThreadEnds } from "../collector-threaded-outlets";
 import { derivedFlangeRows } from "../flange-verification";
+import { withCollectorGalvanizedFlanges } from "../collector-catalog";
 
 
 export type StationCatalogResources = {
@@ -60,12 +61,19 @@ function withReonComponents(resource: StationCatalogResources): StationCatalogRe
   };
 }
 
+const collectorCatalogs = new WeakMap<StationCatalogResources, CollectorCatalog>();
+
 export function executeStationCatalog(step: Step, _values: Values, context: ToolContext): Values | undefined {
   if (step.operation !== "engineering.catalog") return undefined;
   const resource = context.resources?.station_catalog;
   if (!resource) return { resources: null, components: null, catalog: null, baseSettings: null, issues: [{ key: "", node: step.id, severity: "warning", message: "Справочники комплектации не загружены. Обновите источники продукта." }] };
   const station = withReonComponents(resource);
-  const collectorCatalog = withCollectorThreadEnds(station.collectorCatalog ?? station.components.collectorCatalog, station.components.items);
+  let collectorCatalog = collectorCatalogs.get(resource);
+  if (!collectorCatalog) {
+    const pinned = resource.collectorCatalog ?? resource.components.collectorCatalog;
+    collectorCatalog = withCollectorGalvanizedFlanges(withCollectorThreadEnds(pinned, resource.components.items), resource.components);
+    collectorCatalogs.set(resource, collectorCatalog);
+  }
   const components = withElectricalKitCatalog(collectorCatalog === station.components.collectorCatalog ? station.components : { ...station.components, collectorCatalog });
   derivedFlangeRows(resource.components.items, components.items, "station");
   const resolved = components === station.components && collectorCatalog === station.collectorCatalog ? station : { ...station, components, collectorCatalog };

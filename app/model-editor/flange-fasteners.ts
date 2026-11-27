@@ -1,5 +1,5 @@
-import { reonVibrationFlangeMounts } from "../reon-vibration";
-import { crvFlangeMount } from "./crv-mounting";
+import { cadFlangeMount, narrowSeatWasher } from "./cad-flange-mount";
+import { cdmDrawingMount, cdmReferenceMount } from "./cdm-drawing-mount";
 import type { Assembly, Component, Port, PortRef, Vec3 } from "./model";
 import type { InsertionPiece, InsertionShape } from "./insertion-types";
 import type { FastenerBinding, FlangeMount, HardwareItem } from "./fastener-types";
@@ -8,11 +8,8 @@ import { mountingRotation } from "./line-assembly";
 import { jointFastenerLength, minimumStandardBoltLength } from "../joint-fastener-length";
 import reference from "../suction-fasteners.json";
 import shapes from "../../data/fastener-shapes.json";
-import cad from "../../data/flange-cad-mounts.json";
-import horizontalCad from "../../data/end-suction-flange-mounts.json";
 import { flangeHoleCenters } from "./flange-hole-pattern";
 import { previousStampGrip, upgradeStampedFlanges } from "./stamped-flanges";
-import { reviewedMvMounts } from "./onis-flow";
 import { alignPumpFlanges, fourOfEightPair, matchingHoles } from "./align-vibration-flanges";
 import { fourOfEightInsertionNote, fourOfEightVibrationNote } from "../pump-vibration-drilling";
 
@@ -59,11 +56,8 @@ function supports(c:Component):Support[] {
   } else if (c.kind==="pump" || c.cadSource && !c.line || isVibration(c)) {
     const mesh=c.shape?.kind==="mesh"?c.shape:undefined;
     const hash=mesh?.modelHash??c.cadSource?.hash??"";
-    const mounts=(cad.models as unknown as Record<string,Record<string,FlangeMount>>)[hash] ??
-      (reonVibrationFlangeMounts as unknown as Record<string,Record<string,FlangeMount>>)[hash] ??
-      (horizontalCad as unknown as Record<string,Record<string,FlangeMount>>)[hash] ?? reviewedMvMounts(hash);
     for(const p of c.ports.filter(p=>p.connection==="flanged")) {
-      const mount=crvFlangeMount(hash,p)??mounts?.[p.id];
+      const mount=cadFlangeMount(hash,p) ?? (!hash && c.kind==="pump" && c.pumpGeometry?.coordinateSystem==="inlet" ? cdmReferenceMount(c.equipmentId,c.ports,p) : undefined);
       append(p,mount&&mesh?transformed(mount,{position:mesh.modelPosition??zero,rotation:mesh.modelRotation??zero}):mount);
     }
   }
@@ -118,6 +112,7 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
   const aligned=alignPumpFlanges(assembly,[...groups].map(([root,ends])=>({ends,links:joints.filter(j=>find(key(j.a))===root&&find(key(j.b))===root)})));
   if(aligned!==assembly) return rebuildFasteners(aligned);
   const generated:Component[]=[];
+  const measuredSeats = new Map<string, { seat: NonNullable<FlangeMount["seat"]>; atHead: boolean; end: string }[]>();
   for(const [root,ends] of groups){
     // A KMS has two independent steel rings. Never union its ports into a
     // through-bolt package. Put the bolt head on its ring, away from thread ends.
@@ -130,8 +125,23 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
     // The shank points toward the pump on either side and after arbitrary rotation.
     // Sort the bearing ends by their position along the actual pump-facing axis.
     const branchLine=objects.find(c=>c.line)?.line;
+    if(ends.length===2) for(const [index,end] of ends.entries()){
+      const mate=ends[1-index];
+      if(end.owner.kind!=="pump" || end.mount || !mate.mount || end.owner.pumpGeometry?.coordinateSystem!=="inlet") continue;
+      // Use the pump-side grip carried by this pump's BOM row, including
+      // when the physically adjacent ring belongs to a vibration compensator.
+      const rod=branchLine && parts.find(c=>c.line?.pumpId===end.owner.id && c.line.side===branchLine.side &&
+        /-fasteners-(bolts|studs)$/.test(c.line.role) && positive(c.line.pumpFlangeThicknessMm));
+      const setback=dot(sub(world(mate.owner,mate.port.point),mate.mount.face),mate.mount.axis);
+      const mount=cdmDrawingMount(end.owner.equipmentId,end.port,rod?.line?.pumpFlangeThicknessMm??mate.mount.thickness+setback);
+      if(mount) end.mount=transformed(mount,end.owner);
+    }
     const pumpOwner=objects.find(c=>c.kind==="pump") ?? (branchLine ? byId.get(branchLine.pumpId) : undefined);
-    if (pumpOwner && ends.length===2 && ends.every(e=>e.mount)) {
+    if (ends.length === 2 && ends.filter(e => e.owner.kind === "pump").length === 1) {
+      // A raised flange can put the midpoint of the bore entries exactly at
+      // the pump origin. The actual pump support fixes the nut side directly.
+      if (ends[0].owner.kind === "pump") ends.reverse();
+    } else if (pumpOwner && ends.length===2 && ends.every(e=>e.mount)) {
       const midpoint=mul(add(ends[0].mount!.face,ends[1].mount!.face),.5);
       const toward=sub(pumpOwner.position,midpoint);
       if (dot(ends[0].mount!.axis,toward)<0) ends.reverse();
@@ -170,7 +180,10 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       const installedHoles=fourOfEight ? matchingHoles(am,bm) : am.holes;
       if(fourOfEight) warnings.push(exception.vibration?fourOfEightVibrationNote:fourOfEightInsertionNote);
       if(!ref)issues.push(`Нет принятого правила крепежа DN${dn??"?"} PN${pn??"?"}.`);
-      if(!fourOfEight && (am.holes.length!==bm.holes.length || am.holes.some(h=>!bm.holes.some(k=>Math.hypot(...sub(sub(k,h),mul(axis,dot(sub(k,h),axis))))<.2))))issues.push("Сверловка или угловое положение отверстий не совпадают. Фланцы автоматически не поворачиваются.");
+      if(!fourOfEight && (am.holes.length!==bm.holes.length || am.holes.some(h=>!bm.holes.some(k=>Math.hypot(...sub(sub(k,h),mul(axis,dot(sub(k,h),axis))))<.2)))) {
+        const circle=(m:FlangeMount)=>Number((2*dist(m.holes[0],m.face)).toFixed(1));
+        issues.push(`Сверловка или угловое положение отверстий не совпадают. Опорные фланцы: ${am.holes.length} отв. на Ø${circle(am)} мм и ${bm.holes.length} отв. на Ø${circle(bm)} мм.`);
+      }
       if(ref && (am.holeDiameter<=ref.boltDiameter || bm.holeDiameter<=ref.boltDiameter))issues.push("Диаметр отверстий фланцев недостаточен для выбранного крепежа.");
       const wafer=objects.find(c=>/CheckValve|SuctionValve|DischargeValve/.test(c.line?.role??""));
       const vibration=objects.find(isVibration);
@@ -180,7 +193,8 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       const role=vibration?(objects.some(c=>c.kind==="pump")?"vibration-pump-fasteners":"vibration-insertion-fasteners"):check?"check-fasteners":wafer?"valve-fasteners":"pump-fasteners";
       const specParts=parts.filter(c=>c.line?.pumpId===branch?.pumpId && c.line?.side===branch?.side &&
         (c.line?.role.startsWith(`${prefix}-${role}-`) || c.line?.role.startsWith(`${prefix}-tank-${role}-`)));
-      const kind=check || specParts.some(c=>c.line?.role.endsWith("-studs")) ? "stud" : "bolt";
+      const rodSpec=specParts.find(c=>/-fasteners-(bolts|studs)$/.test(c.line?.role??""));
+      const kind=rodSpec ? rodSpec.line!.role.endsWith("-studs") ? "stud" : "bolt" : check ? "stud" : "bolt";
       const endsCount=kind==="stud"?2:1;
       const hardware=assembly.fastenerCatalog.items;
       const choose=(k:HardwareItem["kind"])=>hardware.find(h=>h.kind===k && h.diameter===ref?.boltDiameter && specParts.some(c=>c.equipmentId===h.id));
@@ -193,13 +207,18 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       const matchesCount=(count:number|undefined)=>am.holes.length===count && bm.holes.length===count;
       if(ref && !fourOfEight && !matchesCount(ref.holes) && !matchesCount(specifiedCount))
         issues.push(`Число отверстий на опорных фланцах не согласуется с крепежом стыка: по справочнику ${ref.holes}, по спецификации ${specifiedCount ?? "—"}, на фланцах ${am.holes.length} и ${bm.holes.length}.`);
-      const nut=choose("nut")??hardware.find(h=>h.kind==="nut"&&h.diameter===ref?.boltDiameter),washer=choose("washer")??hardware.find(h=>h.kind==="washer"&&h.diameter===ref?.boltDiameter);
+      const narrow=narrowSeatWasher(am.seat)??narrowSeatWasher(bm.seat);
+      const nut=choose("nut")??hardware.find(h=>h.kind==="nut"&&h.diameter===ref?.boltDiameter);
+      const washer=choose("washer")??hardware.find(h=>h.kind==="washer"&&h.diameter===ref?.boltDiameter &&
+        (narrow?.diameter===ref?.boltDiameter && narrow ? h.id===narrow.id : !/DIN\s*433/.test(h.name)));
       const shape=shapes.rows.find(s=>s.d===ref?.boltDiameter);
       binding.grip=Math.max(0,span+am.thickness+bm.thickness);
       binding.count=installedHoles.length;
       if(!nut||!washer||!shape)issues.push("Нет полных каталоговых размеров гайки/шайбы/головки для этого диаметра.");
       if(nut&&washer&&shape&&ref){
-        const bearingRadius=Math.max(shape.washerOuter/2,shape.flats/Math.sqrt(3));
+        const narrowWasher=narrow?.id===washer.id?narrow:undefined;
+        const washerOuter=narrowWasher?.outer??shape.washerOuter,washerInner=narrowWasher?.inner??shape.washerInner;
+        const bearingRadius=Math.max(washerOuter/2,shape.flats/Math.sqrt(3));
         for(const m of [am,bm])if(m.holes.some(h=>{
           const radius=dist(h,m.face);
           return positive(m.bearingInner)&&radius-bearingRadius<m.bearingInner/2-.01 || positive(m.bearingOuter)&&radius+bearingRadius>m.bearingOuter/2+.01;
@@ -208,7 +227,7 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
         binding.minimumLength=kind==="bolt"?minimumStandardBoltLength(calculatedLength):calculatedLength;
         if(kind==="bolt")binding.sources.push(`Единое правило спецификации: расчётная длина ${calculatedLength.toFixed(2)} мм, допуск стандартного болта 2 мм; минимум ${binding.minimumLength.toFixed(2)} мм.`);
         const suitable=hardware.filter(h=>h.kind===kind&&h.diameter===ref.boltDiameter&&h.length+.01>=binding.minimumLength).sort((x,y)=>x.length-y.length);
-        let rod=selected??suitable[0];
+        let rod=selected??(rodSpec?undefined:suitable[0]);
         // Only a change of flange execution can justify replacing a formerly sufficient stock length.
         const addedGrip=am.thickness-(am.previousStampGrip??am.thickness)+bm.thickness-(bm.previousStampGrip??bm.thickness);
         if(selected && selected.length+.01<binding.minimumLength && selected.length+.01>=binding.minimumLength-addedGrip){
@@ -218,11 +237,11 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
         }
         if(!rod)issues.push(`В каталоге нет ${kind==="stud"?"шпильки":"болта"} М${ref.boltDiameter} длиной не менее ${binding.minimumLength.toFixed(1)} мм.`);
         else if(rod.length+.01<binding.minimumLength)issues.push(`Крепёж спецификации ${rod.name} короче фактического пакета: нужно ≥${binding.minimumLength.toFixed(1)} мм. Исправьте подбор.`);
-        else if(!/DIN\s*934/.test(nut.name)||!/DIN\s*125/.test(washer.name)||kind==="bolt"&&!/DIN\s*933/.test(rod.name))issues.push("Нет подтверждённого профиля выбранного стандарта крепежа.");
+        else if(!/DIN\s*934/.test(nut.name)||(!/DIN\s*125/.test(washer.name)&&!narrowWasher)||kind==="bolt"&&!/DIN\s*933/.test(rod.name))issues.push("Нет подтверждённого профиля выбранного стандарта крепежа.");
         else {
           binding.hardware={rod,nut,washer};
           binding.sources.push(rod.source,nut.source,washer.source);
-          binding.dimensions={diameter:ref.boltDiameter,length:rod.length,flats:shape.flats,head:shape.head,nut:nut.length,washer:washer.length,washerInner:shape.washerInner,washerOuter:shape.washerOuter,ends:endsCount};
+          binding.dimensions={diameter:ref.boltDiameter,length:rod.length,flats:shape.flats,head:shape.head,nut:nut.length,washer:washer.length,washerInner,washerOuter,ends:endsCount};
           if(!selected)warnings.push("Стандартная длина подобрана для фактического 3D-пакета; отдельный соответствующий комплект в спецификации не найден. Стоимость и состав спецификации не изменены.");
           if(specParts.some(c=>c.line?.quantity!==(fourOfEight?8:am.holes.length)*(["nut","washer"].includes(hardware.find(h=>h.id===c.equipmentId)?.kind??"")?endsCount:1)))warnings.push("Количество крепежа в спецификации отличается от фактической сверловки; требуется сверка.");
           position=sub(am.face,mul(axis,am.thickness));rotation=mountingRotation([1,0,0],axis);
@@ -230,7 +249,10 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
           binding.centers=installedHoles.map(h=>{const d=sub(h,am.face);return [0,dot(d,basis[1]),dot(d,basis[2])] as Vec3;});
         }
       }
-      if(objects.some(c=>c.ports.some(p=>p.provisional)))warnings.push("В пакете есть предварительные монтажные базы; посадку необходимо подтвердить перед изготовлением.");
+      const pending = new Set(links.flatMap(j => [j.a, j.b]).filter(ref => port(ref)?.provisional)
+        .map(ref => `${byId.get(ref.componentId)!.name} (${ref.portId})`));
+      if (pending.size) warnings.push(`Предварительные монтажные базы в этом стыке: ${[...pending].join(", ")}.`);
+      measuredSeats.set(id, ends.flatMap(e => e.mount?.seat ? [{ seat: e.mount.seat, atHead: e === a, end: e.port.id }] : []));
     }
     binding.status=issues.length?"blocked":"ready";
     binding.issues=[...new Set([...issues,...warnings])];
@@ -275,6 +297,40 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
       b.hardware={...b.hardware!,rod:common};b.dimensions={...b.dimensions!,length:common.length};
       c.parameters={...c.parameters,length:common.length};
       if(c.bounds)c.bounds=[...c.bounds.slice(0,3),common.length,c.bounds[4],c.bounds[5]] as Component["bounds"];
+    }
+  }
+  // Unification can increase the actual projection on the shortest flange package.
+  for (const c of generated) {
+    const binding = c.fastener!, d = binding.dimensions;
+    if (!d || binding.status !== "ready") continue;
+    for (const {seat, atHead, end} of measuredSeats.get(c.id) ?? []) {
+      const head = atHead && d.ends === 1;
+      const side = end === "inlet" ? "всасывающем" : end === "outlet" ? "напорном" : end;
+      const projection = (d.length - binding.grip) / d.ends;
+      const contactRadius = head ? d.flats / Math.sqrt(3) : d.washerOuter / 2;
+      const height = head ? d.head : d.washer + d.nut;
+      const washerClash = !head && !seat.washerClear && seat.washerID !== undefined && d.washerInner <= seat.washerID + .001 &&
+        d.washerOuter >= seat.washerOD - .001 && d.washer >= seat.washer - .001;
+      const rodClash = d.diameter >= seat.bolt && (!seat.boreClear || (!head && seat.blockedProjection !== undefined && projection >= seat.blockedProjection - .001));
+      if (washerClash || rodClash) {
+        binding.status = "blocked";
+        const message = `На ${side} патрубке ${washerClash ? "шайба" : "стержень"} пересекает корпус насоса по STEP. Проверьте крепёж этого стыка.`;
+        binding.issues.push(message);
+        c.sourceNote = "Крепёж не построен. " + binding.issues.join(" ");
+        continue;
+      }
+      const washerClear = seat.washerClear || narrowSeatWasher(seat)?.id === binding.hardware?.washer.id;
+      const fit = seat.hexClear && seat.boreClear && d.diameter === seat.bolt && d.flats <= seat.flats + .01 &&
+        height <= seat.nut + seat.washer + .01 && seat.landRadius + .01 >= contactRadius &&
+        (head ? seat.exitRadius < d.flats / 2 : washerClear && seat.exitRadius < contactRadius &&
+          d.washer <= seat.washer + .01 && d.washerOuter <= seat.washerOD + .01 && projection <= seat.projection + .01);
+      if (!fit) {
+        const message = `Посадка выбранного крепежа на ${side} патрубке выходит за проверенные по STEP размеры опоры или свободного пространства.`;
+        binding.issues.push(message);
+        c.sourceNote += " " + message;
+      } else {
+        binding.sources.push(`Посадка М${d.diameter} на ${side} патрубке проверена по STEP во всех отверстиях. Радиус площадки ≥${seat.landRadius} мм.`);
+      }
     }
   }
   return {...assembly,components:[...parts,...generated]};

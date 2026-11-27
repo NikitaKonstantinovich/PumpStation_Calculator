@@ -1,7 +1,7 @@
 import { currentUser, json } from "../../auth-server";
 import { guardDisabledBetaFeature } from "../../release-server";
 import { currentInsertCatalog, currentInsertSource } from "../../component-insert-catalog-server";
-import { readSavedInsertions } from "../../component-insert-store-server";
+import { insertionFlangeSuccessors, readSavedInsertions } from "../../component-insert-store-server";
 import { generateInsertCalculations, parseInsertRequest, type InsertCalculation } from "../../component-insert-calculations";
 import { insertion3d } from "../../component-insert-3d-server";
 import { geometryAccessError } from "../../geometry-access-server";
@@ -12,9 +12,10 @@ export async function GET(request: Request) {
   const denied = await guardDisabledBetaFeature(request); if (denied) return denied;
   const access = geometryAccessError(await currentUser(request)); if (access) return access;
   try {
-    const params = new URL(request.url).searchParams, saved = await readSavedInsertions();
+    const params = new URL(request.url).searchParams, saved = await readSavedInsertions(params.has("id"));
     if (!params.has("id")) return reply({ items: saved.map(s => { const c = JSON.parse(s.calculation_json) as InsertCalculation; return { id: s.id, name: s.name, revision: s.revision, pn: c.pn, dnLarge: c.dnLarge, dnSmall: c.dnSmall, geometry: c.geometry, connections: `${c.leftConnection}/${c.rightConnection}`, sensor: c.withSensorNipple }; }) });
-    const record = saved.find(s => s.id === params.get("id"));
+    const id = params.get("id")!;
+    const record = (params.get("current") === "1" ? insertionFlangeSuccessors(saved).get(id) : undefined) ?? saved.find(s => s.id === id);
     if (!record) return reply({ error: "Вставка не найдена в базе." }, 404);
     const source = await currentInsertSource(), catalog = await currentInsertCatalog(source);
     return reply({ template: await insertion3d(JSON.parse(record.calculation_json), source, catalog, record, angleValue(params.get("angle"))) });

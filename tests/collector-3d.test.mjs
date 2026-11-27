@@ -7,7 +7,7 @@ const root=new URL("../",import.meta.url),replacements={};
 for(const path of ["collector-mesh","collector-renderer","insertion-renderer"]){const u=new URL(`app/model-editor/${path}.ts`,root);replacements[u.href]=(await readFile(u,"utf8")).replace('from "three"',`from ${JSON.stringify(import.meta.resolve("three"))}`);}
 const {collectorMetal}=await loadTs(new URL("app/model-editor/collector-mesh.ts",root),replacements);
 const {saddleRings}=await loadTs(new URL("app/model-editor/collector-intersection.ts",root));
-const {buildCollectorTemplate,applyCollectorTemplate,exposeCollectorWeld}=await loadTs(new URL("app/model-editor/collector-template.ts",root));
+const {buildCollectorTemplate,applyCollectorTemplate,exposeCollectorWeld,extendCollectorBranches}=await loadTs(new URL("app/model-editor/collector-template.ts",root));
 const {defaultCollectorMount,resolveCollectorMount,parseCollectorBinding}=await loadTs(new URL("app/model-editor/collector-types.ts",root));
 const {collectorObject,CollectorRenderCache,metalGeometry}=await loadTs(new URL("app/model-editor/collector-renderer.ts",root),replacements);
 const model=await loadTs(new URL("app/model-editor/model.ts",root));
@@ -61,7 +61,13 @@ function fixture(two=false){
     items[id]={equipmentId:id,kind,source:"GEOMETRY FIXTURE ONLY",revision:"test",length,outerDiameter:od,wall,ports:[],fidelity:"parametric",issues:[],lipThickness:kind==="collar"?5:undefined,
       shape:kind==="collar"?{kind:"collar",outerMm:od,innerMm:od-2*wall,lengthMm:30,lipOuterMm:od+30,lipThicknessMm:5}:kind==="looseFlange"?{kind:"flange",lengthMm:15,outerMm:outer,innerMm:od+2,boltHoles:4,boltCircleMm:od+45,boltHoleMm:10}:undefined};
   }
-  const catalog={version:"test",components,valveBolts:[{dn:50,pn:16,material:"aisi304",model:"017W",length:50,minimumLengthMm:49,componentId:"test-bolt",diameter:16,source:"GEOMETRY FIXTURE ONLY",warnings:[]}],bolts:[{dn:50,pn:16,length:50,source:"GEOMETRY FIXTURE ONLY"}]};
+  for (const [dn,id] of [[50,"фланцы-004-r0078"],[100,"фланцы-004-r0081"]]) {
+    const original = `looseFlange-${dn}`;
+    components.push({...components.find(p=>p.id===original),id,material:"st20"});
+    items[id] = {...items[original],equipmentId:id};
+  }
+  const valveBolts=[{dn:50,pn:16,material:"aisi304",model:"017W",length:50,minimumLengthMm:49,componentId:"test-bolt",diameter:16,source:"GEOMETRY FIXTURE ONLY",warnings:[]}];
+  const catalog={version:"test",components,valveBolts,galvanizedValveBolts:valveBolts,bolts:[{dn:50,pn:16,length:50,source:"GEOMETRY FIXTURE ONLY"}]};
   const calculation=calculateCollector(c,catalog),card={configuration:c,calculation,status:"complete"};return {c,calculation,card,catalog,data:{version:1,revision:"test",items,issues:[]}};
 }
 test("JSONB field order does not hide a previously calculated collector; real configuration edits still invalidate it",()=>{
@@ -270,6 +276,45 @@ test("a steel DN25 outlet uses the purchased blank and exposes plain pipe at the
     assert.equal(installed.ports.find(p => p.id === portId).connection, "weld");
     assert.equal(installed.branches.find(b => b.portId === outlets[1].portId).componentId, outlets[1].componentId);
   }
+});
+
+test("the eccentric DN25 saddle, full-length thread and connection port meet along the same axis", async () => {
+  const secondary = {flow:3, working:1, reserve:1, dn:25, connection:"threaded", spacing:400, pn:16};
+  const {card,data} = await steelNippleFixture({type:"suction", eccentric:true, stationType:"fire", jockey:true, dn:125, secondary});
+  const t = buildCollectorTemplate(card,data,[],"suction");
+  const branches = t.branches.filter(b => b.circuit === 2);
+  assert.equal(branches.length,2,t.issues.join("\n"));
+  const metal = collectorMetal(t);
+  const {cadContents} = await loadTs(new URL("app/cad-export.ts",root));
+  const component = applyCollectorTemplate({id:"collector-suction",kind:"collector",name:"Коллектор",position:[0,0,0],rotation:[0,0,0],parameters:{},opacity:1},t);
+  const exported = cadContents({components:[component]}).instances;
+  for (const b of branches) {
+    const end = t.pieces.find(p => p.id === b.id+"-threadEnd");
+    const port = t.ports.find(p => p.id === b.portId);
+    assert.equal(b.componentId,card.calculation.bom.find(r=>r.role === "branch2-extension").componentId);
+    assert.equal(end.componentId,"thread-end:dnru-d270-18512");
+    close(b.origin[2] + b.outerMm/2,t.main.outerMm/2);
+    close(saddleRings(t.main,b).cutLengthMm,67);
+    assert.deepEqual(end.position,[b.origin[0],-67,b.origin[2]]);
+    assert.deepEqual([end.shape.kind,end.shape.lengthMm,end.shape.outerMm],["tube",38,33.5]);
+    assert.deepEqual(port.point,[b.origin[0],-105,b.origin[2]]);
+    close(port.boreMm,end.shape.innerMm);
+    assert.ok(metal.branches[b.id],metal.issues.join("\n"));
+    assert.equal(exported.find(p=>p.pieceId===b.id)?.geometry.kind,"collector-branch");
+    assert.equal(exported.find(p=>p.pieceId===end.id)?.geometry.kind,"tube");
+  }
+  const [first,second] = branches;
+  const installed = exposeCollectorWeld(t,first.portId,0,{connection:"threaded",pipe:{componentId:first.componentId,source:first.source},
+    outerDiameterMm:first.outerMm,innerDiameterMm:first.innerMm});
+  const weld = installed.ports.find(p=>p.id === first.portId);
+  assert.deepEqual(weld.point,t.pieces.find(p=>p.id === first.id+"-threadEnd").position);
+  assert.equal(weld.connection,"weld");
+  assert.ok(!installed.pieces.some(p=>p.id === first.id+"-threadEnd"));
+  assert.ok(installed.pieces.some(p=>p.id === second.id+"-threadEnd"));
+  const moved = extendCollectorBranches(t,[second.portId],12);
+  close(saddleRings(moved.main,moved.branches.find(b=>b.id===second.id)).cutLengthMm,79);
+  close(moved.pieces.find(p => p.id===second.id+"-threadEnd").position[1],-79);
+  close(moved.ports.find(p => p.id===second.portId).point[1],-117);
 });
 
 test("selected steel DN15 and DN20 nipples build 60 mm hollow threaded branches with saddle cuts", async () => {

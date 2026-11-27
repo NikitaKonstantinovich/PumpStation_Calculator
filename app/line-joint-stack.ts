@@ -49,12 +49,12 @@ export function insertionEndThickness(row: SpecItem | undefined, end: "from" | "
 }
 
 /** Project allowance for bolt sizing at a pump port. This is a single side of the grip. */
-export function pumpFlangeReference(database: { items: AssemblyComponent[] }, material: CollectorConfiguration["material"], dn: number, pn: number, insertion?: SpecItem, revalidateParts = false) {
+export function pumpFlangeReference(database: { items: AssemblyComponent[] }, material: CollectorConfiguration["material"], dn: number, pn: number, insertion?: SpecItem, revalidateParts = false, useStampedSeat = false) {
   let thickness: number | null = null;
   if (insertion?.insertionAssembly) {
-    thickness = insertionEndThickness(insertion, "from", database, { revalidateParts });
+    thickness = insertionEndThickness(insertion, "from", database, { revalidateParts, useStampedSeat });
   } else if (!insertion?.insertionRequirement?.design) {
-    const reference = jointFlangeThickness(database, material, dn, pn);
+    const reference = jointFlangeThickness(database, material, dn, pn, undefined, undefined, undefined, useStampedSeat);
     if (!reference.warnings.length && reference.thicknessMm !== null) thickness = reference.thicknessMm / 2;
   }
   const end = insertion?.insertionAssembly ? "концу выбранной вставки со стороны насоса" : "каталожному концу вставки";

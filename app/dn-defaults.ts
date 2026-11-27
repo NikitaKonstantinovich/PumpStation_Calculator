@@ -28,6 +28,44 @@ export const dnVelocityLimit = (dn: number, rules?: VelocityRule[]) => baseVeloc
 // themselves are calculated from catalogue internal diameters.
 export const coreFlowVelocity = (flow: number, dn: number) => flow / 3600 / (Math.PI * (dn / 1000) ** 2 / 4);
 export const coreRecommendedDn = (flow: number, rules?: VelocityRule[]) => STANDARD_DN.find(dn => flowVelocity(flow, dn) <= dnVelocityLimit(dn,rules)) ?? STANDARD_DN.at(-1)!;
+type CollectorDutySettings = Pick<SettingsEntity, "stationType" | "jockeyPump" | "combinedCircuitsSimultaneous">;
+export const hasSecondCollectorCircuit = (settings: Pick<CollectorDutySettings, "stationType" | "jockeyPump">) =>
+  settings.stationType === "combined" || settings.stationType === "fire" && settings.jockeyPump;
+export const collectorDnFields = ["suctionCollectorDn", "dischargeCollectorDn"] as const;
+export type CollectorDiameters = Pick<DnEntity, typeof collectorDnFields[number]>;
+export const collectorDnTitles = { suctionCollectorDn: "Всасывающий коллектор", dischargeCollectorDn: "Напорный коллектор" };
+
+export function sharedCollectorOverrides(saved: Partial<CollectorDiameters> & {
+  secondarySuctionCollectorDn?: unknown; secondaryDischargeCollectorDn?: unknown;
+}, twoCircuits: boolean) {
+  // Old pairs describe two individual circuits. Neither size was selected for their common duty.
+  const common = (first: number | null | undefined, second: unknown) =>
+    twoCircuits && typeof second === "number" && second > 0 ? null : first ?? null;
+  return {
+    suctionCollectorDn: common(saved.suctionCollectorDn, saved.secondarySuctionCollectorDn),
+    dischargeCollectorDn: common(saved.dischargeCollectorDn, saved.secondaryDischargeCollectorDn),
+  };
+}
+
+export function collectorDesignFlow(settings: CollectorDutySettings, primary: number | null, secondary?: number | null) {
+  const { stationType, combinedCircuitsSimultaneous } = settings;
+  const two = hasSecondCollectorCircuit(settings);
+  const sum = stationType === "combined" && combinedCircuitsSimultaneous;
+  const mode = !two ? "Расчёт по первому контуру" : sum ? "Контуры работают одновременно" :
+    stationType === "fire" ? "Основные насосы и жокей работают раздельно" : "Расчёт по наибольшему контуру";
+  if (primary == null || !Number.isFinite(primary) || primary <= 0) return { flow: null, mode };
+  if (!two) return { flow: primary, mode };
+  if (secondary == null || !Number.isFinite(secondary) || secondary <= 0) return { flow: null, mode };
+  return { flow: sum ? primary + secondary : Math.max(primary, secondary), mode };
+}
+
+export function stationCollectorDns(entity: DnEntity, settings: SettingsEntity, primary: number | null, secondary: number | null) {
+  const duty = collectorDesignFlow(settings, primary, secondary);
+  const auto = duty.flow !== null && (entity.suctionCollectorDn == null || entity.dischargeCollectorDn == null)
+    ? recommendedDn(duty.flow, velocityRulesFor(settings.baseValues?.values, "collectors")) : null;
+  return { ...duty, suctionCollectorDn: entity.suctionCollectorDn ?? auto, dischargeCollectorDn: entity.dischargeCollectorDn ?? auto };
+}
+
 export const defaultCollectorMaterial = (settings: SettingsEntity): CollectorMaterial => settings.stationType === "fire" ? "st20" : "aisi304";
 
 export const circuitSupportsThread = (settings: Pick<SettingsEntity, "stationType">, secondary = false) =>

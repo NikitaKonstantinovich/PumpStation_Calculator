@@ -6,6 +6,21 @@ const {parseFrameHardware}=await load('model-editor/frame-hardware');
 const imported=await json('data/frame-fasteners-import.json');
 const items=[...new Map([...resources.components.items,...imported.items].map(i=>[i.id,i])).values()];
 
+test('the DN25 PN16 discharge flange picks four priced M12×50 bolts from the frame catalogue', async () => {
+  const {lineSpecParts} = await load('line-spec-parts');
+  const rows = [];
+  const parts = lineSpecParts(rows, 'discharge', 'test', {material: 'st20'}, {items}, resources.components.collectorCatalog);
+  parts.fasteners('joint', 25, 16, 1, {flangeThickness: 32, thickness: 0, gaskets: 1});
+
+  const bolt = rows.find(row => row.assemblyRole === 'joint-bolts');
+  assert.equal(bolt.equipmentId, 'frame-hardware-bolt-m12-50');
+  assert.match(bolt.details, /расчётная длина 51\.5 мм/);
+  assert.equal(bolt.status, 'selected');
+  assert.equal(bolt.quantity, 4);
+  assert.equal(bolt.price, 41);
+  assert.equal(bolt.quantity * bolt.price, 164);
+});
+
 test('real M12 pump base and M8 stand joints use catalogued bolts, two washers and a nut',()=>{
  const pump=selectChannelBolting(items,12,15,7.4),stand=selectChannelBolting(items,8,6,7.4),cabinet=selectChannelBolting(items,8,1,3);
  assert(pump);assert(stand);assert(cabinet);

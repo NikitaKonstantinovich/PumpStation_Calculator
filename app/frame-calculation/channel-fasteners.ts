@@ -4,6 +4,7 @@ import profileBolt from "../../data/channel-profile-bolt.json";
 import pumpBolt from "../../data/channel-pump-bolt.json";
 import standardM18 from "../../data/channel-inline-m18.json";
 import frameFasteners from "../../data/frame-fasteners-import.json";
+import { cdmM12Bolts } from "../flange-hardware";
 import type { ComponentItem } from "../component-database-types";
 import type { FrameWork } from "./project";
 import type { Part } from "./types";
@@ -50,7 +51,9 @@ export function channelFasteners(state:FrameWork):{groups:ChannelHardwareGroup[]
   if(!points.length){issue(owner,`${label}: нет монтажных отверстий`);return;}
   const cabinetBodyJoint=owner.startsWith("profile-")||owner.startsWith("stand-")&&!g.cabinetAdapter;
   const catalog=cabinetBodyJoint&&preset===undefined&&d===8?nativeCabinetItems(state.components):state.components;
-  const items=owner.startsWith("profile-")&&!catalog.some(i=>i.id===profileBolt.id)?[...catalog,profileBolt]:catalog;
+  const cdmFoot=joint==="through" && d===12 && g.pumps.some(p=>p.id===owner && p.equipmentId?.startsWith("CNP:CDM:"));
+  const items=cdmFoot?[...catalog,...cdmM12Bolts.filter(b=>!catalog.some(i=>i.id===b.id))]:
+   owner.startsWith("profile-")&&!catalog.some(i=>i.id===profileBolt.id)?[...catalog,profileBolt]:catalog;
   const holes=footprintOwner?g.holes.filter(h=>h.owner===footprintOwner):[];
   const fits=(r:number,depth:number)=>!footprintOwner||depth<=g.heightMm-g.profile.flange&&holes.every(h=>{
    const m=g.members.find(m=>m.id===h.memberId);if(!m)return false;

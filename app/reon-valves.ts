@@ -22,7 +22,7 @@ export function isDendorValve(item: Pick<AssemblyComponent, "id" | "family" | "f
   return /\b(?:Dendor|017W|012F|KMS)\b|\b010[СC](?=\.|\s|$)|Дендор/i.test(item.family);
 }
 export const needsLineValveControls = (settings: Pick<SettingsEntity, "stationType">, secondary: boolean) =>
-  settings.stationType === "utility" || settings.stationType === "combined" || (settings.stationType === "fire" && !secondary);
+  !secondary && (settings.stationType === "fire" || settings.stationType === "combined");
 
 function component(id: string, catalogId: string, family: string, fields: Record<string, string | number>, amount: number | null, execution?: string): AssemblyComponent {
   return { id, catalogId, family, sourceSheet: "Каталог РЕОН",

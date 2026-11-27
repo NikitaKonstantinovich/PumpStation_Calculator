@@ -30,3 +30,14 @@ export function saddleStartMm(headerOd: number, branchOd: number, offset: number
   const radius = headerOd / 2;
   return Math.sqrt(Math.max(0, radius ** 2 - (Math.abs(offset) + branchOd / 2) ** 2));
 }
+
+/** The flat end of a saddle-cut blank must clear its highest point as well. */
+export function saddleCrownMm(headerOd: number, branchOd: number, offset: number) {
+  const radius = headerOd / 2;
+  return Math.sqrt(Math.max(0, radius ** 2 - Math.max(0, Math.abs(offset) - branchOd / 2) ** 2));
+}
+
+/** Same OD tolerance as the welded fittings on the adjoining elevation insertion. */
+export function compatibleWeldDiameters(a: number | null, b: number | null) {
+  return a !== null && b !== null && a > 0 && b > 0 && Number(Math.abs(a - b).toFixed(9)) < 4;
+}
