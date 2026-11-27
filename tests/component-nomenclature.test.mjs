@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 
 const { suctionCatalogItems, insertionPrices } = await loadTs(new URL("../app/suction-catalog.ts", import.meta.url));
+const flangeStock = JSON.parse(await readFile(new URL("../data/flange-hardware-supplement.json", import.meta.url), "utf8"));
 const { isLegacyNomenclature, markLegacyNomenclature, routeNomenclature,
   LEGACY_NOMENCLATURE_CATALOG_ID, LEGACY_NOMENCLATURE_LABEL, NOMENCLATURE_STATUS_COLUMN } = await loadTs(new URL("../app/component-nomenclature.ts", import.meta.url));
 
@@ -21,7 +23,9 @@ test("only seven historical inserts move to old nomenclature, keeping IDs, names
     assert.deepEqual(markLegacyNomenclature(item), item);
   }
   const other = suctionCatalogItems.filter(item => !isLegacyNomenclature(item));
-  assert.equal(other.length, 22); // 9 original mating parts, 12 VALTEC rows and a flange hardware supplement.
+  const hardware = other.filter(item => item.catalogId === "метизы");
+  assert.deepEqual(hardware.map(item => item.id).sort(), flangeStock.map(item => item.id).sort());
+  assert.equal(other.length - hardware.length, 21); // 9 original mating parts and 12 VALTEC rows.
   assert.ok(other.every(item => item.catalogId !== LEGACY_NOMENCLATURE_CATALOG_ID && !item.id.includes(":ff-")));
   assert.equal(other.filter(item=>item.id.includes("valtec-")).length,12);
 });

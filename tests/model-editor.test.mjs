@@ -22,7 +22,11 @@ test("assembly uses actual catalogue identity, STEP bounds and three physical pu
   assert.deepEqual(pump.bounds, profiles.profiles["9"].bounds);
   assert.equal(pump.meshUrl, profiles.profiles["9"].meshUrl);
   assert.equal(pump.equipmentId, "9");
-  assert.match(pump.sourceNote, /Монтажная пригодность/);
+  for (const id of ["inlet", "outlet"]) {
+    const port = pump.ports.find(port => port.id === id);
+    assert.equal(port?.provisional, false, id);
+  }
+  assert.match(pump.sourceNote, /По STEP исполнения подтверждены монтажные базы патрубков: всасывание, напор/);
   assert.equal(new Set(a.components.map(c => c.id)).size, a.components.length);
 });
 test("CDM15-6FSWPC receives its reviewed STEP with the frame and nozzle positions from the STEP", async () => {
