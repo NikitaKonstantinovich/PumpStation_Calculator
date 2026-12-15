@@ -28,6 +28,7 @@ export function withComponentMasses(input:ComponentItem[],includeSupplements=tru
  const map=new Map(input.map(i=>[i.id,i]));
  if(includeSupplements)for(const item of [tankValve20,...flangeHardware,...massBomSupplements])if(!map.has(item.id))map.set(item.id,item);
  const items=[...map.values()].map(original=>{
+  if (original.productCard === "fastener") return original;
   const item={...original,fields:original.fields.filter(f=>!f.column.startsWith(prefix))};
   const entry=referenceFor(item);
   const unit=componentMassUnit(item);

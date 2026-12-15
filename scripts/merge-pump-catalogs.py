@@ -422,6 +422,9 @@ def main():
         enrich_vertical_physical(p, details[p['id']], vertical_document)
         enrich_onis_spatial(p, details[p['id']], onis_document)
     write_json(DATA / 'text-originals.json', text_originals)
+    supplied = read_json(DATA / 'sma-1308.json')
+    result.append(supplied['pump'])
+    details[supplied['pump']['id']] = supplied['record']
     result.sort(key=lambda p: (p['manufacturer'], p['series'], p['model'], p['id']))
     if len({p['id'] for p in result}) != len(result):
         raise ValueError('Duplicate pump IDs')

@@ -189,7 +189,7 @@ test("saved insertions reappear in shared catalogue from SQL, and repeated migra
   const reloaded = await loadTs(new URL("../app/api/components/route.ts", import.meta.url), replacements);
   const response = await reloaded.GET(request("GET", ordinary)), result = await response.json();
   assert.equal(response.status, 200); assert.equal(result.items.length, 2);
-  assert.ok(result.items.every(item => item.catalogId === "ответные-части" && item.id.startsWith("calculated-insertion:")));
+  assert.ok(result.items.every(item => item.catalogId === "расчётные-вставки" && item.id.startsWith("calculated-insertion:")));
   for (const item of result.items) {
     assert.ok(item.fields.find(value => value.column === "Длина основы, мм").value > 0);
     assert.ok(item.fields.find(value => value.column === "Идентичность изделия").value);
@@ -722,7 +722,7 @@ test("marked historical inserts do not block creating or updating new assemblies
     assert.equal(sqlite.prepare("SELECT count(*) n FROM component_insertions WHERE identity_key=?").get(row.identityKey).n, 1);
     const shared = await (await components.GET(request("GET", ordinary))).json();
     const current = shared.items.find(item => item.id === `calculated-insertion:${saved.id}`);
-    assert.equal(current.catalogId, "ответные-части");
+    assert.equal(current.catalogId, "расчётные-вставки");
     assert.equal(isLegacyNomenclature(current), false);
     assert.deepEqual(suctionCatalogItems.find(item => item.id === oldItem.id), oldItem);
     assert.equal(isLegacyNomenclature(oldItem), true);

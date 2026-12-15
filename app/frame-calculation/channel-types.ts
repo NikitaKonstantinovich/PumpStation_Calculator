@@ -3,7 +3,7 @@ import type { channelPaintingCost } from "../channel-painting";
 import type { FrameHardware } from "../model-editor/frame-hardware";
 import { DEFAULT_FRAME_BASE_VALUES, type FrameBaseValues } from "../frame-base-values";
 
-export const CHANNEL_REVISION = "horizontal-channel-frame-2026-11-18-v9-inline-bolting";
+export const CHANNEL_REVISION = "horizontal-channel-frame-v10-vibration-supports";
 export type ChannelProfile = { code:string; name:string; height:number; width:number; web:number; flange:number; rootRadius:number; toeRadius:number; kgM:number; source:string };
 export type ChannelSpacing = { mm:number|null; status:"confirmed"|"conditional"|"missing"|"conflict"|"stale"; source:string; fingerprint?:string };
 /** All mounting coordinates refer to the selected aggregate; axisX is in that same datum. */

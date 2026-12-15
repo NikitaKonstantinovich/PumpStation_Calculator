@@ -1,4 +1,4 @@
-"""Build exact ONIS MV CAD profiles from reviewed catalogue links and measured assets."""
+"""Publish ONIS MV source and drawing STEP models with their matching browser meshes."""
 
 import argparse
 from collections import Counter
@@ -6,13 +6,45 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
+import runpy
+import shutil
 import sqlite3
+import tempfile
+
+from model_assets import convert_step, valid_stl
 
 
 FRONTEND = Path(__file__).resolve().parents[1]
 REVIEW_MAPPING = 'catalog_model_match_execution_review'
 REVIEW_NOTE = 'Геометрия исходного STEP для компоновки. Исполнение двигателя, материала и монтажный допуск требуют сверки.'
 FLOW_NOTE = 'Направление потока подтверждено двумя стрелками на основании исходной STEP-модели ONIS.'
+DRAWING_NOTE = 'Компоновочная модель по чертежу ONIS. Корпус и двигатель упрощены.'
+REVIEW_DIR = Path('outputs/onis-mv-exact-source-review-2026-11-12')
+COMPLETION_DIR = Path('outputs/onis-mv-completion-2026-11-12')
+SMALL_DRAWINGS = {
+    '110001': '8797c90b79e75faed8cab9ed84ba8b2684e67f92eb7537183231ba3444044bfb',
+    '110019': '67609f319a70b88747b1feac52ef68209a204db11670859e39a25b3e9bd2edc8',
+    '110051': 'dd9399776f0f99438a0d8eba14d8b95f95dffa741c8ce4755729cd35bdb4cb1f',
+}
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def publish(source, destination, expected):
+    if destination.is_file():
+        if file_hash(destination) != expected:
+            raise ValueError(f'Immutable CAD file differs: {destination}')
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        copied = Path(tmp) / destination.name
+        shutil.copyfile(source, copied)
+        if file_hash(copied) != expected:
+            raise ValueError(f'CAD file differs: {source}')
+        copied.replace(destination)
 
 
 def file_hash(path):
@@ -90,11 +122,55 @@ def profile_for(root, row, flow_reviews):
     }
 
 
+def small_drawing(root, pump, mounting):
+    """Use the audited MV drawing generator and the DN25 flanged view on each article sheet."""
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPControl_Writer
+    article, d = pump['article'], pump['dimensions']
+    sheet = f'database/catalog-v2/documents/onis-motor-current/{article}.pdf'
+    checked_asset(root, sheet, SMALL_DRAWINGS[article], 'database/catalog-v2/documents/onis-motor-current')
+    generator = checked_asset(root, REVIEW_DIR / 'generate_reference_cad.py',
+                              '46115753e62f2279ab91dffdde1ed1fe74387a7a7f0a43d1c164e82c99dc8d7b', REVIEW_DIR)
+    cad = runpy.run_path(str(generator))
+    grid = mounting['gridMm']
+    spec = dict(article=article, dimensions=dict(B1=d['B1'], B2=d['B2'], D1=d['D1'], D2=d['D2'],
+                totalHeightMm=d['overall_height'], faceToFaceMm=d['flange_face_to_face'],
+                flangeAxisHeightMm=d['flange_center_height'], baseSectionHeightMm=mounting['clampHeightMm'],
+                baseLengthAlongFlowMm=150, baseWidthTransverseMm=220),
+                mounting=dict(holeCount=len(mounting['holes']), holeDiameterMm=mounting['holes'][0]['diameterMm'],
+                              pitchAlongFlowMm=grid['alongFlow'], pitchTransverseMm=grid['transverse']),
+                flanges=dict(dn=25, outerDiameterMm=115, boltCircleMm=85, holeCount=4,
+                             holeDiameterMm=14, drawnBoreMm=25, boltPatternClockingDeg=0))
+    folder = root / 'Equipment/Pumps/PreparedForAssembly/drawing-reference/ONIS-MV'
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        step, mesh = Path(tmp) / 'reference.step', Path(tmp) / 'reference.stl'
+        writer = STEPControl_Writer()
+        if int(writer.Transfer(cad['create_shape'](spec), STEPControl_AsIs)) != 1 or int(writer.Write(str(step))) != 1:
+            raise ValueError(f'Could not write STEP: {article}')
+        # STEP writes the current time to FILE_NAME; keep the distributed bytes reproducible.
+        step.write_bytes(re.sub(rb"(FILE_NAME\('[^']*',\s*)'[^']+'", rb"\1'2000-01-01T00:00:00'", step.read_bytes(), count=1))
+        reader = STEPControl_Reader()
+        if int(reader.ReadFile(str(step))) != 1 or not reader.TransferRoots():
+            raise ValueError(f'Could not reopen STEP: {article}')
+        bounds = cad['assert_shape'](spec, reader.OneShape())
+        convert_step(step, mesh)
+        digest, mesh_hash = file_hash(step), file_hash(mesh)
+        source = folder / f'{article}-{digest[:12]}.step'
+        name = f'model-{digest}-v1.stl'
+        publish(step, source, digest)
+        publish(mesh, root / 'Equipment/Pumps/PreparedForAssembly/meshes' / name, mesh_hash)
+    return dict(source=source.relative_to(root).as_posix(), sourceHash=digest, meshUrl='/model-assets/'+name,
+                meshHash=mesh_hash, bounds=bounds, units='mm', evidence=f'{sheet}, стр. 2')
+
+
 def build(root):
     flow_reviews = json.loads((FRONTEND / 'data/onis-flow-reviews.json').read_text(encoding='utf-8'))
     database = root / 'database/catalog-v2/pumps.sqlite'
     with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
         db.row_factory = sqlite3.Row
+        catalogue = {r['id']: (r['manufacturer_article'], r['designation']) for r in db.execute(
+            "SELECT v.id, v.manufacturer_article, m.designation FROM variants v "
+            "JOIN models m ON m.id=v.model_id WHERE m.series_id='ONIS:MV'")}
         rows = db.execute('''
             SELECT v.id AS variant_id, v.manufacturer_article AS article, m.designation, c.exact_designation,
                    c.flow_status, c.profile_json, a.path AS source, a.sha256 AS source_hash,
@@ -109,10 +185,64 @@ def build(root):
               AND c.assembly_approved = 0 AND a.kind = 'cad_step' AND mesh.kind = 'cad_mesh'
             ORDER BY v.id
         ''').fetchall()
-    models = dict(profile_for(root, row, flow_reviews) for row in rows)
-    if not models or len(models) != len(rows):
+    factory = dict(profile_for(root, row, flow_reviews) for row in rows)
+    if not factory or len(factory) != len(rows):
         raise ValueError('No unambiguous prepared ONIS MV profiles')
-    return {'version': 1, 'models': models}, Counter(row['flow_status'] for row in rows)
+    prepared = read(FRONTEND / 'data/prepared-pump-cad-models.json')['models']
+    drawings = {}
+    for directory in (REVIEW_DIR, COMPLETION_DIR):
+        for report in (root / directory).glob('*reference-cad-verification.json'):
+            for record in read(report)['records']:
+                drawings[record['article']] = record
+    legacy = {p['id']: p for p in read(FRONTEND / 'public/pumps.json') if p['manufacturer'] == 'ONIS' and p['series'] == 'MV'}
+    mounts = {r['variantId']: r['mounting'] for r in read(FRONTEND / 'data/vertical-pump-mountings-reviewed.json')['rows'] if r['series'] == 'MV'}
+    reviewed = [r for r in read(FRONTEND / 'data/vertical-pump-installation-reviewed.json')['rows'] if r['series'] == 'MV']
+    models, aliases, legacy_power = {}, {}, {}
+    for row in reviewed:
+        id_, article, model = row['variantId'], row['article'], row['designation']
+        pump = legacy.get(row['modelId'])
+        if id_ != f'ONIS:MV:{article}' or pump and (pump['model'], pump['article']) != (model, article):
+            raise ValueError(f'Catalogue identity changed: {id_}')
+        if pump:
+            aliases[pump['id']] = id_
+            if pump['power'] != row['motor']['power_kw']:
+                # Keep the old catalogue's power only for its own historical ID.
+                # A model-reference STEP does not certify either motor nameplate.
+                if id_ not in factory:
+                    raise ValueError(f'Conflicting motor on a dimensioned drawing: {id_}')
+                legacy_power[pump['id']] = pump['power']
+        if id_ in factory:
+            item = factory[id_]
+            if item['designation'] != model:
+                raise ValueError(f'STEP designation changed: {id_}')
+            profile, scope = item['profile'], 'model_reference'
+            mesh = root / ('frontend/public'+profile['meshUrl'])
+        else:
+            span, height = (row['dimensions'][key] for key in ('flange_face_to_face', 'flange_center_height'))
+            if article in SMALL_DRAWINGS:
+                profile = small_drawing(root, pump, mounts[id_])
+            else:
+                profile = dict(prepared[id_]['profile'])
+                measured = drawings[article]
+                if (measured['model'], measured['sha256'], measured['flangeFaceToFaceMm'], measured['flangeAxisHeightMm'],
+                    measured['boundsMm']) != (model, profile['sourceHash'], span, height, profile['bounds']):
+                    raise ValueError(f'Drawing faces do not match the prepared STEP: {id_}')
+                checked_asset(root, profile['source'], profile['sourceHash'], 'Equipment/Pumps/PreparedForAssembly')
+            scope = 'drawing_reference'
+            evidence = profile.get('evidence', row['ports']['inlet']['installation_source'])
+            profile.update(key='pump:'+id_, pumpId=id_, mapping='mv_drawing_reference',
+                           warnings=[DRAWING_NOTE, 'Обозначения сторон на привалочных плоскостях в STEP отсутствуют.'],
+                           ports=[dict(id=face, point=[sign*span/2, 0, height], axis=[sign, 0, 0],
+                                       provisional=True, source=evidence) for face, sign in [('port-a', -1), ('port-b', 1)]])
+            mesh = root / 'Equipment/Pumps/PreparedForAssembly/meshes' / Path(profile['meshUrl']).name
+        if not valid_stl(mesh):
+            raise ValueError(f'Invalid browser mesh: {id_}')
+        publish(mesh, FRONTEND / ('public'+profile['meshUrl']), profile['meshHash'])
+        models[id_] = dict(manufacturer='ONIS', series='MV', model=model, article=article, execution=model,
+                           powerKw=row['motor']['power_kw'], frequencyHz=row['motor']['frequency_hz'], scope=scope, profile=profile)
+    if set(aliases) != set(legacy) or catalogue != {k: (v['article'], v['model']) for k,v in models.items()}:
+        raise ValueError('Incomplete ONIS MV catalogue')
+    return {'version': 2, 'models': models, 'legacyIds': aliases, 'legacyPowerKw': legacy_power}, Counter(r['scope'] for r in models.values())
 
 
 if __name__ == '__main__':
@@ -122,4 +252,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     content, counts = build(args.root.resolve())
     args.output.write_text(json.dumps(content, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps({'profiles': len(content['models']), 'flow': counts}))
+    print(json.dumps({'profiles': len(content['models']), 'sources': counts}))

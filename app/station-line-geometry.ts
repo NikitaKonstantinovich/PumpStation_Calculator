@@ -1,12 +1,14 @@
 import type { BindingCatalog } from "./collector-catalog";
 import type { ComponentsDatabase } from "./component-database-types";
 import { makeInsertCatalog } from "./component-insert-catalog";
+import { applyInsertPipeFlangeOffset } from "./component-insert-calculations";
+import { baseFlangeFaceToPipeEndMm } from "./base-values";
 import { insertionGeometryContext } from "./insertion-geometry-context";
 import { lineGeometry } from "./line-geometry-catalog";
 import { corePrepareInsertionTemplate } from "./model-editor/insertion-template";
 import type { LineCatalog } from "./model-editor/line-types";
 import { lineGeometryIds } from "./model-editor/specification-models";
-import type { ProjectConfig, SpecEntity } from "./project-config";
+import type { ProjectConfig, SettingsEntity, SpecEntity } from "./project-config";
 import type { AssemblyComponent } from "./suction-catalog";
 import flangeReference from "../data/flange-dimensions.json";
 import { readFlangeDimensions } from "./flange-dimensions";
@@ -37,7 +39,10 @@ const contexts = new WeakMap<ComponentsDatabase["items"], ReturnType<typeof cont
 export function stationLineGeometry(project: ProjectConfig, database: ComponentsDatabase): LineCatalog {
   let cached = contexts.get(database.items);
   if (!cached) { cached = contextFor(database); contexts.set(database.items, cached); }
-  const {catalog, context, byId} = cached;
+  const { byId } = cached;
+  const settings = project.entities["station-settings"] as SettingsEntity;
+  const catalog = applyInsertPipeFlangeOffset(cached.catalog, baseFlangeFaceToPipeEndMm(settings.baseValues?.values));
+  const context = { ...cached.context, catalog };
   const rows = (project.entities["station-spec"] as SpecEntity).items;
   const result: LineCatalog = {version: 1, revision: catalog.version, items: {}, issues: []};
   for (const id of lineGeometryIds(project)) {

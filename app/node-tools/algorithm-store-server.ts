@@ -4,6 +4,7 @@ import { ToolError } from "./errors";
 import { DEFAULT_ALGORITHM, emptyAlgorithm, type Algorithm, type AlgorithmVersion } from "./algorithm-schema";
 import type { ToolDocument, ToolProgram } from "./schema";
 import { PROGRAM_STORAGE_SCHEMA, prepareProgramStorage, readStoredProgram } from "./program-storage-server";
+import { stationResultsDocument } from "./station-results-tool";
 
 // Documents own all their type/diagram IDs. No mutable definition is resolved outside a snapshot.
 export const ALGORITHM_SCHEMA = [
@@ -120,6 +121,36 @@ export async function saveAlgorithmVersion(id:string,revision:number,document:To
   const [result]=await db().batch(prepared.statements);
   if(result.meta?.changes!==1)throw new ToolError("Алгоритм изменён в другом окне",409);
   return prepared.version;
+}
+
+const stationResultsInstalls = new WeakMap<ReturnType<typeof db>, Promise<void>>();
+export function ensureStationResultsVersion() {
+  const database = db();
+  let pending = stationResultsInstalls.get(database);
+  if (!pending) {
+    pending = installStationResultsVersion().catch(error => { stationResultsInstalls.delete(database); throw error; });
+    stationResultsInstalls.set(database, pending);
+  }
+  return pending;
+}
+
+async function installStationResultsVersion() {
+  const id = DEFAULT_ALGORITHM, author = "Результаты расчёта · версия 1";
+  const installed = await db().prepare(`SELECT v.id FROM node_algorithm_versions v JOIN node_tool_versions s ON s.id=v.id
+    WHERE v.algorithm_id=? AND v.reason='migration' AND s.author=? LIMIT 1`).bind(id, author).first();
+  if (installed) return;
+  const row = await algorithmRow(id);
+  const original = JSON.parse(await algorithmDocument(id, row.active)) as ToolDocument;
+  const document = stationResultsDocument(original);
+  if (document === original) return;
+  const prepared = versionStatements(id, row.revision, document, compileTools(document, "station-results"), author, "migration", row.active, row.active);
+  // A new publication has its own ID. Preserve a concurrent author's draft and its dirty flag.
+  if (row.draft_dirty && row.draft) prepared.statements.push(db().prepare(
+    "UPDATE node_algorithms SET draft=?,draft_dirty=1 WHERE id=? AND active=? AND revision=?"
+  ).bind(row.draft, id, prepared.version, row.revision + 1));
+  const [insert] = await db().batch(prepared.statements);
+  if (insert.meta?.changes !== 1 && !(await db().prepare("SELECT id FROM node_tool_versions WHERE author=? AND id IN (SELECT id FROM node_algorithm_versions WHERE algorithm_id=? AND reason='migration')").bind(author, id).first()))
+    throw new ToolError("Граф продукта изменился во время добавления результатов. Повторите загрузку.", 409);
 }
 export async function restoreAlgorithm(id: string, revision: number, version: string, author: string, discardDraft = false, preserve?:{document:ToolDocument;program:ToolProgram}) {
   const row = await algorithmRow(id); checkRevision(row,revision);

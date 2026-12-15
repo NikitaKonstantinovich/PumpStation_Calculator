@@ -23,6 +23,7 @@ export type ViewportHandle = { fit: () => void; standard: (view: "front" | "top"
 export type EditorMode = "translate" | "rotate" | "measure" | "move" | "reference1" | "between1" | "between2" | "addReference" | "parallelEdge" | "planeFace";
 export type ViewportProps = {
   assembly: Assembly; selectedId: string | null; selectedPieceId?: string; grid: boolean; snapStep: number | null;
+  showFasteners?: boolean;
   mode: EditorMode; camera?: CameraView; cameraStorageKey?: string;
   measurement: Vec3[];
   snaps: SnapSettings; referencePoints: EditorState["referencePoints"];
@@ -395,6 +396,17 @@ class Scene {
     this.grid.visible = options.grid;
     this.highlight();
     disposeObject(this.measurements); this.measurements.clear();
+    const frame = options.showFasteners !== false && options.assembly.components.find(c => c.kind === "frame" && !c.hidden);
+    if (frame) {
+      const points = frame.ports.filter(p => p.provisional && p.id.startsWith("pump-")).flatMap(({ point: [x,y,z] }) =>
+        ([[x-6,y,z], [x+6,y,z], [x,y,z-6], [x,y,z+6]] as Vec3[]).map(point => vector(worldPoint(frame, point))));
+      if (points.length) {
+        const axes = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
+          new THREE.LineBasicMaterial({ color: 0xffb350, depthTest: false, depthWrite: false }));
+        axes.renderOrder = 90;
+        this.measurements.add(axes);
+      }
+    }
     const crv = selected?.meshUrl ? crvMounting(selected.cadSource?.hash) : undefined;
     if (crv && selected && !selected.hidden) {
       crvPorts(crv).forEach((port, i) => {

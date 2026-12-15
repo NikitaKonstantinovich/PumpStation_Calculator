@@ -15,6 +15,15 @@ import { smartStandByHash } from "./smart-stand-geometry";
 const colors = { pump: 0x4587a6, collector: PIPE_APPEARANCE.color, pipe: PIPE_APPEARANCE.color, frame: 0x405568, equipment: 0x62877b };
 export const vector = (p: Vec3) => new THREE.Vector3(...p);
 const isGalvanizedStand=(c:Component)=>!!smartStandByHash(c.cadSource?.hash);
+function checkValveColor(c: Component) {
+  if (!c.line?.role.endsWith("CheckValve")) return undefined;
+  const id = c.equipmentId ?? "";
+  if (c.ports.some(port => port.connection === "threaded") && /латун/i.test(c.name)) return 0xb28a35;
+  if (id.startsWith("обратные-клапаны-002-") || id.startsWith("reon:rsv30red-t-")) return 0xb5272c;
+  if (id.startsWith("обратные-клапаны-001-") || id.startsWith("reon:rsv32-t-") ||
+      id.startsWith("suction-table:check-010c-") || id === "обратные-клапаны-003-r0095") return 0x245d9d;
+  return undefined;
+}
 export function material(c: Component) {
   if(isGalvanizedStand(c))return new THREE.MeshStandardMaterial({color:0xb8bdc0,metalness:.65,roughness:.48,
     transparent:c.opacity<1,opacity:c.opacity,side:THREE.DoubleSide});
@@ -24,7 +33,7 @@ export function material(c: Component) {
   const reonColor = c.equipmentId?.startsWith("reon:rsv811-red-") ? 0xb5272c
     : c.equipmentId?.startsWith("reon:rsv811-blue-") ? 0x245d9d
     : c.equipmentId?.startsWith("reon:rsv811-kv-") && c.valveControl ? c.valveControl.role === "bracket" ? 0x45494c : 0x315982 : undefined;
-  return new THREE.MeshStandardMaterial({ ...PIPE_APPEARANCE, color: reonColor ?? cabinetColor ?? (c.kind==="frame"&&c.frameColor ? (c.frameColor==="red"?0xa31720:0x005293) : c.tankMount?.role==="tank"?0x22538a:c.tankMount?.role==="valve"?0xb8bec4:nativeColors ? 0xffffff : c.instrumentMount ? kipColors[c.instrumentMount.role] : colors[c.kind]), vertexColors: nativeColors, transparent: c.opacity < 1, opacity: c.opacity, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({ ...PIPE_APPEARANCE, color: checkValveColor(c) ?? reonColor ?? cabinetColor ?? (c.kind==="frame"&&c.frameColor ? (c.frameColor==="red"?0xa31720:0x005293) : c.tankMount?.role==="tank"?0x22538a:c.tankMount?.role==="valve"?0xb8bec4:nativeColors ? 0xffffff : c.instrumentMount ? kipColors[c.instrumentMount.role] : colors[c.kind]), vertexColors: nativeColors, transparent: c.opacity < 1, opacity: c.opacity, side: THREE.DoubleSide });
 }
 export function cylinder(a: Vec3, b: Vec3, diameter: number, mat: THREE.Material): THREE.Mesh {
   const start = vector(a), end = vector(b), delta = end.clone().sub(start);
@@ -66,7 +75,7 @@ function sameRenderData(a: unknown, b: unknown): boolean {
 function geometryInputs(c: Component): unknown[] {
   // Include the inputs to the procedural builders and STL materials. Omit
   // editor state and calculation diagnostics, which can change independently.
-  const inputs = [c.kind, c.meshUrl, c.frameColor, isGalvanizedStand(c), c.frameDrilling, c.frameHardware, c.supportFittings, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role];
+  const inputs = [c.kind, c.meshUrl, c.frameColor, isGalvanizedStand(c), c.frameDrilling, c.frameHardware, c.supportFittings, c.frameProfile, c.channelFrame, c.tankMount?.role, c.instrumentMount?.role, checkValveColor(c)];
   const b = c.fastener;
   if (b) return [...inputs, "fastener", b.status, b.dimensions, b.grip, b.centers];
   if (c.collector) return [...inputs, "collector", c.collector.template, c.collector.selectedPieceId];

@@ -1,6 +1,6 @@
 import { coreFrameConstructionForPumpMass } from "../frame-selection";
 import { CHANNEL_PROFILES } from "./channel-profiles";
-import { channelBounds, channelMounting, channelCabinet, memberBounds, resolveChannelRules } from "./channel-common";
+import { channelBounds, channelMounting, channelCabinet, memberBounds, resolveChannelRules, channelGeometryStatus } from "./channel-common";
 import { channelFastenerRadius } from "./channel-fasteners";
 import { supportRows } from "./catalog";
 import { DEFAULT_FRAME_RULES, positive, type Bounds, type Placement } from "./types";
@@ -405,6 +405,6 @@ export function calculateVerticalChannelFrame(pumps: ChannelPump[], inputs: Chan
   result.stockMassKg = result.stockLengthMm/1000*profile.kgM;
   result.drilledMassKg = holes.every(h=>h.valid&&positive(h.diameterMm))
     ? result.stockMassKg-holes.reduce((sum,h)=>sum+Math.PI*(h.diameterMm!/2)**2*profile.flange*7.85e-6,0) : null;
-  result.geometryStatus = result.issues.some(i=>i.blocking&&i.code!=="channel-anchors") ? "incomplete" : "ready";
+  result.geometryStatus = channelGeometryStatus(result.issues,true);
   return result;
 }

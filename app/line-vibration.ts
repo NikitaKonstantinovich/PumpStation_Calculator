@@ -1,7 +1,8 @@
 import type { CollectorCatalog, CollectorConfiguration } from "./collector-calculations";
 import type { PumpPort } from "./pump-ports";
 import type { SpecItem, ValveConnection } from "./project-config";
-import { matingParts, suctionCatalogItems, type AssemblyComponent } from "./suction-catalog";
+import type { AssemblyComponent } from "./suction-catalog";
+import { UNION_CATALOG_ID } from "./threaded-union-card";
 import { componentPressureLimit } from "./suction-pressure";
 import { itemDn, price, lineSpecParts } from "./line-spec-parts";
 import { flangeStack } from "./line-joint-stack";
@@ -43,12 +44,30 @@ export function selectVibrationCompensator(items: AssemblyComponent[], dn: numbe
 }
 
 export function selectThreadedUnion(items: AssemblyComponent[], dn: number, pn: number) {
-  return items.find(item => item.id === `suction-table:union-valtec-${dn}` && (componentPressureLimit(item)?.bar ?? 0) >= pn);
+  return items.find(item => {
+    if (item.catalogId !== UNION_CATALOG_ID && item.catalogId !== "ответные-части") return false;
+    const end = (label: string) => item.fields.find(f => f.headerPath.at(-1) === label)?.value;
+    return itemDn(item) === dn && end("Резьба со стороны насоса") === "НР" &&
+      (end("Резьба с другой стороны") ?? end("Резьба со стороны ниппеля")) === "ВР" && (componentPressureLimit(item)?.bar ?? 0) >= pn;
+  });
 }
 
+// LD Pride fitting passport, "Ниппель НР/НР". These catalogue IDs also carry the 3D mounting data.
+const straightNippleRows = new Map([
+  [15, { id: "резьбовые-фитинги-001-r0216", pn: 40 }],
+  [20, { id: "резьбовые-фитинги-001-r0217", pn: 40 }],
+  [25, { id: "резьбовые-фитинги-001-r0218", pn: 40 }],
+  [32, { id: "резьбовые-фитинги-001-r0219", pn: 25 }],
+  [40, { id: "резьбовые-фитинги-001-r0220", pn: 25 }],
+  [50, { id: "резьбовые-фитинги-001-r0221", pn: 25 }],
+]);
+
 export function selectStraightThreadedNipple(items: AssemblyComponent[], dn: number, pn: number) {
-  return items.find(item => item.catalogId === "резьбовые-фитинги" && /Ниппель (?:прямой )?латунный НР\/НР/i.test(item.family) &&
-    itemDn(item) === dn && (componentPressureLimit(item)?.bar ?? Infinity) >= pn);
+  const row = straightNippleRows.get(dn);
+  if (!row || pn > row.pn) return undefined;
+  const item = items.find(item => item.id === row.id && item.catalogId === "резьбовые-фитинги" && itemDn(item) === dn &&
+    /^Ниппель (?:прямой )?латунный НР\/НР.*\bLD Pride\b/i.test(item.family));
+  return item && (componentPressureLimit(item)?.bar ?? row.pn) >= pn ? item : undefined;
 }
 
 type Assembly = {
@@ -67,7 +86,7 @@ type Assembly = {
   pumpId?: string;
   pumpSide?: "inlet" | "outlet";
   pumpSeat?: NonNullable<ReturnType<typeof import("./pump-flange-seat").pumpFlangeSeat>>;
-  pumpGrid?: ReturnType<typeof import("./pump-flange-seat").cdmPumpDrilling>;
+  pumpGrid?: ReturnType<typeof import("./pump-flange-seat").pumpJointDrilling>;
 };
 
 /** RF products are straight and equal-DN. Change DN on the flanged side
@@ -156,10 +175,8 @@ export function addPumpVibrationAssembly(args: Assembly): number {
     }
     // A rigid RF insertion bridges unlike connections after the compensator.
     const flangeDn = p.connection === "flanged" ? p.dn : v, threadDn = p.connection === "threaded" ? p.dn : v;
-    const match = matingParts.find(item => item.dn === flangeDn && item.threadDn === threadDn);
-    const part = pn <= 16 && match ? suctionCatalogItems.find(item => item.id === `suction-table:rf-${flangeDn}`) : undefined;
     const insertion=parts.insertion(`${prefix}-after-vibration-insertion`, `Вставка РФ DN${flangeDn} — резьба DN${threadDn}`, count,
-      `${title} · виброкомпенсатор → вставка РФ → арматура · PN${pn}`,need,part);
+      `${title} · виброкомпенсатор → вставка РФ → арматура · PN${pn}`,need);
     flanges(`${prefix}-after-vibration-insertion-flange`, flangeDn, pn, count,insertion,p.connection==="flanged"?"from":"to");
     mountingJoints(insertion);
     // Threaded pump: pump/compensator + compensator/RF.
@@ -232,7 +249,7 @@ export function addPumpConnectionAssembly(args: Assembly & { vibration: boolean;
     addPumpInsertionJoint(args, insertion);
   };
   if (p.connection === "threaded" && connection === "threaded") {
-    const part = selectThreadedUnion(suctionCatalogItems, v, pn);
+    const part = selectThreadedUnion(database.items, v, pn);
     add(`${prefix}-union`, part?.family ?? `Сгон разъёмный (американка) НР/ВР DN${v}`, count,
       `${title} · DN${v} · PN${pn} · НР к патрубку насоса, ВР к ниппелю`, part);
     const nipple = selectStraightThreadedNipple(database.items, v, pn);
@@ -247,10 +264,8 @@ export function addPumpConnectionAssembly(args: Assembly & { vibration: boolean;
       return p.connection === "flanged" ? 2 : 1;
     }
     const flangeDn = p.connection === "flanged" ? p.dn : v, threadDn = p.connection === "threaded" ? p.dn : v;
-    const matching = matingParts.find(item => item.dn === flangeDn && item.threadDn === threadDn);
-    const part = pn <= 16 && matching ? suctionCatalogItems.find(item => item.id === `suction-table:rf-${flangeDn}`) : undefined;
-    const insertion=parts.insertion(`${prefix}-adapter`, `Ответная часть РФ DN${flangeDn} — резьба DN${threadDn}`, count,
-      `${title} · PN${pn} · ${p.connection === "threaded" ? "развёрнута резьбой к насосу" : "фланцем к насосу"}`,need,part);
+    const insertion=parts.insertion(`${prefix}-adapter`, `Вставка РФ DN${flangeDn} — резьба DN${threadDn}`, count,
+      `${title} · PN${pn} · ${p.connection === "threaded" ? "развёрнута резьбой к насосу" : "фланцем к насосу"}`,need);
     flanges(`${prefix}-adapter-flange`, flangeDn, pn, count,insertion,p.connection==="flanged"?"from":"to");
     if (p.connection === "flanged") {
       pumpInsertionJoint(insertion);

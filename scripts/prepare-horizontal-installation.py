@@ -3,6 +3,7 @@ import hashlib
 import json
 import runpy
 from pathlib import Path
+from onis_mh_registry import write_registry
 
 APP = Path(__file__).resolve().parents[1]
 AUDIT_PATH = Path('outputs/horizontal-pump-mounting-audit-2026-11-14/horizontal-pump-mounting-audit.json')
@@ -11,7 +12,7 @@ if ROOT is None:
     raise FileNotFoundError(AUDIT_PATH)
 OUTPUT = ROOT / 'outputs/horizontal-multistage-geometry-2026-11-18'
 AUDIT = ROOT / AUDIT_PATH
-VERSION = 'horizontal-pump-installation-2026-11-19-v4'
+VERSION = 'horizontal-pump-installation-2026-12-05-v5'
 
 # Individually dimensioned distances from the inlet face to the outlet axis.
 ECHS_AXIAL = {
@@ -219,9 +220,10 @@ def apply_mh_factory_step(record, measured, dimensions, bolt_for_opening):
     profile = measured['profile']
     step = source({'path': profile['source'], 'sha256': profile['sourceHash']})
     four_slots = measured['openings']
-    assert len(four_slots) == 4
+    if len(four_slots) != 4:
+        return None
     xs, ys = (sorted({p['centerMm'][i] for p in four_slots}) for i in (0, 1))
-    assert len(xs) == len(ys) == 2 and abs(sum(ys)) < .01
+    assert len(xs) == len(ys) == 2
     pad, bearing = sorted({p[key] for p in four_slots for key in ('padZMm', 'bearingZMm')})
     width = min(min(p['axialOpeningMm'], p['transverseOpeningMm']) for p in four_slots)
     lengths = {max(p['axialOpeningMm'], p['transverseOpeningMm']) for p in four_slots}
@@ -236,6 +238,7 @@ def apply_mh_factory_step(record, measured, dimensions, bolt_for_opening):
         ('первый ряд от входа', pattern['firstRowFromInletMm'], xs[0]),
         ('продольный шаг', pattern['axialMm'], xs[1]-xs[0]),
         ('поперечный шаг', pattern['transverseMm'], ys[1]-ys[0]),
+        ('смещение сетки от продольной оси', 0, sum(ys)/2),
         ('высота всасывания от опоры', dimensions['H1'], -pad),
     ):
         if abs(expected - actual) > .51:
@@ -266,13 +269,29 @@ def apply_mh_factory_step(record, measured, dimensions, bolt_for_opening):
     record['missing'] = []
 
 
-def factory_model(measured):
-    source = measured['profile']
-    id_ = measured['id']
-    profile = {k: source[k] for k in ('source', 'sourceHash', 'meshUrl', 'meshHash', 'bounds', 'units', 'ports', 'warnings')}
-    profile.update(pumpId=id_, key=f'pump:{id_}', mapping='catalogue_prepared_step')
-    return {k: measured[k] for k in ('manufacturer', 'series', 'model', 'execution', 'article', 'frequencyHz')} | dict(
-        powerKw=measured['power'], scope='variant_step', profile=profile)
+def measured_fastener_preview(record, audit_row, model):
+    mount, fasteners = record.get('mounting'), record.get('fasteners')
+    if not model or not mount or not mount.get('drillingRequiresReview') or not fasteners or not fasteners['clampHeightMm']:
+        return None
+    profile = model['profile']
+    cad = next((item for item in audit_row['evidence']
+                if item['label'] in ('Обмер STEP лап ECH', 'Обмер пазов STEP')
+                and item['source']['sha256'] == profile['sourceHash']), None)
+    if not cad:
+        return None
+    features = cad['mounting'][0].get('features')
+    if not features:
+        return None
+    points = [[*feature['centerMm'], feature['padZMm']] for feature in features]
+    width = min(min(f['axialOpeningMm'], f['transverseOpeningMm']) for f in features)
+    clamp = fasteners['clampHeightMm']
+    if (len(points) != fasteners['holeCount'] or len({tuple(p) for p in points}) != len(points)
+            or width < fasteners['holeDiameterMm']
+            or any(abs(f['bearingZMm'] - f['padZMm'] - clamp) > .01 for f in features)):
+        return None
+    step = source(cad['source'])
+    return dict(sourceHash=step['sha256'], boltDiameterMm=fasteners['boltDiameterMm'],
+                clampHeightMm=clamp, pointsMm=sorted(points))
 
 
 def reviewed_ports(pump, row, evidence, layouts, cmi, reverse):
@@ -322,7 +341,6 @@ def main():
     profiles = read(APP/'data/prepared-pump-cad-models.json')['models']
     factory_mh = {row['id']:row for row in read(ROOT/'outputs/onis-mh-380v-2026-11-19/measurements.json')}
     assert len(factory_mh) == 8
-    factory_models = {}
     previews = {}
     additions = []
     for entry in app_rows:
@@ -365,11 +383,12 @@ def main():
             preview = apply_mh_factory_step(record, measured, symbols(pump), bolt_for_opening)
             if preview:
                 previews[pump['id']] = preview
-            factory_models[pump['id']] = factory_model(measured)
+        if pump['id'] not in previews:
+            preview = measured_fastener_preview(record, row, profiles.get(pump['id']))
+            if preview:
+                previews[pump['id']] = preview
         additions.append(record)
-    assert set(factory_models) == set(factory_mh)
-    (APP/'data/onis-mh-factory-models.json').write_text(
-        json.dumps({'version':1,'models':factory_models}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    write_registry(APP, factory_mh.values(), profiles)
     preview_path = APP/'data/pump-frame-fastener-previews.json'
     # Preserve previously reviewed preview entries for other executions.
     preview_path.write_text(json.dumps({**read(preview_path), **previews}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

@@ -66,6 +66,32 @@ test("reducer 3D preparation and reopening reject an axial length inconsistent w
   assert.equal(validation.parseInsertionTemplate(saved), null);
 });
 
+test("saved reducers retain their mounting geometry when the same part gains straight-end measurements", async () => {
+  const { insertPartIdentity } = await loadTs(new URL("../app/component-insert-calculations.ts", import.meta.url));
+  for (const index of [0, 2]) {
+    const data = structuredClone(fixture), row = data.rows[index];
+    const id = row.bom.find(part => part.role === "base").componentId;
+    const base = data.catalog.parts.find(part => part.id === id);
+    const original = await build(index, 0, data);
+    base.cylindricalLengthLargeMm = 11;
+    base.cylindricalLengthSmallMm = 10;
+    const restored = await build(index, 0, data);
+    assert.deepEqual(restored.geometry, original.geometry);
+    assert.equal(restored.source.identityKey, original.source.identityKey);
+
+    row.configuration.base = insertPartIdentity({ ...base, cylindricalLengthSmallMm: null });
+    assert.deepEqual((await build(index, 0, data)).geometry, original.geometry);
+    base.cylindricalLengthLargeMm += 1;
+    await assert.rejects(build(index, 0, data));
+    base.cylindricalLengthLargeMm -= 1;
+    base.wallThickness += 1;
+    await assert.rejects(build(index, 0, data));
+    base.wallThickness -= 1;
+    base.id = "different-reducer";
+    await assert.rejects(build(index, 0, data));
+  }
+});
+
 test("legacy collar assembly retains auxiliary loose flanges without changing its saved price/length", async () => {
   const t = await build(1), g = t.geometry;
   assert.equal(g.baseLengthMm, 130); assert.equal(g.totalLengthMm, 186);

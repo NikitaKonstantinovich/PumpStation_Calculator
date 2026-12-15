@@ -5,7 +5,7 @@ import type { ComponentItem } from "../component-database-types";
 import { channelRivetData, pricedCabinetBolting, selectChannelBolting, selectChannelRivet } from "./channel-rivets";
 import { sameSmartFastener, withSmartFastenerPrices } from "./smart-cabinet-prices";
 import { componentField, componentMass, componentPrice } from "./components";
-import { standHardware } from "./hardware";
+import { cabinetProfile, standHardware } from "./hardware";
 import { smartStandPair, type SmartCabinetMount } from "./smart-cabinet";
 import type { Part } from "./types";
 
@@ -71,7 +71,7 @@ export function smartBentCabinetParts(mount:SmartCabinetMount|undefined,items:Co
   parts.push(...base.filter(p=>p.role!=="cabinet-body-mount"||!mount));
   if (!mount) return parts;
   const joints=smartCabinetJoints(mount,items);
-  if (mount.profileLengthMm) parts.push(standHardware(true,mount.profileLengthMm).find(p=>p.role==="profile")!);
+  if (mount.profileLengthMm) parts.push(cabinetProfile(mount.profileLengthMm));
   const kits=mount.mode==="profiles"?[joints.cabinet,joints.stand]:[joints.cabinet];
   for (const [index,kit] of kits.entries()) {
     if (!kit) {

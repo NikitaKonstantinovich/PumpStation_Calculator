@@ -119,7 +119,7 @@ test("missing or ambiguous painting rates and missing branch length block final 
   const paint = result.bom.find(item => item.role === "painting-branch1");
   assert.equal(paint.quantity, null); assert.equal(paint.cost, null); assert.equal(result.price, null);
 });
-function readyProject() { const p=projectModule.createProject(); Object.assign(p.entities["system-input"],{ flowRate:60,workingPumpCount:2,reservePumpCount:1 }); Object.assign(p.entities["station-dn"],{suctionCollectorDn:100,dischargeCollectorDn:100,suctionValveDn:80,dischargeValveDn:80,pn:16,connectionType:"flanged",collectorMaterial:"aisi304"}); return model.synchronizeCollectors(p); }
+function readyProject() { const p=projectModule.createProject(); p.entities["station-settings"].dendorValves = true; Object.assign(p.entities["system-input"],{ flowRate:60,workingPumpCount:2,reservePumpCount:1 }); Object.assign(p.entities["station-dn"],{suctionCollectorDn:100,dischargeCollectorDn:100,suctionValveDn:80,dischargeValveDn:80,pn:16,connectionType:"flanged",collectorMaterial:"aisi304"}); return model.synchronizeCollectors(p); }
 test("legacy complete collector with DN80 branches and DN65 main loses its ready status and price without changing manual DN",async()=>{
   let p=readyProject();const card=p.entities['station-collectors'].discharge;card.overrides.dn=65;p=model.synchronizeCollectors(p);
   const bad=p.entities['station-collectors'].discharge;bad.calculation={...calculateCollector(bad.configuration,catalog),complete:true,code:'legacy-65-80',price:12345};bad.calculationSourceFingerprint=bad.sourceFingerprint;bad.code='legacy-65-80';bad.status='complete';bad.databaseStatus='found';bad.database={id:'legacy',code:'legacy-65-80',price:12345};

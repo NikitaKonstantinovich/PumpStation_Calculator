@@ -3,6 +3,7 @@ import { useIncrementalCalculation } from "../use-incremental-calculation";
 import { prepareAssembly } from "./incremental-assembly";
 import { currentPublication } from "../engineering/runtime";
 import { sharedToolRequest } from "../shared-tool-request";
+import { baseFlangeFaceToPipeEndMm } from "../base-values";
 import { refreshSavedDischargeInstruments } from "./instrument-assemblies";
 import { editorWithoutSeparateCabinet, removeSeparateCabinet } from "./separate-cabinet";
 
@@ -70,8 +71,9 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const [lineResponse, setLineResponse] = useState<{ key: string; data: LineCatalog }>();
   const [lineFailure,setLineFailure]=useState<{key:string;message:string}>();
   const [lineReload, setLineReload] = useState(0);
-  const lineIds = JSON.stringify(lineGeometryIds(project));
-  const lineRequestKey = JSON.stringify([project.project.id, lineIds, lineReload]);
+  const baseValues = (project.entities["station-settings"] as SettingsEntity | undefined)?.baseValues;
+  const lineRequest = JSON.stringify({ ids: lineGeometryIds(project), baseVersions: baseValues?.versions });
+  const lineRequestKey = JSON.stringify([project.project.id, lineRequest, lineReload]);
   const lineData = lineResponse?.key === lineRequestKey ? lineResponse.data : undefined;
   const lineError=lineFailure?.key===lineRequestKey ? lineFailure.message : "";
   // An edit can select new line fittings. Wait for their actual data (or the
@@ -171,12 +173,12 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   useEffect(() => {
     const controller = new AbortController();
     const load = lineReload ? fetch : sharedToolRequest;
-    void load("/api/model-line-data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: JSON.parse(lineIds) }), signal: controller.signal })
+    void load("/api/model-line-data", { method: "POST", headers: { "Content-Type": "application/json" }, body: lineRequest, signal: controller.signal })
       .then(async response => { const data = await response.json(); if (!response.ok || data.version !== 1) throw new Error(data.error ?? "Некорректные данные обвязки"); return data as LineCatalog; })
       .then(data => { if (!controller.signal.aborted) { setLineResponse({ key: lineRequestKey, data }); setLineFailure(undefined); } })
       .catch(error => { if (!controller.signal.aborted) setLineFailure({key:lineRequestKey,message:`Геометрия обвязки: ${error.message}. Сохранённая сборка остаётся доступной.`}); });
     return () => controller.abort();
-  }, [lineIds, lineRequestKey, lineReload]);
+  }, [lineRequest, lineRequestKey, lineReload]);
   useEffect(() => {
     if (!profiles || !catalogue.length || !lineData || !spec?.items) return;
     const current = latest.current;
@@ -246,7 +248,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
   const edit = (id: string, patch: Edit["patch"]) => commit(editComponent(assembly, { id, patch }));
   const reloadLineGeometry = () => {
     const revision = lineReload + 1;
-    requestedLineRefresh.current = { key: JSON.stringify([project.project.id, lineIds, revision]), fingerprint: generated.sourceFingerprint };
+    requestedLineRefresh.current = { key: JSON.stringify([project.project.id, lineRequest, revision]), fingerprint: generated.sourceFingerprint };
     setLineReload(revision);
   };
   const addFromLibrary = async (model: LibraryModel, signal: AbortSignal) => {
@@ -378,7 +380,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
         <div className="model-editor__stage">
           <Suspense fallback={<div className="model-editor__loading">Загрузка 3D-сцены…</div>}>
             <Viewport key={cameraKey} ref={viewport} assembly={displayAssembly} selectedId={editor.selectedId} selectedPieceId={editor.selectedPieceId}
-              grid={editor.grid} snapStep={editor.snap ? editor.snapStep : null} mode={mode} camera={editor.camera} cameraStorageKey={cameraKey}
+              grid={editor.grid} showFasteners={editor.showFasteners} snapStep={editor.snap ? editor.snapStep : null} mode={mode} camera={editor.camera} cameraStorageKey={cameraKey}
               measurement={measurement.map(p => p.point)} snaps={snaps} referencePoints={editor.referencePoints ?? []}
               reference={constructionReference?.point} referenceApproximate={constructionReference?.approximate}
               secondReference={references[1]?.point} secondReferenceApproximate={references[1]?.approximate}
@@ -414,7 +416,7 @@ export function ModelTool({ project, catalogue, entity, onChange, cameraScope = 
               })}
               {!canSetCrvInlet(selected) && <p>Для перестроения обвязки снимите фиксацию и верните насос в автоматическое положение.</p>}
             </fieldset>}
-            {selected.collector && <CollectorDetails component={selected} card={(project.entities["station-collectors"] as CollectorsEntity)[selected.collector.template.side]} data={lineData} selectedPieceId={editor.selectedPieceId} onSelect={selectedPieceId => update({selectedPieceId})} onReplace={next => commit({...assembly,components:assembly.components.map(c=>c.id===next.id?next:c)})}/>}
+            {selected.collector && <CollectorDetails component={selected} card={(project.entities["station-collectors"] as CollectorsEntity)[selected.collector.template.side]} data={lineData} baseFlangeOffsetMm={baseFlangeFaceToPipeEndMm(baseValues?.values)} selectedPieceId={editor.selectedPieceId} onSelect={selectedPieceId => update({selectedPieceId})} onReplace={next => commit({...assembly,components:assembly.components.map(c=>c.id===next.id?next:c)})}/>}
             {selected.line && <><p>Спецификация: {selected.line.specPosition} · {selected.line.quantity} шт.</p><p>Геометрия: {{ cad: "CAD", parametric: "По подтверждённым размерам", outline: "Предварительный контур", missing: "Нет геометрии" }[selected.line.fidelity]}</p><p>Монтажная длина: {selected.line.length === null ? "Не задана" : `${fmt(selected.line.length)} мм`}</p>{selected.shape?.innerMm && selected.shape.outerMm && <p>Наружный Ø{fmt(selected.shape.outerMm)} · внутренний Ø{fmt(selected.shape.innerMm)} · стенка {fmt((selected.shape.outerMm - selected.shape.innerMm) / 2)} мм</p>}</>}
             {selected.insertion && <><InsertionDetails template={selected.insertion.template}/><details><summary>Видимость деталей</summary>{selected.insertion.template.geometry.pieces.map(p => <label key={p.id} className="model-editor__toggle"><input type="checkbox" checked={!selected.insertion!.hiddenPieceIds.includes(p.id)} onChange={e => commit({ ...assembly, components: assembly.components.map(c => c.id === selected.id && c.insertion ? { ...c, insertion: { ...c.insertion, hiddenPieceIds: e.target.checked ? c.insertion.hiddenPieceIds.filter(id => id !== p.id) : [...c.insertion.hiddenPieceIds, p.id] } } : c) })}/>{p.name}</label>)}</details>{selected.insertion.template.source.recordId && <button type="button" disabled={selected.locked} onClick={() => setInsertDialog({ componentId: selected.id, recordId: selected.insertion!.template.source.recordId!, angle: selected.insertion!.template.geometry.eccentricAngleDeg })}>Обновить из базы / эксцентриситет</button>}</>}
             {selected.cadSource && <details><summary>Источник модели</summary><p className="model-editor__source">{selected.cadSource.path.split("/").pop()}</p></details>}

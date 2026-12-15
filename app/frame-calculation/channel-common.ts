@@ -1,5 +1,5 @@
-import { DEFAULT_CHANNEL_RULES, CHANNEL_REVISION, type ChannelCabinet, type ChannelMember, type ChannelRules } from "./channel-types";
-import { positive, type Bounds, type Mounting } from "./types";
+import { DEFAULT_CHANNEL_RULES, CHANNEL_REVISION, type ChannelCabinet, type ChannelInputs, type ChannelMember, type ChannelRules } from "./channel-types";
+import { positive, type Bounds, type Issue, type Mounting } from "./types";
 import { VERTICAL_PUMP_SUCTION_OFFSET_LIMIT_MM } from "../frame-base-values";
 export const finite=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<1e6;
 export const channelBounds=(b:unknown):b is Bounds=>!!b&&typeof b==="object"&&["minX","minY","maxX","maxY"].every(k=>finite((b as Record<string,unknown>)[k]))&&(b as Bounds).minX<(b as Bounds).maxX&&(b as Bounds).minY<(b as Bounds).maxY;
@@ -31,6 +31,13 @@ export function channelAnchorPositions(length:number,end=50,maxPitch=600):number
  if(!positive(length)||!positive(end)||!positive(maxPitch)||length<=2*end)return [];
  const intervals=Math.ceil((length-2*end)/maxPitch);
  return Array.from({length:intervals+1},(_,i)=>end+i*(length-2*end)/intervals);
+}
+export function hasSpecifiedAnchors(inputs?:ChannelInputs) {
+ return !inputs?.vibrationSupportId && positive(inputs?.foundationHoleMm) && typeof inputs.foundationSource==="string" && inputs.foundationSource.trim().length>0;
+}
+export function channelGeometryStatus(issues:Issue[],vertical:boolean) {
+ const nonGeometric=vertical?["channel-anchors"]:["channel-service","channel-fasteners","channel-anchors","channel-spacing-conditional","channel-body","channel-cabinet","channel-scope"];
+ return issues.some(i=>i.blocking&&!nonGeometric.includes(i.code))?"incomplete":"ready";
 }
 export function memberBounds(m:ChannelMember,width:number):Bounds {
  return m.axis==="x"?{minX:m.start,maxX:m.end,minY:m.cross,maxY:m.cross+width}:{minX:m.cross,maxX:m.cross+width,minY:m.start,maxY:m.end};

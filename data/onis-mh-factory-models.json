@@ -1,0 +1,544 @@
+{
+  "version": 1,
+  "models": {
+    "HM:ONIS:MH:051e79348800e481:112046": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 20-4",
+      "execution": "MH 20-4",
+      "article": "112046",
+      "frequencyHz": 50,
+      "powerKw": 4,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-4-3f8b566a1a84.step",
+        "sourceHash": "e494c29588d86a32d0956f381f9db03ef4295efbca6fc508fb4f005374ab296f",
+        "meshUrl": "/model-assets/model-e494c29588d86a32d0956f381f9db03ef4295efbca6fc508fb4f005374ab296f-v1.stl",
+        "meshHash": "5d6e9821aa2c62f7d08bb1f0ca60120160e00d780fa9744a43ce183a89acc1f0",
+        "bounds": [
+          -1.000151487711264e-07,
+          -99.8325735634862,
+          -100.2012566518,
+          571.800000105442,
+          99.8325735634862,
+          160.76368169207998
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              183.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP.",
+          "Монтажная плита и четыре сквозных крепления исполнения по STEP не подтверждены."
+        ],
+        "pumpId": "HM:ONIS:MH:051e79348800e481:112046",
+        "key": "pump:HM:ONIS:MH:051e79348800e481:112046",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:1077dceb192fc831:112043": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 20-1",
+      "execution": "MH 20-1",
+      "article": "112043",
+      "frequencyHz": 50,
+      "powerKw": 1.1,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-1-e88f3419a78b.step",
+        "sourceHash": "d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7",
+        "meshUrl": "/model-assets/model-d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7-v1.stl",
+        "meshHash": "cd599645a45283c688726177853eadfdb3f636830e861a38644d13bc8a4aa1e3",
+        "bounds": [
+          -1.0000017053025658e-07,
+          -100.00000009999998,
+          -100.00000300906213,
+          406.69999998890444,
+          100.00000010000001,
+          126.000000100002
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              93.00047,
+              -0.14161,
+              90.99989
+            ],
+            "axis": [
+              0.0,
+              -0.0015561806377409663,
+              0.9999987891501783
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP."
+        ],
+        "pumpId": "HM:ONIS:MH:1077dceb192fc831:112043",
+        "key": "pump:HM:ONIS:MH:1077dceb192fc831:112043",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:3523acc7cf04d134:112037": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 15-1",
+      "execution": "MH 15-1",
+      "article": "112037",
+      "frequencyHz": 50,
+      "powerKw": 0.75,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-1-7a9c421e88f7.step",
+        "sourceHash": "81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64",
+        "meshUrl": "/model-assets/model-81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64-v1.stl",
+        "meshHash": "e2c062dfd93e7a3046916e8a7cc44db500196948f1ec267320d1aebc3bfd2adb",
+        "bounds": [
+          -1.0000014210854715e-07,
+          -91.00000010002202,
+          -100.00000010097926,
+          377.3000013883855,
+          91.00000010002398,
+          118.00000010001011
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              93.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP."
+        ],
+        "pumpId": "HM:ONIS:MH:3523acc7cf04d134:112037",
+        "key": "pump:HM:ONIS:MH:3523acc7cf04d134:112037",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:641fe824bd18f7b7:112041": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 15-4",
+      "execution": "MH 15-4",
+      "article": "112041",
+      "frequencyHz": 50,
+      "powerKw": 3,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-4-17fee02959c0.step",
+        "sourceHash": "a955f838d0291c7770b42f55297dee0184dc17016f4f84271d69af5aed4f9f7d",
+        "meshUrl": "/model-assets/model-a955f838d0291c7770b42f55297dee0184dc17016f4f84271d69af5aed4f9f7d-v1.stl",
+        "meshHash": "6a1bfef99b70c6bf49694bcd6742140c5d8bf6e3b956e4728d27bdd134f442c5",
+        "bounds": [
+          -1.000151487711264e-07,
+          -99.8325735634862,
+          -100.2012566518,
+          571.700000105442,
+          99.8325735634862,
+          160.76368169207998
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              183.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP.",
+          "Монтажная плита и четыре сквозных крепления исполнения по STEP не подтверждены."
+        ],
+        "pumpId": "HM:ONIS:MH:641fe824bd18f7b7:112041",
+        "key": "pump:HM:ONIS:MH:641fe824bd18f7b7:112041",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:94cb732a01f75a9c:112045": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 20-3",
+      "execution": "MH 20-3",
+      "article": "112045",
+      "frequencyHz": 50,
+      "powerKw": 3,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-3-517e05e7c268.step",
+        "sourceHash": "357a2fc4f61e5df1b43d6dbd64819955e0109417492ec00bd60ea80be8d4f1d1",
+        "meshUrl": "/model-assets/model-357a2fc4f61e5df1b43d6dbd64819955e0109417492ec00bd60ea80be8d4f1d1-v1.stl",
+        "meshHash": "e3094567699b81f365614b4dde211efdd8eafea32cf63907736e7be6f65269fc",
+        "bounds": [
+          -9.999516830939683e-08,
+          -99.8325735634862,
+          -100.2012566518,
+          526.700000105442,
+          99.8325735634862,
+          160.76368169207998
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              138.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP.",
+          "Монтажная плита и четыре сквозных крепления исполнения по STEP не подтверждены."
+        ],
+        "pumpId": "HM:ONIS:MH:94cb732a01f75a9c:112045",
+        "key": "pump:HM:ONIS:MH:94cb732a01f75a9c:112045",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:ab6ab05dbd7ac7d6:112044": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 20-2",
+      "execution": "MH 20-2",
+      "article": "112044",
+      "frequencyHz": 50,
+      "powerKw": 2.2,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-2-7ea202699c25.step",
+        "sourceHash": "77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04",
+        "meshUrl": "/model-assets/model-77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04-v1.stl",
+        "meshHash": "bd1b9b6b87077572df1c7cd1e383c0b0af60be5f40cc145d3b178e3fff938506",
+        "bounds": [
+          -1.0000014210854715e-07,
+          -100.00000442719998,
+          -100.00000442719998,
+          435.50000010000025,
+          99.9999957728,
+          138.99999577277
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              93.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "Расхождение габарита overall_height: STEP 239.00 мм, каталог 226 мм; модель не масштабировалась.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP."
+        ],
+        "pumpId": "HM:ONIS:MH:ab6ab05dbd7ac7d6:112044",
+        "key": "pump:HM:ONIS:MH:ab6ab05dbd7ac7d6:112044",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:aebf2b7db2ea4812:112040": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 15-3",
+      "execution": "MH 15-3",
+      "article": "112040",
+      "frequencyHz": 50,
+      "powerKw": 2.2,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-3-d4340d1baeff.step",
+        "sourceHash": "f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4",
+        "meshUrl": "/model-assets/model-f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4-v1.stl",
+        "meshHash": "44f417b2357b11a34dc260e94df13048310459e7d020a04f96b82730c6100a57",
+        "bounds": [
+          -9.999516830939683e-08,
+          -100.0000001,
+          -100.0000001,
+          482.7000001000002,
+          100.0000001,
+          139.50000010000198
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              138.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP."
+        ],
+        "pumpId": "HM:ONIS:MH:aebf2b7db2ea4812:112040",
+        "key": "pump:HM:ONIS:MH:aebf2b7db2ea4812:112040",
+        "mapping": "catalogue_prepared_step"
+      }
+    },
+    "HM:ONIS:MH:f60d11d9cb358373:112039": {
+      "manufacturer": "ONIS",
+      "series": "MH",
+      "model": "MH 15-2",
+      "execution": "MH 15-2",
+      "article": "112039",
+      "frequencyHz": 50,
+      "powerKw": 1.8,
+      "scope": "variant_step",
+      "profile": {
+        "source": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-2-7b7a0de06f8c.step",
+        "sourceHash": "df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420",
+        "meshUrl": "/model-assets/model-df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420-v1.stl",
+        "meshHash": "02f7504e6a198b3180863a041c6d215f91a87ccc09eb0fb61821065c27b5d60a",
+        "bounds": [
+          -1.0000017053025658e-07,
+          -100.00000009999998,
+          -100.00000300906213,
+          406.69999998890444,
+          100.00000010000001,
+          126.000000100002
+        ],
+        "units": "mm",
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axis": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "provisional": true
+          },
+          {
+            "id": "outlet",
+            "point": [
+              93.00047,
+              0.0,
+              91.0
+            ],
+            "axis": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "provisional": true
+          }
+        ],
+        "warnings": [
+          "MH: вход — осевое отверстие, выход — радиальный патрубок вверх; монтажное исполнение и резьбовое зацепление требуют проверки.",
+          "При преобразовании STEP в STL пропущена грань без триангуляции. Для точной геометрии используйте STEP."
+        ],
+        "pumpId": "HM:ONIS:MH:f60d11d9cb358373:112039",
+        "key": "pump:HM:ONIS:MH:f60d11d9cb358373:112039",
+        "mapping": "catalogue_prepared_step"
+      }
+    }
+  },
+  "legacyIds": {
+    "nu-02fbf2ab4be80c99": "HM:ONIS:MH:c49878ac997ce44a:112021",
+    "nu-05ba98b6a69d9b48": "HM:ONIS:MH:a972692d65df3d62:112015",
+    "nu-09381c0c21bae4f2": "HM:ONIS:MH:2fb57520cc75c220:112011",
+    "nu-16fe8b269bb41688": "HM:ONIS:MH:ed7755557479ba08:112023",
+    "nu-1bf16cdadad77c7c": "HM:ONIS:MH:d5582919999302c6:112022",
+    "nu-1dd6865d294959db": "HM:ONIS:MH:9e124b776017e376:112009",
+    "nu-2986668ec6f1db13": "HM:ONIS:MH:0a951b19922b229f:112027",
+    "nu-406606f25af271e2": "HM:ONIS:MH:d31d2c0720340165:112004",
+    "nu-4144ab56f15e9132": "HM:ONIS:MH:ed8dde0efae2f661:112002",
+    "nu-46674b1f6c99db09": "HM:ONIS:MH:7bfe3fd9dbb5e7b2:112025",
+    "nu-4860ea51c37c8b58": "HM:ONIS:MH:4aca6c2769e4ce30:112031",
+    "nu-4e711eff2680ae95": "HM:ONIS:MH:78f4c5ce93b0e65a:112010",
+    "nu-61c95c1dcfffa963": "HM:ONIS:MH:ab6ab05dbd7ac7d6:112044",
+    "nu-63d7c0c3801a453f": "HM:ONIS:MH:3b450e0c7256b9e4:112019",
+    "nu-63ddb6bd00aa4763": "HM:ONIS:MH:1077dceb192fc831:112043",
+    "nu-6aca62e3a3d51bf2": "HM:ONIS:MH:b7d124be7c43470e:112016",
+    "nu-7000395916b83812": "HM:ONIS:MH:8c924954b248db61:112033",
+    "nu-71f5ae64953726d8": "HM:ONIS:MH:aebf2b7db2ea4812:112040",
+    "nu-7ae4a1f51404aa20": "HM:ONIS:MH:851c0cc189a99d17:112007",
+    "nu-7bdfad8ae5c86685": "HM:ONIS:MH:1b83c8378f756256:112013",
+    "nu-80cd8ee1ec3127c8": "HM:ONIS:MH:641fe824bd18f7b7:112041",
+    "nu-857859e4741364c5": "HM:ONIS:MH:aee76c0485ad51e7:112035",
+    "nu-88db48280ab11e49": "HM:ONIS:MH:94c8ac4ecd41365e:112003",
+    "nu-8c685e2cc7053bfd": "HM:ONIS:MH:1305d882022bfcef:112018",
+    "nu-9f4a8cf1b7428d4b": "HM:ONIS:MH:29958d1a49506cc9:112029",
+    "nu-ad453f5161a42ba0": "HM:ONIS:MH:dea11208ca1a2739:112017",
+    "nu-bef4d50b09092701": "HM:ONIS:MH:051e79348800e481:112046",
+    "nu-c102adecd32db5bc": "HM:ONIS:MH:fe2e759af8f4a344:112006",
+    "nu-d51f69ecc1df582a": "HM:ONIS:MH:f18c7cb4e89b82c1:112005",
+    "nu-ebc7dfa1aadafed8": "HM:ONIS:MH:46eed7a3b36bec8f:112008",
+    "nu-edc716c7b80ca459": "HM:ONIS:MH:7d5014b59c364499:112024",
+    "nu-ee28cedcc53d29b7": "HM:ONIS:MH:9a98820ecdaa709e:112014",
+    "nu-f3760ec717515367": "HM:ONIS:MH:f60d11d9cb358373:112039",
+    "nu-f4cf4f9e023e5db7": "HM:ONIS:MH:6c763de700f98dae:112020",
+    "nu-f9314dbe075a2d15": "HM:ONIS:MH:35779400b66412b6:112012",
+    "nu-fbed013e9900f60b": "HM:ONIS:MH:94cb732a01f75a9c:112045",
+    "nu-fc5fcf6a65b833e9": "HM:ONIS:MH:3523acc7cf04d134:112037"
+  }
+}

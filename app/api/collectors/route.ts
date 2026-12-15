@@ -2,7 +2,7 @@ import { applyVerifiedCollectorSpacing } from "../../node-tools/spacing-server";
 import { CatalogError } from "../../node-tools/catalog-server";
 import { guardDisabledBetaFeature } from "../../release-server";
 import { currentUser, db, json } from "../../auth-server";
-import { calculateCollector, collectorCode, collectorStorageCode, configurationWarnings, type CollectorConfiguration } from "../../collector-calculations";
+import { calculateCollector, collectorCode, collectorFabricationIdentity, collectorStorageCode, configurationWarnings, type CollectorConfiguration } from "../../collector-calculations";
 import type { SavedCollector } from "../../collector-project";
 import { currentCollectorCatalog } from "../../collector-catalog-server";
 import { BaseValuesError, resolveBaseVersions } from "../../base-values-server";
@@ -11,7 +11,6 @@ import { collectorSpacingIsManual } from "../../collector-spacing";
 import { canEditAllSettings } from "../../user-types";
 import { readManualPumps } from "../../manual-pump-server";
 import { collectorAccessError } from "../../project-access";
-import { collectorInstrumentPortIdentity } from "../../hydraulic-port-ledger";
 
 type Row = { id: string; code: string; configuration_json: string; calculation_json: string; cached_price_microunits: number; price_updated_at: string; source: string };
 const mapRow = (row: Row): SavedCollector => {
@@ -19,14 +18,9 @@ const mapRow = (row: Row): SavedCollector => {
   return {id:row.id,code,configuration,calculation:{...calculation,code},price:row.cached_price_microunits/1_000_000,priceUpdatedAt:row.price_updated_at,source:row.source};
 };
 async function find(code: string) { return db().prepare("SELECT * FROM collectors WHERE code=?").bind(code).first<Row>(); }
-function sameExecution(a:CollectorConfiguration,b:CollectorConfiguration) {
-  const physical=(c:CollectorConfiguration)=>JSON.stringify({sectionBreaks:c.sectionBreaks??0,dn:c.dn,pn:c.pn,material:c.material,connection:c.connection,eccentric:c.eccentric,circuits:[c.primary,c.secondary].filter(Boolean).map(v=>({dn:v!.dn,pn:v!.pn,connection:v!.connection,spacing:v!.spacing,count:(v!.working??0)+(v!.reserve??0)}))});
-  const ports=(c:CollectorConfiguration)=>c.instrumentPorts===undefined?"legacy":collectorInstrumentPortIdentity(c.instrumentPorts);
-  return physical(a)===physical(b)&&ports(a)===ports(b);
-}
 async function findExecution(c:CollectorConfiguration) {
   const code=collectorCode(c)!,storage=collectorStorageCode(c)!,row=await find(storage)??(storage!==code?await find(code):null);
-  return row&&sameExecution(JSON.parse(row.configuration_json),c)?row:null;
+  return row && collectorFabricationIdentity(JSON.parse(row.configuration_json)) === collectorFabricationIdentity(c) ? row : null;
 }
 
 export async function GET(request: Request) {

@@ -7,8 +7,8 @@ import { SpecificationInsertion } from "../specification-insertions";
 import { specificationIssueId, specificationSection } from "../specification-presentation";
 import { nodeSpecificationPresentation } from "./specification-notices";
 import { coreSpecificationHasPrice,coreSpecificationLineTotal } from "../specification-readiness";
-import { withEvaluationProgram } from "../engineering/runtime";
-import { specificationExportRows, specificationExportBlob, type SpecificationExportFormat } from "../specification-export";
+import type { SpecificationExportFormat } from "../specification-export";
+import { downloadSpecification } from "./download-specification";
 import { SPECIFICATION_GROUPS, type SpecificationData, type SpecificationBindings, type SpecificationManualRow } from "./specification-nodes";
 import type { ParameterBinding, ParameterWrite, View } from "./schema";
 
@@ -45,9 +45,7 @@ export function NodeSpecificationView({ view, disabled = false, change, writes }
     if (exportingRef.current) return;
     exportingRef.current = true; setExporting(true); setExportError(""); exportMenuRef.current?.removeAttribute("open"); exportMenuRef.current?.querySelector("summary")?.focus();
     try {
-      const rows = withEvaluationProgram({ version: "node-specification-export-primitives", plans: {}, args: {} }, () => specificationExportRows(items, SPECIFICATION_GROUPS, readiness,item=>nodeSpecificationPresentation(item,data.noticePolicy)));
-      const blob = await specificationExportBlob(rows, format);
-      const url = URL.createObjectURL(blob), anchor = document.createElement("a"); anchor.href = url; anchor.download = `Спецификация.${format}`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadSpecification(data, format);
     } catch { setExportError("Не удалось выгрузить спецификацию. Попробуйте ещё раз."); }
     finally { exportingRef.current = false; setExporting(false); }
   };

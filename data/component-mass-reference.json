@@ -457,42 +457,6 @@
       "unit": "шт."
     },
     {
-      "id": "suction-table:union-valtec-15",
-      "kg": 0.092,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN15. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
-      "id": "suction-table:union-valtec-20",
-      "kg": 0.146,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN20. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
-      "id": "suction-table:union-valtec-25",
-      "kg": 0.276,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN25. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
-      "id": "suction-table:union-valtec-32",
-      "kg": 0.424,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN32. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
-      "id": "suction-table:union-valtec-40",
-      "kg": 0.588,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN40. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
-      "id": "suction-table:union-valtec-50",
-      "kg": 1.331,
-      "source": "Технический каталог VALTEC, стр. 139, VTr.341 DN50. https://valtec.ru/document/TechCat_compressed.pdf",
-      "unit": "шт."
-    },
-    {
       "id": "металл-002-r0020",
       "kg": 4.4274,
       "source": "Расчётная масса 1 м: Труба квадратная 50х50х3, номинальное прямоугольное кольцо без скруглений, сталь 7850 кг/м³. Размеры из поля B исходной строки Металл!20; округления углов не вычитаются.",

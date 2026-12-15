@@ -23,6 +23,9 @@ test("only valid local hash-bound meshes and millimetre bounds can enter the lib
   }
   assert.throws(() => parseModelLibrary({ version: 1, models: [row, row] }), /Некорректн/);
   assert.deepEqual(library().models[0].ports, []);
+  const second = { ...row, id:otherHash, sourceHash:otherHash, meshUrl:`/model-assets/model-${otherHash}-v2.stl` };
+  const mixed = parseModelLibrary({ version:1, models:[row,second] });
+  assert.equal(addLibraryModel(empty(), mixed.models[1], "v2").components[0].meshUrl, second.meshUrl);
 });
 
 test("manual CAD keeps source coordinates and actual dimensions, survives save/update, and supports Undo/Redo", () => {

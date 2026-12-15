@@ -11,6 +11,26 @@ const initial=()=>base.baseSnapshot("initial-v1",base.initialBaseValues());
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} ≠ ${b}`);
 const spacing=await load("base-values-spacing");
 
+test("welded flange offset is validated and applied with the equipment preferences",()=>{
+  const old=initial(), next=structuredClone(old);
+  const project=projects.createProject("Посадка фланца",{baseValues:old});
+  next.versions.preferences="flange-setting";
+  next.values.preferences.flangeFaceToPipeEndMm=10;
+  assert.equal(base.baseFlangeFaceToPipeEndMm(),10);
+  assert.equal(base.baseFlangeFaceToPipeEndMm(old.values),5);
+  const [change]=updates.projectBaseChanges(project,next).filter(c=>c.label===base.FLANGE_FACE_TO_PIPE_END_LABEL);
+  assert.deepEqual([change.before,change.after,change.unit],["5","10","мм"]);
+  const updated=updates.applyProjectBaseUpdate(project,next,["preferences"]);
+  assert.equal(base.baseFlangeFaceToPipeEndMm(updated.entities["station-settings"].baseValues.values),10);
+  next.values.preferences.flangeFaceToPipeEndMm=0;
+  assert.deepEqual(base.validateBaseValues(next.values),[]);
+  assert.equal(base.baseFlangeFaceToPipeEndMm(next.values),0);
+  for(const invalid of [-1,null,"10",NaN,Infinity,1001]){
+    next.values.preferences.flangeFaceToPipeEndMm=invalid;
+    assert.ok(base.validateBaseValues(next.values).some(e=>e.includes("до торца трубы")));
+  }
+});
+
 test("frame minimum gap is versioned, validated and reported without changing legacy defaults",()=>{
  const old=initial();assert.equal(old.values.preferences.frame,undefined);
  delete old.values.preferences.frame;assert.deepEqual(base.validateBaseValues(old.values),[]);
@@ -195,11 +215,18 @@ test("admin API authorization, immutable history, optimistic conflicts and trust
   assert.equal((await get()).status,401);assert.equal((await effective.GET(new Request("http://local/api/base-values/effective"))).status,401);
   for(const role of ["base","plus","pro"]){globalThis.__baseTest.user={id:role,name:role,role};assert.equal((await get()).status,403);assert.equal((await send({})).status,403);assert.equal((await effective.GET(new Request("http://local/api/base-values/effective"))).status,200);}
   globalThis.__baseTest.user={id:"admin",name:"Admin",role:"admin"};
-  const original=await (await get()).json();assert.equal(original.revision,0);assert.equal(original.active.id,"initial-v1");
+  const original=await (await get()).json();assert.equal(original.revision,0);
+  assert.equal(original.active.values.preferences.flangeFaceToPipeEndMm,10);
   const values=structuredClone(original.draft);values.financial.usdRate=101;values.velocity.valves[0].limit=1.5;
-  assert.equal((await send({action:"save",revision:0,values})).status,200);assert.equal((await get()).status,200);assert.equal((await (await get()).json()).active.values.financial.usdRate,85);
+  for(const manufacturer of original.manufacturers) values.financial.discounts[manufacturer]??=0;
+  values.preferences.flangeFaceToPipeEndMm=12.5;
+  const draftSave=await send({action:"save",revision:0,values});
+  assert.equal(draftSave.status,200,await draftSave.text());
+  assert.equal((await get()).status,200);assert.equal((await (await get()).json()).active.values.financial.usdRate,85);
   assert.equal((await send({action:"publish",revision:0,values})).status,409);
-  const published=await (await send({action:"publish",revision:1,values})).json();assert.equal(published.revision,2);assert.equal(published.active.values.financial.usdRate,101);assert.equal(published.history.length,3);
+  const published=await (await send({action:"publish",revision:1,values})).json();assert.equal(published.revision,2);assert.equal(published.active.values.financial.usdRate,101);assert.equal(published.history.length,4);
+  assert.equal(published.active.values.preferences.flangeFaceToPipeEndMm,12.5);
+  assert.equal((await server.readBasePublication(original.active.id)).values.preferences.flangeFaceToPipeEndMm,10);
   const separateVelocity=await server.resolveBaseVersions({...initial().versions,velocity:published.active.id});
   assert.equal(separateVelocity.values.velocity.collectors[0].limit,2);
   assert.equal(separateVelocity.values.velocity.valves[0].limit,1.5);
@@ -225,7 +252,7 @@ test("admin API authorization, immutable history, optimistic conflicts and trust
   assert.equal((await send({action:"save",revision:4,values:duplicate})).status,400);
   const nonexistent=structuredClone(expanded);nonexistent.spacing.rules[0].modelIds=["unknown-new-pump"];
   assert.equal((await send({action:"save",revision:4,values:nonexistent})).status,400);
-  replacements[new URL("../app/project-storage-server.ts",import.meta.url).href]=`export const projectLimit=()=>10000000;export const storageOperation=async(owner,{config})=>{globalThis.__baseTest.saved=config;return Response.json({ok:true});};`;
+  replacements[new URL("../app/project-storage-server.ts",import.meta.url).href]=`export const projectStoreBinding=()=>undefined;export const projectLimit=()=>10000000;export const storageOperation=async(owner,{config})=>{globalThis.__baseTest.saved=config;return Response.json({ok:true});};`;
   const projectRoute=await loadTs(new URL("../app/api/projects/route.ts",import.meta.url),replacements);
   const put=config=>projectRoute.PUT(new Request("http://local/api/projects",{method:"PUT",body:JSON.stringify({config})}));
   for(const role of ["base","plus"]){

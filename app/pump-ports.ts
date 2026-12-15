@@ -2,6 +2,7 @@ import { engineeringOperation, registerOperation } from "./engineering/runtime";
 import evidence from "./pump-connections.json";
 import importedPorts from "./imported-pump-ports.json";
 import catalogNozzles from "./pump-nozzles.json";
+import { crvCatalogPort, crvConnection } from "./crv-connections";
 import type { DnEntity, InputEntity, ValveConnection } from "./project-config";
 import type { Pump, PumpType } from "./pump-catalog";
 
@@ -36,6 +37,8 @@ export function pumpPortField(secondary = false, side: PumpPortSide = "inlet") {
 }
 
 export function pumpPortChoices(pumpId?: string, side: PumpPortSide = "inlet"): PumpPort[] {
+  const crv=crvCatalogPort(pumpId,side);
+  if(crv)return (crvConnection(pumpId)?.options??[crv.dn]).map(dn=>({...crv,dn}));
   const catalog = (catalogNozzles as Record<string, Partial<Record<PumpPortSide, PumpPortData | null>>>)[pumpId ?? ""]?.[side];
   if (completePumpPort(catalog)) return [catalog];
   // Legacy imported evidence describes the inlet only.
@@ -52,6 +55,7 @@ export function pumpPortChoices(pumpId?: string, side: PumpPortSide = "inlet"): 
 }
 export function coreCatalogPumpPort(pumpId?: string, side: PumpPortSide = "inlet", pump?: Pump): PumpPortData | null {
   if (pump && pump.id === pumpId && pump.manualEntry) return manualPumpPort(pump, side);
+  if(crvConnection(pumpId))return crvCatalogPort(pumpId,side,pump)??null;
   const catalog = (catalogNozzles as Record<string, Partial<Record<PumpPortSide, PumpPortData | null>>>)[pumpId ?? ""]?.[side];
   if (catalog) return catalog;
   const choices = pumpPortChoices(pumpId, side);

@@ -66,6 +66,51 @@ class ComponentReuseTests(unittest.TestCase):
 
 
 class FrameRegistryTests(unittest.TestCase):
+    def test_evr_surface_permission_follows_the_checked_step_across_releases(self):
+        assets = Mock(load_library=Mock(return_value={}), file_hash=lambda path: hashlib.sha256(path.read_bytes()).hexdigest())
+        with tempfile.TemporaryDirectory() as tmp, patch.object(prepare, "model_assets", return_value=assets):
+            root = Path(tmp)
+            service = root / "release/cad-service/prepare.py"
+            data = service.with_name("data")
+            data.mkdir(parents=True)
+            source = root / "Equipment/Pumps/EVR20-2.step"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"fixture for a registered Aquastrong STEP")
+            profile = dict(source=source.relative_to(root).as_posix(), sourceHash=assets.file_hash(source), surfaceReference=True)
+            registry = data / "evr-cad-models.json"
+            job = root / "job"
+            job.mkdir()
+            request = payload()
+            instance = request["manifest"]["instances"][0]
+            instance.update(geometry=dict(kind="native", source=profile["source"], hash=profile["sourceHash"]), surfaceReference=True)
+            (job / "request.json").write_text(json.dumps(request), encoding="utf8")
+            with patch.object(prepare, "__file__", str(service)):
+                for allowed in (True, False):
+                    profile["surfaceReference"] = allowed
+                    registry.write_text(json.dumps({"models":{"AQUASTRONG:EVR:EVR20-2":{"profile":profile}}}), encoding="utf8")
+                    prepare.prepare(root, job)
+                    report = json.loads((job / "resolved.json").read_bytes())
+                    self.assertEqual(report["omissions"], [])
+                    resolved, = report["instances"]
+                    self.assertIs(resolved["surfaceReference"], allowed)
+                    self.assertEqual(resolved["transform"], instance["transform"])
+                source.write_bytes(b"another revision")
+                prepare.prepare(root, job)
+                self.assertEqual(json.loads((job / "resolved.json").read_bytes())["omissions"][0]["code"], "source_changed")
+
+    def test_all_mh_steps_are_registered_without_an_installed_model_index(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(prepare, "model_assets") as assets:
+            root = Path(temp)
+            assets.return_value.load_library.return_value = {}
+            data = HERE.parents[1] / "data"
+            factory = json.loads((data / "onis-mh-factory-models.json").read_bytes())["models"]
+            prepared = json.loads((data / "prepared-pump-cad-models.json").read_bytes())["models"]
+            expected = {(m["profile"]["source"], m["profile"]["sourceHash"]) for m in (prepared | factory).values()
+                        if m["manufacturer"] == "ONIS" and m["series"] == "MH"}
+            self.assertEqual(len(expected), 37)
+            registered = {(entry["source"], entry["sourceHash"]) for entry in prepare.library(root)}
+            self.assertTrue(expected.issubset(registered))
+
     def test_threaded_valve_registry_uses_cad_path_hash_and_preserves_world_pose(self):
         assets = Mock(load_library=Mock(return_value={}), file_hash=lambda path: hashlib.sha256(path.read_bytes()).hexdigest())
         with tempfile.TemporaryDirectory() as temp, patch.object(prepare, "model_assets", return_value=assets):
@@ -77,16 +122,21 @@ class FrameRegistryTests(unittest.TestCase):
             native.parent.mkdir(parents=True)
             native.write_bytes(b"verified supplier STEP")
             row = dict(equipmentId="valve-50", source="Catalogue provenance, not a filename", cadPath=native.relative_to(root).as_posix(), meshHash=assets.file_hash(native), position=[57,0,0], rotation=[0,0,-90])
+            previous = native.with_name("LD-DN50-previous.step")
+            previous.write_bytes(b"previous supplier STEP")
+            row["previousGeometry"] = dict(source=previous.relative_to(root).as_posix(), sourceHash=assets.file_hash(previous))
             registry.write_text(json.dumps([row]), encoding="utf8")
             part = payload()["manifest"]["instances"][0]
             part = dict(part, equipmentId=row["equipmentId"], geometry=dict(kind="native", hash=row["meshHash"], source=row["cadPath"]))
+            old = dict(part, id="previous-1", geometry=dict(kind="native", hash=row["previousGeometry"]["sourceHash"], source=row["previousGeometry"]["source"]))
             job = root / "job"; job.mkdir()
-            (job / "request.json").write_text(json.dumps(dict(manifest=dict(instances=[part]))), encoding="utf8")
+            (job / "request.json").write_text(json.dumps(dict(manifest=dict(instances=[part, old]))), encoding="utf8")
             with patch.object(prepare, "__file__", str(service)):
                 prepare.prepare(root, job)
                 result = json.loads((job / "resolved.json").read_bytes())
                 self.assertEqual(result["omissions"], [])
                 self.assertEqual(result["instances"][0]["sourceFile"], row["cadPath"])
+                self.assertEqual(result["instances"][1]["sourceFile"], row["previousGeometry"]["source"])
                 self.assertEqual(result["instances"][0]["transform"], part["transform"])
                 native.write_bytes(b"changed source")
                 prepare.prepare(root, job)
@@ -621,6 +671,33 @@ except ImportError: HAS_OCP = False
 
 @unittest.skipUnless(HAS_OCP, "OCP Python required")
 class GeometryTests(unittest.TestCase):
+    def test_evr_ap242_translation_retains_geometry_and_leaves_the_source_intact(self):
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+        from OCP.IFSelect import IFSelect_RetDone
+        from OCP.Interface import Interface_Static
+        from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+        from OCP.gp import gp_Pnt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            original = directory / "supplier.step"
+            writer = STEPControl_Writer()
+            previous = Interface_Static.CVal_s("write.step.schema")
+            try:
+                self.assertTrue(Interface_Static.SetCVal_s("write.step.schema", "AP242DIS"))
+                writer = STEPControl_Writer()
+                body = BRepPrimAPI_MakeBox(gp_Pnt(-70, 25, -90), 160, 81, 715).Shape()
+                self.assertEqual(writer.Transfer(body, STEPControl_AsIs), IFSelect_RetDone)
+                self.assertEqual(writer.Write(str(original)), IFSelect_RetDone)
+            finally:
+                Interface_Static.SetCVal_s("write.step.schema", previous)
+            source_hash = hashlib.sha256(original.read_bytes()).hexdigest()
+            translated = prepare.stage_evr_step(original, directory, source_hash)
+            self.assertNotEqual(translated, original)
+            self.assertIn(b"AUTOMOTIVE_DESIGN", translated.read_bytes()[:2048])
+            self.assertEqual(prepare.stage_evr_step(translated, directory, source_hash), translated)
+            self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(), source_hash)
+
     def test_elevation_elbows_are_exported_as_hollow_solids_with_two_matching_weld_faces(self):
         import math
         from OCP.BRepCheck import BRepCheck_Analyzer

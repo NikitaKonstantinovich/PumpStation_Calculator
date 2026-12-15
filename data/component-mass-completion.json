@@ -10494,19 +10494,6 @@
       }
     },
     {
-      "id": "suction-table:union-40",
-      "kg": 0.49,
-      "unit": "шт.",
-      "source": "Паспорт GAPPO, с. 18, латунная НР–НР G1227.08 той же резьбы. Исходная позиция никелированная, артикул неизвестен. https://www.gappohome.ru/upload/iblock/983/jqsk59eyfgc3est28h3sto1bw82alge7/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%281%29.pdf",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Американка НР-НР DN40, никелированная Gappo",
-        "article": null
-      }
-    },
-    {
       "id": "st20-concentric:r0162",
       "kg": 146,
       "unit": "шт.",
@@ -11014,32 +11001,6 @@
       }
     },
     {
-      "id": "suction-table:rf-40",
-      "kg": 2.12,
-      "unit": "шт.",
-      "source": "Предварительно по стальной сборке из фланца DN40 PN16 тип 01, Ст20, 1.96 кг (фланцы-002-r0031, ГОСТ 33259-2015) и готового патрубка НР 1 1/2″ 0.154 кг (ДН.ру D270-18514). Близкий цельный аналог ИНОТЭК ФСОРХ PN16 весит 1.5 кг по упаковочным данным продавца (https://xn--h1aeieu0e.xn--p1ai/product-category/inzhenernoe-oborudovanie/rezbovye-flancy/); для оценки взята большая масса сборки. Длина, материал и исполнение фактической ответной части не подтверждены.",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Ответная часть РФ DN40 — резьба DN40",
-        "article": null
-      }
-    },
-    {
-      "id": "suction-table:rf-32",
-      "kg": 1.7,
-      "unit": "шт.",
-      "source": "Предварительно по стальной сборке из фланца DN32 PN16 тип 01, Ст20, 1.58 кг (фланцы-002-r0030, ГОСТ 33259-2015) и готового патрубка НР 1 1/4″ 0.117 кг (ДН.ру D270-18513). Близкий цельный аналог ИНОТЭК ФСОРХ PN16 весит 1.23 кг по упаковочным данным продавца (https://xn--h1aeieu0e.xn--p1ai/product-category/inzhenernoe-oborudovanie/rezbovye-flancy/); для оценки взята большая масса сборки. Длина, материал и исполнение фактической ответной части не подтверждены.",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Ответная часть РФ DN32 — резьба DN32",
-        "article": null
-      }
-    },
-    {
       "id": "st20-concentric:r0090",
       "kg": 6.5,
       "unit": "шт.",
@@ -11075,19 +11036,6 @@
       "identity": {
         "catalogId": "переходы",
         "family": "Переходы концентрические стальные, Сталь 20",
-        "article": null
-      }
-    },
-    {
-      "id": "suction-table:rf-20",
-      "kg": 0.92,
-      "unit": "шт.",
-      "source": "Предварительно по стальной сборке из фланца DN20 PN16 тип 01, Ст20, 0.86 кг (фланцы-002-r0028, ГОСТ 33259-2015) и готового патрубка НР 1/2″ 0.038 кг (ДН.ру D270-18510). Для меньшей резьбы добавлена оценка стальной втулки Ø26/21,3×16 мм (0,022 кг); точный чертёж отсутствует. Длина, материал и исполнение фактической ответной части не подтверждены.",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Ответная часть РФ DN20 — резьба DN15",
         "article": null
       }
     },
@@ -11248,19 +11196,6 @@
       }
     },
     {
-      "id": "suction-table:rf-25",
-      "kg": 1.27,
-      "unit": "шт.",
-      "source": "Предварительно по стальной сборке из фланца DN25 PN16 тип 01, Ст20, 1.17 кг (фланцы-002-r0029, ГОСТ 33259-2015) и готового патрубка НР 1″ 0.091 кг (ДН.ру D270-18512). Близкий цельный аналог ИНОТЭК ФСОРХ PN16 весит 0.97 кг по упаковочным данным продавца (https://xn--h1aeieu0e.xn--p1ai/product-category/inzhenernoe-oborudovanie/rezbovye-flancy/); для оценки взята большая масса сборки. Длина, материал и исполнение фактической ответной части не подтверждены.",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Ответная часть РФ DN25 — резьба DN25",
-        "article": null
-      }
-    },
-    {
       "id": "st20-concentric:r0149",
       "kg": 94,
       "unit": "шт.",
@@ -11374,19 +11309,6 @@
       "identity": {
         "catalogId": "переходы",
         "family": "Переходы концентрические стальные, Сталь 20",
-        "article": null
-      }
-    },
-    {
-      "id": "suction-table:union-25",
-      "kg": 0.232,
-      "unit": "шт.",
-      "source": "Паспорт GAPPO, с. 19, никелированная НР–НР G2227.06. В исходной позиции нет артикула. https://www.gappohome.ru/upload/iblock/983/jqsk59eyfgc3est28h3sto1bw82alge7/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%281%29.pdf",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Американка НР-НР DN25, никелированная Gappo",
         "article": null
       }
     },
@@ -11560,32 +11482,6 @@
       }
     },
     {
-      "id": "suction-table:rf-50",
-      "kg": 2.81,
-      "unit": "шт.",
-      "source": "Предварительно по стальной сборке из фланца DN50 PN16 тип 01, Ст20, 2.58 кг (фланцы-002-r0032, ГОСТ 33259-2015) и готового патрубка НР 2″ 0.229 кг (ДН.ру D270-18288). Близкий цельный аналог ИНОТЭК ФСОРХ PN16 весит 2.15 кг по упаковочным данным продавца (https://xn--h1aeieu0e.xn--p1ai/product-category/inzhenernoe-oborudovanie/rezbovye-flancy/); для оценки взята большая масса сборки. Длина, материал и исполнение фактической ответной части не подтверждены.",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Ответная часть РФ DN50 — резьба DN50",
-        "article": null
-      }
-    },
-    {
-      "id": "suction-table:union-32",
-      "kg": 0.39,
-      "unit": "шт.",
-      "source": "Паспорт GAPPO, с. 18, латунная НР–НР G1227.07 той же резьбы. Исходная позиция никелированная, артикул неизвестен. https://www.gappohome.ru/upload/iblock/983/jqsk59eyfgc3est28h3sto1bw82alge7/%D0%A4%D0%B8%D1%82%D0%B8%D0%BD%D0%B3%D0%B8%20%D1%80%D0%B5%D0%B7%D1%8C%D0%B1%D0%BE%D0%B2%D1%8B%D0%B5%20%281%29.pdf",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Американка НР-НР DN32, никелированная Gappo",
-        "article": null
-      }
-    },
-    {
       "id": "рама-001-r0006",
       "kg": 11.7,
       "unit": "шт.",
@@ -11647,19 +11543,6 @@
       "identity": {
         "catalogId": "переходы",
         "family": "Переходы концентрические стальные, Сталь 20",
-        "article": null
-      }
-    },
-    {
-      "id": "suction-table:union-50",
-      "kg": 0.9,
-      "unit": "шт.",
-      "source": "Аналог РУСЕВРОСТАЛЬ из AISI 304/316, НР–НР 2″ с коническим уплотнением. В исходной позиции неизвестны артикул, уплотнение и тип резьбы. https://rusevrosteel.ru/amerikanka-nr-nr",
-      "basis": "analogue",
-      "estimated": true,
-      "identity": {
-        "catalogId": "ответные-части",
-        "family": "Американка НР-НР DN50, нержавеющая",
         "article": null
       }
     },

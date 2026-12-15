@@ -8,7 +8,7 @@ export type ConnectionPoint = {
   connection: "flanged" | "collar" | "threaded" | "weld";
   dn: number; pn: number; material: string; source: string;
   plane: "mating-face" | "weld-end" | "thread-reference";
-  thread?: string; gender?: "male" | "female"; occupiedBy?: string;
+  thread?: string; gender?: "male" | "female"; threadDepthMm?: number; occupiedBy?: string;
   boreMm?: number; boltCircleMm?: number; boltHoles?: number; boltHoleMm?: number;
 };
 export type InsertionShape = {
@@ -68,7 +68,11 @@ export function parseConnectionPoint(raw: unknown): ConnectionPoint | null {
     || !["mating-face", "weld-end", "thread-reference"].includes(String(p.plane)) || !finite(p.dn) || p.dn <= 0 || !finite(p.pn) || p.pn <= 0 || !text(p.material) || !text(p.source, 12000)) return null;
   if (p.thread !== undefined && !text(p.thread, 24) || p.gender !== undefined && !["male", "female"].includes(String(p.gender)) || p.occupiedBy !== undefined && !id(p.occupiedBy)) return null;
   for (const k of ["boreMm", "boltCircleMm", "boltHoles", "boltHoleMm"]) if (p[k] !== undefined && (!finite(p[k]) || (p[k] as number) <= 0)) return null;
-  return structuredClone(p) as ConnectionPoint;
+  const point = structuredClone(p) as ConnectionPoint;
+  if (p.connection !== "threaded" || p.plane !== "thread-reference" || !finite(p.threadDepthMm) || p.threadDepthMm <= 0 || p.threadDepthMm > 1e6) {
+    delete point.threadDepthMm;
+  }
+  return point;
 }
 
 /** Validate project snapshots before any saved geometry can reach Three.js or an asset URL. */

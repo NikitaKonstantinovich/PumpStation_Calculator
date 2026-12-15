@@ -14,7 +14,7 @@ import { reviewedChannelMount, verticalFlangeSpan } from "./channel-mountings";
 import { estimateChannelFrame } from "./channel-estimate";
 import { estimatedFrameMounting } from "./estimate";
 import { channelCabinetForWidth } from "./channel-cabinet";
-import { channelCabinet } from "./channel-common";
+import { channelCabinet, hasSpecifiedAnchors } from "./channel-common";
 import { readCabinetDimensions } from "../control-cabinet-dimensions";
 import { selectedSmartCabinet } from "./smart-cabinet";
 import { smartStandPart } from "./smart-cabinet-hardware";
@@ -24,10 +24,9 @@ import { nonnegative, positive } from "./types";
 import { channelPaintingCost } from "../channel-painting";
 import { channelFasteners,channelFastenerRadius } from "./channel-fasteners";
 import { WELD_RATES } from "../collector-calculations";
-import { standHardware } from "./hardware";
+import { cabinetProfile } from "./hardware";
 import { channelManufacturingMass } from "./channel-mass";
 import { verticalFramePump } from "./vertical-channel";
-import type { Support } from "./types";
 
 const spacingStatuses = ["conflict", "stale", "missing", "conditional", "confirmed"] as const;
 
@@ -80,6 +79,7 @@ export function placeChannelFrame(state:FrameWork):FrameWork {
  });
  const selectedCabinet=(work.next.entities["station-spec"] as SpecEntity).items.find(r=>r.option==="controlCabinet"&&r.quantity>0);
  const inputs=structuredClone(state.channelInputs??{});
+ if(inputs.vibrationSupportId){delete inputs.foundationHoleMm;delete inputs.foundationSource;}
  const [primary,secondary]=pumps;
  const boundaryIndex=(primary?.count??0)-1;
  if(secondary && Number.isInteger(boundaryIndex) && boundaryIndex>=0 && boundaryIndex<32 && !inputs.spacings?.[boundaryIndex]){
@@ -88,8 +88,6 @@ export function placeChannelFrame(state:FrameWork):FrameWork {
   (inputs.spacings??=[])[boundaryIndex]=hasBothCircuits?boundarySpacing(primary.spacing,secondary.spacing)
    :{mm:null,status:"missing",source:"Для шага между контурами нужна конфигурация коллектора с обеими группами патрубков."};
  }
- const support=componentField(state.components.find(c=>c.id===inputs.vibrationSupportId),"FRAME_SUPPORT") as Support|undefined;
- if(support?.verified&&support.threadMm>0){inputs.foundationHoleMm=support.threadMm+(support.threadMm<=10?1:2);inputs.foundationSource=`Виброопора ${support.name}; отверстие под шпильку M${support.threadMm}. ${support.source}`;}
  const separate=(work.next.entities["station-settings"] as SettingsEntity).cabinetSeparate;
  if(typeof separate==="boolean")inputs.cabinetSeparate=separate;
  if(pumps.every(verticalFramePump)){
@@ -173,14 +171,9 @@ export function channelFrameParts(state:FrameWork):FrameWork {
   parts.push({id:`frame/${native.role}`,name:native.name,role:native.role,quantity:1,unitMassKg:componentMass(item),unitPriceRub:componentPrice(item),componentId:item?.id,source:native.source,specified:true});
  }
  if(g.cabinet&&!g.cabinet.data.nativeParts?.some(p=>p.role.startsWith("stand-")))parts.push({id:"frame/channel-stands",name:"Стойки шкафа по монтажной схеме — уточнить состав и массу",role:"stands",quantity:1,unitMassKg:null,unitPriceRub:null});
- const supportItem=state.components.find(c=>c.id===state.channelInputs?.vibrationSupportId),support=componentField(supportItem,"FRAME_SUPPORT") as Support|undefined;
- const supportCount=g.holes.filter(h=>h.owner==="foundation").length;
- if(g.arrangement==="vertical"){
-  // Automatically selected after the wet station mass is known.
- }else if(supportItem&&support?.verified){
-  parts.push({id:"frame/supports",name:support.name,role:"supports",quantity:supportCount,unitMassKg:componentMass(supportItem),unitPriceRub:componentPrice(supportItem),componentId:supportItem.id,specified:true,source:support.source});
-  for(const kind of ["Гайка","Шайба"])parts.push(bindFramePart({id:`frame/support-${kind==="Гайка"?"nuts":"washers"}`,role:"support-fasteners",name:`${kind} М${support.threadMm}`,quantity:supportCount,unitMassKg:null,unitPriceRub:null,specified:true,source:"Крепление верхней шпильки виброопоры к нижней полке рамы"},state.components));
- }else parts.push({id:"frame/channel-anchor-kit",name:"Крепление рамы к основанию — уточнить исполнение",role:"anchors",quantity:supportCount,unitMassKg:null,unitPriceRub:null});
+ if(g.arrangement!=="vertical"&&hasSpecifiedAnchors(state.channelInputs)){
+  parts.push({id:"frame/channel-anchor-kit",name:"Крепление рамы к основанию — уточнить исполнение",role:"anchors",quantity:g.holes.filter(h=>h.owner==="foundation").length,unitMassKg:null,unitPriceRub:null});
+ }
  state.result.parts=parts.map(p=>bindFramePart(p,state.components));return state;
 }
 function channelBodyPart(
@@ -197,11 +190,7 @@ function channelBodyPart(
  }
  const children=[...grouped.values()].sort((a,b)=>b.lengthMm!-a.lengthMm!);
  for(const part of children)part.massSource=`${g.profile.source}; ${g.profile.kgM} кг/м × ${part.lengthMm} мм / 1000; заготовка до сверления.`;
- if(g.cabinetAdapter){
-  const length=g.cabinetAdapter.widthMm,part=standHardware(true,length).find(p=>p.role==="profile")!;
-  children.push([600,800].includes(length)?bindFramePart({...part,unit:"шт."},state.components)
-   :{...part,unit:"шт.",source:"С-профиль по расстоянию между стойками. Массу и цену заготовки уточнить."});
- }
+ if(g.cabinetAdapter)children.push(bindFramePart(cabinetProfile(g.cabinetAdapter.widthMm),state.components));
  const rates=state.work.resources.components?.collectorCatalog?.weldRates??WELD_RATES;
  const welding=channel.welding=channelWelding(g,rates.st20,"Тариф сварки Ст20 из базовых значений конструктора");
  const manufacturing=channelManufacturingMass(g,welding,state.channelInputs);
@@ -217,19 +206,6 @@ function channelBodyPart(
  const steelMass=channel.drilledMassKg??channel.stockMassKg;
  return {id:"frame/body",name:`Рама-основание, швеллер ${g.profile.name} ${g.lengthMm}×${g.widthMm}×${g.heightMm}`,role:"frame",quantity:1,unitMassKg:steelMass===null||adapterMass===null?null:steelMass+additional+adapterMass+processMass,unitPriceRub:price,specified:true,children,massAccounting:"self",
   source:`${estimateNote??"Расчётная масса."} ${g.profile.source}. Длина заготовок ${channel.stockLengthMm.toFixed(1)} мм, масса заготовок ${channel.stockMassKg?.toFixed(3)} кг. ${channel.drilledMassKg===null?"Масса рассчитана до подтверждения всех отверстий.":"Из массы металла вычтены подтверждённые отверстия."} Крепёж учтён отдельными позициями. Сварной металл и сухое покрытие включены. Дополнительный металл вне состава — ${additional} кг.`};
-}
-export function checkChannelLoads(state:FrameWork):FrameWork {
- const result=state.result,part=result.parts.find(p=>p.id==="frame/supports");
- if(!part||!positive(part.quantity))return state;
- const support=componentField(state.components.find(c=>c.id===part.componentId),"FRAME_SUPPORT") as Support|undefined;
- const load=result.mass?.loadKg;
- const message=load==null?"Не определена расчётная масса для проверки виброопор":!positive(support?.capacityKg)?"Не определена допустимая нагрузка виброопоры":
-  load/part.quantity>support.capacityKg+1e-9?`Расчётная нагрузка на виброопору ${(load/part.quantity).toFixed(1)} кг превышает допустимые ${support.capacityKg} кг`:null;
- if(message){
-  const issue={code:"channel-support-load",message,blocking:true};
-  result.issues.push(issue);result.channel?.issues.push(issue);
- }
- return state;
 }
 export function finishChannelFrame(state:FrameWork):StationWork & {frameResult:FrameWork["result"]} {
  const r=state.result,c=r.channel!,spec=state.work.next.entities["station-spec"] as SpecEntity;

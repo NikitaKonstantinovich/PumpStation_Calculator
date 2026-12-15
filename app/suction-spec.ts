@@ -6,11 +6,11 @@ import { collectorPressureChecks, secondaryAllowed, type CollectorCatalog } from
 import { checkInletPressure, suctionHydraulics } from "./dn-defaults";
 import { resolvePumpPortData } from "./pump-ports";
 import { componentPressureLimit, withInletPressureChecks } from "./suction-pressure";
-import { suctionCatalogItems, withLineFlangeHardware, type AssemblyComponent } from "./suction-catalog";
+import { suctionCatalogItems, lineCatalogItems, type AssemblyComponent } from "./suction-catalog";
 import { selectSuctionInstruments } from "./suction-instruments";
 import { lineSpecParts, field, number, itemDn, itemName } from "./line-spec-parts";
 import { addPumpConnectionAssembly } from "./line-vibration";
-import { cdmPumpDrilling, pumpFlangeSeat } from "./pump-flange-seat";
+import { pumpJointDrilling, pumpFlangeSeat } from "./pump-flange-seat";
 import { PUMP_LINE_RULES_REVISION } from "./line-insertion";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
 import { flangeStack, equipmentFlangeThickness } from "./line-joint-stack";
@@ -29,7 +29,7 @@ export function suctionFingerprint(project:ProjectConfig) {
 }
 
 export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:AssemblyComponent[]}, catalog:CollectorCatalog, valves:SpecItem[]=(project.entities["station-spec"] as {items:SpecItem[]}).items, pumps?:readonly Pump[]|null, automaticInsertions=false):SpecItem[] {
-  database = { ...database, items: withLineFlangeHardware(database.items) };
+  database = { ...database, items: lineCatalogItems(database) };
   const e=project.entities, settings=e["station-settings"] as SettingsEntity, dn=e["station-dn"] as DnEntity;
   const collector=baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).suction.configuration!);
   if (!collector || !(e["system-input"] as InputEntity).calculated) return [];
@@ -47,7 +47,7 @@ export function coreBuildSuctionSpec(project:ProjectConfig, database:{items:Asse
     if(errors.length || !h.port) {add(`${prefix}-error`,`${title}: ошибка комплектации всасывающей линии`,1,errors.join(" "),undefined,"компл.");continue;}
     const p=h.port, v=h.dn, pn=h.pn;
     const pumpSeat = p.connection === "flanged" ? pumpFlangeSeat(selectedPump, "inlet") : undefined;
-    const pumpGrid = cdmPumpDrilling(selectedPump,"inlet",pumpSeat);
+    const pumpGrid = pumpJointDrilling(selectedPump,"inlet",pumpSeat);
     const threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "inlet", pumpSeat, pumpGrid, valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "valve" });
     if(h.connection==="flanged") {
       if(h.valveType!=="butterfly") gasket(`${prefix}-valve-gaskets`,v,pn,2*count);

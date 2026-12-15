@@ -14,6 +14,9 @@ import { validateElectricalBaseValues, type ElectricalBaseValues } from "./elect
 import { validateAssemblyMarkupCoefficient } from "./markup-base-values";
 
 export const BASE_SECTIONS = ["financial", "spacing", "welding", "velocity", "painting", "preferences"] as const;
+export const DEFAULT_FLANGE_FACE_TO_PIPE_END_MM = 10;
+export const LEGACY_FLANGE_FACE_TO_PIPE_END_MM = 5;
+export const FLANGE_FACE_TO_PIPE_END_LABEL = "От зеркала приварного фланца до торца трубы";
 export type BaseSection = typeof BASE_SECTIONS[number];
 export const BASE_LABELS: Record<BaseSection, string> = { financial: "Курсы и скидки", spacing: "Межосевые расстояния", welding: "Сварка", velocity: "Скорости потока", painting: "Окраска", preferences: "Предпочтительные комплектующие" };
 export type SpacingRule = { variantIds?: string[]; applicability?: import("./pump-spacing").SpacingApplicability; geometry?: import("./pump-spacing").SpacingGeometry; id: string; manufacturer: string; type: string; series: string; nominalFlow: number | null; inletDn: number | null; outletDn: number | null; modelId: string; modelIds: string[]; powerMin: number | null; powerMax: number | null; execution: string; radius: number | null; spacing: number | null; status: "confirmed" | "conditional" | "missing"; source: string; note: string };
@@ -26,8 +29,11 @@ export type BaseValues = {
   welding: { aisi304: number; st20: number; date: string; note: string; threadCutting?: ThreadCuttingRate[] };
   velocity: VelocityRule[] | VelocitySettings;
   painting: Array<(PipePaintingRate & { date: string; note: string })|ChannelPaintingRate>;
-  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; collectorNipples?: CollectorNippleConfiguration; frame?: FrameBaseValues; labor?: LaborBaseValues; electrical?: ElectricalBaseValues; markupCoefficient?: number; cabinetSize?: CabinetSize };
+  preferences: { hoseLengthMm: 600 | 800 | 1000 | null; rules: PreferenceRule[]; flangeFaceToPipeEndMm?: number; collectorNipples?: CollectorNippleConfiguration; frame?: FrameBaseValues; labor?: LaborBaseValues; electrical?: ElectricalBaseValues; markupCoefficient?: number; cabinetSize?: CabinetSize };
 };
+export function baseFlangeFaceToPipeEndMm(values?: BaseValues): number {
+  return values ? values.preferences.flangeFaceToPipeEndMm ?? LEGACY_FLANGE_FACE_TO_PIPE_END_MM : DEFAULT_FLANGE_FACE_TO_PIPE_END_MM;
+}
 export type BaseVersions = Record<BaseSection, string>;
 export type SplitBaseValues = BaseValues & { velocity: VelocitySettings };
 export const velocityRulesFor = (values: BaseValues | undefined, target: keyof VelocitySettings) => {
@@ -127,6 +133,10 @@ export function validateBaseValues(raw: unknown): string[] {
   if(channelPaint.size&&channelPaint.size!==CHANNEL_PAINTING_PROFILES.length)errors.push("Задайте строки окраски всех типоразмеров швеллера.");
   if (v.preferences.hoseLengthMm !== null && ![600,800,1000].includes(v.preferences.hoseLengthMm)) errors.push("Длина подводки: 600, 800 или 1000 мм.");
   if (v.preferences.cabinetSize !== undefined && !parseCabinetSize(v.preferences.cabinetSize)) errors.push("Выберите типовые габариты ШУ или автоматический подбор.");
+  const flangeOffset = v.preferences.flangeFaceToPipeEndMm;
+  if (flangeOffset !== undefined && (typeof flangeOffset !== "number" || !Number.isFinite(flangeOffset) || flangeOffset < 0 || flangeOffset > 1000)) {
+    errors.push("Укажите расстояние от зеркала приварного фланца до торца трубы от 0 до 1000 мм.");
+  }
   errors.push(...validateCollectorNippleRules(v.preferences.collectorNipples));
   errors.push(...validateFrameBaseValues(v.preferences.frame));
   errors.push(...validateLaborBaseValues(v.preferences.labor));

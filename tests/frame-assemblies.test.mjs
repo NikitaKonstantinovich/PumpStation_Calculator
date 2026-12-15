@@ -127,7 +127,7 @@ test('three EDH20-20 pumps at 350 mm select the 1100 mm blank with both SMART st
  assert.equal(variant.id,'bent-frame-410-1100-4-blue');
  assert.equal(layout.lengthMm,variant.lengthMm);
  assert.deepEqual(layout.pumps.map(pump=>pump.x),[200,550,900]);
- assert.deepEqual(layout.stands.map(stand=>stand.x),[20,686.5]);
+ assert.deepEqual(layout.stands.map(stand=>stand.x),[20,706.5]);
  assert.equal(layout.cabinetMount.mode,'profiles');
  assert(!result.issues.some(issue=>issue.code==='stand-placement'));
  const rows=p.entities['station-spec'].items;
@@ -145,24 +145,28 @@ test('three EDH20-20 pumps at 350 mm select the 1100 mm blank with both SMART st
 test('three horizontal multistage pumps keep the second cabinet stand between pumps two and three',()=>{
  const mount={...mounting,bounds:{...mounting.bounds,minX:-100,maxX:100},holes:mounting.holes.map(h=>({...h,x:Math.sign(h.x)*80}))};
  const scenario={pumpType:'horizontal_multistage',count:2,reserve:1,mount};
- for(const [width,spacing,profiles] of [[600,300,false],[800,300,true],[600,320,false]]){
+ for(const [width,spacing,profiles] of [[600,280,false],[800,300,true],[800,320,true]]){
   const {result,a}=prepare({...scenario,width,spacing});
   const {layout}=result;
   const row=layout.stands[1].x;
   assert.equal(layout.profiles,profiles);
-  assert(row-20>=layout.pumps[1].bounds.maxX);
-  assert(row+20<=layout.pumps[2].bounds.minX);
+  assert(row-20-layout.pumps[1].bounds.maxX>=rules.minStandGap);
+  assert(layout.pumps[2].bounds.minX-row-20>=rules.minStandGap);
   assert.equal(layout.pumps[1].x-layout.pumps[0].x,spacing);
   assert(layout.pumps[0].bounds.minX>=rules.endMarginMm);
   const mountRows=stands(a).map(stand=>model.worldPoint(stand,stand.ports.find(p=>p.id==='base-0').point)[1]).sort((a,b)=>a-b);
   assert.equal(mountRows.length,2);
   vec(mountRows,layout.stands.map(s=>s.x));
+  for(const stand of stands(a)){
+   const edges=[model.worldPoint(stand,stand.bounds.slice(0,3))[1],model.worldPoint(stand,stand.bounds.slice(3))[1]];
+   for(const pump of layout.pumps)assert(Math.max(pump.bounds.minX-Math.max(...edges),Math.min(...edges)-pump.bounds.maxX)>=rules.minStandGap-1e-5);
+  }
   const frame=a.components.find(c=>c.kind==='frame');
   assert.equal(frame.frameDrilling.holes.filter(h=>h.owner==='stand-2').length,2);
   assert(a.components.some(c=>c.frameMount?.role==='cabinet'));
  }
 
- const blocked=prepare({...scenario,spacing:350});
+ const blocked=prepare({...scenario,spacing:300});
  assert(blocked.result.issues.some(i=>i.code==='stand-placement'&&i.blocking&&i.message.includes('между вторым и третьим насосами')));
  assert.equal(blocked.result.layout.stands.length,0);
  assert.equal(stands(blocked.a).length,0);

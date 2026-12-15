@@ -284,7 +284,7 @@ test("ships pump list prices with currencies and uses project pricing in the spe
   ]);
   const pumps = JSON.parse(rawPumps);
   const priced = pumps.filter(pump => Number.isFinite(pump.price));
-  assert.equal(pumps.length, 5856);
+  assert.equal(pumps.length, 5857);
   assert.ok(pumps.filter(pump => pump.selectable).every(pump => Number.isFinite(pump.power) && pump.power > 0));
   assert.equal(pumps.find(pump => pump.model === "CHLF(T)15-30")?.power, 3);
   assert.equal(pumps.filter(pump => pump.manufacturer === "CNP" && pump.series === "CHLF(T)").length, 28);

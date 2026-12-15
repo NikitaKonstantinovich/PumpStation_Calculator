@@ -25,7 +25,7 @@ export type ParameterBinding = {
 };
 export type ParameterWrite = { binding: ParameterBinding; value: unknown };
 export type View = {
-  kind: "form" | "section" | "grid" | "field" | "condition" | "message" | "table" | "select" | "pump-card" | "hydraulic-chart" | "pump-detail" | "dn-calculator" | "collector-constructor" | "specification" | "component-masses" | "station-geometry" | "cabinet-configurator";
+  kind: "form" | "section" | "grid" | "field" | "condition" | "message" | "table" | "select" | "pump-card" | "hydraulic-chart" | "pump-detail" | "dn-calculator" | "collector-constructor" | "specification" | "component-masses" | "station-results" | "station-geometry" | "cabinet-configurator";
   node: string;
   label: string;
   rows?:Record<string,unknown>[];
@@ -46,6 +46,7 @@ export type View = {
   collector?: import("./collector-nodes").CollectorViewData;
   specification?: import("./specification-nodes").SpecificationData;
   componentMasses?: import("./component-masses").ComponentMassData;
+  stationResults?: import("./station-results").StationResults;
   specificationBindings?: import("./specification-nodes").SpecificationBindings;
   chartBindings?: { method?: ParameterBinding; frequency?: ParameterBinding; grid?: ParameterBinding };
   pointBindings?: { flow: ParameterBinding; head: ParameterBinding };
@@ -88,6 +89,7 @@ export type ToolDocument = Document & {
   pumpCardSchema?: number;
   pumpSpacingSchema?: number;
   electricalKitSchema?: number;
+  stationResultsSchema?: number;
   secondaryTools?: Record<string, { selection: string; chart: string; card: string }>;
   tools: ToolDefinition[];
   product?:{root:string;controls?:ProductControls};
@@ -102,6 +104,7 @@ export type ToolProgram = {
   plans: Record<string, Plan>;
 };
 export type ToolContext = {
+  projectName?: string;
   stored?: Values;
   values: Values;
   defaults: Values;

@@ -68,12 +68,14 @@ export function elevationTemplate(route: ElevationRoute, fittings: ElevationInse
     x += length;
   }
   const source = row.description || row.name;
+  const thread = fittings.endPieces.find(piece => piece.role === "threadEnd");
   const port = (id: string, point: Vec3, connection: ConnectionPoint["connection"], dn: number): ConnectionPoint => ({
     id, point, axis:[id === "collector" ? -1 : 1,0,0], up:[0,0,1], provisional:true,
     material:fittings.material, dn, pn:fittings.pn, source,
     purpose:connection === "weld" ? "weld" : "connection", connection,
     plane:connection === "weld" ? "weld-end" : connection === "threaded" ? "thread-reference" : "mating-face",
-    ...(connection === "threaded" ? {gender:"male",thread:armature.thread} : {}),
+    ...(connection === "threaded" ? {gender:"male",thread:thread?.thread ?? armature.thread,
+      ...(thread?.threadLengthMm && {threadDepthMm:thread.threadLengthMm})} : {}),
   });
   const ports = [port("collector",[0,0,0],"weld",fittings.branchDn),port("armature",[x,0,z],fittings.connection,fittings.valveDn)];
   const endReach = Math.max(outer,...pieces.flatMap(p => [p.shape.outerMm ?? 0,p.shape.lipOuterMm ?? 0,p.shape.smallOuterMm ?? 0]))/2;

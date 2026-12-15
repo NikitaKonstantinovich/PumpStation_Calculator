@@ -843,7 +843,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-2332cc566fb56accf195eec3b0cd40c4ff1c7868ad83d123bf31b8db84d5dda6-v1.stl",
+      "meshHash": "e4be3a8dfb94b827c610e908853ea78f26e3b44198fe5cc93e87129de7e6c057"
     },
     {
       "series": "010C",
@@ -880,7 +882,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-68ca3041ad5eecab181229116ace253855bf494a5df5f101118225422d4a9bcb-v1.stl",
+      "meshHash": "d98944e5d26f75b0dac8dd4e4aa8c895a20f4763302aad439db1b89085f81c93"
     },
     {
       "series": "010C",
@@ -917,7 +921,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-f56b56fb3036c8a94da2075432ca871e7f997b2c12c8b30a326987bff402e5c1-v1.stl",
+      "meshHash": "90677c05c9a5fbdc27bef97439678b7b8fbeff9a4766b7ab5f1a1fcd2304f03a"
     },
     {
       "series": "010C",
@@ -954,7 +960,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-90ac5dcedd057c16feb68f03e113e4ce79d37a2135c444ba943f2cfa64b2bdab-v1.stl",
+      "meshHash": "64e4ba18fcf9851dab21cdaea36bd0aecce053314c71afb5c07639d0278d0a4f"
     },
     {
       "series": "010C",
@@ -991,7 +999,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-896c9137d387062adb3c0472b727c94b8791f7583988472ad9ae52ea33d640af-v1.stl",
+      "meshHash": "e0ebeb33b5e606daddb210b8fb239897c318e56aa0f6120c1a857fd61a0b2fd2"
     },
     {
       "series": "010C",
@@ -1028,7 +1038,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-da63df28057a882138af3651629c2ffb77a81c743a251fe339b977e6766b0c49-v1.stl",
+      "meshHash": "d687ab9c46e24a02e7852bdde72162a08ad8a909426838e511869326e12c45f3"
     },
     {
       "series": "010C",
@@ -1065,7 +1077,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-c34861899b1f2bd6f99a2be4d46437f43d274e987142cfcf9af95ca102cae2de-v1.stl",
+      "meshHash": "374ab3f40d3307d4d23cc49b181852b1ade6690f07160a274a99782e1cc60cc1"
     },
     {
       "series": "010C",
@@ -1102,7 +1116,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-664e3bea06317aab3d5112dbb8ab38f7269f2a6760956c0cadcfc6565037375b-v1.stl",
+      "meshHash": "e7deaa5b1b36186656b866a9c12ffc74e4d019056520226327190bfcce7e9379"
     },
     {
       "series": "010C",
@@ -1139,7 +1155,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-fb12fcd0fdc9e0d70b664edf190cddce940830f9e3430e9114da895e772a4f22-v1.stl",
+      "meshHash": "210e22342bdd250f1dbe79e137fb64400dfb6721bdd2df8deb17922d634bf2f7"
     },
     {
       "series": "010C",
@@ -1176,7 +1194,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-a5e4a0a55cd32842a7a07987b5bb217a51426505149f6b9b3a56936db3eb3990-v1.stl",
+      "meshHash": "8fc1e3b649ee98bb42d21ae0eebf99629ca589dbffe0a2494019efc5e135f7b2"
     },
     {
       "series": "010C",
@@ -1213,7 +1233,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-4fee83f4d032aebde7539c0551e836feec45ed87ef03f04d5c2a0824ff0d6a1c-v1.stl",
+      "meshHash": "f5aa40c93812fc33cf2834914358bef1ff20517fcd76d771dc1b141639ad0574"
     },
     {
       "series": "010C",
@@ -1250,7 +1272,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-d64266764edcdb01a9716a61c3d832c0130e9a270892fe80cfc8bbb64adb6bb4-v1.stl",
+      "meshHash": "0f06ca83da72c2097e3836cff8142dbe42d383a2bfdefcd8dc26acfae533b4f5"
     },
     {
       "series": "010C",
@@ -1287,7 +1311,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-597e55dcd7e03e8ee811db79aec2c82790fa99104e1742cdf145a9124ed59f1a-v1.stl",
+      "meshHash": "3fb0b9e82e0dc68813e32b1193f6f80d425a9ff71aabebb6852fbdf23cf0d2eb"
     },
     {
       "series": "010C",
@@ -1324,7 +1350,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-96980965ab09af0f9cfacdc79717815c52340fd16997c2d48e290ad8fdf17c17-v1.stl",
+      "meshHash": "2f989b4eb44ca5363c21b40bc4fc7c91286beef4c2cfdc49497c17231ca22e48"
     },
     {
       "series": "010C",
@@ -1361,7 +1389,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-2a444c1d79be1c42c882874f46e7d2c2edd5fad1b6774a78607ef6bf719bbeb1-v1.stl",
+      "meshHash": "06f2eb33a748a050e605da1073c658709c189cae984d80b70e4f59b1839808e6"
     },
     {
       "series": "010C",
@@ -1398,7 +1428,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-ec8c24d0b2478e96b163494102d5ba0fb27eb84e059dd3d2c8a072fd28c30d4e-v1.stl",
+      "meshHash": "3402a63229db5bbc56480539e4aa658bd967a11d1b662a3d23e2a056ceaaeefe"
     },
     {
       "series": "010C",
@@ -1435,7 +1467,9 @@
         0,
         -1
       ],
-      "flowDirection": "left-to-right"
+      "flowDirection": "left-to-right",
+      "meshUrl": "/model-assets/model-e519b0e8868e6c0087c4837e5f5870d4b52c29b7cfe800dc2f6a6fd0803a5313-v1.stl",
+      "meshHash": "9716763b1826e8b7e271ad66e1087b588ed6b533963034cfb0f14cbdeef38c33"
     }
   ],
   "errors": []

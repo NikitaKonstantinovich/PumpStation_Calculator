@@ -2,6 +2,11 @@ import data from "../../data/prepared-pump-cad-models.json";
 import chlft from "../../data/pump-catalog/chlft.json";
 import horizontal from "../../data/horizontal-frame-mounts.json";
 import mbl from "../../data/onis-mbl-dwg-mounts.json";
+import mhFactory from "../../data/onis-mh-factory-models.json";
+import mv from "../../data/onis-mv-cad-models.json";
+import evr from "../../data/evr-cad-models.json";
+import crvDrawings from "../../data/crv-drawing-models.json";
+import { crvConnection } from "../crv-connections";
 import inline from "../../data/inline-pump-assembly-reviewed.json";
 import connections from "../../data/inline-pump-connections-reviewed.json";
 import eppFlangePnPolicy from "../../data/epp-flange-pn-policy.json";
@@ -56,7 +61,16 @@ function chlftCadReferences(prepared: Record<string, Entry>) {
 
 const prepared = data.models as unknown as Record<string, Entry>;
 const models = { ...horizontalDrawingModels.models, ...inlineDrawingModels.models, ...prepared, ...horizontal.models, ...mbl.models,
-  ...chlftCadReferences(prepared) } as unknown as Readonly<Record<string, Entry>>;
+  ...mhFactory.models, ...mv.models, ...evr.models, ...crvDrawings.models, ...chlftCadReferences(prepared) } as unknown as Readonly<Record<string, Entry>>;
+const legacyMhIds = new Map(Object.entries(mhFactory.legacyIds));
+const legacyEvrIds = new Map(Object.entries(evr.legacyIds));
+const legacyPumpIds = new Map([...legacyMhIds, ...Object.entries(mv.legacyIds), ...legacyEvrIds, ...Object.entries(crvDrawings.legacyIds)]);
+const legacyMvPower = new Map(Object.entries(mv.legacyPowerKw));
+const mvDesignation = (value?: string | null) => value?.replace(/\s+/g, "").toUpperCase();
+
+export function isRegisteredEvr(id?: string) {
+  return !!id && Object.hasOwn(evr.models, legacyEvrIds.get(id) ?? id);
+}
 const nonRoundVariantIds = new Set((data as unknown as { nonRoundVariantIds?: string[] }).nonRoundVariantIds ?? []);
 type InlineReview = { variantId: string; manufacturer: string; series: string; designation: string; article: string | null;
   motor: {power_kw: number | null}; cad?: {sourceHash: string; frequencyHz: number; ports?: Port[]; layoutDimensions?: number[]} };
@@ -84,6 +98,7 @@ function applyInlineReview(id: string, entry: Entry): Entry {
 export function preparedPumpCadIsNonRoundVariant(id?: string) { return !!id && nonRoundVariantIds.has(id); }
 
 function modelFor(id?: string): Entry | undefined {
+  if (id) id = legacyPumpIds.get(id) ?? id;
   if (!id || preparedPumpCadIsNonRoundVariant(id) || !Object.hasOwn(models, id)) return;
   const model = models[id], profile = model.profile;
   if (!Object.hasOwn(scopeNotes, model.scope) || !profile || !/^[a-f0-9]{64}$/.test(profile.sourceHash) ||
@@ -94,11 +109,30 @@ function modelFor(id?: string): Entry | undefined {
 }
 
 export function preparedPumpCadModel(pump: Pump): Entry | undefined {
+  const legacyId = legacyPumpIds.get(pump.id);
   const model = modelFor(pump.id);
-  const frequency = pump.frequencyHz ?? null;
-  if (model && model.manufacturer === pump.manufacturer && model.series === pump.series && model.model === pump.model &&
-      model.article === (pump.article ?? null) && model.execution === (pump.execution ?? null) &&
-      model.powerKw === (pump.power ?? null) && (model.frequencyHz === frequency || models[pump.id].frequencyHz === frequency)) {
+  if (model?.series==="CRV" && !crvConnection(pump.id,pump)) return;
+  const mvModel = model?.manufacturer === "ONIS" && model.series === "MV";
+  const frequency = pump.frequencyHz ?? (legacyId || mvModel ? model?.frequencyHz : null);
+  const execution = pump.execution ?? (legacyId || mvModel ? pump.model : null);
+  if (mvModel && pump.type !== "vertical_multistage") return;
+  if (model?.manufacturer === "ONIS" && (model.series === "MH" || mvModel) &&
+      ((pump.voltage != null || legacyId) && pump.voltage !== "380" ||
+       pump.electric?.voltageV != null && pump.electric.voltageV !== 380 ||
+       pump.electric?.phaseCount != null && pump.electric.phaseCount !== 3 ||
+       pump.electric?.frequencyHz != null && pump.electric.frequencyHz !== 50)) return;
+  if (model?.series === "EVR" && (pump.type !== "vertical_multistage" ||
+      pump.voltage != null && !/^(?:3\s*[xх×]\s*)?380(?:\s*[вv])?$/i.test(pump.voltage) ||
+      pump.electric?.voltageV != null && pump.electric.voltageV !== 380 ||
+      pump.electric?.phaseCount != null && pump.electric.phaseCount !== 3 ||
+      pump.electric?.frequencyHz != null && pump.electric.frequencyHz !== 50)) return;
+  if (model && model.manufacturer === pump.manufacturer && model.series === pump.series &&
+      (mvModel ? mvDesignation(model.model) === mvDesignation(pump.model) && mvDesignation(model.execution) === mvDesignation(execution)
+               : model.model === pump.model && model.execution === execution) &&
+      model.article === (pump.article ?? null) &&
+      (model.powerKw === (pump.power ?? null) || legacyMvPower.has(pump.id) && legacyMvPower.get(pump.id) === pump.power) &&
+      (model.frequencyHz === frequency || models[legacyId ?? pump.id].frequencyHz === frequency)) {
+    if (legacyId) return { ...model, profile: { ...model.profile, pumpId: pump.id, key: `pump:${pump.id}` } };
     const { inlineLayoutDimensions } = model.profile;
     const layoutMatches=inlineLayoutDimensions?.every((value, index) => value === pump.dimensions?.[
       ["flange_face_to_face", "flange_center_height", "overall_height"][index]
@@ -130,6 +164,18 @@ export function preparedPumpCadModel(pump: Pump): Entry | undefined {
   }
 }
 
+// Four earlier EVR150 releases use a STEP whose origin is the first flange.
+// Keep a project's pinned STEP and express the same installation ports in its datum.
+export function pinnedEvrProfile(id: string, pinned: PumpProfile, current: PumpProfile): PumpProfile | undefined {
+  const previous = prepared[legacyEvrIds.get(id) ?? id]?.profile;
+  if (previous?.sourceHash !== pinned.sourceHash || previous.source !== pinned.source) return;
+  const a = previous.ports.find(p => p.id === "port-a"), b = previous.ports.find(p => p.id === "port-b");
+  const inlet = current.ports.find(p => p.id === "inlet"), outlet = current.ports.find(p => p.id === "outlet");
+  if (!a || !b || !inlet || !outlet) return;
+  return { ...pinned, ports: [{ ...inlet, point: a.point, axis: a.axis }, { ...outlet, point: b.point, axis: b.axis }],
+    warnings: current.warnings };
+}
+
 export function preparedPumpCadRevision(id?: string) {
   const model = modelFor(id);
   if (model) return [model.scope, model.frequencyHz, model.profile.sourceHash, model.profile.bounds, model.profile.ports,
@@ -154,6 +200,8 @@ export function* preparedPumpCadEntries() {
 export function preparedPumpCadExportNote(id: string | undefined, hash: string, manual = false) {
   const model = modelFor(id);
   if (model?.profile.sourceHash === hash) return scopeNotes[model.scope];
+  const prior = id && isRegisteredEvr(id) ? prepared[legacyEvrIds.get(id) ?? id] : undefined;
+  if (prior?.profile.sourceHash === hash) return scopeNotes[prior.scope];
   if (manual) for (const entry of preparedPumpCadEntries()) {
     if (entry.profile.sourceHash === hash) return scopeNotes[entry.scope];
   }

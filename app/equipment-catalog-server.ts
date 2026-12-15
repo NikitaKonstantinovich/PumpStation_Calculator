@@ -1,15 +1,21 @@
+import { readFasteners } from "./fastener-cards-server";
+import { fastenersForReview, replaceFasteners } from "./fastener-cards";
+import { fastenerEquipment } from "./product-card";
 import { reonValveItems } from "./reon-valves";
 import { electricalKitCatalog, electricalKitComponents } from "./electrical-kit-catalog";
 import { reonVibrationItems } from "./reon-vibration";
 import { env } from "cloudflare:workers";
 import { db } from "./auth-server";
 import { readManualPumps } from "./manual-pump-server";
+import { stationPositionCatalog } from "./station-position-store-server";
 import { mergePumpCatalog } from "./pump-catalog-client";
 import { genericEquipment, pumpEquipment, type EquipmentCatalog } from "./equipment-admin";
 import type { Pump } from "./pump-catalog";
 import physicalSupplement from "./pump-card-supplement.json";
 import { pumpSketchFor } from "./pump-sketches";
-import { suctionCatalogItems } from "./suction-catalog";
+import { suctionCatalogBase } from "./suction-catalog";
+import { readThreadedUnions } from "./threaded-unions-server";
+import { UNION_CATALOG_ID, isReplacedBindingItem, threadedUnionEquipment } from "./threaded-union-card";
 import { withEquipmentCadSources } from "./equipment-cad-sources";
 import { componentMassByUnit, withAssemblyMass, withComponentMass } from "./component-masses";
 import { withComponentMasses } from "./component-mass-catalog";
@@ -74,14 +80,13 @@ async function controlCatalog() {
 }
 
 async function readCatalog(): Promise<EquipmentCatalog> {
-  const [pumps, manual, binding, standardCabinets, electrical, [cabinets,controlParts,cabinetItems], collectors, collectorItems, insertions] = await Promise.all([
+  const [pumps, manual, binding, standardCabinets, electrical, [cabinets,controlParts,cabinetItems], collectors, collectorItems, insertions, stations] = await Promise.all([
     assetJson<Pump[]>("/pumps.json"),readManualPumps(),bindingCatalog(),assetJson<RecordData[]>("/control-cabinets.json"),
     assetJson<{components:RecordData[];cabinets:RecordData[]}>("/control-cabinet-database.json"),
     controlCatalog(),
-    all("SELECT * FROM collectors"),all("SELECT * FROM collector_items"),all("SELECT * FROM component_insertions"),
+    all("SELECT * FROM collectors"),all("SELECT * FROM collector_items"),all("SELECT * FROM component_insertions"), stationPositionCatalog(),
   ]);
   const categoryNames = new Map(binding.catalogs?.map(c => [c.id,c.name]));
-  categoryNames.set("ответные-части","Ответные части и американки");
   const rows = mergePumpCatalog(pumps,manual.map(record=>record.pump)).map(pump=>{
     const row=pumpEquipment(pump),extra=(physicalSupplement as Record<string,unknown>)[pump.id];
     if(extra)row.values["Дополнительные физические характеристики"]=extra;
@@ -89,17 +94,26 @@ async function readCatalog(): Promise<EquipmentCatalog> {
     if(!row.sources.drawing&&sketch){row.sources.drawing=sketch.src;row.values["Каталожный чертёж"]={"Описание":sketch.caption,"Источник":sketch.source};}
     return row;
   });
-  const componentRows=new Map([...suctionCatalogItems, ...reonValveItems, ...reonVibrationItems,...binding.items].map(item=>[item.id,item]));
-  const massRows=withComponentMasses([...componentRows.values()] as ComponentItem[]);
+  const [fasteners, unions] = await Promise.all([readFasteners(), readThreadedUnions()]);
+  const componentRows=new Map([...suctionCatalogBase, ...reonValveItems, ...reonVibrationItems, ...binding.items.filter(item => !isReplacedBindingItem(item)), ...unions].map(item=>[item.id,item]));
+  const activeItems=replaceFasteners([...componentRows.values()] as ComponentItem[], fasteners);
+  const massRows=replaceFasteners(withComponentMasses(activeItems), fasteners);
+  for (const item of binding.items.filter(item => item.catalogId === "метизы" && fastenersForReview.has(String(item.id)))) {
+    const audit=genericEquipment("equipment","review:метизы","Метизы · на проверку",item);
+    rows.push({...audit, active:false, incomplete:true, name:`Метизы, строка ${item.sourceRow}`,
+      values:{"Причина проверки":"Отсутствуют наименование и единицы измерения", N:audit.values.N, O:audit.values.O}});
+  }
   const componentMasses=new Map(massRows.map(item=>[item.id,componentMassByUnit(item)]));
   rows.push(...electricalKitComponents.map(item => genericEquipment("equipment", "binding:" + electricalKitCatalog.id, electricalKitCatalog.name,
     { ...item, price: item.prices[0]?.amount ?? null, priceCurrency: "RUB" })));
-  rows.push(...massRows.map(item=>genericEquipment("equipment",`binding:${item.catalogId}`,categoryNames.get(String(item.catalogId)) ?? String(item.catalogId),item)));
+  rows.push(...massRows.map(item => item.catalogId === UNION_CATALOG_ID ? threadedUnionEquipment(item)
+    : item.productCard === "fastener" ? fastenerEquipment(item) : genericEquipment("equipment",`binding:${item.catalogId}`,categoryNames.get(String(item.catalogId)) ?? String(item.catalogId),item)));
   rows.push(...standardCabinets.map(item=>genericEquipment("cabinet","cabinets","Шкафы управления",item)));
   rows.push(...(cabinets.length ? cabinets.map(row=>({...decode(row),items:cabinetItems.filter(item=>item.cabinet_id===row.id).map(decode)})) : electrical.cabinets).map(row=>genericEquipment("control-cabinet","cabinets","Шкафы управления",withComponentMass(row))));
   rows.push(...(controlParts.length ? controlParts.map(decode) : electrical.components).map(row=>genericEquipment("control-part",`electrical:${row.category}`,`Электрика · ${row.category}`,withComponentMass(row, true))));
   rows.push(...collectors.map(row=>genericEquipment("collector","collectors","Коллекторы",withAssemblyMass({...decode(row),name:row.code,items:collectorItems.filter(item=>item.collector_id===row.id).map(decode)},componentMasses))));
   rows.push(...insertions.map(row=>genericEquipment("insertion","insertions","Расчётные вставки",withAssemblyMass(decode(row),componentMasses))));
+  rows.push(...stations.map(row => genericEquipment("station", "stations", "Насосные установки", row)));
   return {rows:rows.map(withEquipmentCadSources),warnings:[]};
 }
 // Short request-coalescing cache avoids rereading large catalogues for every file probe.

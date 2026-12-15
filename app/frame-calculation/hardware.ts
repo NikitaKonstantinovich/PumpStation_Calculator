@@ -1,6 +1,10 @@
 import { positive, nonnegative, type Part, type Support, type Eyelet, type Rules, type MassRole } from "./types";
 import { stationMass } from "./mass";
 import { validSupportCount } from "./catalog";
+export function cabinetProfile(lengthMm:number):Part {
+ return {id:"frame/profile",role:"profile",name:`Профиль С-образный 40×40×20, L=${lengthMm} мм`,lengthMm,quantity:2,unit:"шт.",
+  unitMassKg:null,unitPriceRub:null,specified:true,source:"Цена за штуку не зависит от длины профиля."};
+}
 export function standHardware(profiles:boolean,cabinetWidth:number,bodyMountKnown=true,profileBoltLength=35):Part[] {
  const make=(id:string,name:string,quantity:number):Part=>({id:`frame/${id}`,role:id,name,quantity,unitMassKg:null,unitPriceRub:null,specified:true,source:"Задано правилом комплектации рамы"});
  const suffix=cabinetWidth===800?" 1800 мм":"";
@@ -9,7 +13,7 @@ export function standHardware(profiles:boolean,cabinetWidth:number,bodyMountKnow
   make("bolt-m8-25","Болт М8×25",4),make("washer-m8","Шайба М8",4),make("rivet-m8","Гайка-заклёпка М8",4),
   {id:"frame/cabinet-body-mount",role:"cabinet-body-mount",name:"Крепление корпуса ШУ к стойкам — уточнить",quantity:1,unitMassKg:null,unitPriceRub:null},
  ];
- return [make("stand-left","Стойка шкафа управления левая"+suffix,1),make("stand-right","Стойка шкафа управления правая"+suffix,1),make("bolt-m8-25","Болт М8×25",8),make("washer-m8","Шайба М8",profiles?12:8),make("rivet-m8","Гайка-заклёпка М8",profiles?12:8),...(profiles?[make("bolt-m8-"+profileBoltLength,"Болт М8×"+profileBoltLength,4),{...make("profile","Профиль С-образный 40×40×20, L="+cabinetWidth+" мм",2),source:"Цена за штуку не зависит от длины 600/800 мм"}]:[])];
+ return [make("stand-left","Стойка шкафа управления левая"+suffix,1),make("stand-right","Стойка шкафа управления правая"+suffix,1),make("bolt-m8-25","Болт М8×25",8),make("washer-m8","Шайба М8",profiles?12:8),make("rivet-m8","Гайка-заклёпка М8",profiles?12:8),...(profiles?[make("bolt-m8-"+profileBoltLength,"Болт М8×"+profileBoltLength,4),cabinetProfile(cabinetWidth)]:[])];
 }
 /** Enumerate complete pairs: their own weight can change feasibility. Never iterate stale outputs. */
 export function chooseLoadHardware(base:Part[],count:number,supports:Support[],eyes:Eyelet[],r:Rules,fasteners:(diameter:number,quantity:number,kind:"support"|"eyelet")=>Part[],required:readonly MassRole[]=[],waterKg:number|null=0) {

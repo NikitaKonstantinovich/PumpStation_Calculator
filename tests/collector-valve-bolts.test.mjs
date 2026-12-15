@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 
-const { makeCollectorCatalog } = await loadTs(new URL("../app/collector-catalog.ts", import.meta.url));
-const { calculateCollector, currentCollectorLengthRule } = await loadTs(new URL("../app/collector-calculations.ts", import.meta.url));
-const { selectJointFasteners } = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
+const { makeCollectorCatalog, withCollectorReonValveBolts } = await loadTs(new URL("../app/collector-catalog.ts", import.meta.url));
+const { calculateCollector, currentCollectorLengthRule, collectorStorageCode, configurationFingerprint } = await loadTs(new URL("../app/collector-calculations.ts", import.meta.url));
+const { selectJointFasteners, lineSpecParts, price } = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
 const { createProject } = await loadTs(new URL("../app/project-config.ts", import.meta.url));
 const { synchronizeCollectors } = await loadTs(new URL("../app/collector-project.ts", import.meta.url));
 const source = JSON.parse(await readFile(new URL("../public/binding-components.json", import.meta.url), "utf8"));
@@ -184,7 +184,77 @@ test("missing valve body, hardware or flange dimensions cannot fall back to flan
     assert.ok(r.warnings.some(reason=>/Контур 1/.test(reason)));
   }
   const r=calculateCollector(config("st20",16,25),makeCollectorCatalog(source));
-  assert.equal(r.branchLengthsMm[0],null);assert.match(r.warnings.join("; "),/отсутствует длина корпуса затвора/);
+  assert.equal(r.branchLengthsMm[0],null);assert.match(r.warnings.join("; "),/DENDOR 017W нет затвора DN25/);
+});
+
+test("standard REON DN25 uses the installed cut and books only the consumed M12 rod", async () => {
+  const catalog = makeCollectorCatalog(source), p = createProject();
+  Object.assign(p.entities["station-settings"], {stationType:"combined"});
+  Object.assign(p.entities["station-dn"], {suctionCollectorDn:32, dischargeCollectorDn:32, collectorMaterial:"aisi304",
+    suctionValveDn:25, dischargeValveDn:25, connectionType:"flanged", pn:16,
+    secondarySuctionValveDn:25, secondaryDischargeValveDn:25, secondaryConnectionType:"threaded", secondaryPn:16});
+  Object.assign(p.entities["system-input"], {flowRate:5.06, workingPumpCount:1, reservePumpCount:1});
+  Object.assign(p.entities["system-input-2"], {flowRate:1, workingPumpCount:1, reservePumpCount:0});
+  const cards = synchronizeCollectors(p).entities["station-collectors"];
+  const {lineEntries} = await loadTs(new URL("../app/model-editor/line-assembly.ts", import.meta.url));
+  for (const type of ["suction","discharge"]) {
+    const c = structuredClone(cards[type].configuration);
+    c.primary.spacing = c.secondary.spacing = 300;
+    const result = calculateCollector(c,catalog), [bolt,threaded] = result.branchBoltReferences;
+    assert.equal(c.flangeValveBrand,"reon");
+    assert.deepEqual(result.warnings, []);
+    assert.ok(result.complete && result.price > 0);
+    assert.deepEqual([result.lengthMm,result.flow,result.velocities.collector.toFixed(3)],[900,5.06,"1.214"]);
+    assert.deepEqual([bolt.valveComponentId,bolt.diameter,bolt.fastener,bolt.length,threaded],["reon:rsv811-red-dn25",12,"stud",103,null]);
+    assert.match(bolt.source,/025\/032RSV811/);
+    assert.match(bolt.source,/отрезок 103 мм из заготовки 1000 мм/);
+    assert.equal(result.branchLengthsMm[0], 42.4 / 2 + 1.1 * 103);
+    assert.ok(result.bom.every(row => row.componentId !== bolt.componentId));
+    const rows = [];
+    const parts = lineSpecParts(rows,type,"test",c,source,catalog);
+    parts.fasteners("primary-valve-fasteners",25,16,1,{gaskets:0,thickness:32,allowStudFallback:true},true);
+    const [rod,nuts,washers] = rows;
+    assert.deepEqual([rod.equipmentId,rod.studCutLengthMm,rod.quantity,rod.unit,nuts.quantity,washers.quantity],[bolt.componentId,103,.412,"м",8,8]);
+    const stock = source.items.find(item => item.id === rod.equipmentId);
+    assert.equal(rod.price, price(stock));
+    assert.equal(lineEntries(rows,"primary",type,1).find(entry => entry.row === rod).quantity,4);
+    const dendor = {...c,flangeValveBrand:"dendor"}, previous = {...c};
+    delete previous.flangeValveBrand;
+    const unsupported = calculateCollector(dendor,catalog);
+    assert.equal(unsupported.price,null);
+    assert.equal(unsupported.warnings.length,1);
+    assert.match(unsupported.warnings[0],/DENDOR 017W нет затвора DN25/);
+    assert.notEqual(collectorStorageCode(c),collectorStorageCode(dendor));
+    assert.equal(collectorStorageCode(dendor),collectorStorageCode(previous));
+    assert.equal(configurationFingerprint(dendor),configurationFingerprint(previous));
+    assert.equal(currentCollectorLengthRule({...result,branchLengthRule:"branch-connection-v5-pfsor"},c),false);
+  }
+});
+
+test("a pre-REON station pin uses its own valve geometry and stock and never borrows another execution", async () => {
+  const {reonValveItems} = await loadTs(new URL("../app/reon-valves.ts",import.meta.url));
+  const pinned = makeCollectorCatalog(source);
+  delete pinned.reonValveBolts;
+  const valve = structuredClone(reonValveItems.find(item => item.id === "reon:rsv811-blue-dn25"));
+  valve.fields.find(f => f.headerPath.at(-1) === "Строительная длина, мм").value = 33.25;
+  const c = {...config("aisi304",16,25),flangeValveBrand:"reon"};
+  const restored = withCollectorReonValveBolts(pinned,source,[valve]);
+  assert.equal(restored.reonValveBolts.length,3);
+  assert.equal(withCollectorReonValveBolts(restored,source,[]),restored);
+  assert.equal(pinned.reonValveBolts,undefined);
+  const result = calculateCollector(c,restored);
+  assert.equal(result.complete,true,result.warnings.join("\n"));
+  assert.equal(result.branchBoltReferences[0].minimumLengthMm,104.25);
+  assert.equal(result.branchBoltReferences[0].length,105);
+  assert.equal(calculateCollector({...c,pn:25,primary:{...c.primary,pn:25}},restored).price,null);
+  assert.equal(calculateCollector({...c,stationType:"fire"},restored).price,null);
+  const empty = withCollectorReonValveBolts(pinned,source,[]);
+  assert.equal(calculateCollector(c,empty).branchLengthsMm[0],null);
+  valve.fields = valve.fields.filter(f => f.headerPath.at(-1) !== "Строительная длина, мм");
+  const missing = calculateCollector(c,withCollectorReonValveBolts(pinned,source,[valve]));
+  assert.equal(missing.price,null);
+  assert.equal(missing.warnings.length,1);
+  assert.match(missing.warnings[0],/РЕОН RSV811.*длина корпуса/);
 });
 
 test("old saved calculations remain available for refresh but cannot supply a ready price", () => {

@@ -11,12 +11,11 @@ const bolts=()=>({position:'03.06',name:'Болт М16 для фланцев DN4
 test('approved estimates fill mass only, with sources, correct quantities and unchanged physical selection',()=>{
  const rows=[adapter(),bolts()],copy=structuredClone(rows),p=fixture();p.entities['station-spec'].items=rows;
  const data=componentMassData({project:p,resources:{components:{items}}});
- assert.equal(data.missingCount,0);assert.equal(data.rows[0].unitMassKg,2.12);assert.equal(data.rows[0].totalMassKg,6.36);
+ assert.equal(data.missingCount,1);assert.equal(data.rows[0].unitMassKg,null);assert.equal(data.rows[0].totalMassKg,null);
  assert(data.rows[1].unitMassKg>0);assert.equal(data.rows[1].totalMassKg,data.rows[1].unitMassKg*12);
- assert(data.rows.every(r=>r.source.includes('Предварительная масса')&&r.source.includes('Расчётная масса')));
+ assert(data.rows[1].source.includes('Предварительная масса')&&data.rows[1].source.includes('Расчётная масса'));
  assert.match(data.rows[1].source,/фактического болта/);assert.deepEqual(rows,copy);
- // Two connection parts establish only the known subtotal, not the full station mass.
- assert.equal(data.knownMassKg,data.rows.reduce((n,r)=>n+r.totalMassKg,0));
+ assert.equal(data.knownMassKg,data.rows[1].totalMassKg);
  assert.equal(data.totalMassKg,null);assert.equal(data.mass.status,"incomplete");
 });
 

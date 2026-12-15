@@ -234,14 +234,15 @@ export function readCatalogSnapshot(path) {
       // frequency must not invalidate an otherwise identical factory execution.
       const reviewIdentity = {variant,model,motor:sourceMotor,manufacturer:manufacturer.name,series:familySeries.code};
       const installation=catalogInstallation(reviewIdentity);
-      const horizontalSpatial=catalogHorizontalInstallation(reviewIdentity)?.spatial;
+      const horizontalInstallation=catalogHorizontalInstallation(reviewIdentity);
+      const horizontalSpatial=horizontalInstallation?.spatial;
       const inlineConnection=inlineConnectionReview(reviewIdentity);
       const connections = ports.get(variant.id) ?? [];
       const pressureRecord=variantPressure.get(variant.id);
       const workingPressure=number(pressureRecord?.max_working_pressure_bar);
       const epp=manufacturer.name==="Aquastrong"&&familySeries.code==="EPP";
-      const inlet = inlineCatalogPort({...connections.find(port => port.side === "inlet"),...installation?.ports.inlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
-      const outlet = inlineCatalogPort({...connections.find(port => port.side === "outlet"),...installation?.ports.outlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
+      const inlet = inlineCatalogPort({...connections.find(port => port.side === "inlet"),...horizontalInstallation?.ports?.inlet,...installation?.ports.inlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
+      const outlet = inlineCatalogPort({...connections.find(port => port.side === "outlet"),...horizontalInstallation?.ports?.outlet,...installation?.ports.outlet},inlineConnection,workingPressure,epp,pressureRecord?.source_id);
       if (number(inlet?.dn) == null || number(outlet?.dn) == null) issues.push("Точный DN патрубков не подтверждён");
       if ([inlet,outlet].some(p=>number(p.pn_nominal_bar)==null&&p.pn_status!=="not_applicable")) issues.push("Точный PN патрубков не подтверждён");
       if (inlet.flange_drilling_conflict||outlet.flange_drilling_conflict) issues.push("Размерный чертёж и данные исполнения или STEP расходятся по фланцам");
@@ -282,6 +283,7 @@ export function readCatalogSnapshot(path) {
         description:material?.description ?? null, availability:availability.get(model.id)?.confirmed_availability ?? null, catalogSource:SOURCE,
         ...(dimension.dimensions ? {dimensions:dimension.dimensions} : {}),
         ...(horizontalSpatial ? {spatialData:structuredClone(horizontalSpatial)} : {}),
+        ...(horizontalInstallation?.assets ? {assets:structuredClone(horizontalInstallation.assets)} : {}),
         electric:{powerKw:number(motor?.power_kw),voltageV:rating?.voltageV ?? null,currentA:rating?.currentA ?? null,phaseCount:number(motor?.phase_count),frequencyHz,speedRpm:number(motor?.speed_rpm),...(poleCount != null ? {poleCount} : {}),protectionClass:motor?.protection_class ?? null,insulationClass:motor?.insulation_class ?? null,efficiencyClass:motor?.efficiency_class ?? null,ratings:electricalRatings},
         ...(technicalSheet.length ? {technicalSheet} : {}),
         materials:material ? {profileId:material.id,scope:material.scope,description:material.description,sealDescription:material.default_seal_description ?? null,sealCode:variant.seal_code ?? null,components:(materialComponents.get(material.id) ?? []).map(row=>({component:row.component,material:row.material,state:row.state}))} : {},

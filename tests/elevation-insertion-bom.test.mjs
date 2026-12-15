@@ -47,7 +47,8 @@ test("actual steel DN32 branch, one stock 90° elbow, two bends, a threaded end 
   assert.equal(f.bendRadiusMm,48);
   assert.equal(f.endLengthMm,38);
   assert.equal(f.endPieces[0].componentId,"thread-end:dnru-d270-18513");
-  assert.equal(f.endPieces[0].threadLengthMm,null);
+  assert.equal(f.endPieces[0].threadLengthMm,13);
+  assert.equal(f.endPieces[0].thread,"G1 1/4");
   const b = forRoute(f,200,-65);
   assert.deepEqual(b.issues,[]);
   assert.equal(b.parts.find(p => p.role === "bends").quantity,1);
@@ -111,13 +112,19 @@ test("an actual reducer uses eccentric suction or concentric discharge metal in 
 });
 
 test("steel DN32 uses the project-approved ready bore; catalogue 3D stainless DN80 uses the EN radius", () => {
-  const f = elevationInsertionFittings(db,{...request,connection:"flanged"});
+  const flanged = {...request,connection:"flanged"};
+  const f = elevationInsertionFittings(db,flanged);
   assert.deepEqual(f.issues,[]);
   assert.equal(f.endPieces[0].componentId,"st20-ready-bore:32-16");
-  assert.equal(f.endLengthMm,5);
-  assert.equal(f.minimumHorizontalPipeMm,13);
-  const short = elevationRoute(150,-65,48,5);
-  assert.equal(elevationInsertionBom(f,{...short,horizontalPipeMm:10},db).price,null);
+  assert.equal(f.endLengthMm,10);
+  assert.equal(f.minimumHorizontalPipeMm,8);
+  const legacy = elevationInsertionFittings(db,flanged,5);
+  assert.equal(legacy.endLengthMm,5);
+  assert.equal(legacy.minimumHorizontalPipeMm,13);
+  const short = elevationRoute(150,-65,48,f.endLengthMm);
+  assert.equal(elevationInsertionBom(f,{...short,horizontalPipeMm:7},db).price,null);
+  const oversized = elevationInsertionFittings(db,flanged,19);
+  assert.ok(oversized.issues.some(issue => issue.includes("превышает толщину фланца 18 мм")));
   assert.equal(f.machining.length,0);
   const ss = elevationInsertionFittings(db,{...request,branchDn:80,valveDn:80,connection:"flanged",material:"aisi304"});
   assert.deepEqual(ss.issues,[]);

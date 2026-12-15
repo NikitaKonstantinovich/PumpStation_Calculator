@@ -98,7 +98,7 @@ export function ComponentCalculator({ actor, onBack, onSaved }: { actor: Account
   if (actor.role !== "admin") return <main className="users-page"><div className="users-page__content"><h1>Доступ ограничен</h1><p>Расчёт комплектующих доступен только для admin.</p><button className="button" onClick={onBack}>В рабочее пространство</button></div></main>;
   return <main className="component-calculator">
     <header className="users-page__header"><button className="button" onClick={onBack} disabled={!!busy}>← Рабочее пространство</button><span>{actor.name} <span className="user-role">admin</span></span></header>
-    <div className="component-calculator__title"><span className="users-eyebrow">БАЗА КОМПЛЕКТУЮЩИХ</span><h1>Расчёт комплектующих</h1><p>Вставки · Рассчитайте варианты, выберите позиции и выгрузите их в «Ответные части и американки».</p></div>
+    <div className="component-calculator__title"><span className="users-eyebrow">БАЗА КОМПЛЕКТУЮЩИХ</span><h1>Расчёт комплектующих</h1><p>Рассчитайте варианты вставок и сохраните выбранные позиции в категорию «Расчётные вставки».</p></div>
     <div className="component-calculator__layout">
       <form className="component-calculator__parameters" onSubmit={event => { event.preventDefault(); void calculate(); }}>
         <h2>Параметры вставок</h2>
@@ -125,7 +125,7 @@ export function ComponentCalculator({ actor, onBack, onSaved }: { actor: Account
         <p className="text-xs text-slate-600">Для Ст20 включена окраска основной детали. Тариф перехода выбирается по большему DN; подробности — в составе расчёта.</p>
         <fieldset className="component-calculator__seating" disabled={!!busy || !meta}>
           <legend>Посадка основной детали</legend>
-          <p><strong>Приварные фланцы:</strong> отступ торца основы от наружной плоскости — 5 мм с каждого конца. Только для прямых вставок внутренний зазор между фланцами — не менее 1,1 × большей полной длины крепежа затвора 017W и обратного клапана 010C. Проверяется крепёж для обоих фланцев.</p>
+          <p><strong>Приварные фланцы.</strong> Расстояние от зеркала фланца до торца трубы на каждом конце берётся из базовых значений{meta?.pipeFlangeOffsetMm === undefined ? "." : ` (${format(meta.pipeFlangeOffsetMm)} мм).`} Для прямой вставки внутренний зазор между фланцами — не менее 1,1 × большей полной длины крепежа затвора 017W и обратного клапана 010C. Проверяется крепёж для обоих фланцев.</p>
           <p><strong>Воротники:</strong> приварка встык, без захода деталей и без прибавки на сварочный зазор. Каждый воротник добавляет свою полную осевую длину. Норма сварочных работ на один конец — 2 × π × наружный диаметр.</p>
           <small>Правила действуют для каждого соответствующего конца, включая смешанные соединения. Длина перехода берётся из каталога. Переходная вставка устанавливается у насоса: дополнительные трубы и проверка длины крепежа 017W/010C не применяются. Общая длина учитывает осевые добавки концевых деталей. Размеры и схема сборки сохраняются в расчёте.</small>
         </fieldset>

@@ -1,16 +1,17 @@
 import type { CollectorCatalog, CollectorComponent, CollectorValveBolt, ComponentKind } from "./collector-calculations";
-import { itemName, price, selectJointFasteners } from "./line-spec-parts";
-import type { AssemblyComponent } from "./suction-catalog";
+import { field as componentField, itemDn, itemName, price, selectJointFasteners } from "./line-spec-parts";
+import { withLineFlangeHardware, type AssemblyComponent } from "./suction-catalog";
 import { catalogPressures, readFlangeDimensions } from "./flange-dimensions";
 import flangeDimensions from "../data/flange-dimensions.json";
 import { galvanizedFlangeModel, galvanizedInsertFamily, galvanizedInsertFlangeId, looseFlangeBoringNote } from "./galvanized-insert-flanges";
 import fastenerReference from "./suction-fasteners.json";
 import { readPipePaintingRates } from "./component-painting.ts";
 import { collectorThreadEnds } from "./collector-threaded-outlets";
+import { isReonButterfly, reonValveItems } from "./reon-valves";
 
 type Field = { column: string; headerPath: string[]; value: unknown };
 type Item = { id: string; catalogId: string; tableId: string; family: string; sourceSheet: string; sourceRow: number; fields: Field[]; prices: Array<{ amount: number; currency: string; sourceColumn: string; label: string }> };
-export type BindingCatalog = { source: { sha256: string; importedAt: string }; items: Item[]; collectorReference?: { bolts: CollectorCatalog["bolts"]; nippleDiameters: Array<{ dn: number; material: "st20" | "aisi304"; outerDiameter: number; source: string }> } };
+export type BindingCatalog = { source: { sha256: string; importedAt: string }; items: Item[]; fastenerCardsApplied?:boolean; collectorReference?: { bolts: CollectorCatalog["bolts"]; nippleDiameters: Array<{ dn: number; material: "st20" | "aisi304"; outerDiameter: number; source: string }> } };
 const number = (value: unknown) => { const match = String(value ?? "").replace(",", ".").match(/\d+(?:\.\d+)?/); return match ? Number(match[0]) : null; };
 const field = (item: Item, pattern: RegExp) => item.fields.find(v => pattern.test(v.headerPath.at(-1) ?? ""))?.value;
 export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
@@ -46,30 +47,55 @@ export function makeCollectorCatalog(data: BindingCatalog): CollectorCatalog {
       requiredPipeOuterDiameterMm: number(field(item, /^Наружный диаметр трубы для проверки посадки, мм$/i)) ?? undefined,
       source: supplierUrl ? `${supplierUrl}; ${field(item, /^Условия цены$/i) ?? "цена с НДС"}; дата ${priceDate ?? "неизвестна"}${documentUrl ? `; паспорт: ${documentUrl}` : ""}` : `${item.sourceSheet}!строка ${item.sourceRow}${price ? `, цена ${price.sourceColumn}${item.sourceRow}` : ""}${nippleRef ? `; Ø: ${nippleRef.source}` : ""}` });
   }
-  // Only flanged branches use the 017W hardware references.
+  // Keep the workbook's 017W references for DENDOR projects and saved configurations.
   const valveBolts: NonNullable<CollectorCatalog["valveBolts"]> = [];
   for (const material of ["st20", "aisi304"] as const) for (const ref of fastenerReference) {
     const bolt = collectorValveBolt(data, material, ref);
     if (bolt) valveBolts.push(bolt);
   }
-  return withCollectorGalvanizedFlanges({ version: `collector:v7:pfsor:${data.source.sha256}:${data.source.importedAt}`, threadEndsIncluded: true, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) }, data);
+  const catalog = withCollectorGalvanizedFlanges({ version: `collector:v8:valve-model:${data.source.sha256}:${data.source.importedAt}`, threadEndsIncluded: true, components, valveBolts, bolts: data.collectorReference?.bolts ?? [], paintingRates: readPipePaintingRates(data) }, data);
+  return withCollectorReonValveBolts(catalog, data, data.items.some(isReonButterfly) ? data.items : reonValveItems);
 }
 
-type HardwareSource = { items: AssemblyComponent[]; source?: BindingCatalog["source"] };
+type HardwareSource = { items: AssemblyComponent[]; source?: BindingCatalog["source"]; fastenerCardsApplied?:boolean };
 
-function collectorValveBolt(data: HardwareSource, material: CollectorValveBolt["material"], { dn, pn, wafer017WLength }: typeof fastenerReference[number], looseFlangeId?: string): CollectorValveBolt | null {
-    const selected = selectJointFasteners(data, material, dn, pn, { gaskets: 0, thickness: wafer017WLength, allowStudFallback: true }, undefined, undefined, looseFlangeId);
+function collectorValveBolt(data: HardwareSource, material: CollectorValveBolt["material"], { dn, pn, wafer017WLength }: typeof fastenerReference[number], looseFlangeId?: string, reon?: AssemblyComponent): CollectorValveBolt | null {
+    const nominal = reon ? Number(String(componentField(reon, /^Строительная длина, мм$/i) ?? "").replace(",", ".")) : wafer017WLength;
+    const thickness = nominal !== null && Number.isFinite(nominal) && nominal > 0 ? nominal : null;
+    const dimensionSource = reon ? [reon.id, componentField(reon, /^Артикул$/i), thickness && `строительная длина ${thickness} мм`, componentField(reon, /^Источник$/i)].filter(Boolean).join(" · ") : undefined;
+    const selected = selectJointFasteners(data, material, dn, pn, { gaskets: 0, thickness, allowStudFallback: true, source: dimensionSource }, undefined, undefined, looseFlangeId);
     if (!selected) return null;
-    const warnings = [...selected.warnings], label = `Затвор 017W DN${dn} PN${pn} ${material === "st20" ? "СТ20" : "AISI304"}`;
+    const warnings = [...selected.warnings], label = `Затвор ${reon ? "РЕОН RSV811" : "017W"} DN${dn} PN${pn} ${material === "st20" ? "СТ20" : "AISI304"}`;
     if (!selected.stack.thickness || selected.stack.thickness <= 0) warnings.push(`${label}: отсутствует длина корпуса затвора`);
     if (!selected.nutWidth) warnings.push(`${label}: нет размера гайки М${selected.diameter}`);
     if (!selected.washerWidth) warnings.push(`${label}: нет толщины шайбы М${selected.diameter}`);
     if (!selected.flangeThickness) warnings.push(`${label}: не подтверждена толщина фланцевого пакета`);
-    if (!selected.standardLength) warnings.push(`${label}: нет подходящего болта или шпильки М${selected.diameter}`);
+    if (selected.length !== null && !selected.standardLength) warnings.push(`${label}: нет подходящего болта или шпильки М${selected.diameter}`);
     const fastener = selected.stack.fastener === "stud" ? "stud" : "bolt";
     const mounting = fastener === "stud" ? "шпилька, гайка и шайба с каждого конца, выступ резьбы по 5 мм" : "болт, гайка, шайба, выступ резьбы 5 мм";
-    return { dn, pn, material, model: "017W", fastener, length: selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
+    return { dn, pn, material, model: reon ? "RSV811" : "017W", ...(reon && { valveComponentId: reon.id, looseFlangeId }), fastener,
+      length: selected.studCutLengthMm ?? selected.standardLength, minimumLengthMm: selected.length, componentId: selected.bolt?.id ?? null, diameter: selected.diameter,
       source: `${label}; ${selected.source}; без прокладок у затвора; ${mounting}; крепёж: ${selected.bolt?.id ?? "не найден"}`, warnings: [...new Set(warnings)] };
+}
+
+/** Pinned catalogues use the valve cards and fastener stock available in that snapshot. */
+export function withCollectorReonValveBolts(catalog: CollectorCatalog, data: HardwareSource, valves: readonly AssemblyComponent[] = data.items): CollectorCatalog {
+  if (catalog.reonValveBolts) return catalog;
+  const reonValveBolts: CollectorValveBolt[] = [];
+  const hardware = { items: withLineFlangeHardware(data.items,data.fastenerCardsApplied) };
+  for (const valve of valves.filter(isReonButterfly)) {
+    const dn = itemDn(valve), pn = number(componentField(valve, /^PN$/i));
+    const ref = fastenerReference.find(row => row.dn === dn && row.pn === pn);
+    if (!ref || pn !== 16) continue;
+    for (const material of ["st20", "aisi304"] as const) {
+      const ring = galvanizedInsertFlangeId(material, dn, pn);
+      for (const ringId of ring ? [undefined, ring] : [undefined]) {
+        const bolt = collectorValveBolt(hardware, material, ref, ringId, valve);
+        if (bolt) reonValveBolts.push(bolt);
+      }
+    }
+  }
+  return { ...catalog, reonValveBolts };
 }
 
 /** Pinned station catalogues keep the original product cards and their own prices. */

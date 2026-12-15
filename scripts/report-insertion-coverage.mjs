@@ -13,7 +13,7 @@ const catalog = makeInsertCatalog(JSON.parse(text));
 const dns = catalog.nominalDns;
 const calculations = [false, true].flatMap(withSensorNipple => generateInsertCalculations({ dnFrom: Math.min(...dns), dnTo: Math.max(...dns), materials: ["st20", "aisi304"], withSensorNipple, includeEccentric: true }, catalog));
 const pairs = [...new Map(catalog.parts.filter(p => p.kind === "pipe" || p.kind === "reducer").map(p => [[p.dn, p.kind === "pipe" ? p.dn : p.dnSmall].join(":"), [p.dn, p.kind === "pipe" ? p.dn : p.dnSmall]])).values()].filter(pair => pair.every(dn => dns.includes(dn))).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-const asItem = c => ({ id: c.identityKey, catalogId: "ответные-части", family: c.name, fields: [], prices: [], calculatedInsertion: {
+const asItem = c => ({ id: c.identityKey, catalogId: "расчётные-вставки", family: c.name, fields: [], prices: [], calculatedInsertion: {
   version: 1, id: c.identityKey, identityKey: c.identityKey, revision: 1, catalogVersion: catalog.version, currentCatalogVersion: catalog.version, pricedAt: "local-preview", calculation: c,
 } });
 // Optional GET /api/components snapshot can be supplied by its owner for an offline audit.

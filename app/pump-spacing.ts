@@ -139,7 +139,8 @@ export function resolvePumpSpacing(layout: PumpLayout, applied?: AppliedBaseValu
   return checkSpacingClearance(calculateSpacingFallback(rule, applied));
 }
 export function manualSpacing(result: SpacingResult, spacing: number, confirmed: boolean): SpacingResult {
-  return checkSpacingClearance({ ...result, source: "manual", status: confirmed ? "confirmed" : "stale", message: confirmed ? "Ручное решение подтверждено пользователем; неизвестная геометрия остаётся неподтверждённой" : "Ручное расстояние требует подтверждения для текущих исходных данных" }, spacing);
+  const checked = checkSpacingClearance({ ...result, source: "manual", status: confirmed ? "confirmed" : "stale", message: confirmed ? "Ручное решение подтверждено пользователем; неизвестная геометрия остаётся неподтверждённой" : "Ручное расстояние требует подтверждения для текущих исходных данных" }, spacing);
+  return confirmed && checked.clearanceViolation ? { ...checked, status: "confirmed" } : checked;
 }
 export type SpacingApplicability = { motorKeys: string[]; orientations: string[] };
 export type SpacingRuleReference = Pick<SpacingRule, "id" | "source" | "execution">;

@@ -3,6 +3,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { AccountUser } from "./user-types";
 import { CAD_EXTENSIONS, equipmentColumns, equipmentFileUrl, equipmentLabel, equipmentValue, filterEquipment, type EquipmentCatalog, type EquipmentFiles, type EquipmentKind, type EquipmentRow } from "./equipment-admin";
 import { PUMP_FILE_SETTINGS } from "./pump-files";
+import { unionCardSections } from "./threaded-union-card";
+import { fastenerSections } from "./product-card";
 
 function FileIcon({name}:{name:"check"|"close"|"plus"|"folder"|"copy"}) {
   const paths={check:"m5 12 4 4L19 6",close:"m6 6 12 12M6 18 18 6",plus:"M12 5v14M5 12h14",folder:"M3 7V5h6l2 2h10v13H3V7Z",copy:"M8 8h12v13H8V8ZM16 8V3H3v13h5"};
@@ -19,6 +21,27 @@ function ValuesTable({value,label}:{value:unknown;label:string}) {
 }
 async function jsonResponse<T>(response:Response):Promise<T>{
   const data=await response.json();if(!response.ok)throw new Error(data.error??"Не удалось выполнить действие.");return data as T;
+}
+
+function CardValue({row, label}: {row: EquipmentRow; label:string}) {
+  const value = row.values[label];
+  if (typeof value === "string" && label === "Документация" && /^\/api\/pumps\/catalog-drawings\/[0-9a-f]{64}\.pdf$/.test(value))
+    return <a href={value} target="_blank" rel="noreferrer">Открыть паспорт (PDF)</a>;
+  if (label === "3D-модель" && typeof value === "string")
+    return <a href={equipmentFileUrl(row.key,"model")}>{value}</a>;
+  if (label === "Дата цены" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))
+    return <>{value.split("-").reverse().join(".")}</>;
+  if ((label === "Номинальная резьба" || label === "Под резьбу крепежа") && typeof value === "number") return <>М{value}</>;
+  return <>{equipmentValue(value)}</>;
+}
+export function ProductCard({row}: {row: EquipmentRow}) {
+  const sections = row.productCard === "fastener" ? fastenerSections(row) : unionCardSections;
+  return <div className="equipment-details"><h2>{row.name}</h2>
+    {sections.map(section => <table key={section.name} className="equipment-detail-table">
+      <caption>{section.name}</caption>
+      <tbody>{section.fields.map(label => <tr key={label}><th scope="row">{label}</th><td><CardValue row={row} label={label}/></td></tr>)}</tbody>
+    </table>)}
+  </div>;
 }
 const localBrowser=()=>typeof window!=="undefined"&&["localhost","127.0.0.1","[::1]"].includes(window.location.hostname);
 const defaultColumns=["manufacturer","series","article","power","nominalFlow","maxHead","price","priceCurrency","family","currentPrice","currency","pumpCount","powerKw","weightKg","Масса, кг","Линейная масса, кг/м","Расчётная масса деталей, кг"];
@@ -46,7 +69,9 @@ export function EquipmentAdminPanel({actor,onBack}:{actor:AccountUser;onBack:()=
   },[catalog]);
   const categoryRows=useMemo(()=>catalog?.rows.filter(row=>row.category===category)??[],[catalog,category]);
   const columns=useMemo(()=>equipmentColumns(categoryRows),[categoryRows]);
-  const initialHidden=columns.filter(key=>![...columns.filter(key=>defaultColumns.includes(key)||/^(?:Брутто|По данным об упаковке).*\/ Масса, кг$/i.test(key)),...columns.filter(key=>/DN|PN|Наименование|Артикул|Материал|Цена|Вес|Масса|Длина|Диаметр/i.test(key)).slice(0,8)].includes(key));
+  const cardColumns = category === "binding:метизы" ? ["Тип изделия","Стандарт","Номинальная резьба","Под резьбу крепежа","Длина, мм","Масса, кг/шт.","Цена, ₽/шт."]
+    : category === "binding:американки" ? ["Артикул","DN","PN","Резьба","Габаритная длина, мм","Масса, кг","Цена, ₽/шт."] : null;
+  const initialHidden=columns.filter(key=>!(cardColumns ?? [...columns.filter(key=>defaultColumns.includes(key)||/^(?:Брутто|По данным об упаковке).*\/ Масса, кг$/i.test(key)),...columns.filter(key=>/DN|PN|Наименование|Артикул|Материал|Цена|Вес|Масса|Длина|Диаметр/i.test(key)).slice(0,8)]).includes(key));
   const visibleColumns=columns.filter(key=>!(hidden[category]??initialHidden).includes(key));
   const filtered=useMemo(()=>filterEquipment(categoryRows,{search,field,value,status,sort,descending}),[categoryRows,search,field,value,status,sort,descending]);
   const matching=useMemo(()=>filtered.filter(row=>{
@@ -131,8 +156,8 @@ export function EquipmentAdminPanel({actor,onBack}:{actor:AccountUser;onBack:()=
       </section>
       <div className="equipment-summary"><span>Найдено {matching.length.toLocaleString("ru")} из {categoryRows.length.toLocaleString("ru")}{checking&&fileFilter!=="all"?" · список уточняется":""}</span><span role="status">{checking?`Проверка файлов: ${checked} / ${probeKeys.length}`:"✓ — скачать · × — отсутствует · + — загрузить"}</span></div>
       <div className="equipment-table-scroll"><table className="equipment-table"><thead><tr><th className="equipment-name" aria-sort={sort==="name"?(descending?"descending":"ascending"):"none"}><button onClick={()=>{setDescending(sort==="name"?!descending:false);setSort("name");setPage(0);}}>Оборудование {sort==="name"?(descending?"↓":"↑"):"↕"}</button></th>{visibleColumns.map(key=><th key={key} aria-sort={sort===key?(descending?"descending":"ascending"):"none"}><button onClick={()=>{setDescending(sort===key?!descending:false);setSort(key);setPage(0);}}>{equipmentLabel(key)} {sort===key?(descending?"↓":"↑"):"↕"}</button></th>)}{category==="pumps"&&<th className="equipment-drawing">Чертёж</th>}<th className="equipment-model">3D для SolidWorks</th><th className="equipment-folder">Расположение</th></tr></thead><tbody>
-        {visibleRows.map(row=><Fragment key={row.key}><tr><th scope="row" className="equipment-name"><button className="equipment-name-button" aria-expanded={expanded===row.key} onClick={()=>setExpanded(expanded===row.key?null:row.key)}><span>{expanded===row.key?"▾":"▸"}</span>{row.name}</button><small>{row.key}</small>{!row.active&&<span className="equipment-badge">Неактивна</span>}{row.incomplete&&<span className="equipment-badge equipment-badge--warning">Неполные данные</span>}</th>{visibleColumns.map(key=><td key={key} title={equipmentValue(row.values[key])}>{equipmentValue(row.values[key])}</td>)}{row.pump&&<td className="equipment-drawing">{fileCell(row,"drawing")}</td>}<td className="equipment-model">{fileCell(row,"model")}</td><td className="equipment-folder"><button className="equipment-icon" disabled={busy!==null||!files[row.key]?.model?.available||!files[row.key]?.model?.canReveal||!localBrowser()} title={files[row.key]?.model?.available?files[row.key]?.model?.canReveal&&localBrowser()?"Открыть расположение модели":"Проводник доступен при локальном запуске на Windows. Можно скопировать путь.":"Модель отсутствует или ещё не проверена"} aria-label={`Открыть расположение модели: ${row.name}`} onClick={()=>void reveal(row)}><FileIcon name="folder"/></button>{files[row.key]?.model?.path&&<button className="equipment-icon equipment-muted" title={files[row.key]?.model?.path} aria-label={`Скопировать путь модели: ${row.name}`} onClick={()=>void navigator.clipboard.writeText(files[row.key]!.model!.path!).then(()=>setNotice("Путь модели скопирован.")).catch(()=>setError(`Не удалось скопировать. Путь: ${files[row.key]?.model?.path}`))}><FileIcon name="copy"/></button>}</td></tr>
-          {expanded===row.key&&<tr><td colSpan={visibleColumns.length+(row.pump?4:3)}><div className="equipment-details"><h2>{row.name} · все характеристики</h2><ValuesTable value={row.values} label="Характеристики оборудования"/></div></td></tr>}
+        {visibleRows.map(row=><Fragment key={row.key}><tr><th scope="row" className="equipment-name"><button className="equipment-name-button" aria-expanded={expanded===row.key} onClick={()=>setExpanded(expanded===row.key?null:row.key)}><span>{expanded===row.key?"▾":"▸"}</span>{row.name}</button><small>{row.key}</small>{!row.active&&<span className="equipment-badge">Неактивна</span>}{row.incomplete&&<span className="equipment-badge equipment-badge--warning">Неполные данные</span>}</th>{visibleColumns.map(key=><td key={key} title={equipmentValue(row.values[key])}>{row.productCard ? <CardValue row={row} label={key}/> : equipmentValue(row.values[key])}</td>)}{row.pump&&<td className="equipment-drawing">{fileCell(row,"drawing")}</td>}<td className="equipment-model">{fileCell(row,"model")}</td><td className="equipment-folder"><button className="equipment-icon" disabled={busy!==null||!files[row.key]?.model?.available||!files[row.key]?.model?.canReveal||!localBrowser()} title={files[row.key]?.model?.available?files[row.key]?.model?.canReveal&&localBrowser()?"Открыть расположение модели":"Проводник доступен при локальном запуске на Windows. Можно скопировать путь.":"Модель отсутствует или ещё не проверена"} aria-label={`Открыть расположение модели: ${row.name}`} onClick={()=>void reveal(row)}><FileIcon name="folder"/></button>{files[row.key]?.model?.path&&<button className="equipment-icon equipment-muted" title={files[row.key]?.model?.path} aria-label={`Скопировать путь модели: ${row.name}`} onClick={()=>void navigator.clipboard.writeText(files[row.key]!.model!.path!).then(()=>setNotice("Путь модели скопирован.")).catch(()=>setError(`Не удалось скопировать. Путь: ${files[row.key]?.model?.path}`))}><FileIcon name="copy"/></button>}</td></tr>
+          {expanded===row.key&&<tr><td colSpan={visibleColumns.length+(row.pump?4:3)}>{row.productCard ? <ProductCard row={row}/> : <div className="equipment-details"><h2>{row.name} · все характеристики</h2><ValuesTable value={row.values} label="Характеристики оборудования"/></div>}</td></tr>}
         </Fragment>)}
         {!visibleRows.length&&<tr><td colSpan={visibleColumns.length+(category==="pumps"?4:3)} className="equipment-empty">{checking?"Проверка наличия файлов…":"По заданным условиям позиции не найдены."}</td></tr>}
       </tbody></table></div>

@@ -11,6 +11,8 @@ import type {CollectorsEntity} from "./collector-project";
 import {bindProjectComponents} from "./base-values-components";
 import { velocityRulesFor } from "./base-values";
 import { flangeValveBrand, isDendorValve, reonValveColor, reonValveFamily, reonValveId, type FlangeValveBrand } from "./reon-valves";
+import { libraryCheckId } from "./suction-catalog";
+import { ldPrideBallValveModel } from "./ld-pride-ball-valves";
 const isSecondaryEnabled = (settings: SettingsEntity) => settings.stationType === "combined" || (settings.stationType === "fire" && settings.jockeyPump);
 
 type DnField="suctionValveDn"|"dischargeValveDn"|"secondarySuctionValveDn"|"secondaryDischargeValveDn";
@@ -53,20 +55,13 @@ export const coreGetCircuitDnConfig=(entity:DnEntity,input:InputEntity,settings:
   ]};
 };
 
-const componentDn=(item:ComponentItem)=>{for(const field of item.fields){const label=componentFieldLabel(field),match=String(field.value??"").match(/(?:DN|Ду)\s*(\d+)/i);if(/^DN$|условн|диаметр/i.test(label)&&match)return Number(match[1]);}return null;};
+const componentDn=(item:ComponentItem)=>{for(const field of item.fields){const label=componentFieldLabel(field),value=String(field.value??"").trim(),match=value.match(/(?:DN|Ду)\s*(\d+)/i);if(/^DN$/i.test(label)&&/^\d+$/.test(value))return Number(value);if(/^DN$|условн|диаметр/i.test(label)&&match)return Number(match[1]);}return null;};
 const componentText=(item:ComponentItem)=>`${item.family} ${item.fields.flatMap(field=>[...field.headerPath,String(field.value??"")]).join(" ")}`;
 const componentPns=(item:ComponentItem)=>[...componentText(item).matchAll(/PN\s*(10|16|25)(?:\s*\/\s*(10|16|25))?/gi)].flatMap(match=>[Number(match[1]),match[2]?Number(match[2]):null]).filter((value):value is number=>value!==null);
 const componentRatedPn=(item:ComponentItem)=>{
   const raw=String(item.fields.find(field=>/^PN$/i.test(componentFieldLabel(field)))?.value??"");
   const values=[...raw.matchAll(/\b(?:PN\s*)?(\d+(?:[.,]\d+)?)\b/gi)].map(match=>Number(match[1].replace(",",".")));
   return values.length ? Math.max(...values) : undefined;
-};
-// The existing binding catalogue table is the LD Pride 47 female/female lever series.
-// Keep its source IDs and prices; the legacy family names omit the manufacturer.
-const isLdPride47Ball=(item:ComponentItem,dn:number)=>{
-  const article=item.fields.find(field=>componentFieldLabel(field)==="Артикул")?.value;
-  return article ? new RegExp(`^(?:LD Pride\\s+)?47\\.${dn}\\.[ВB]-[ВB]\\.[РP]$`,"i").test(String(article).trim())
-    : /^шаровые-краны-001-r019[3-8]$/.test(item.id)&&/латун/i.test(item.family)&&/ручка[\s—–-]*рычаг/i.test(item.family);
 };
 const isBrassCoreCheck=(item:ComponentItem)=>/латунн[а-яё]*\s+сердечник/i.test(item.family)&&!/фланц/i.test(item.family);
 const checkValvePns=(item:ComponentItem):number[]=>{
@@ -76,8 +71,8 @@ const checkValvePns=(item:ComponentItem):number[]=>{
   const text=componentText(item);
   // Original price table: AquaHit CV.720, nominal PN10 in the passport.
   if(/^обратные-клапаны-004-r018[3-8]$/.test(item.id))return [10];
-  if(/010C\.Y.*красн/i.test(text))return [16];
-  if(/\b(?:010C(?:\.Y)?|012F(?:\.[ZM])?)\b/i.test(text))return [10,16];
+  if(/010[СC]\.Y.*красн/i.test(text))return [16];
+  if(/\b(?:010[СC](?:\.Y)?|012F(?:\.[ZM])?)(?=$|[^\p{L}\d])/iu.test(text))return [10,16];
   return [];
 };
 const checkValveMaterial=(material:CollectorMaterial,connection:ValveConnection)=>connection==="threaded"?"Латунь":material==="aisi304"?"Нержавеющая сталь":"Чугун";
@@ -92,11 +87,11 @@ export function coreValvesByDn(items:ComponentItem[],category:string,dn:number){
 export const coreRankValve=(candidates:ComponentItem[],kind:ValveSelectionKind,dn:number,connection:ValveConnection,pn:ValvePn,color:"red"|"blue",collectorMaterial:CollectorMaterial):ValveSelection|null=>{
   if(kind==="ball"){
     if(connection!=="threaded")return null;
-    const seriesRating=dn<=25?40:25;
-    const ranked=candidates.filter(item=>isLdPride47Ball(item,dn))
-      .flatMap(item=>{
+    const ranked=candidates.flatMap(item=>{
+        const model=ldPrideBallValveModel(item,dn);
+        if(!model)return [];
         const declared=componentPns(item);
-        const rating=Math.min(seriesRating,componentRatedPn(item)??(declared.length?Math.max(...declared):seriesRating));
+        const rating=Math.min(model.pn,componentRatedPn(item)??(declared.length?Math.max(...declared):model.pn));
         const price=item.prices.find(price=>price.currency==="RUB"&&Number.isFinite(price.amount)&&price.amount>0);
         return rating>=pn&&price?[{item,price,rating}]:[];
       })
@@ -106,9 +101,13 @@ export const coreRankValve=(candidates:ComponentItem[],kind:ValveSelectionKind,d
   }
   if(connection==="threaded"){
     if(kind!=="check")return null;
-    const best=candidates.filter(isBrassCoreCheck).flatMap(item=>{
+    const brass=candidates.filter(isBrassCoreCheck);
+    const brassPrice=(item:ComponentItem)=>item.prices.find(entry=>entry.currency==="RUB"&&/латун/i.test(entry.label)&&Number.isFinite(entry.amount)&&entry.amount>0)??null;
+    const library=brass.find(item=>item.id===libraryCheckId(dn,pn)&&componentRatedPn(item)===pn);
+    if(library)return {item:library,price:brassPrice(library),rating:pn,execution:"резьбовое ВР/ВР",material:"Латунь"};
+    const best=brass.flatMap(item=>{
       const rating=Math.max(...checkValvePns(item));
-      const price=item.prices.find(entry=>entry.currency==="RUB"&&/латун/i.test(entry.label)&&Number.isFinite(entry.amount)&&entry.amount>0);
+      const price=brassPrice(item);
       return rating>=pn&&price?[{item,price,rating}]:[];
     }).sort((a,b)=>a.rating-b.rating||a.price.amount-b.price.amount||a.item.id.localeCompare(b.item.id))[0];
     return best?{...best,execution:"резьбовое ВР/ВР",material:"Латунь"}:null;
@@ -118,7 +117,11 @@ export const coreRankValve=(candidates:ComponentItem[],kind:ValveSelectionKind,d
   const actuation=kind==="butterfly"?(dn<=150?/рукоятк/i:/редуктор/i):null;
   const material=kind==="check"?checkValveMaterial(collectorMaterial,connection):null;
   const ranked=candidates.map(item=>{const price=actuation?item.prices.find(entry=>actuation.test(entry.label))??null:material?item.prices.find(entry=>entry.label.toLocaleLowerCase("ru-RU").includes(material.toLocaleLowerCase("ru-RU")))??null:item.prices[0]??null,colorRank=color==="red"?(componentColor(item)==="red"?0:1):(componentColor(item)==="blue"?0:componentColor(item)==="neutral"?1:2),pnRank=(kind==="check"?checkValvePns(item):componentPns(item)).includes(pn)?0:1;return {item,price,colorRank,pnRank};}).filter(candidate=>(kind!=="butterfly"&&kind!=="check")||candidate.price).sort((a,b)=>a.colorRank-b.colorRank||a.pnRank-b.pnRank||(a.price?.amount??Number.MAX_VALUE)-(b.price?.amount??Number.MAX_VALUE));
-  const best=ranked[0];if(!best)return null;
+  const best=ranked[0];
+  if(!best){
+    const library=kind==="check"&&candidates.find(item=>item.id===`suction-table:check-010c-${dn}`);
+    return library?{item:library,price:null,execution:"межфланцевое",material,rating:16}:null;
+  }
   return {item:best.item,price:best.price,execution:kind==="butterfly"?(dn<=150?"с рукояткой":"с редуктором"):"фланцевое",material};
 };
 
@@ -149,7 +152,7 @@ export const valveSpecItem=(selection:ValveSelection|null,kind:ValveSelectionKin
   if(kind==="check"&&circuit.connection==="threaded")return {
     position,name:selection?.item.family??"Обратный клапан с латунным сердечником",
     details:`DN${dn} · PN${circuit.pn} · Резьбовое ВР/ВР`,quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,selectedPn:selection?.rating,
-    description:selection?`${circuit.title} · резьбовой обратный клапан с латунным сердечником`:`${circuit.title} · обратный клапан с латунным сердечником по DN и PN не найден в базе`,
+    description:selection?`${circuit.title} · резьбовой обратный клапан с латунным сердечником${selection.item.id===libraryCheckId(dn,circuit.pn)?" · модель из библиотеки проекта"+(selection.price?"":" · цену уточнить"):""}`:`${circuit.title} · обратный клапан с латунным сердечником по DN и PN не найден в базе`,
     section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify",
   };
   if(circuit.flangeValveBrand==="reon"&&circuit.connection==="flanged"){
@@ -166,7 +169,7 @@ export const valveSpecItem=(selection:ValveSelection|null,kind:ValveSelectionKin
   }
   const connectionLabel=circuit.connection==="threaded"?"Резьбовое до 2″":"Фланцевое",colorLabel=selection&&componentColor(selection.item)!==circuit.color?`Подобрано совместимое исполнение другого цвета`:(circuit.color==="red"?"Красное исполнение":"Синее исполнение в приоритете"),typeLabel=kind==="butterfly"?"Затвор дисковый":"Клапан обратный",execution=kind==="butterfly"?(dn<=150?"рукоятка":"редуктор"):circuit.connection==="threaded"?"резьбовой":"фланцевый";
   const material=kind==="check"?(selection?.material??checkValveMaterial(collectorMaterial,circuit.connection)):null,materialDetails=material?` · Материал: ${material}`:"";
-  return {position,name:selection?.item.family??typeLabel,details:`DN${dn} · PN${circuit.pn} · ${connectionLabel} · ${colorLabel} · ${execution}${materialDetails}`,quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,description:selection?`${circuit.title} · подобрано из базы комплектующих по DN, PN и материалу коллектора`:`${circuit.title} · точное исполнение по DN, PN, соединению, цвету и материалу коллектора не найдено в базе`,section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify"};
+  return {position,name:selection?.item.family??typeLabel,details:`DN${dn} · соединение PN${circuit.pn} · ${connectionLabel} · ${colorLabel} · ${execution}${materialDetails}`,quantity:circuit.totalPumpCount,unit:"шт.",price:selection?.price?.amount??null,equipmentId:selection?.item.id,selectedPn:selection?.rating,description:selection?`${circuit.title} · подобрано из базы комплектующих по DN, PN и материалу коллектора${selection.price?"":" · цену уточнить"}`:`${circuit.title} · точное исполнение по DN, PN, соединению, цвету и материалу коллектора не найдено в базе`,section,option,technicalStatus:selection?"ready":"unverified",status:selection?.price?"selected":"clarify"};
 };
 export const coreBuildValveSpecItems=(database:ComponentsDatabase,entity:DnEntity,input:InputEntity,secondaryInput:InputEntity,settings:SettingsEntity,dischargeMaterial?:CollectorMaterial,pumps?:readonly Pump[]|null)=>{
   const primary=getCircuitDnConfig(entity,input,settings,false,pumps?.find(p=>p.id===input.selectedPumpId)),secondary=isSecondaryEnabled(settings)?getCircuitDnConfig(entity,secondaryInput,settings,true,pumps?.find(p=>p.id===secondaryInput.selectedPumpId)):null,circuits=[primary,...(secondary?[secondary]:[])].filter((item):item is CircuitDnConfig=>Boolean(item)),collectorMaterial=entity.collectorMaterial??defaultCollectorMaterial(settings);

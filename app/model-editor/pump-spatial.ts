@@ -1,7 +1,8 @@
 import type { Pump, PumpSpatialData } from "../pump-catalog";
 import type { Bounds, Port, PumpProfile, Vec3 } from "./model";
-import { crvMountingNotes, crvPorts, crvMounting, isCrv, type CrvInlet } from "./crv-mounting";
+import { crvMountingNotes, crvPorts, crvPumpMounting, isCrv, type CrvInlet } from "./crv-mounting";
 import { applyMvFlowReview } from "./onis-flow";
+import { mvStationProfile, onisMvCadSource } from "./onis-mv-cad";
 import echMounts from "../../data/ech-threaded-mounts.json";
 import { horizontalPumpDrawing } from "./horizontal-pump-drawings";
 import { applyHorizontalPumpCadPorts } from "./horizontal-pump-cad";
@@ -119,8 +120,14 @@ export function resolvePumpSpatial(pump: Pump, profile?: PumpProfile, crvInlet?:
       ...(!measured ? { chlftReferenceHash: chlft.sourceHash } : {}) };
   }
   if (isCrv(pump)) {
-    const mounting = measured && profile?.meshUrl ? crvMounting(profile.sourceHash) : undefined;
-    if (!mounting || mounting.pumpId !== pump.id) {
+    if (measured && profile?.mapping==="crv_drawing_reference") {
+      const drawing=preparedPumpCadModel(pump)?.profile;
+      if(drawing?.meshUrl && drawing.sourceHash===profile.sourceHash && drawing.mapping===profile.mapping)
+        return {bounds:[...drawing.bounds],ports:structuredClone(drawing.ports),info,note:drawing.warnings.join(" ")};
+    }
+    const mounting = measured && profile?.meshUrl ? crvPumpMounting(pump) : undefined;
+    if (!mounting || mounting.hash!==profile?.sourceHash) {
+      if(!profile && catalog)return {bounds,ports,info,note:catalog.rule+" "+catalog.source};
       issues.push("Для артикула CRV нет проверенной STEP-модели с монтажными отверстиями и патрубками. Автоматическая обвязка недоступна.");
       return { bounds, ports: [], info, note: issues.join(" ") };
     }
@@ -196,8 +203,21 @@ export function resolvePumpLayout(pump: Pump, profile?: PumpProfile, allowSchema
  * a real mesh in an unverified coordinate system. */
 export function resolveStationPumpLayout(pump: Pump, profile?: PumpProfile, crvInlet?: CrvInlet): ReturnType<typeof resolvePumpSpatial> {
   const measured = resolvePumpSpatial(pump, profile, crvInlet);
-  if (isCrv(pump)) return measured;
+  if (isCrv(pump)) {
+    // The STEP has neutral A/B faces. The preliminary station orientation
+    // stays separate from a saved confirmation of the casing arrow.
+    if (!crvInlet && measured.ports.some(p=>p.id==="port-a") && measured.ports.some(p=>p.id==="port-b")) {
+      const note="В компоновке принят вход A и выход B. Направление можно изменить по стрелке на корпусе.";
+      return {...measured, ports:measured.ports.map(p=>({...p,id:p.id==="port-a"?"inlet":"outlet",provisional:true})),
+        note:note+" "+measured.note};
+    }
+    return measured;
+  }
   if (requiredPorts(pump).every(id => usablePort(measured.ports, id))) return measured;
+  if (profile?.meshUrl && measured.info.envelope === "cad" && onisMvCadSource(pump.id, profile.sourceHash)) {
+    const drawing = resolvePumpSpatial(pump);
+    return drawing.info.coordinateSystem === "inlet" ? resolvePumpSpatial(pump, mvStationProfile(pump.id, profile, drawing)) : measured;
+  }
   if (requiresInlineConnectionReview(pump) && measured.info.envelope === "cad" && profile?.meshUrl) return measured;
   const frame = pump.mounting?.frameV1 as {cad?: {sourceHash?: string}} | undefined;
   if (pump.type === "inline" && (profile?.mapping === "inline_drawing_matched_faces" ||

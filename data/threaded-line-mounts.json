@@ -646,7 +646,7 @@
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0216",
-    "source": "ЛД Прайд, паспорт «Фитинги латунные», таблица «Ниппель НР/НР», стр. 2 (ГОСТ 6357, DN15–25 PN40, DN32–50 PN25). database/component-refactor/2026-11-07/threaded-fire/geometry-research/ld/ld-nipple-passport.pdf Заводская STEP-модель LD.65.501.15: https://xn--d1an.xn--p1ai/products/3474--nippel_pramoj_ld_pride_dn15_1_2_nr_nr_latun/",
+    "source": "Исходная деталь SolidWorks из библиотеки проекта. Номинальная резьба НР/НР по типоразмеру. Монтажные торцы и плечи измерены по модели. Ниппель Ду 15_1_2.SLDPRT",
     "threads": [
       {
         "designation": "G1/2",
@@ -665,17 +665,17 @@
       0
     ],
     "notes": [
-      "Предел захода от торца до плеча шестигранника по заводской модели: 10 мм с каждой стороны. Фактическая глубина затяжки зависит от ответной детали."
+      "Предел захода измерен от торца до плеча шестигранника. Фактическая глубина затяжки зависит от ответной детали."
     ],
-    "cadPath": "Equipment/Fittings/3D/Ниппели/LD Pride/LD.65.501.15.step",
-    "lengthMm": 25.0,
-    "meshHash": "3a105c8cf07f329389f04a67b023e71610ebad51a1c110ebd2fe20dc57f7a750",
-    "stlSha256": "f1b32b055897fa8650a33c8091d6e01e518a3570e659b23cced80f7c05173ce2",
+    "cadPath": "Equipment/Fittings/3D/Ниппели/Ниппель Ду 15_1_2.SLDPRT",
+    "lengthMm": 25,
+    "meshHash": "ca69f6f41aa493f1a6edce3de92472441f2544a12af603d511ffda648919bba7",
+    "stlSha256": "791d8cecb6d7808677391c092327f0ce76f6b5e7a5596accaf7f11da427e9f60",
     "bounds": [
-      -11.892304,
+      -11.892305,
       0.0,
       -10.5,
-      11.892304,
+      11.892305,
       25.0,
       10.5
     ],
@@ -683,7 +683,12 @@
       0,
       0,
       -90
-    ]
+    ],
+    "previousGeometry": {
+      "sourceHash": "3a105c8cf07f329389f04a67b023e71610ebad51a1c110ebd2fe20dc57f7a750",
+      "stlSha256": "f1b32b055897fa8650a33c8091d6e01e518a3570e659b23cced80f7c05173ce2",
+      "source": "Equipment/Fittings/3D/Ниппели/LD Pride/LD.65.501.15.step"
+    }
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0217",
@@ -728,7 +733,7 @@
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0218",
-    "source": "ЛД Прайд, паспорт «Фитинги латунные», таблица «Ниппель НР/НР», стр. 2 (ГОСТ 6357, DN15–25 PN40, DN32–50 PN25). database/component-refactor/2026-11-07/threaded-fire/geometry-research/ld/ld-nipple-passport.pdf Заводская STEP-модель LD.65.501.25: https://xn--d1an.xn--p1ai/products/3481--nippel_pramoj_ld_pride_dn25_1_nr_nr_latun/",
+    "source": "Исходная деталь SolidWorks из библиотеки проекта. Номинальная резьба НР/НР по типоразмеру. Монтажные торцы и плечи измерены по модели. Ниппель Ду 25_1.SLDPRT",
     "threads": [
       {
         "designation": "G1",
@@ -747,12 +752,12 @@
       0
     ],
     "notes": [
-      "Предел захода от торца до плеча шестигранника по заводской модели: 14 мм с каждой стороны. Фактическая глубина затяжки зависит от ответной детали."
+      "Предел захода измерен от торца до плеча шестигранника. Фактическая глубина затяжки зависит от ответной детали."
     ],
-    "cadPath": "Equipment/Fittings/3D/Ниппели/LD Pride/LD.65.501.25.step",
-    "lengthMm": 35.0,
-    "meshHash": "bfd91214a9095d0b272045874cc8ce473c13f45a1fd913d4f0f6853035c7a057",
-    "stlSha256": "4c5d34ce54f8248770c3842d436eca0de4b62843ec5d51dbbe5c08a2206881a4",
+    "cadPath": "Equipment/Fittings/3D/Ниппели/Ниппель Ду 25_1.SLDPRT",
+    "lengthMm": 35,
+    "meshHash": "4a501fbc10cbc6bffa9bb19b502a663447e486bbcb4f02d1465815387dbcc873",
+    "stlSha256": "42ba238414e5f2d0862e4c9f4aa6c1baba42e0067f3978e9276917e4e2de204e",
     "bounds": [
       -18.703928,
       0.0,
@@ -765,19 +770,26 @@
       0,
       0,
       -90
-    ]
+    ],
+    "previousGeometry": {
+      "sourceHash": "bfd91214a9095d0b272045874cc8ce473c13f45a1fd913d4f0f6853035c7a057",
+      "stlSha256": "4c5d34ce54f8248770c3842d436eca0de4b62843ec5d51dbbe5c08a2206881a4",
+      "source": "Equipment/Fittings/3D/Ниппели/LD Pride/LD.65.501.25.step"
+    }
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0219",
-    "source": "ЛД Прайд, паспорт «Фитинги латунные», таблица «Ниппель НР/НР», стр. 2 (ГОСТ 6357, DN15–25 PN40, DN32–50 PN25). database/component-refactor/2026-11-07/threaded-fire/geometry-research/ld/ld-nipple-passport.pdf",
+    "source": "Исходная деталь SolidWorks из библиотеки проекта. Номинальная резьба НР/НР по типоразмеру. Монтажные торцы и плечи измерены по модели. Ниппель Ду32 1 1_4 латунь.SLDPRT",
     "threads": [
       {
         "designation": "G1 1/4",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 15.5
       },
       {
         "designation": "G1 1/4",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 15.5
       }
     ],
     "position": [
@@ -786,38 +798,44 @@
       0
     ],
     "notes": [
-      "Порты на геометрических торцах ниппеля. Фактическая глубина навинчивания зависит от ответной детали.",
-      "Размерная оболочка по L/SW/d. Форма резьбовых участков и корпуса требуют заводского CAD."
+      "Предел захода измерен от торца до плеча шестигранника. Фактическая глубина затяжки зависит от ответной детали.",
+      "Длина исходника 39 мм, паспортная длина позиции LD Pride 32,5 мм. Для компоновки принят габарит исходника."
     ],
-    "lengthMm": 32.5,
-    "fidelity": "outline",
-    "meshHash": "db868545c81bce627e8633207711a60125f8bfe9faea9009d6f604449bd18b70",
-    "stlSha256": "3d69644b552cbb041b231a04dbb793576e674984523a9d57a0d6974c25cee1c7",
+    "lengthMm": 39,
+    "meshHash": "61cd0130a6966801813d455728fa796d42099df80da8fbac500a3316285f81b8",
+    "stlSha256": "9d2ba8275ca1f06b3044fde0120b3b719a80f796eeae5f7c1ccd8a240b0dfb89",
     "bounds": [
       0.0,
       -24.826061,
-      -21.5,
-      32.5,
+      -21.500001,
+      39.000001,
       24.826061,
-      21.5
+      21.500001
     ],
     "rotation": [
       0,
       0,
       0
-    ]
+    ],
+    "cadPath": "Equipment/Fittings/3D/Ниппели/Ниппель Ду32 1 1_4 латунь.SLDPRT",
+    "previousGeometry": {
+      "sourceHash": "db868545c81bce627e8633207711a60125f8bfe9faea9009d6f604449bd18b70",
+      "stlSha256": "3d69644b552cbb041b231a04dbb793576e674984523a9d57a0d6974c25cee1c7"
+    }
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0220",
-    "source": "ЛД Прайд, паспорт «Фитинги латунные», таблица «Ниппель НР/НР», стр. 2 (ГОСТ 6357, DN15–25 PN40, DN32–50 PN25). database/component-refactor/2026-11-07/threaded-fire/geometry-research/ld/ld-nipple-passport.pdf",
+    "source": "Исходная деталь SolidWorks из библиотеки проекта. Номинальная резьба НР/НР по типоразмеру. Монтажные торцы и плечи измерены по модели. Ниппель Ду40 1 1_2 латунь.SLDPRT",
     "threads": [
       {
         "designation": "G1 1/2",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 15
       },
       {
         "designation": "G1 1/2",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 15
       }
     ],
     "position": [
@@ -826,38 +844,43 @@
       0
     ],
     "notes": [
-      "Порты на геометрических торцах ниппеля. Фактическая глубина навинчивания зависит от ответной детали.",
-      "Размерная оболочка по L/SW/d. Форма резьбовых участков и корпуса требуют заводского CAD."
+      "Предел захода измерен от торца до плеча шестигранника. Фактическая глубина затяжки зависит от ответной детали."
     ],
     "lengthMm": 38,
-    "fidelity": "outline",
-    "meshHash": "f787e6fb455a57ea1fd13e0fbadf582ef9bd0d8e750a2482dc31d3ed1a313dc6",
-    "stlSha256": "c75e0cf9ed465383d6ed95053cc41a0487420da7a32eb753ada318281a087af2",
+    "meshHash": "e356a32aad7a988245e1b35a49c74f4b1afe4a2bc8196239841fdba98fd31f77",
+    "stlSha256": "ddda56c0b02a607b2dd0e872f509d98197503ee9189b618b7989a4d745ad4bcc",
     "bounds": [
       0.0,
-      -28.290163,
-      -24.5,
-      38.0,
-      28.290163,
-      24.5
+      -27.5,
+      -24.499999,
+      37.999999,
+      27.5,
+      24.499999
     ],
     "rotation": [
       0,
       0,
       0
-    ]
+    ],
+    "cadPath": "Equipment/Fittings/3D/Ниппели/Ниппель Ду40 1 1_2 латунь.SLDPRT",
+    "previousGeometry": {
+      "sourceHash": "f787e6fb455a57ea1fd13e0fbadf582ef9bd0d8e750a2482dc31d3ed1a313dc6",
+      "stlSha256": "c75e0cf9ed465383d6ed95053cc41a0487420da7a32eb753ada318281a087af2"
+    }
   },
   {
     "equipmentId": "резьбовые-фитинги-001-r0221",
-    "source": "ЛД Прайд, паспорт «Фитинги латунные», таблица «Ниппель НР/НР», стр. 2 (ГОСТ 6357, DN15–25 PN40, DN32–50 PN25). database/component-refactor/2026-11-07/threaded-fire/geometry-research/ld/ld-nipple-passport.pdf",
+    "source": "Исходная деталь SolidWorks из библиотеки проекта. Номинальная резьба НР/НР по типоразмеру. Монтажные торцы и плечи измерены по модели. Ниппель Ду50 2 латунь.SLDPRT",
     "threads": [
       {
         "designation": "G2",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 26.5
       },
       {
         "designation": "G2",
-        "gender": "male"
+        "gender": "male",
+        "depthMm": 26.5
       }
     ],
     "position": [
@@ -866,18 +889,17 @@
       0
     ],
     "notes": [
-      "Порты на геометрических торцах ниппеля. Фактическая глубина навинчивания зависит от ответной детали.",
-      "Размерная оболочка по L/SW/d. Форма резьбовых участков и корпуса требуют заводского CAD."
+      "Предел захода измерен от торца до плеча шестигранника. Фактическая глубина затяжки зависит от ответной детали.",
+      "Длина исходника 63 мм, паспортная длина позиции LD Pride 39 мм. Для компоновки принят габарит исходника."
     ],
-    "lengthMm": 39,
-    "fidelity": "outline",
-    "meshHash": "9b6965903d80ed138d815593181002ef6901c17c3440c682de8b2033b89ba818",
-    "stlSha256": "b6d974276fbf4c6081e6b38348d1d054c161d4501d512c92fc548d9d305f3873",
+    "lengthMm": 63,
+    "meshHash": "77e34dbda442c9fb2a740658583693a18b670eb25a246fa98e4f483f0fea6be9",
+    "stlSha256": "1924b70cca888b0e1df8f7f12c10cc011a28ebc14a708e1bc313da24b1c2fcaf",
     "bounds": [
       0.0,
       -35.218365,
       -30.5,
-      39.0,
+      63.000001,
       35.218365,
       30.5
     ],
@@ -885,7 +907,12 @@
       0,
       0,
       0
-    ]
+    ],
+    "cadPath": "Equipment/Fittings/3D/Ниппели/Ниппель Ду50 2 латунь.SLDPRT",
+    "previousGeometry": {
+      "sourceHash": "9b6965903d80ed138d815593181002ef6901c17c3440c682de8b2033b89ba818",
+      "stlSha256": "b6d974276fbf4c6081e6b38348d1d054c161d4501d512c92fc548d9d305f3873"
+    }
   },
   {
     "equipmentId": "шаровые-краны-001-r0193",
@@ -930,167 +957,191 @@
   },
   {
     "equipmentId": "шаровые-краны-001-r0194",
-    "source": "Заводской STEP LD 47.301.20.0, ВР/ВР, стальной рычаг, DN20 PN40. https://xn--d1an.xn--p1ai/products/3902--kran_sarovoj_latunnyj_ld_pride_47_20_v_v_r_du_20_ru_40_rycag_stal_noj/",
-    "cadPath": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.20.0.step",
-    "meshHash": "d5a751e89616ba450d4fcd7f13df3751c6c64e345a9bb7f7dac6c1c2ae70720d",
-    "stlSha256": "b9b650763721ec09e702ab1da03e6b034787ac7ab76899653c753cc9b926f30c",
-    "lengthMm": 54.0,
+    "source": "Исходная деталь SolidWorks «Ld_pride_47_20_40Pn Р.SLDPRT». LD Pride 47.20.В-В.Р.",
+    "cadPath": "Equipment/Valves/3D/Шаровые/Ld_pride_47_20_40Pn Р.SLDPRT",
+    "meshHash": "e242ea7b072e5f67c174c8ff98209f279be0ee0cf4f22f6a9d3b1c5ce2e05629",
+    "stlSha256": "f2a8dcd5c209a1a90762fdf6d6069e5c685b3d95e223d1ea497d18104782d658",
+    "lengthMm": 55,
     "threads": [
       {
         "designation": "G3/4",
         "gender": "female",
-        "depthMm": 12.12
+        "depthMm": 12
       },
       {
         "designation": "G3/4",
         "gender": "female",
-        "depthMm": 11.187
+        "depthMm": 14
       }
     ],
     "bounds": [
-      -17.75,
-      -110.679985,
-      -17.75,
-      17.998186,
-      11.370015,
-      45.0
+      -86.90327,
+      -17.5,
+      -17.8002,
+      28.5,
+      54.93324,
+      17.8
     ],
     "rotation": [
+      90,
       0,
-      0,
-      -90
+      0
     ],
     "position": [
-      42.63,
+      26.5,
       0,
       0
     ],
     "notes": [
-      "В CAD порты находятся на торцах резьбы. Глубина задана до внутреннего уступа по STEP. Фактическая глубина затяжки зависит от ответной детали."
-    ]
+      "Торцы и уступы резьбовых гнёзд измерены по исходнику. Рычаг расположен со стороны базы «верх».",
+      "Длина SolidWorks 55 мм. Длина по каталогу LD 54 мм. В компоновке использованы измеренные торцы."
+    ],
+    "previousGeometry": {
+      "source": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.20.0.step",
+      "sourceHash": "d5a751e89616ba450d4fcd7f13df3751c6c64e345a9bb7f7dac6c1c2ae70720d",
+      "stlSha256": "b9b650763721ec09e702ab1da03e6b034787ac7ab76899653c753cc9b926f30c"
+    }
   },
   {
     "equipmentId": "шаровые-краны-001-r0195",
-    "source": "Заводской STEP LD 47.301.25.0, ВР/ВР, стальной рычаг, DN25 PN40. https://xn--d1an.xn--p1ai/products/3903--kran_sarovoj_latunnyj_ld_pride_47_25_v_v_r_du_25_ru_40_rycag_stal_noj/",
-    "cadPath": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.25.0.step",
-    "meshHash": "6b60353421be3b290651a6ff600407b97b225768799a5f94ae2881077b466688",
-    "stlSha256": "4e5beeabea3365bdd935573ce9654170dff947104c51d625131734718bad4a77",
+    "source": "Исходная деталь SolidWorks «Ld_pride_47_25_40Pn Кран шаровой DN25х1.SLDPRT». LD Pride 47.25.В-В.Р.",
+    "cadPath": "Equipment/Valves/3D/Шаровые/Ld_pride_47_25_40Pn Кран шаровой DN25х1.SLDPRT",
+    "meshHash": "ef8103572a02a171d2d22707a9ce24d3a1fe7299ae368cb3ec7329bf55dcb346",
+    "stlSha256": "58f30696247830c6328fa2d7e3b6b67f69d664fcd4a12c498ea0a4f207a6bb4f",
     "lengthMm": 64,
     "threads": [
       {
         "designation": "G1",
         "gender": "female",
-        "depthMm": 14.13
+        "depthMm": 14
       },
       {
         "designation": "G1",
         "gender": "female",
-        "depthMm": 15.17
+        "depthMm": 14
       }
     ],
     "bounds": [
-      -21.5,
-      -141.75,
-      -21.5,
-      21.748339,
-      13.0,
-      56.5
+      -120.0,
+      -21.25,
+      -21.55018,
+      32.0,
+      68.49044,
+      21.55
     ],
     "rotation": [
+      90,
       0,
-      0,
-      -90
+      0
     ],
     "position": [
-      51,
+      32,
       0,
       0
     ],
     "notes": [
-      "В CAD порты находятся на торцах резьбы. Глубина задана до внутреннего уступа по STEP. Фактическая глубина затяжки зависит от ответной детали."
-    ]
+      "Торцы и уступы резьбовых гнёзд измерены по исходнику. Рычаг расположен со стороны базы «верх»."
+    ],
+    "previousGeometry": {
+      "source": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.25.0.step",
+      "sourceHash": "6b60353421be3b290651a6ff600407b97b225768799a5f94ae2881077b466688",
+      "stlSha256": "4e5beeabea3365bdd935573ce9654170dff947104c51d625131734718bad4a77"
+    }
   },
   {
     "equipmentId": "шаровые-краны-001-r0196",
-    "source": "Заводской STEP LD 47.301.32.0, ВР/ВР, стальной рычаг, DN32 PN25. https://xn--d1an.xn--p1ai/products/3904--kran_sarovoj_latunnyj_ld_pride_47_32_v_v_r_du_32_ru_25_rycag_stal_noj/",
-    "cadPath": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.32.0.step",
-    "meshHash": "e3bf1f1a84b052eb865022f7676fae0cf7569b30b004f29c984fa4e9b28a7fb1",
-    "stlSha256": "259f36ba156f866f6aa652c429e03218079f9776994489a0a559e107b54a4a90",
-    "lengthMm": 73.5,
+    "source": "Исходная деталь SolidWorks «Кран шаровый Ld_pride_47_32_40Pn Р.SLDPRT». LD Pride 47.32.В-В.Р.",
+    "cadPath": "Equipment/Valves/3D/Шаровые/Кран шаровый Ld_pride_47_32_40Pn Р.SLDPRT",
+    "meshHash": "1a7223d2497617a178ab3f6f2542d8bce57b273e9c4aec436d14cd8ab11613d6",
+    "stlSha256": "88087397a4124384f525e149c1f1d88125ce83a090bebec27de33fcfec2cc5c7",
+    "lengthMm": 75.65,
     "threads": [
       {
         "designation": "G1 1/4",
         "gender": "female",
-        "depthMm": 16.25
+        "depthMm": 15
       },
       {
         "designation": "G1 1/4",
         "gender": "female",
-        "depthMm": 15.0
+        "depthMm": 15
       }
     ],
     "bounds": [
+      -120.0,
       -27.0,
-      -147.050003,
-      -27.0,
-      27.24794,
-      12.99998,
-      62.0
+      -26.9604,
+      37.65,
+      73.49043,
+      26.9604
     ],
     "rotation": [
+      90,
       0,
-      0,
-      -90
+      0
     ],
     "position": [
-      60.50002,
+      38,
       0,
       0
     ],
     "notes": [
-      "В CAD порты находятся на торцах резьбы. Глубина задана до внутреннего уступа по STEP. Фактическая глубина затяжки зависит от ответной детали."
-    ]
+      "Торцы и уступы резьбовых гнёзд измерены по исходнику. Рычаг расположен со стороны базы «верх».",
+      "Длина SolidWorks 75,65 мм. Длина по каталогу LD 73,5 мм. В компоновке использованы измеренные торцы.",
+      "Для подбора действует PN25 по карточке производителя. Обозначение 40Pn относится к имени файла библиотеки."
+    ],
+    "previousGeometry": {
+      "source": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.32.0.step",
+      "sourceHash": "e3bf1f1a84b052eb865022f7676fae0cf7569b30b004f29c984fa4e9b28a7fb1",
+      "stlSha256": "259f36ba156f866f6aa652c429e03218079f9776994489a0a559e107b54a4a90"
+    }
   },
   {
     "equipmentId": "шаровые-краны-001-r0197",
-    "source": "Заводской STEP LD 47.301.40.0, ВР/ВР, стальной рычаг, DN40 PN25. https://xn--d1an.xn--p1ai/products/3905--kran_sarovoj_latunnyj_ld_pride_47_40_v_v_r_du_40_ru_25_rycag_stal_noj/",
-    "cadPath": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.40.0.step",
-    "meshHash": "dc5231449213b11e83032566404a7883e1279330b4b9d1cc6b8645da038401dd",
-    "stlSha256": "aae3420e25771ae9bad80abeea6a3a0c6126183ece43f637b1adc193867617c6",
+    "source": "Исходная деталь SolidWorks «Кран шаровой Ld_pride_47_40_40Pn Р.SLDPRT». LD Pride 47.40.В-В.Р.",
+    "cadPath": "Equipment/Valves/3D/Шаровые/Кран шаровой Ld_pride_47_40_40Pn Р.SLDPRT",
+    "meshHash": "6ee8d0b9530f1787d92680021a5bb4956f3500a6ed6bfe553255153a9bf0ab00",
+    "stlSha256": "39a20db94604a28122dd36cf492ce88efa73e0ca61608b2f1a5fb885c7a3e232",
     "lengthMm": 86,
     "threads": [
       {
         "designation": "G1 1/2",
         "gender": "female",
-        "depthMm": 16.75
+        "depthMm": 16
       },
       {
         "designation": "G1 1/2",
         "gender": "female",
-        "depthMm": 16
+        "depthMm": 17
       }
     ],
     "bounds": [
-      -32.754799,
-      -115.25,
-      -32.754799,
-      32.873486,
-      86.0,
-      75.5
+      -179.00001,
+      -32.49769,
+      -82.23749,
+      19.5,
+      32.4709,
+      32.49955
     ],
     "rotation": [
+      180,
       0,
-      0,
-      -90
+      0
     ],
     "position": [
-      0,
+      66.5,
       0,
       0
     ],
     "notes": [
-      "В CAD порты находятся на торцах резьбы. Глубина задана до внутреннего уступа по STEP. Фактическая глубина затяжки зависит от ответной детали."
-    ]
+      "Торцы и уступы резьбовых гнёзд измерены по исходнику. Рычаг расположен со стороны базы «верх».",
+      "Для подбора действует PN25 по карточке производителя. Обозначение 40Pn относится к имени файла библиотеки."
+    ],
+    "previousGeometry": {
+      "source": "Equipment/Valves/3D/Шаровые/LD Pride 47/LD Pride 47.301.40.0.step",
+      "sourceHash": "dc5231449213b11e83032566404a7883e1279330b4b9d1cc6b8645da038401dd",
+      "stlSha256": "aae3420e25771ae9bad80abeea6a3a0c6126183ece43f637b1adc193867617c6"
+    }
   },
   {
     "equipmentId": "шаровые-краны-001-r0198",
@@ -1132,6 +1183,211 @@
     "notes": [
       "В CAD порты находятся на торцах резьбы. Глубина задана до внутреннего уступа по STEP. Фактическая глубина затяжки зависит от ответной детали.",
       "По карточке длина 94 мм. По торцам заводского STEP 95 мм, в модели использовано это расстояние."
+    ]
+  },
+  {
+    "equipmentId": "suction-table:check-library-25-pn16",
+    "source": "Исходная деталь SolidWorks «Клапан обратный ДУ 25 1_вн_вн с латунным сердечником PN16.SLDPRT». Давление по обозначению детали.",
+    "lengthMm": 58,
+    "threads": [
+      {
+        "designation": "G1",
+        "gender": "female",
+        "depthMm": 12
+      },
+      {
+        "designation": "G1",
+        "gender": "female",
+        "depthMm": 12
+      }
+    ],
+    "meshHash": "6559328257f35d200519a74a3ccc22d2d49fb31f26b67ab4fd035db0b718ab54",
+    "cadPath": "Equipment/Valves/3D/Обратные/Клапан обратный ДУ 25 1_вн_вн с латунным сердечником PN16.SLDPRT",
+    "bounds": [
+      -29.0,
+      -21.9922,
+      -22.0,
+      29.0,
+      21.9922,
+      23.0
+    ],
+    "position": [
+      29.0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      180
+    ],
+    "stlSha256": "21d33792d06303a1fe376cde6094403f662d501d249bd35bf369dc70d0f7a933",
+    "notes": [
+      "Стрелка на детали направлена по потоку. Торцы и уступы резьбовых гнёзд измерены по CAD. Фактическая глубина затяжки зависит от ответной детали."
+    ]
+  },
+  {
+    "equipmentId": "suction-table:check-library-25-pn25",
+    "source": "Исходная деталь SolidWorks «Клапан обратный ДУ 25 1_вн_вн с латунным сердечником PN25.SLDPRT». Давление по обозначению детали.",
+    "lengthMm": 66,
+    "threads": [
+      {
+        "designation": "G1",
+        "gender": "female",
+        "depthMm": 12
+      },
+      {
+        "designation": "G1",
+        "gender": "female",
+        "depthMm": 12
+      }
+    ],
+    "meshHash": "b7de879876cc60c334c0e278799b50f0eed2e6cd0314003f3c9b83efae15a5ba",
+    "cadPath": "Equipment/Valves/3D/Обратные/Клапан обратный ДУ 25 1_вн_вн с латунным сердечником PN25.SLDPRT",
+    "bounds": [
+      -33.0,
+      -21.95659,
+      -22.0,
+      33.0,
+      21.95659,
+      23.0
+    ],
+    "position": [
+      33.0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      180
+    ],
+    "stlSha256": "7a41c65ee63a279c6798d3946434a6f101a03a03367dc72aabd24436089ad950",
+    "notes": [
+      "Стрелка на детали направлена по потоку. Торцы и уступы резьбовых гнёзд измерены по CAD. Фактическая глубина затяжки зависит от ответной детали."
+    ]
+  },
+  {
+    "equipmentId": "suction-table:check-library-32-pn16",
+    "source": "Исходная деталь SolidWorks «Клапан обратный ДУ 32 1 1_4_вн_вн с латунным сердечником PN16.SLDPRT». Давление по обозначению детали.",
+    "lengthMm": 66,
+    "threads": [
+      {
+        "designation": "G1 1/4",
+        "gender": "female",
+        "depthMm": 12
+      },
+      {
+        "designation": "G1 1/4",
+        "gender": "female",
+        "depthMm": 12
+      }
+    ],
+    "meshHash": "a16b0578c02fdf2dc2b39fa1001f3b2eae56c19d68ca57e51820eebea2abee18",
+    "cadPath": "Equipment/Valves/3D/Обратные/Клапан обратный ДУ 32 1 1_4_вн_вн с латунным сердечником PN16.SLDPRT",
+    "bounds": [
+      -33.0,
+      -27.70305,
+      -27.75,
+      33.0,
+      27.70305,
+      28.75
+    ],
+    "position": [
+      33.0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      180
+    ],
+    "stlSha256": "dfa6131c29817467b2e70b5075c2e5431771ce809a46e2eb1696d902685d9e6f",
+    "notes": [
+      "Стрелка на детали направлена по потоку. Торцы и уступы резьбовых гнёзд измерены по CAD. Фактическая глубина затяжки зависит от ответной детали."
+    ]
+  },
+  {
+    "equipmentId": "suction-table:check-library-40-pn16",
+    "source": "Исходная деталь SolidWorks «Клапан обратный ДУ 40 1 1_2 вн_вн с латунным сердечником PN16.SLDPRT». Давление по обозначению детали.",
+    "lengthMm": 71,
+    "threads": [
+      {
+        "designation": "G1 1/2",
+        "gender": "female",
+        "depthMm": 16
+      },
+      {
+        "designation": "G1 1/2",
+        "gender": "female",
+        "depthMm": 16
+      }
+    ],
+    "meshHash": "b75f61d6f8a59a4a1ae5e6cc480e624626e7cbf186e8851b89a9bdfb7c0c4ca5",
+    "cadPath": "Equipment/Valves/3D/Обратные/Клапан обратный ДУ 40 1 1_2 вн_вн с латунным сердечником PN16.SLDPRT",
+    "bounds": [
+      -35.5,
+      -30.94755,
+      -31.0,
+      35.5,
+      30.94755,
+      32.0
+    ],
+    "position": [
+      35.5,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      180
+    ],
+    "stlSha256": "623d3ed13ba9d5e9613df52ab55266cfaf2dd8824266852b56ae0cdbbb39450a",
+    "notes": [
+      "Стрелка на детали направлена по потоку. Торцы и уступы резьбовых гнёзд измерены по CAD. Фактическая глубина затяжки зависит от ответной детали."
+    ]
+  },
+  {
+    "equipmentId": "suction-table:check-library-65-pn16",
+    "source": "Исходная деталь SolidWorks «Клапан обратный ДУ65 2 1_2 вн_вн с латунным сердечником PN16.SLDPRT». Давление по обозначению детали.",
+    "lengthMm": 122,
+    "threads": [
+      {
+        "designation": "G2 1/2",
+        "gender": "female",
+        "depthMm": 16.5
+      },
+      {
+        "designation": "G2 1/2",
+        "gender": "female",
+        "depthMm": 16.5
+      }
+    ],
+    "meshHash": "819bea7094e72217451777ae8126523490997dd3744cb4c93971df875d55c989",
+    "cadPath": "Equipment/Valves/3D/Обратные/Клапан обратный ДУ65 2 1_2 вн_вн с латунным сердечником PN16.SLDPRT",
+    "bounds": [
+      -61.0,
+      -60.0,
+      -60.0,
+      61.0,
+      60.0,
+      61.0
+    ],
+    "position": [
+      61.0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      180
+    ],
+    "stlSha256": "3f62fb5f5d4b691ada72b9b05c98bbd797400937f2bb39e6ed68e28ca5bc55d9",
+    "notes": [
+      "Стрелка на детали направлена по потоку. Торцы и уступы резьбовых гнёзд измерены по CAD. Фактическая глубина затяжки зависит от ответной детали."
     ]
   }
 ]

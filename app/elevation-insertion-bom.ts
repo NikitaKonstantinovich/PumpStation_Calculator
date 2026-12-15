@@ -6,6 +6,8 @@ import { planFlangeBoring, readFlangeBoringRates, type FlangeBoringPolicy } from
 import boringPolicy from "../data/flange-boring-policy.json";
 import steelReadyBores from "../data/st20-ready-bore-flanges.json";
 import type { ElevationRoute } from "./elevation-route";
+import { DEFAULT_FLANGE_FACE_TO_PIPE_END_MM } from "./base-values";
+import { threadEndMount } from "./model-editor/thread-end-mount";
 
 type Database = Pick<ComponentsDatabase, "items" | "collectorCatalog">;
 type Material = CollectorConfiguration["material"];
@@ -17,7 +19,7 @@ type Stock = { componentId: string | null; name: string; unitPriceRub: number | 
 export type ElevationEndPiece = Stock & {
   role: "reducer" | "threadEnd" | "weldFlange" | "collar" | "looseFlange";
   lengthMm: number | null; outerDiameterMm: number | null; outletDiameterMm: number | null;
-  thicknessMm?: number | null; threadLengthMm?: number | null; targetBoreMm?: number; eccentric?: boolean;
+  thicknessMm?: number | null; threadLengthMm?: number | null; thread?: string; targetBoreMm?: number; eccentric?: boolean;
 };
 export type ElevationBomPart = Stock & { role: string; quantity: number | null; unit: "шт." | "м"; cost: number | null };
 export type ElevationInsertionFittings = Omit<Request,"collectorCalculation"> & {
@@ -60,7 +62,7 @@ function bendGeometry(item: ComponentItem) {
   return { angle, radius: null, source: "" };
 }
 
-export function elevationInsertionFittings(database: Database, request: Request): ElevationInsertionFittings {
+export function elevationInsertionFittings(database: Database, request: Request, pipeFlangeOffsetMm = DEFAULT_FLANGE_FACE_TO_PIPE_END_MM): ElevationInsertionFittings {
   const {collectorCalculation, ...config} = request;
   const {material,pn,branchDn,valveDn,connection,circuit,side} = config;
   const issues: string[] = [], bendIssues: string[] = [], endPieces: ElevationEndPiece[] = [], machining: Stock[] = [];
@@ -112,8 +114,13 @@ export function elevationInsertionFittings(database: Database, request: Request)
       && field(i,/^Назначение$/i) === "Резьбовой конец вставки" && field(i,/^Исполнение резьбы$|^Резьба$/i) === "НР" && compatible(od(i),endOuter))
       .sort((a,b) => Math.abs(od(a)!-endOuter!)-Math.abs(od(b)!-endOuter!) || pnOf(a)!-pnOf(b)!)[0];
     if (thread && field(thread,/^Неподтверждённые данные$/i)) issues.push(String(field(thread,/^Неподтверждённые данные$/i)));
-    endPieces.push({...stock(thread,`Сгон резьбовой НР DN${valveDn}`),role:"threadEnd",lengthMm:num(thread,/^Длина, мм$/i),
-      threadLengthMm:num(thread,/^Длина (?:наружной )?резьбы(?: до сбега)?, мм$/i),outerDiameterMm:od(thread),outletDiameterMm:od(thread)});
+    const piece = stock(thread,`Сгон резьбовой НР DN${valveDn}`);
+    const lengthMm = num(thread,/^Длина, мм$/i);
+    const mount = thread && threadEndMount({ id: thread.id, dn: valveDn, lengthMm, threadGender: "male",
+      thread: String(field(thread,/^Резьба, дюйм$/i) ?? "").trim().replace(/[”″]/g, '"') || null,
+      threadLengthMm: num(thread,/^Длина (?:наружной )?резьбы(?: до сбега)?, мм$/i) }, piece.source);
+    endPieces.push({...piece, role:"threadEnd", lengthMm, source:mount?.source ?? piece.source,
+      thread:mount?.thread, threadLengthMm:mount?.threadDepthMm ?? null, outerDiameterMm:od(thread), outletDiameterMm:od(thread)});
   } else {
     for (const kind of flangeKinds(material,valveDn,pn)) {
       if (kind !== "collar" && kind !== "weldFlange" && kind !== "looseFlange") continue;
@@ -132,7 +139,9 @@ export function elevationInsertionFittings(database: Database, request: Request)
       }
       const diameter = num(raw,/^Наружный диаметр (?:борта|фланца), мм$/i);
       const thickness = num(raw,/^Толщина (?:фланца|борта), мм$/i);
-      const length = kind === "collar" ? num(raw,/^Полная осевая длина воротника, мм$/i) : kind === "weldFlange" ? 5 : 0;
+      // The approved seating of a reducer against a flange has its own assembly dimension.
+      const flangeOffsetMm = branchDn === valveDn ? pipeFlangeOffsetMm : 5;
+      const length = kind === "collar" ? num(raw,/^Полная осевая длина воротника, мм$/i) : kind === "weldFlange" ? flangeOffsetMm : 0;
       if (kind === "collar" && raw) {
         const stem = od(raw) ?? number(itemName(raw).match(/\(\s*(\d+(?:[.,]\d+)?)\s*[xх×]/i)?.[1]);
         if (!compatible(stem,endOuter)) issues.push(`Не подтверждён сварной стык воротника Ø${stem ?? "?"} с трубой Ø${endOuter ?? "?"} мм.`);
@@ -158,7 +167,11 @@ export function elevationInsertionFittings(database: Database, request: Request)
   const endLengthMm = endPieces.every(p => p.componentId && p.lengthMm !== null) ? endPieces.reduce((l,p) => l+p.lengthMm!,0) : null;
   // A plate flange slides over straight stock. A reducer seats directly in the flange under the existing ready-bore rule.
   const directFlange = endPieces[0]?.role === "weldFlange" ? endPieces[0] : undefined;
-  if (directFlange && !positive(directFlange.thicknessMm)) issues.push(`Неизвестна толщина для посадки фланца ${directFlange.name}`);
+  if (directFlange) {
+    const { thicknessMm, lengthMm } = directFlange;
+    if (!positive(thicknessMm)) issues.push(`Неизвестна толщина для посадки фланца ${directFlange.name}`);
+    else if (lengthMm !== null && lengthMm > thicknessMm) issues.push(`Расстояние от зеркала ${directFlange.name} до торца трубы ${lengthMm} мм превышает толщину фланца ${thicknessMm} мм.`);
+  }
   const minimumHorizontalPipeMm = directFlange?.thicknessMm && directFlange.lengthMm !== null
     ? Math.max(0,directFlange.thicknessMm - directFlange.lengthMm) : 0;
   return {...config,pipe,bend,bendRadiusMm:selected?.radius ?? null,outerDiameterMm,innerDiameterMm,valveOuterDiameterMm,

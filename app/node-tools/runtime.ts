@@ -263,7 +263,7 @@ export function evaluatePlan(plan: Plan, context: ToolContext, inputs: Values = 
   }
   let count = 0;
   function validateView(v: View | undefined, depth = 0) {
-    if (!v || depth > 20 || ++count > 2000 || !["form", "section", "grid", "field", "condition", "message", "table", "select", "pump-card", "hydraulic-chart", "pump-detail", "dn-calculator", "collector-constructor", "specification", "component-masses", "station-geometry", "cabinet-configurator"].includes(v.kind) || typeof v.node !== "string") throw Error("Некорректная структура интерфейса");
+    if (!v || depth > 20 || ++count > 2000 || !["form", "section", "grid", "field", "condition", "message", "table", "select", "pump-card", "hydraulic-chart", "pump-detail", "dn-calculator", "collector-constructor", "specification", "component-masses", "station-results", "station-geometry", "cabinet-configurator"].includes(v.kind) || typeof v.node !== "string") throw Error("Некорректная структура интерфейса");
     if (v.kind === "field" || v.kind === "select" || ["table", "dn-calculator", "station-geometry"].includes(v.kind) && v.binding) {
       const b = bindings.find(b => b.key === v.binding?.key && b.node === v.binding?.node);
       if (!b || JSON.stringify(b) !== JSON.stringify(v.binding)) throw Error(v.node + " · подключите действительную привязку параметра");

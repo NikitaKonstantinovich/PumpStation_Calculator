@@ -1,6 +1,6 @@
 import { engineeringOperation, registerOperation } from "../engineering/runtime";
 import type { InsertCalculation, InsertCatalog, InsertPart } from "../component-insert-calculations";
-import { INSERTION_SENSOR_LENGTH_MM, insertPartIdentity, insertMaterialLabel, tankNippleLayoutLength } from "../component-insert-calculations";
+import { INSERTION_SENSOR_LENGTH_MM, insertPartIdentity, insertMaterialLabel, matchesMeasuredReducerIdentity, tankNippleLayoutLength } from "../component-insert-calculations";
 import type { FlangeDimensions } from "../flange-dimensions";
 import type { Bounds, Component, Vec3 } from "./model";
 import { stampedShape, stampMissing } from "./stamped-flanges";
@@ -8,6 +8,7 @@ import projectFittings from "../../data/dn65-project-fittings.json";
 import type { ConnectionPoint, InsertionGeometry, InsertionPiece, InsertionShape, InsertionTemplate } from "./insertion-types";
 import { eccentricOffset } from "./eccentric-offset";
 import { fitInsertionTakeoff, INSERTION_SADDLE_NOTE } from "./insertion-takeoff";
+import { threadEndMount } from "./thread-end-mount";
 
 export const INSERTION_3D_RULE_VERSION = 6;
 export { INSERTION_SENSOR_LENGTH_MM };
@@ -28,12 +29,14 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   const lookup = (role: string, identity: string | null): InsertPart | undefined => {
     const id = row.bom.find(b => b.role === role)?.componentId;
     const p = id ? parts.get(id) : undefined;
+    if (role === "base" && p?.kind === "reducer" && matchesMeasuredReducerIdentity(insertPartIdentity(p), identity)) return p;
     const found = p ?? context.catalog.parts.find(p => insertPartIdentity(p) === identity);
     if (!found || insertPartIdentity(found) !== identity) { issues.push(`${role}: исходная деталь отсутствует или её геометрия изменилась. Пересчитайте и обновите вставку.`); return undefined; }
     return found;
   };
   const base = lookup("base", cfg.base);
-  if (!base || !positive(base.outerDiameter)) throw new Error("Нельзя построить основу: нет подтверждённой детали и наружного диаметра.");
+  if (!base) throw new Error("Нельзя построить основу вставки. Деталь отсутствует в каталоге или её размеры расходятся с сохранённым расчётом.");
+  if (!positive(base.outerDiameter)) throw new Error("В каталоге не указан наружный диаметр основы вставки.");
   if (row.geometry !== "straight" && (base.kind !== "reducer" || !positive(base.lengthMm) || !same(B, base.lengthMm))) {
     throw new Error("Длина перехода в сохранённой вставке не совпадает с длиной детали в каталоге. Пересчитайте вставку.");
   }
@@ -41,7 +44,7 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   const pipeThreaded = cfg.construction === "pipe-threaded";
   if (compact && (base.kind !== "threadEnd" || cfg.left.connection !== "threaded" || cfg.left.part !== cfg.base || al !== 0 || base.lengthMm !== B || row.dnLarge !== row.dnSmall)) throw new Error("Несогласованная компактная резьбовая сборка; пересчитайте вставку.");
   if (pipeThreaded && (base.kind !== "pipe" || row.geometry !== "straight" || row.dnLarge !== row.dnSmall || cfg.left.connection !== "threaded" || !cfg.sensor.requested || cfg.sensor.dn !== 25 || cfg.sensor.orientation !== "side")) throw new Error("Несогласованная трубная вставка с резьбовым патрубком и боковым сгоном DN25. Пересчитайте вставку.");
-  if (compact || pipeThreaded) warnings.push("Резьбовые подключения заданы на свободных торцах готовых патрубков. Глубина навинчивания ответной детали не задана; при сборке её нужно учитывать отдельно.");
+  if (compact || pipeThreaded) warnings.push("Глубина навинчивания при сборке определяется по доступной длине резьбы патрубка и ответной детали.");
   if (base.geometry !== row.geometry || (row.geometry !== "straight" && base.lengthMm !== B)) throw new Error("Геометрия основы не соответствует сохранённому расчёту; пересчитайте вставку.");
   const D = base.outerDiameter, d = row.geometry === "straight" ? D : base.outerDiameterSmall;
   if (!positive(d)) throw new Error("Не указан фактический наружный диаметр малого конца перехода.");
@@ -73,7 +76,7 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
   for (const e of ends) {
     if (compact && e.side === "left") {
       const external = point("left", [0, 0, 0], [-1, 0, 0], e.dn, "threaded", body.source);
-      external.thread = base.thread ?? undefined; external.gender = base.threadGender ?? undefined;
+      Object.assign(external, threadEndMount(base, body.source));
       external.provisional = true;
       ports.push(external);
       body.ports[0] = { ...external, id: "thread" };
@@ -99,8 +102,11 @@ export function corePrepareInsertionTemplate(row: InsertCalculation, context: In
     const external = point(e.side, e.origin, e.axis, e.dn, e.c.connection, end.source);
     external.provisional = fidelity === "missing" || e.c.connection === "threaded";
     if (fd) Object.assign(external, { boreMm: fd.boreDiameterMm, boltCircleMm: fd.boltCircleMm, boltHoles: fd.holes, boltHoleMm: fd.boltHoleDiameterMm });
-    if (p?.thread) external.thread = p.thread;
-    if (p?.threadGender) external.gender = p.threadGender;
+    if (threadedStub && fidelity !== "missing") Object.assign(external, threadEndMount(p, end.source));
+    else {
+      if (p?.thread) external.thread = p.thread;
+      if (p?.threadGender) external.gender = p.threadGender;
+    }
     ports.push(external);
     end.ports = [point("face", [0, 0, 0], [-1, 0, 0], e.dn, e.c.connection, end.source), point("base-joint", [e.axial, 0, 0], [1, 0, 0], e.dn, "weld", end.source, "weld")];
     joints.push({ a: { piece: "base", port: `${e.side}-weld` }, b: { piece: e.side, port: "base-joint" }, kind: e.c.connection === "collar" || threadedStub ? "butt" : "seat", confirmed: !!p && fidelity !== "missing" });

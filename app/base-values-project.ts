@@ -3,7 +3,7 @@ import { DEFAULT_FRAME_BASE_VALUES, frameBaseValues } from "./frame-base-values"
 import { laborBaseValues } from "./labor-base-values";
 import { electricalBaseValues } from "./electrical-base-values";
 import { assemblyMarkupCoefficient } from "./markup-base-values";
-import { BASE_SECTIONS, baseEqual, collectorNippleRules, legacyBaseSnapshot, spacingForPump, velocityRulesFor, type AppliedBaseValues, type BaseSection } from "./base-values";
+import { BASE_SECTIONS, FLANGE_FACE_TO_PIPE_END_LABEL, baseEqual, baseFlangeFaceToPipeEndMm, collectorNippleRules, legacyBaseSnapshot, spacingForPump, velocityRulesFor, type AppliedBaseValues, type BaseSection } from "./base-values";
 import { collectorRuleSet, describeNippleRules } from "./collector-nipple-rules";
 import { isChannelPaintingRate } from "./channel-painting";
 import type { ProjectConfig, SettingsEntity, SpecEntity } from "./project-config";
@@ -39,6 +39,7 @@ export function projectBaseChanges(project:ProjectConfig, latest:AppliedBaseValu
     newCabinetSize ? cabinetSizeLabel(newCabinetSize) : "Автоподбор", "", "Шкаф и компоновка установки", Boolean(settings.cabinetSize));
   const beforeNipples=collectorNippleRules(old.values),afterNipples=collectorNippleRules(latest.values);
   if(!baseEqual(collectorRuleSet(beforeNipples),collectorRuleSet(afterNipples)))add("preferences","Настройки коллекторов",describeNippleRules(beforeNipples),describeNippleRules(afterNipples),"","Состав, длины, резьба, сварка, стоимость и 3D коллекторов");
+  add("preferences", FLANGE_FACE_TO_PIPE_END_LABEL, baseFlangeFaceToPipeEndMm(old.values), baseFlangeFaceToPipeEndMm(latest.values), "мм", "Посадка приварных фланцев коллекторов и длина трубы во вставках");
   add("preferences","Рама: минимальный зазор между швеллерами",(old.values.preferences.frame??DEFAULT_FRAME_BASE_VALUES).verticalMinClearGapMm,(latest.values.preferences.frame??DEFAULT_FRAME_BASE_VALUES).verticalMinClearGapMm,"мм","Компоновка насосов, опор, стоек и длина рамы");
   add("preferences","Рама: коэффициент ширины",frameBaseValues(old.values.preferences.frame).verticalWidthFactor,frameBaseValues(latest.values.preferences.frame).verticalWidthFactor,"","Ширина рамы вертикальных многоступенчатых насосов, масса и стоимость");
   add("preferences","Рама: смещение вертикальных насосов к всасыванию",frameBaseValues(old.values.preferences.frame).verticalPumpSuctionOffsetMm,frameBaseValues(latest.values.preferences.frame).verticalPumpSuctionOffsetMm,"мм","Положение насосов, монтажных отверстий, крепежа и трубопроводов");

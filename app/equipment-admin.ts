@@ -1,10 +1,12 @@
 import type { Pump } from "./pump-catalog";
+import { UNION_EQUIPMENT_CATEGORY } from "./threaded-union-card";
 
 export type EquipmentKind = "drawing" | "model";
 export type EquipmentCadModel = {path:string;hash?:string;note?:string;configuration?:string};
 export type EquipmentRow = {
   key: string; category: string; categoryName: string; name: string; pump: boolean;
   active: boolean; incomplete: boolean; values: Record<string, unknown>;
+  productCard?: "fastener" | "union";
   sources: Partial<Record<EquipmentKind, string>>;
   cadModels?: EquipmentCadModel[];
 };
@@ -70,7 +72,8 @@ export function filterEquipment(rows: EquipmentRow[], options: { search: string;
   return rows.filter(row => {
     if (options.status === "inactive" && row.active || options.status === "incomplete" && !row.incomplete) return false;
     if (options.field && !equipmentValue(row.values[options.field]).toLocaleLowerCase("ru").includes(options.value.toLocaleLowerCase("ru"))) return false;
-    const text = `${row.name} ${JSON.stringify(row.values)}`.toLocaleLowerCase("ru");
+    const rating = row.category === UNION_EQUIPMENT_CATEGORY ? `DN${row.values.DN} PN${row.values.PN}` : "";
+    const text = `${row.name} ${row.key} ${rating} ${JSON.stringify(row.values)}`.toLocaleLowerCase("ru");
     return words.every(word => text.includes(word));
   }).sort((a,b) => {
     const left = options.sort === "name" ? a.name : a.values[options.sort], right = options.sort === "name" ? b.name : b.values[options.sort];

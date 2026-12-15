@@ -2216,6 +2216,231 @@
         }
       ],
       "prices": []
+    },
+    {
+      "id": "frame-hardware-rivkle-23301140600",
+      "catalogId": "метизы",
+      "family": "Гайка-заклёпка М14 RIVKLE 23301140600",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гайка-заклёпка М14 RIVKLE 23301140600"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "FRAME_RIVET",
+          "headerPath": [
+            "FRAME_RIVET"
+          ],
+          "value": {
+            "verified": true,
+            "source": "https://media.boellhoff.com/files/pdf13/rivkle-blind-rivet-nuts-and-studs-en-2307.pdf · стр. 22 · 23301140600",
+            "threadMm": 14,
+            "gripMinMm": 4.5,
+            "gripMaxMm": 6,
+            "headThicknessMm": 2.5,
+            "installedProjectionMm": 23.2,
+            "holeDiameterMm": 18,
+            "headDiameterMm": 24,
+            "sourceSha256": "14a37a455daa9ba3c05ebcb710dc43643c21b7d0cd50584bbc4a769f031edf47"
+          }
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 14
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-rivkle-23301140300",
+      "catalogId": "метизы",
+      "family": "Гайка-заклёпка М14 RIVKLE 23301140300",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гайка-заклёпка М14 RIVKLE 23301140300"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "FRAME_RIVET",
+          "headerPath": [
+            "FRAME_RIVET"
+          ],
+          "value": {
+            "verified": true,
+            "source": "https://media.boellhoff.com/files/pdf12/rivnut-en-fr-de-it-es.pdf · стр. 20 · 23301140300",
+            "threadMm": 14,
+            "gripMinMm": 1.5,
+            "gripMaxMm": 3,
+            "headThicknessMm": 2.5,
+            "installedProjectionMm": 21.8,
+            "holeDiameterMm": 18,
+            "headDiameterMm": 24
+          }
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 14
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-rivkle-23301140450",
+      "catalogId": "метизы",
+      "family": "Гайка-заклёпка М14 RIVKLE 23301140450",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Гайка-заклёпка М14 RIVKLE 23301140450"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "FRAME_RIVET",
+          "headerPath": [
+            "FRAME_RIVET"
+          ],
+          "value": {
+            "verified": true,
+            "source": "https://media.boellhoff.com/files/pdf12/rivnut-en-fr-de-it-es.pdf · стр. 20 · 23301140450",
+            "threadMm": 14,
+            "gripMinMm": 3,
+            "gripMaxMm": 4.5,
+            "headThicknessMm": 2.5,
+            "installedProjectionMm": 21.8,
+            "holeDiameterMm": 18,
+            "headDiameterMm": 24
+          }
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 14
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-bolt-m14-50",
+      "catalogId": "метизы",
+      "family": "Болт М14×50 DIN933 Ц 8,8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М14×50 DIN933 Ц 8,8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 14
+        },
+        {
+          "column": "Длина болта, мм",
+          "headerPath": [
+            "Длина болта, мм"
+          ],
+          "value": 50
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Fabory DIN 933, 8.8, 01210.140.050 · https://www.fabory.com/p/01210140050"
+        }
+      ],
+      "prices": []
+    },
+    {
+      "id": "frame-hardware-bolt-m14-55",
+      "catalogId": "метизы",
+      "family": "Болт М14×55 DIN933 Ц 8,8",
+      "fields": [
+        {
+          "column": "Наименование",
+          "headerPath": [
+            "Наименование"
+          ],
+          "value": "Болт М14×55 DIN933 Ц 8,8"
+        },
+        {
+          "column": "FRAME_PUMP_FASTENER",
+          "headerPath": [
+            "FRAME_PUMP_FASTENER"
+          ],
+          "value": true
+        },
+        {
+          "column": "Диаметр резьбы, мм",
+          "headerPath": [
+            "Диаметр резьбы, мм"
+          ],
+          "value": 14
+        },
+        {
+          "column": "Длина болта, мм",
+          "headerPath": [
+            "Длина болта, мм"
+          ],
+          "value": 55
+        },
+        {
+          "column": "Источник",
+          "headerPath": [
+            "Источник"
+          ],
+          "value": "Fabory DIN 933, 8.8, 01210.140.055 · https://www.fabory.com/p/01210140055"
+        }
+      ],
+      "prices": []
     }
   ]
 }

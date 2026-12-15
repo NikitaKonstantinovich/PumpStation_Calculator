@@ -10,7 +10,10 @@ import { coreAssessSpecification } from "../specification-readiness";
 import { normalizeSpecificationItems } from "../specification-items";
 import type { Pump } from "../pump-catalog";
 import type { SmartCabinet } from "../smart-cabinet-types";
-import type { Diagnostic, ToolContext, Values } from "./schema";
+import type { Diagnostic, ToolContext, Values, View } from "./schema";
+import { calculateStationResults, resultView } from "./station-results";
+import type { ModelEntity } from "../project-config";
+import type { DnResult } from "./dn-nodes";
 import type { SpecificationData, SpecificationManualRow, SpecificationResult } from "./specification-nodes";
 import { applySpecificationNotices } from "./specification-notices";
 import { componentMassData } from "./component-masses";
@@ -84,8 +87,7 @@ function data(value: unknown): SpecificationData {
   const existing = result.issues.map((issue, index) => ({ id: `node/${issue.node}/${issue.key}/${index}`, tool: "components", severity: issue.severity, message: issue.message, code: issue.code }));
   return { status: "ready", message: "", project, items, readiness: coreAssessSpecification(project, items, existing), database: result.resources.components, manualRows: result.manualRows ?? [] };
 }
-export function executeSpecificationOperation(step: Step, values: Values, _context: ToolContext): Values | undefined {
-  void _context;
+export function executeSpecificationOperation(step: Step, values: Values, context: ToolContext): Values | undefined {
   return pure(() => {
     switch (step.operation) {
       case "spec.pumps": return { batch: prepare(step, values) };
@@ -127,6 +129,13 @@ export function executeSpecificationOperation(step: Step, values: Values, _conte
         return {data:specification,issues:(specification.readiness?.findings??[]).map(f=>({node:step.id,key:f.id,severity:"warning",message:f.message}))};
       }
       case "spec.masses": return {data:componentMassData(values.result as SpecificationResult|null)};
+      case "spec.stationResults": {
+        const result = values.specification as SpecificationResult | undefined;
+        const spec = resultView(values.specificationUi as View | undefined, "specification")?.specification;
+        return {data: result?.project && spec?.readiness ? calculateStationResults(result, spec, values.mass as ReturnType<typeof componentMassData>,
+          values.dn as DnResult | undefined, values.primaryChart as View | undefined, values.secondaryChart as View | undefined, values.model as ModelEntity | undefined, context.projectName) : null};
+      }
+      case "ui.stationResults": return {value:{kind:"station-results",node:step.id,label:"Результаты расчёта",stationResults:values.data}};
       case "ui.componentMasses": return {value:{kind:"component-masses",node:step.id,label:"Массы комплектующих",componentMasses:values.data??componentMassData(null)}};
       case "ui.specification": return { value: { kind: "specification", node: step.id, label: "Спецификация", specification: values.data ?? { status: "empty", message: "Подключите проверку состава и стоимости.", items: [], manualRows: [] }, specificationBindings: { ...(values.manualBinding ? { manual: values.manualBinding } : {}), ...(values.hydraulicBinding ? { hydraulic: values.hydraulicBinding } : {}), ...(values.dnBinding ? { dn: values.dnBinding } : {}),...(values.frameBinding ? { frame: values.frameBinding } : {}) } } };
       default: return undefined;

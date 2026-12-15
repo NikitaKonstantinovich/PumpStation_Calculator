@@ -1,4 +1,5 @@
 import { pumpCount } from "./collector-calculations";
+import { baseFlangeFaceToPipeEndMm } from "./base-values";
 import type { CollectorsEntity } from "./collector-project";
 import type { ComponentsDatabase } from "./component-database-types";
 import { elevationInsertionBom, elevationInsertionFittings, reallocateElevationCollectorTerminals } from "./elevation-insertion-bom";
@@ -6,7 +7,8 @@ import { elevationRoute, minimumElevationRun } from "./elevation-route";
 import { offsetPumpSides } from "./frame-calculation/pump-port-elevations";
 import { itemDn } from "./line-spec-parts";
 import { elevationBranchEndpoints, type ElevationBranchEndpoint } from "./model-editor/elevation-probe";
-import type { ProjectConfig, SpecEntity, SpecItem } from "./project-config";
+import { threadedOverlap, type ThreadFitPort } from "./model-editor/line-types";
+import type { ProjectConfig, SettingsEntity, SpecEntity, SpecItem } from "./project-config";
 import type { Pump } from "./pump-catalog";
 import { stationLineGeometry } from "./station-line-geometry";
 import { saddleStartMm } from "./collector-threaded-outlets";
@@ -31,6 +33,8 @@ export function stationElevationInsertions(project: ProjectConfig, pumps: Pump[]
   const differences = offsetPumpSides(project, pumps, database);
   if (!Object.keys(differences).length) return dirty ? withRows() : project;
   const collectors = project.entities["station-collectors"] as CollectorsEntity;
+  const settings = project.entities["station-settings"] as SettingsEntity | undefined;
+  const pipeFlangeOffsetMm = baseFlangeFaceToPipeEndMm(settings?.baseValues?.values);
   const components = database;
   const baseline = dirty ? withRows() : project;
   const measured = elevationBranchEndpoints(baseline,pumps,stationLineGeometry(baseline,components));
@@ -40,16 +44,17 @@ export function stationElevationInsertions(project: ProjectConfig, pumps: Pump[]
     const valve = rows.find(row => row.option === (side === "suction" ? "secondarySuctionValve" : "secondaryDischargeValve"));
     const valvePart = valve?.equipmentId && database.items.find(i => i.id === valve.equipmentId);
     const fittings = elevationInsertionFittings(database,{circuit:2, side, material:config.material, pn:contour.pn, connection:contour.connection,
-      branchDn:contour.dn, valveDn:(valvePart && itemDn(valvePart)) || contour.dn, collectorCalculation:card.calculation});
+      branchDn:contour.dn, valveDn:(valvePart && itemDn(valvePart)) || contour.dn, collectorCalculation:card.calculation},pipeFlangeOffsetMm);
     const reducer = fittings.endPieces.find(p => p.eccentric);
     const reducerRise = reducer?.outerDiameterMm && reducer.outletDiameterMm ? (reducer.outerDiameterMm - reducer.outletDiameterMm)/2 : 0;
     const thread = fittings.endPieces.find(p => p.role === "threadEnd");
+    const terminal: ThreadFitPort | undefined = thread && { axis: [1, 0, 0], connection: "threaded", plane: "thread-reference",
+      dn: fittings.valveDn, gender: "male", thread: thread.thread, threadDepthMm: thread.threadLengthMm ?? undefined };
     const flangeSeatMm = fittings.minimumHorizontalPipeMm ?? 0;
     const branchEnds = new Map(measured.filter(e => e.circuit === 2 && e.side === side).map(e => [e.pumpId,e]));
     const needsInsert = (e: ElevationBranchEndpoint) => Math.abs(e.deltaZMm) > 0.1 || e.alignedFace === false;
     const bendRise = (dz: number) => Math.abs(dz - reducerRise) <= 0.1 ? 0 : dz - reducerRise;
-    const finishLength = (endpoint?: ElevationBranchEndpoint) => Math.max(0,(fittings.endLengthMm ?? 0) -
-      Math.min(endpoint?.threadOverlapMm ?? 0, thread?.threadLengthMm ?? 0));
+    const finishLength = (endpoint?: ElevationBranchEndpoint) => Math.max(0,(fittings.endLengthMm ?? 0) - threadedOverlap(endpoint?.threadPort, terminal));
     let outwardMm = 0;
     for (const endpoint of branchEnds.values()) {
       if (!needsInsert(endpoint) || (bendRise(endpoint.deltaZMm) !== 0 && !fittings.bendRadiusMm) || fittings.endLengthMm == null) continue;
@@ -65,7 +70,6 @@ export function stationElevationInsertions(project: ProjectConfig, pumps: Pump[]
     const groups = new Map<string, SpecItem>();
     function add(pumpId: string, endpoint: ElevationBranchEndpoint | undefined, dz: number) {
       const length = fittings.endLengthMm, radius = fittings.bendRadiusMm;
-      const overlap = Math.min(endpoint?.threadOverlapMm ?? 0, thread?.threadLengthMm ?? 0);
       const run = (endpoint?.horizontalMm ?? 0) + outwardMm;
       const finish = finishLength(endpoint);
       let route = elevationRoute(run, bendRise(dz), radius ?? 0, finish);
@@ -81,7 +85,7 @@ export function stationElevationInsertions(project: ProjectConfig, pumps: Pump[]
       }
       if (blank && (!endpoint?.saddle || !fittings.pipe.componentId || !fittings.outerDiameterMm || !fittings.innerDiameterMm))
         route.issue ??= "Не определены размеры трубы для сварного патрубка коллектора.";
-      const key = [route.horizontalMm,route.deltaZMm,stubTrimMm].map(v=>v.toFixed(4)).join("/") + (route.issue ?? "");
+      const key = [route.horizontalMm,route.deltaZMm,stubTrimMm,finish].map(v=>v.toFixed(4)).join("/") + (route.issue ?? "");
       if (!route.issue) {
         installed++;
         totalTrim += stubTrimMm;
@@ -93,7 +97,7 @@ export function stationElevationInsertions(project: ProjectConfig, pumps: Pump[]
       const same = groups.get(key);
       if (same?.elevationInsertion) { same.quantity++; same.elevationInsertion.pumpIds.push(pumpId); return; }
       const {parts,price,issues} = elevationInsertionBom(fittings,route,components);
-      const endNote = thread && !overlap ? "Длина сгона учтена целиком. Глубину свинчивания уточнить при сборке." : "";
+      const endNote = thread && finish === length ? "Длина сгона учтена целиком. Глубину свинчивания уточнить при сборке." : "";
       const row: SpecItem = {
         name:`${Math.abs(dz) > 0.1 ? "Вставка с перепадом высоты" : "Прямая вставка"} DN${fittings.branchDn} · ${side === "suction" ? "всас" : "напор"} · контур 2`,
         position:`elevation-${side}-${groups.size+1}`, section:side, generatedBy:"station", assemblyRole:`secondary-elevation-${side}-${groups.size+1}`,

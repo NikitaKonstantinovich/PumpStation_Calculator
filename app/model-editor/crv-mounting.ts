@@ -3,6 +3,8 @@ import type { Pump } from "../pump-catalog";
 import type { FlangeMount } from "./fastener-types";
 import type { Bounds, Port, PumpProfile, Vec3 } from "./model";
 import type { Mounting } from "../frame-calculation/types";
+import { crvConnection } from "../crv-connections";
+export { isCrv } from "../crv-connections";
 
 export type CrvInlet = "port-a" | "port-b";
 export type CrvFlowConfirmations = Record<string, { sourceHash: string; inlet: CrvInlet }>;
@@ -19,7 +21,6 @@ const patterns: Pattern[] = data.patterns;
 const models: Partial<Record<string, { pattern: number; pumpId: string | null; article: string | null; source: string; name: string; bounds: number[] }>> = data.models;
 const byPump = new Map(Object.entries(models).flatMap(([hash, row]) => row?.pumpId ? [[row.pumpId, hash] as const] : []));
 
-export const isCrv = (pump: Pump) => pump.manufacturer === "VANDJORD" && pump.series === "CRV" && pump.type === "vertical_multistage";
 export const isCrvInlet = (id: unknown): id is CrvInlet => id === "port-a" || id === "port-b";
 
 export function crvMounting(hash: string | undefined) {
@@ -28,8 +29,9 @@ export function crvMounting(hash: string | undefined) {
 }
 
 export function crvPumpMounting(pump: Pump) {
-  const row = isCrv(pump) ? crvMounting(byPump.get(pump.id)) : undefined;
-  if (row && String(pump.article ?? "") === row.article) return row;
+  const match=crvConnection(pump.id,pump);
+  const row=match && crvMounting(byPump.get(match.id));
+  if (row && row.article===match.article && row.name==="VANDJORD "+match.name) return row;
 }
 
 export function crvPreparedProfile(pump: Pump): PumpProfile | undefined {

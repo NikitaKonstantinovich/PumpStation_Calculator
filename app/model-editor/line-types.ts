@@ -29,7 +29,7 @@ export type LineBinding = {
   quantity: number; sequence: number; fidelity: LineGeometry["fidelity"];
   length: number | null; issues: string[]; ports: [string, string] | null;
   baseline: { position: Vec3; rotation: Vec3 };
-  geometryRevision: string; auxiliary?: boolean; manualGeometry?: boolean; pumpFlangeThicknessMm?: number;
+  geometryRevision: string; auxiliary?: boolean; manualGeometry?: boolean; pumpFlangeThicknessMm?: number; studCutLengthMm?: number;
 };
 export type LineJoint = {
   id: string; a: { componentId: string; portId: string }; b: { componentId: string; portId: string };
@@ -51,6 +51,16 @@ export function pipeThreadConflict(a: string, b: string): boolean {
   return key(a) !== key(b);
 }
 
+export type ThreadFitPort = Pick<Port, "axis" | "connection" | "plane" | "dn" | "thread" | "gender" | "threadDepthMm">;
+/** The shorter of the male shoulder and female recess limits axial engagement. */
+export function threadedOverlap(a?: ThreadFitPort, b?: ThreadFitPort): number {
+  if (a?.connection !== "threaded" || b?.connection !== "threaded" || a.plane !== "thread-reference" || b.plane !== "thread-reference"
+    || !a.axis || !b.axis || !a.gender || !b.gender || a.gender === b.gender || (a.dn && b.dn && a.dn !== b.dn)) return 0;
+  const thread = pipeThreadDesignation(a.thread), from = a.threadDepthMm, to = b.threadDepthMm;
+  if (!thread || thread !== pipeThreadDesignation(b.thread) || !from || !to || !Number.isFinite(from) || !Number.isFinite(to) || from <= 0 || to <= 0) return 0;
+  return Math.min(from, to);
+}
+
 const obj = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const text = (v: unknown, n = 1000): v is string => typeof v === "string" && v.length <= n;
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e7;
@@ -58,6 +68,7 @@ const vec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.e
 export function parseLineBinding(value: unknown): LineBinding | undefined {
   const v = obj(value), base = obj(v.baseline);
   if (v.pumpFlangeThicknessMm !== undefined && (!finite(v.pumpFlangeThicknessMm) || v.pumpFlangeThicknessMm <= 0 || v.pumpFlangeThicknessMm > 1000)) return;
+  if (v.studCutLengthMm !== undefined && (!finite(v.studCutLengthMm) || !Number.isInteger(v.studCutLengthMm) || v.studCutLengthMm <= 0 || v.studCutLengthMm > 1000)) return;
   if (v.version !== 1 || ![1, 2].includes(Number(v.circuit)) || !["suction", "discharge"].includes(String(v.side)) || !["cad", "parametric", "outline", "missing"].includes(String(v.fidelity))
     || ![v.pumpId, v.role, v.specPosition, v.geometryRevision].every(x => text(x)) || ![v.instance, v.sequence, v.quantity].every(finite) || !(v.length === null || finite(v.length) && v.length > 0)
     || !vec(base.position) || !vec(base.rotation) || !Array.isArray(v.issues) || v.issues.length > 200 || !v.issues.every(x => text(x, 20000))

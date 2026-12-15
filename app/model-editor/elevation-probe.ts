@@ -2,11 +2,11 @@ import { projectFrameSelection } from "../frame-selection";
 import type { ProjectConfig, SpecEntity } from "../project-config";
 import type { Pump } from "../pump-catalog";
 import { buildStationLayout, placeStationPumps, rotate, subtract, worldPoint, type Assembly, type ProfileCatalog, type Vec3 } from "./model";
-import type { LineCatalog } from "./line-types";
+import type { LineCatalog, ThreadFitPort } from "./line-types";
 
 export type ElevationBranchEndpoint = {
   circuit: 1 | 2; pumpId: string; side: "suction" | "discharge";
-  horizontalMm: number; deltaZMm: number; threadOverlapMm: number; availableStubTrimMm: number; alignedFace: boolean;
+  horizontalMm: number; deltaZMm: number; threadPort?: ThreadFitPort; availableStubTrimMm: number; alignedFace: boolean;
   saddle?: {headerOuterMm: number; endMm: number; offsetMm: number};
 };
 
@@ -34,7 +34,8 @@ export function measuredBranchEndpoints(station: Assembly): ElevationBranchEndpo
       ...(template.main && branch.blankLengthMm ? {saddle:{headerOuterMm:template.main.outerMm,endMm:branch.endMm,offsetMm:branch.origin[2]}} : {}),
       availableStubTrimMm: template.main ? Math.max(0, branch.endMm - template.main.outerMm / 2) : 0,
       alignedFace: !!current && Math.hypot(...subtract(worldPoint(collector,current.point),target)) <= .1,
-      threadOverlapMm: face.connection === "threaded" && face.gender === "female" ? face.threadDepthMm ?? 0 : 0 });
+      threadPort: face.connection === "threaded" ? { axis: opposite, connection: face.connection, plane: face.plane,
+        dn: face.dn, gender: face.gender, thread: face.thread, threadDepthMm: face.threadDepthMm } : undefined });
   }
   return endpoints;
 }

@@ -36,10 +36,11 @@ export function readComponentMass(item: ComponentItem | undefined, unit = "шт.
     });
     const masses = fields.map(f => ({ f, kg: value(f.value) })).filter((r): r is { f: ComponentItem["fields"][number]; kg: number } => r.kg !== null);
     if (masses.length && new Set(masses.map(r => r.kg)).size === 1) {
+      if (item.massProvenance) return { kg:masses[0].kg, ...item.massProvenance };
       const provenance = item.fields.find(f => last(f) === "Источник массы")?.value;
-      const estimated = item.fields.some(f => last(f) === "Тип массы" && f.value === "расчётная");
+      const estimated = item.fields.some(f => last(f) === "Тип массы" && (f.value === "расчётная" || f.value === "оценочная"));
       return { kg: masses[0].kg, source: String(provenance ?? `База комплектующих: ${masses[0].f.headerPath.join(" / ")}`), estimated };
     }
   }
-  return geometricComponentMass(item,unit);
+  return item.productCard === "fastener" ? null : geometricComponentMass(item,unit);
 }

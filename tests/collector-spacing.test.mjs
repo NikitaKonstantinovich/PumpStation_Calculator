@@ -35,18 +35,28 @@ test("manual spacing enables pricing only after confirmation, including missing 
   c.secondary.spacing=750;assert.equal(calc.collectorCode(c),null);
 });
 
-test("manual approval cannot bypass known clearance, invalid values or changed rule evidence",()=>{
+test("confirmed positive manual spacing overrides clearance and the automatic range until its inputs change",()=>{
   const snapshot=applied(),rule=snapshot.values.spacing.rules.find(r=>r.status==="confirmed"&&r.modelIds.length);
   const c=configuration(snapshot,rule.modelIds[0]);c.primary.spacing=rule.spacing+50;confirm(c);
   assert.equal(calc.calculateCollector(c,catalog).complete,true);
   for(const mutate of [v=>v.primary.spacing+=50,v=>v.primary.pumpId="other",v=>v.baseVersions.spacing="new",v=>v.primary.radius+=1,v=>v.primary.spacingBase+=50,v=>v.type="suction"]){
     const changed=structuredClone(c);mutate(changed);assert.equal(spacing.collectorSpacingConfirmed(changed,0),false);
   }
-  for(const value of [0,-1,Infinity,100001,2*rule.radius+149]){
+  for(const value of [0,-1,NaN,Infinity]){
     const invalid=structuredClone(c);invalid.primary.spacing=value;confirm(invalid);
+    assert.equal(spacing.collectorSpacingConfirmed(invalid,0),false);
     assert.equal(calc.calculateCollector(invalid,catalog).complete,false);
   }
-  c.primary.spacing=2*rule.radius+150;confirm(c);assert.equal(calc.calculateCollector(c,catalog).complete,true);
+  for(const value of [0.5,2*rule.radius+110,2*rule.radius+149.5,2*rule.radius+150,100001]){
+    c.primary.spacing=value;
+    assert.equal(calc.collectorCode(c),null);
+    confirm(c);
+    const result=calc.calculateCollector(c,catalog);
+    assert.equal(result.complete,true);
+    assert.equal(result.lengthMm,3*value);
+  }
+  c.primary.spacing=Number.MAX_VALUE;confirm(c);
+  assert.equal(calc.calculateCollector(c,catalog).price,null,"unrepresentable costs cannot be saved as a price");
 });
 
 test("project reload preserves manual approval; edits, pump changes, base updates and reset invalidate it",()=>{
@@ -116,7 +126,22 @@ test("collector API requires pro/admin confirmation, rejects stale or forged rul
     assert.equal((await send(difference)).status,400,"omitting the manual flag cannot bypass confirmation");
     const automatic=structuredClone(difference);automatic.primary.spacing=rule.spacing;
     assert.equal((await send(automatic)).status,200);
-    const unsafe=configuration(globalThis.__spacingTest.applied,rule.modelIds[0]);unsafe.primary.spacing=2*rule.radius+149;confirm(unsafe);
-    assert.equal((await send(unsafe)).status,400);
+    const belowGap=configuration(globalThis.__spacingTest.applied,rule.modelIds[0]);
+    belowGap.primary.spacing=2*rule.radius+110;
+    assert.equal((await send(belowGap)).status,400);
+    confirm(belowGap);
+    for(const role of ["base","plus","pro","admin"]){
+      globalThis.__spacingTest.user.role=role;
+      const response=await send(belowGap);
+      if(role==="base" || role==="plus"){assert.equal(response.status,403);continue;}
+      assert.equal(response.status,200);
+      const {calculation}=await response.json();
+      assert.equal(calculation.complete,true);
+      assert.equal(calculation.lengthMm,3*belowGap.primary.spacing);
+    }
+    const stored=await send(belowGap,"create");
+    assert.equal(stored.status,201);
+    assert.equal((await stored.json()).collector.configuration.primary.spacingConfirmation,belowGap.primary.spacingConfirmation);
+    assert.equal((await send(belowGap,"refresh")).status,200);
   } finally {delete globalThis.__spacingTest;sqlite.close();}
 });

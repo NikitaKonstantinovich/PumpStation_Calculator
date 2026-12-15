@@ -100,9 +100,12 @@ def main():
             if not valid_stl(target):
                 convert_step(path, target)
             # All models retain their native coordinates; the renderer transforms the local frame.
-            rows.append({'series': series, 'dn': dn, 'drive': ('handle' if butterfly[2] == 'с рукояткой' else 'gear') if butterfly else 'none',
-                         'source': model['source'], 'sourceHash': digest, 'bounds': model['bounds'], 'length': measured, 'catalogLength': length,
-                         **model_frame(series, coordinates), 'matingAreas': areas if butterfly else areas[::-1]})
+            row = {'series': series, 'dn': dn, 'drive': ('handle' if butterfly[2] == 'с рукояткой' else 'gear') if butterfly else 'none',
+                   'source': model['source'], 'sourceHash': digest, 'bounds': model['bounds'], 'length': measured, 'catalogLength': length,
+                   **model_frame(series, coordinates), 'matingAreas': areas if butterfly else areas[::-1]}
+            if check:
+                row.update(meshUrl=f'/model-assets/{target.name}', meshHash=hashlib.sha256(target.read_bytes()).hexdigest())
+            rows.append(row)
         except Exception as error:
             errors.append({'source': model['source'], 'error': str(error)})
     output = {'version': 1, 'source': 'STEP пользователя; плоскости проверены по строительным длинам выбранной серии из suction-fasteners.json. Стрелка потока 010C: native -Z, после преобразования +X. Материал и PN проверяются отдельно.', 'rows': rows, 'errors': errors}

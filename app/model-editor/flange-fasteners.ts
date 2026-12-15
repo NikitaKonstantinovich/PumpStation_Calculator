@@ -5,7 +5,7 @@ import type { InsertionPiece, InsertionShape } from "./insertion-types";
 import type { FastenerBinding, FlangeMount, HardwareItem } from "./fastener-types";
 import { composeValvePose } from "./valve-controls";
 import { mountingRotation } from "./line-assembly";
-import { jointFastenerLength, minimumStandardBoltLength } from "../joint-fastener-length";
+import { jointFastenerLength, m12StudCutLength, minimumStandardBoltLength } from "../joint-fastener-length";
 import reference from "../suction-fasteners.json";
 import shapes from "../../data/fastener-shapes.json";
 import { flangeHoleCenters } from "./flange-hole-pattern";
@@ -228,6 +228,10 @@ export function rebuildFasteners(assembly:Assembly):Assembly {
         if(kind==="bolt")binding.sources.push(`Единое правило спецификации: расчётная длина ${calculatedLength.toFixed(2)} мм, допуск стандартного болта 2 мм; минимум ${binding.minimumLength.toFixed(2)} мм.`);
         const suitable=hardware.filter(h=>h.kind===kind&&h.diameter===ref.boltDiameter&&h.length+.01>=binding.minimumLength).sort((x,y)=>x.length-y.length);
         let rod=selected??(rodSpec?undefined:suitable[0]);
+        if (rod && kind === "stud") {
+          const cut = m12StudCutLength(rod.name, rod.diameter, rod.length, rodSpec?.line?.studCutLengthMm ?? calculatedLength);
+          if (cut !== null) rod = { ...rod, name: `Шпилька М12×${cut} DIN 975`, length: cut, source: `${rod.source}. Отрезок ${cut} мм из заготовки ${rod.length} мм.` };
+        }
         // Only a change of flange execution can justify replacing a formerly sufficient stock length.
         const addedGrip=am.thickness-(am.previousStampGrip??am.thickness)+bm.thickness-(bm.previousStampGrip??bm.thickness);
         if(selected && selected.length+.01<binding.minimumLength && selected.length+.01>=binding.minimumLength-addedGrip){

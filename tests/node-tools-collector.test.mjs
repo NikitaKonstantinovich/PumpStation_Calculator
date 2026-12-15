@@ -35,6 +35,7 @@ function fixture() {
   project.entities["system-input"] = { kind: "input", flowRate: 60, head: 20, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1, medium: "water", calculated: true, selectedPumpId: "fixture-variant", selectedPumpModel: "Fixture pump" };
   Object.assign(project.entities["station-dn"], { suctionCollectorDn: 100, dischargeCollectorDn: 100, suctionValveDn: 80, dischargeValveDn: 80, pn: 16, collectorMaterial: "aisi304", connectionType: "flanged" });
   project.entities["station-settings"].inletHead = 0;
+  project.entities["station-settings"].dendorValves = true; // This fixture contains only 017W hardware.
   const pumps = [], dn = { project, pumps, issues: [] };
   const recommendations = run("collector.recommend", { dn }).recommendations;
   return { dn, recommendations, catalog: catalog() };

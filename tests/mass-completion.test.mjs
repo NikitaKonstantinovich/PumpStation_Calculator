@@ -10,7 +10,7 @@ const fixture=row=>({id:row.id,catalogId:row.identity.catalogId,family:row.ident
 const context=row=>({variant:{id:row.variantId,designation:row.designation,manufacturer_article:row.article,mass_kg:null},model:{id:row.modelId},motor:{...row.motor},manufacturer:row.manufacturer,series:row.series});
 
 test('completion covers the reviewed component identities, remains idempotent, and keeps physical values positive',()=>{
- assert.equal(completion.rows.length,1290);assert.equal(new Set(completion.rows.map(r=>r.id)).size,1290);
+ assert.equal(completion.rows.length,1281);assert.equal(new Set(completion.rows.map(r=>r.id)).size,1281);
  const input=completion.rows.map(fixture),output=withComponentMasses(input,false);
  for(const [i,row]of completion.rows.entries()){
   assert(row.kg>0&&Number.isFinite(row.kg));assert(row.source&&row.basis);

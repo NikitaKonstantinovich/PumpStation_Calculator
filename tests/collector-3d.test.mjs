@@ -133,9 +133,17 @@ test("all physical branch ends close against both pump circuits, and saved mount
   const a=model.buildAssembly(p,[pump],profile,f.data),c=a.components.find(c=>c.id==="collector-discharge"),joints=a.lineJoints.filter(j=>j.b.componentId===c.id);
   assert.equal(c.collector.template.branches.filter(b=>b.role==="branch").length,4);assert.equal(joints.length,4);
   for(const j of joints){const from=model.portPoint(a,j.a),to=model.portPoint(a,j.b);from.forEach((v,i)=>close(v,to[i]));const port=c.ports.find(p=>p.id===j.b.portId);assert.ok(Math.abs(port.point[1])>c.parameters.diameter/2+50);}
-  const mount={...defaultCollectorMount(),branchLengthReference:"surface-to-pipe-end",flangeFaceToPipeEndMm:4};
+  const mount={...defaultCollectorMount(),branchLengthReference:"surface-to-pipe-end",flangeFaceToPipeEndMm:4,flangeSeatingSource:"manual"};
   c.collector.template.mount=mount;p.entities["station-model"].editor={...model.emptyEditor(),assembly:a};
+  const {baseSnapshot,initialBaseValues}=await loadTs(new URL("app/base-values.ts",root));
+  const values=initialBaseValues();
+  values.preferences.flangeFaceToPipeEndMm=7.5;
+  p.entities["station-settings"].baseValues=baseSnapshot("test-flange-setting",values);
   const fresh=model.buildAssembly(p,[pump],profile,f.data).components.find(c=>c.id==="collector-discharge");assert.deepEqual(fresh.collector.template.mount,mount);
+  c.collector.template.mount={...defaultCollectorMount(5)};
+  delete c.collector.template.mount.flangeSeatingSource;
+  const inherited=model.buildAssembly(p,[pump],profile,f.data).components.find(c=>c.id==="collector-discharge");
+  assert.equal(inherited.collector.template.mount.flangeFaceToPipeEndMm,7.5);
   assert.ok(!model.connectionIssues(a).some(i=>i.id.startsWith("line-")&&i.message.includes("соединение нарушено")));
   // The eccentric suction collector must move as a whole to the same line ends;
   // its branch bodies, flanges and ports share the automatically raised axes.
@@ -530,7 +538,7 @@ test("vertical collector collar neck meets pipe end and loose flange stays behin
   }
 });
 
-test("welded collector end flanges and side/bottom branch faces use the accepted 5 mm seat",()=>{
+test("welded collector end flanges and side/bottom branch faces use the default 10 mm seat",()=>{
   for(const material of ["st20","aisi304"])for(const orientation of ["side","bottom"]){
     const f=fixture(),pn=material==="st20"?16:25;
     f.c.material=material;f.c.pn=pn;f.c.primary.pn=pn;
@@ -552,27 +560,30 @@ test("welded collector end flanges and side/bottom branch faces use the accepted
       const axis=end?[left?-1:1,0,0]:b.axis;
       const tip=end?[(left?-1:1)*t.main.lengthMm/2,0,0]:model.add(b.origin,b.axis.map(v=>v*b.endMm));
       const port=t.ports.find(port=>port.id===(end?`network-${left?"left":"right"}`:b.portId));
-      const pipePoint=model.add(p.position,model.rotate([5,0,0],p.rotation));
+      const pipePoint=model.add(p.position,model.rotate([10,0,0],p.rotation));
       pipePoint.forEach((v,i)=>close(v,tip[i]));
       p.position.forEach((v,i)=>close(v,port.point[i]));
-      close(model.subtract(port.point,tip).reduce((sum,v,i)=>sum+v*axis[i],0),5);
+      close(model.subtract(port.point,tip).reduce((sum,v,i)=>sum+v*axis[i],0),10);
     }
     const object=collectorObject({collector:{template:t,hiddenPieceIds:[]},opacity:1});
     for(const p of flangePieces){const group=object.children.find(c=>c.userData.pieceId===p.id);assert.ok(group?.children.some(c=>c.isMesh),p.id);}
     object.traverse(o=>{if(o.isMesh||o.isLineSegments){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
     assert.ok(parseCollectorBinding(JSON.parse(JSON.stringify({template:t,hiddenPieceIds:[]}))));
-    const unknown=buildCollectorTemplate(f.card,f.data,[],"discharge",{...defaultCollectorMount(),flangeFaceToPipeEndMm:null});
+    const unknown=buildCollectorTemplate(f.card,f.data,[],"discharge",{...defaultCollectorMount(),flangeSeatingSource:"manual",flangeFaceToPipeEndMm:null});
     assert.ok(unknown.pieces.filter(p=>p.id.endsWith("-weldFlange")).every(p=>p.shape.kind==="marker"));
     f.data.items["weld-100"].shape.innerMm=100;
     const invalid=buildCollectorTemplate(f.card,f.data,[],"discharge");
-    assert.ok(invalid.pieces.filter(p=>p.id.startsWith("end-")).every(p=>p.shape.kind==="marker"),"5 mm must not bypass bore compatibility");
+    assert.ok(invalid.pieces.filter(p=>p.id.startsWith("end-")).every(p=>p.shape.kind==="marker"),"The base offset must respect bore compatibility");
   }
 });
 
-test("legacy unset flange seating migrates once; explicit values and cleared current settings survive",()=>{
-  const legacy={...defaultCollectorMount(),flangeFaceToPipeEndMm:null};delete legacy.flangeSeatingRevision;
-  const migrated=resolveCollectorMount(legacy);assert.equal(migrated.flangeFaceToPipeEndMm,5);
+test("automatic flange seating follows base values and manual values survive reloading",()=>{
+  const legacy={...defaultCollectorMount(),flangeFaceToPipeEndMm:null};
+  delete legacy.flangeSeatingRevision;
+  delete legacy.flangeSeatingSource;
+  const migrated=resolveCollectorMount(legacy,10);assert.equal(migrated.flangeFaceToPipeEndMm,10);
   assert.deepEqual(resolveCollectorMount(migrated),migrated);
-  for(const value of [0,4,8])assert.equal(resolveCollectorMount({...legacy,flangeFaceToPipeEndMm:value}).flangeFaceToPipeEndMm,value);
-  assert.equal(resolveCollectorMount({...migrated,flangeFaceToPipeEndMm:null}).flangeFaceToPipeEndMm,null);
+  assert.equal(resolveCollectorMount(migrated,0).flangeFaceToPipeEndMm,0);
+  for(const value of [0,4,8])assert.equal(resolveCollectorMount({...legacy,flangeFaceToPipeEndMm:value},10).flangeFaceToPipeEndMm,value);
+  for(const value of [0,5,null])assert.equal(resolveCollectorMount({...migrated,flangeSeatingSource:"manual",flangeFaceToPipeEndMm:value},10).flangeFaceToPipeEndMm,value);
 });

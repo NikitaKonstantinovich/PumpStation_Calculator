@@ -9,8 +9,17 @@ import { resolveStationPumpLayout } from "./model-editor/pump-spatial";
 
 const profiles = manifest.profiles as unknown as Record<string, PumpProfile | undefined>;
 
-export function cdmPumpDrilling(pump: Pump | undefined, side: "inlet" | "outlet", seat?: { circle?: number; holes: number }) {
-  if (pump?.manufacturer !== "CNP" || pump.series !== "CDM") return;
+export function pumpJointDrilling(pump: Pump | undefined, side: "inlet" | "outlet", seat?: { circle?: number; holes: number }) {
+  if (!pump) return;
+  if (pump.manufacturer !== "CNP" || pump.series !== "CDM") {
+    const drilling = pump[side]?.flange_drilling;
+    if (!seat?.circle || !drilling || typeof drilling !== "object" || Array.isArray(drilling)) return;
+    const measured = pumpVibrationDrilling(pump.id, side);
+    if (!measured || measured.diameter !== drilling.boltHoleMm || seat.holes !== drilling.boltHoles ||
+        measured.holes !== seat.holes || typeof drilling.boltCircleMm !== "number" ||
+        Math.abs(drilling.boltCircleMm - seat.circle) > .1 || Math.abs(measured.circle - seat.circle) > .1) return;
+    return { circle: seat.circle, holes: seat.holes, holeDiameterMm: measured.diameter, pn: Number(pump[side]?.pn_nominal_bar) || undefined };
+  }
   const port = cdmDrawingPort(pump, {id:side,point:[0,0,0]});
   const native = seat?.circle ? seat : pumpVibrationDrilling(pump.id,side);
   const circle = port.boltCircleMm ?? native?.circle, holes = port.boltHoles ?? native?.holes;

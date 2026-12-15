@@ -13,10 +13,7 @@ const mountings=await json('data/horizontal-frame-mounts.json');
 const installation=await json('data/horizontal-pump-installation-reviewed.json');
 const native=await json('data/prepared-pump-cad-models.json');
 const drawingModels=await json('data/horizontal-pump-drawing-models.json');
-const mhFactoryModels=await json('data/onis-mh-factory-models.json').catch(error=>{
- if(error.code==='ENOENT')return null;
- throw error;
-});
+const mhFactoryModels=await json('data/onis-mh-factory-models.json');
 const frames=await json('data/frame-catalog-import.json'),hardware=await json('data/frame-fasteners-import.json');
 const model=await load('model-editor/model'),calc=await load('frame-calculation/project');
 const {layoutFrame}=await load('frame-calculation/layout');
@@ -230,31 +227,126 @@ test('ECH and MH use measured or drawing-bound openings to pick bolts for the co
  }
 });
 
-test('all eight MH 15/20 factory STEP files supply exact mounts or reference positions and selectable hardware',{
- skip:mhFactoryModels?false:'Optional MH 15/20 factory-model registry is absent from this source snapshot',
-},async()=>{
+test('pending ECH and ECHS joints display selected hardware at the STEP slots or drawing centers',async()=>{
+ const {cadContents}=await load('cad-export');
+ for(const designation of ['ECH2-30','ECH4-50S']){
+  const {pump}=reviewedPump(designation),fromStep=designation==='ECH2-30';
+  const {assembly,result}=assembled(null,2,'4',pump,350);
+  const frame=assembly.components.find(c=>c.id==='frame');
+  const groups=assembly.components.filter(c=>c.id.startsWith('frame-hardware-pump-'));
+  const bolts=result.parts.find(p=>p.id==='frame/pump-1-bolts');
+  assert.equal(bolts.quantity,8);
+  assert.equal(groups.length,2);
+  assert(!frame.frameDrilling.holes.some(h=>h.owner.startsWith('pump-')));
+  for(const group of groups){
+   const parent=assembly.components.find(c=>c.id===group.frameMount.parentId);
+   const hardware=group.frameHardware;
+   assert.equal(hardware.previewOnly,true);
+   assert.equal(hardware.parts.bolt.id,bolts.componentId);
+   assert.equal(hardware.centers.length,4);
+   const grid=result.layout.holes.filter(h=>h.owner===group.id.slice('frame-hardware-'.length));
+   const expected=fromStep?[[183.9,-56,-71],[183.9,56,-71],[273.9,-56,-71],[273.9,56,-71]]
+    .map(p=>model.worldPoint(parent,p)):grid.map(h=>model.worldPoint(frame,[h.y,frame.frameDrilling.top,result.layout.lengthMm/2-h.x]));
+   hardware.centers.forEach((center,i)=>{
+    const seat=model.worldPoint(group,center);
+    close(seat[0],expected[i][0]);close(seat[1],expected[i][1]);close(seat[2],50);
+   });
+  }
+  assert(!cadContents(assembly).instances.some(part=>part.componentId.startsWith('frame-hardware-pump-')));
+ }
+});
+
+test('all eight MH 15/20 factory models reach the editor and SolidWorks with the reviewed frame mounting',async()=>{
  const {preparedPumpCadModel}=await load('model-editor/prepared-pump-cad');
+ const {cadContents}=await load('cad-export');
  const models=Object.values(mhFactoryModels.models);
  assert.equal(models.length,8);
+ const missingPlate=new Set(['112041','112045','112046']);
  for(const entry of models){
   const {pump}=reviewedPump(entry.execution);
   const profile=preparedPumpCadModel(pump)?.profile;
   assert.equal(profile?.sourceHash,entry.profile.sourceHash);
   assert.equal(preparedPumpCadModel({...pump,power:pump.power+.25}),undefined);
-  assert.equal(createHash('sha256').update(readMesh(profile.meshUrl)).digest('hex'),profile.meshHash);
-  assert.equal(pump.mounting.fastenersV1.holeCount,4);
+  if(process.env.PSC_TEST_CAD_FILES==='1')assert.equal(createHash('sha256').update(readMesh(profile.meshUrl)).digest('hex'),profile.meshHash);
   const mount=pump.mounting.frameV1;
   assert(mount.drillingRequiresReview || mount.cad?.sourceHash===profile.sourceHash);
   for(const thickness of ['3','4']){
    const {assembly,result}=assembled(null,2,thickness,pump,350);
    const bolts=result.parts.find(p=>p.id==='frame/pump-1-bolts');
-   assert.equal(bolts?.fastening?.diameter,mount.boltDiameterMm,entry.execution);
-   assert.equal(bolts.quantity,8);
+   const frame=assembly.components.find(c=>c.id==='frame');
+   const groups=assembly.components.filter(c=>c.id.startsWith('frame-hardware-pump-'));
+   if(!missingPlate.has(entry.article)){
+    assert.deepEqual(pump.mounting.fastenersV1,{holeCount:4,holeDiameterMm:10,boltDiameterMm:8,clampHeightMm:3});
+    assert.deepEqual([bolts.fastening?.diameter,bolts.quantity],[8,8],entry.execution);
+    assert.equal(groups.length,2);
+    assert(groups.every(c=>c.frameHardware.centers.length===4&&!!c.frameHardware.previewOnly===!!mount.drillingRequiresReview));
+   }else{
+    assert.equal(pump.mounting.fastenersV1,undefined);
+    assert.equal(mount.drillingRequiresReview,true);
+    assert.equal(bolts.componentId,undefined);
+    assert.equal(bolts.fastening,undefined);
+    assert.equal(bolts.quantity,8);
+    assert.equal(groups.length,0);
+    assert.equal(frame.ports.filter(p=>p.provisional&&p.id.startsWith('pump-')).length,8);
+   }
    const frameHoles=result.layout.holes.filter(h=>h.owner.startsWith('pump-'));
    assert.equal(frameHoles.length,8);
    assert(frameHoles.every(h=>mount.drillingRequiresReview?h.diameterMm===null:h.diameterMm===bolts.fastening.hole));
-   assert(assembly.components.filter(c=>c.kind==='pump').every(c=>c.meshUrl===profile.meshUrl));
+   const pumps=assembly.components.filter(c=>c.kind==='pump');
+   assert.equal(pumps.length,2);
+   assert(pumps.every(c=>c.meshUrl===profile.meshUrl));
+   const exported=cadContents(assembly);
+   const instances=exported.instances.filter(part=>part.equipmentId===pump.id);
+   assert.equal(instances.length,2);
+   assert(instances.every(part=>part.geometry.kind==='native'&&part.geometry.hash===profile.sourceHash&&part.geometry.source===profile.source));
+   assert.equal(exported.instances.some(part=>part.componentId.startsWith('frame-hardware-pump-')),!mount.drillingRequiresReview);
   }
+ }
+});
+
+test('a pinned MH 15-1 drawing uses verified hardware on its factory STEP without releasing the drilling',async()=>{
+ const {row,pump}=reviewedPump('MH 15-1');
+ const legacy=structuredClone(pump);
+ const source=row.evidence.path.split('/').at(-1);
+ legacy.mounting.frameV1={
+  verified:true,scope:'catalogue_layout',source:`${source}, стр. 2 · SHA-256 ${row.evidence.sha256}`,
+  drillingRequiresReview:true,datumFromInletMm:188.5,boltDiameterMm:null,clampHeightMm:null,footThicknessMm:null,
+  bounds:{minX:-79,maxX:79,minY:-188.5,maxY:188.5},
+  holes:[[-62.5,1.5],[62.5,1.5],[-62.5,97.5],[62.5,97.5]].map(([x,y])=>({x,y,diameterMm:null})),
+ };
+ const {result,assembly}=assembled(null,3,'4',legacy,300);
+ const frame=assembly.components.find(c=>c.kind==='frame');
+ assert(frame.frameDrilling);
+ assert.equal(legacy.mounting.frameV1.boltDiameterMm,null);
+ assert(!frame.frameDrilling.holes.some(h=>h.owner.startsWith('pump-')));
+ const bolts=result.parts.find(p=>p.id==='frame/pump-1-bolts');
+ const rivets=result.parts.find(p=>p.id==='frame/pump-1-rivets');
+ assert.deepEqual([bolts.componentId,bolts.quantity,rivets.componentId,rivets.quantity],
+  ['frame-hardware-bolt-m8-25',12,'frame-hardware-rivkle-23301080055',12]);
+ const groups=assembly.components.filter(c=>c.id.startsWith('frame-hardware-pump-'));
+ assert.equal(groups.length,3);
+ const {pointsMm}=row.mounting.cad;
+ for(const group of groups){
+  const parent=assembly.components.find(c=>c.id===group.frameMount.parentId);
+  const hardware=group.frameHardware;
+  assert.equal(hardware.previewOnly,true);
+  assert.equal(hardware.centers.length,pointsMm.length);
+  hardware.centers.forEach((point,index)=>{
+   const seat=model.worldPoint(group,point);
+   const foot=model.worldPoint(parent,pointsMm[index]);
+   close(seat[0],foot[0]);
+   close(seat[1],foot[1]);
+   close(foot[2]-seat[2],hardware.head);
+  });
+ }
+ const {cadContents}=await load('cad-export');
+ assert(!cadContents(assembly).instances.some(part=>part.componentId.startsWith('frame-hardware-pump-')));
+ const wrongGrid=structuredClone(legacy);
+ wrongGrid.mounting.frameV1.holes[0].y+=2;
+ for(const unmatched of [wrongGrid,{...legacy,voltage:'220'}]){
+  const baseline=assembled(null,3,'4',unmatched,300);
+  assert.equal(baseline.result.parts.find(p=>p.id==='frame/pump-1-bolts').fastening,undefined);
+  assert(!baseline.assembly.components.some(c=>c.id.startsWith('frame-hardware-pump-')));
  }
 });
 

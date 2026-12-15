@@ -55,6 +55,32 @@ test("ball-valve exception preserves explicit PN and connection constraints", ()
   assert.equal(select(items, "ball", 25, "flanged", 16, "blue", "aisi304"), null);
 });
 
+test("selection and geometry share the exact LD article and reject incompatible variants", async () => {
+  const {lineGeometry}=await loadTs(new URL("../app/line-geometry-catalog.ts",import.meta.url));
+  const stock=items.find(item=>item.id==="шаровые-краны-001-r0197");
+  const field=(label,value)=>({column:label,headerPath:[label],value});
+  const item={...stock,id:"priced-ld-valve",fields:[field("DN",40),field("Артикул","LD 47.301.40.0"),field("PN",40),field("Производитель","LD Pride")]};
+  const choose=(candidate,pn=25)=>select([candidate],"ball",40,"threaded",pn,"blue","st20");
+  const geometry=candidate=>lineGeometry(candidate,{parts:[],version:"test"},{flanges:{},models:{}});
+  assert.equal(choose(item).item,item);
+  assert.equal(choose(item).rating,25);
+  assert.equal(choose(item,40),null);
+  assert.deepEqual(geometry(item).cadSource,geometry(stock).cadSource);
+  assert.equal(geometry(item).equipmentId,item.id);
+  const alternateCode={...item,fields:item.fields.map(f=>f.column==="Артикул"?{...f,value:"LD Pride 47.40.В-В.Р"}:f)};
+  assert.equal(choose(alternateCode).item,alternateCode);
+  for(const invalid of [
+    {...item,fields:item.fields.map(f=>f.column==="Производитель"?{...f,value:"Другой производитель"}:f)},
+    {...item,fields:item.fields.map(f=>f.column==="Артикул"?{...f,value:"47.40.В-Н.Р"}:f)},
+    {...item,fields:[...item.fields,field("Резьбовое соединение","НР/ВР")]},
+    {...item,fields:[...item.fields,field("Управление","Бабочка")]},
+    {...stock,fields:stock.fields.map(f=>f.headerPath.includes("DN")?{...f,value:"DN32"}:f)},
+  ]){
+    assert.equal(choose(invalid),null);
+    assert.equal(geometry(invalid).cadSource,undefined);
+  }
+});
+
 test("butterfly and check valve selection retain colour and material rules", () => {
   const butterfly = select(items, "butterfly", 50, "flanged", 16, "red", "aisi304");
   assert.match(butterfly.item.family, /Красный/);
@@ -66,9 +92,26 @@ test("butterfly and check valve selection retain colour and material rules", () 
 test("threaded check valve selects a brass core at the required pressure", () => {
   const selectCheck = (dn, pn, source = items) => select(source, "check", dn, "threaded", pn, "blue", "aisi304");
   assert.equal(selectCheck(40, 10).item.id, "обратные-клапаны-004-r0187");
-  assert.equal(selectCheck(40, 16).item.id, "suction-table:check-valtec-40");
-  assert.equal(selectCheck(25, 25).item.id, "suction-table:check-valtec-25");
+  for (const [dn, pn] of [[25, 16], [25, 25], [32, 16], [40, 16]]) {
+    const choice = selectCheck(dn, pn);
+    assert.equal(choice.item.id, `suction-table:check-library-${dn}-pn${pn}`);
+    assert.equal(choice.rating, pn);
+    assert.equal(choice.price, null);
+  }
+  assert.equal(selectCheck(50, 16).item.id, "suction-table:check-valtec-50");
   assert.equal(selectCheck(40, 25), null);
   const compatible = selectCheck(40, 16).item;
   assert.equal(selectCheck(40, 16, [{ ...compatible, family: "Клапан обратный латунный с пластиковым сердечником" }]), null);
+});
+
+test("DENDOR 010C selects the small-size library row and respects PN for Cyrillic series IDs", () => {
+  for (const [dn, pn] of [[32, 16], [40, 10]]) {
+    const choice = select(items, "check", dn, "flanged", pn, "blue", "st20");
+    assert.equal(choice.item.id, `suction-table:check-010c-${dn}`);
+    assert.equal(choice.price, null);
+    const row = specItem(choice, "check", { connection: "flanged", pn, color: "blue", title: "Контур", totalPumpCount: 1 }, dn, "discharge", "04.11", "primaryCheckValve", "st20");
+    assert.equal(row.status, "clarify");
+    assert.match(row.details, new RegExp(`соединение PN${pn}`));
+  }
+  assert.equal(select(items, "check", 65, "flanged", 25, "blue", "st20"), null);
 });

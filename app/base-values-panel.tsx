@@ -1,7 +1,7 @@
 "use client";
 import { useAppNavigationGuard } from "./app-navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BASE_LABELS, BASE_SECTIONS, baseEqual, splitBaseVelocity, validateBaseValues, type BaseSection, type BasePublication, type SplitBaseValues, type VelocityRule } from "./base-values";
+import { BASE_LABELS, BASE_SECTIONS, FLANGE_FACE_TO_PIPE_END_LABEL, LEGACY_FLANGE_FACE_TO_PIPE_END_MM, baseEqual, splitBaseVelocity, validateBaseValues, type BaseSection, type BasePublication, type SplitBaseValues, type VelocityRule } from "./base-values";
 import { CABINET_SIZES, cabinetSizeLabel, parseCabinetSize, type CabinetSize } from "./control-cabinet-dimensions";
 import { frameBaseValues } from "./frame-base-values";
 import { conduitForSection, electricalBaseValues, type ElectricalBaseValues } from "./electrical-base-values";
@@ -34,10 +34,15 @@ const fieldLabels:Record<string,string>={electrical:"Сборочный комп
 const velocityLabels = { collectors: "Коллекторы", valves: "Арматура" } as const;
 const displayPath=(path:string)=>path.split(".").map((part,i)=>{
   if (part === "dn" && path.startsWith("preferences.electrical.")) return "Гофра, DN";
+  if (part === "flangeFaceToPipeEndMm") return FLANGE_FACE_TO_PIPE_END_LABEL;
   return i===0?BASE_LABELS[part as BaseSection]??part:/^\d+$/.test(part)?`Строка ${Number(part)+1}`:velocityLabels[part as keyof typeof velocityLabels]??fieldLabels[part]??part;
 }).join(" · ");
-const diffUnit=(path:string)=>/pricePerEnd/.test(path)?"₽/конец":/collectorNipples/.test(path)?(/lengthMm|threadPitchMm|threadLengthMm/.test(path)?"мм":/quantity/.test(path)?"шт.":""):/usdRate|cnyRate/.test(path)?"₽/ед.":/discounts/.test(path)?"%":/pricePerMeter|welding\.(aisi304|st20)/.test(path)?"₽/м":/radius|\.spacing$|hoseLengthMm|verticalMinClearGapMm/.test(path)?"мм":/\.limit$/.test(path)?"м/с":/powerMin|powerMax/.test(path)?"кВт":/nominalFlow/.test(path)?"м³/ч":"";
+const diffUnit=(path:string)=>/pricePerEnd/.test(path)?"₽/конец":/collectorNipples/.test(path)?(/lengthMm|threadPitchMm|threadLengthMm/.test(path)?"мм":/quantity/.test(path)?"шт.":""):/usdRate|cnyRate/.test(path)?"₽/ед.":/discounts/.test(path)?"%":/pricePerMeter|welding\.(aisi304|st20)/.test(path)?"₽/м":/radius|\.spacing$|hoseLengthMm|verticalMinClearGapMm|flangeFaceToPipeEndMm/.test(path)?"мм":/\.limit$/.test(path)?"м/с":/powerMin|powerMax/.test(path)?"кВт":/nominalFlow/.test(path)?"м³/ч":"";
 function diffRows(before:unknown,after:unknown,path=""):Array<{path:string;before:string;after:string}> {
+  if (path === "preferences.flangeFaceToPipeEndMm") {
+    if (before === undefined) before = LEGACY_FLANGE_FACE_TO_PIPE_END_MM;
+    if (after === undefined) after = LEGACY_FLANGE_FACE_TO_PIPE_END_MM;
+  }
   if(baseEqual(before,after))return [];
   if(path==="preferences.electrical" && (before===undefined || after===undefined))
     return diffRows(before ?? electricalBaseValues(), after ?? electricalBaseValues(), path);
@@ -131,7 +136,15 @@ export function BaseValuesPanel({actor,onBack}:{actor:AccountUser;onBack:()=>voi
         {key:"verticalTankChannelGapMm",label:"Минимальный просвет между швеллерами насоса и бака, мм",type:"number",min:0,max:10000,step:1},
       ]} onChange={(_i,key,value)=>patch(d=>{d.preferences.frame={...d.preferences.frame,[key]:value};})}/>
     </section>}
-    {section==="collectorNipples"&&<CollectorSettingsEditor value={draft.preferences.collectorNipples} onChange={value=>patch(d=>{d.preferences.collectorNipples=value;})}/>}
+    {section==="collectorNipples"&&<>
+      <section aria-label="Посадка приварных фланцев">
+        <h2>Посадка приварных фланцев</h2>
+        <EditTable rows={[{ flangeFaceToPipeEndMm: draft.preferences.flangeFaceToPipeEndMm === undefined ? LEGACY_FLANGE_FACE_TO_PIPE_END_MM : draft.preferences.flangeFaceToPipeEndMm }]} columns={[
+          {key:"flangeFaceToPipeEndMm",label:FLANGE_FACE_TO_PIPE_END_LABEL+", мм",type:"number",min:0,max:1000},
+        ]} onChange={(_i,key,value)=>patch(d=>Object.assign(d.preferences,{[key]:value}))}/>
+      </section>
+      <CollectorSettingsEditor value={draft.preferences.collectorNipples} onChange={value=>patch(d=>{d.preferences.collectorNipples=value;})}/>
+    </>}
     {section==="threadCutting"&&<section><h2>Нарезка наружной трубной резьбы</h2><p>DN15–50, до 2″. Цена за один конец трубы; два конца оплачиваются дважды. Для покупной готовой резьбовой детали эта работа повторно не добавляется. Тариф не подтверждает возможность нарезки на выбранной стенке и допустимое давление.</p><p>Для нержавейки найден общий минимум «от 600 ₽», без разбивки по DN. Он сохранён отдельными строками для последующего уточнения. Значения публикуются и обновляются в проектах вместе с разделом «Сварка».</p>{!draft.welding.threadCutting?<button className="button" onClick={()=>patch(d=>{d.welding.threadCutting=researchedThreadCuttingRates();})}>Заполнить по прайсам от 29.10.2026</button>:<EditTable rows={draft.welding.threadCutting.filter(matches).map(r=>({...r,materialLabel:r.material==="aisi304"?"AISI304":"Ст20"})) as unknown as Row[]} columns={[{key:"materialLabel",label:"Материал",readOnly:true},{key:"dn",label:"DN",readOnly:true},{key:"thread",label:"Резьба",readOnly:true},{key:"pricePerEnd",label:"Цена, ₽/конец",type:"number",nullable:true,min:.01},{key:"priceKind",label:"Основание цены",options:["listed","from","confirmed","missing"]},{key:"date",label:"Дата проверки",type:"date"},{key:"source",label:"Источник",type:"textarea"},{key:"note",label:"Условия",type:"textarea"}]} onChange={(i,k,v)=>{const row=draft.welding.threadCutting!.filter(matches)[i];patch(d=>Object.assign(d.welding.threadCutting!.find(r=>r.id===row.id)!,{[k]:v}));}}/>}</section>}
     {section==="welding"&&<section><h2>Сварка</h2><p>Тариф за метр сварного шва. Применяется один раз к суммарной длине швов коллекторов и вставок.</p><EditTable rows={[draft.welding]} columns={[{key:"aisi304",label:"AISI304, ₽/м",type:"number",min:.01},{key:"st20",label:"Ст20, ₽/м",type:"number",min:.01},{key:"date",label:"Дата",type:"date"},{key:"note",label:"Примечание",type:"textarea"}]} onChange={(_i,k,v)=>patch(d=>Object.assign(d.welding,{[k]:v}))}/></section>}
     {section==="velocity"&&<section><h2>Скорости потока</h2><p>Границы DN включены. Пустая верхняя граница распространяет предел на все большие DN.</p>

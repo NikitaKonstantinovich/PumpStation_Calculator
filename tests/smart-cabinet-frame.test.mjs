@@ -12,13 +12,45 @@ const {fitVerticalCabinet}=await load('frame-calculation/vertical-channel-cabine
 const {calculateChannelFrame}=await load('frame-calculation/channel');
 const {channelFasteners}=await load('frame-calculation/channel-fasteners');
 const {channelFrameParts}=await load('frame-calculation/channel-project');
-const {finishFrame}=await load('frame-calculation/project');
+const {finishFrame,frameParts,selectFrameVariant}=await load('frame-calculation/project');
 const {layoutFrame}=await load('frame-calculation/layout');
 const {DEFAULT_FRAME_RULES}=await load('frame-calculation/types');
 const imported=await json('data/frame-fasteners-import.json');
 const components=[...new Map([...resources.components.items,...imported.items].map(i=>[i.id,i])).values()];
 const size=width=>({widthMm:width,heightMm:width,depthMm:200});
 const smartID='SMART-2-1,6-2,2';
+
+test('the specification totals two 850 mm cabinet profiles on bent and channel frames',async()=>{
+ const {coreSpecificationLineTotal}=await load('specification-readiness');
+ const {rows}=await json('data/horizontal-pump-installation-reviewed.json');
+ const mounting=rows.find(row=>row.designation==='EDH20-20'&&row.manufacturer==='Aquastrong').mounting;
+ const station={id:'pump',name:'EDH20-20',type:'horizontal_multistage',count:3,circuit:1,massKg:30,spacingMm:425,mounting};
+ const layout=layoutFrame([station],600,null,DEFAULT_FRAME_RULES,false,size(400));
+ assert.equal(layout.cabinetMount.profileLengthMm,850);
+ const work={resources,next:{entities:{'station-settings':{stationType:'smart'},'station-spec':{items:[]}}}};
+ const bent={work,pumps:[station],components,thicknessMm:4,result:{layout,rules:DEFAULT_FRAME_RULES,issues:[]}};
+ const built=finishFrame(frameParts(selectFrameVariant(bent)));
+ const matches=built.next.entities['station-spec'].items.filter(row=>row.assemblyRole==='frame/profile');
+ assert.equal(matches.length,1);
+ const [row]=matches;
+ assert.match(row.name,/40×40×20, L=850 мм/);
+ assert.equal(row.quantity,2);assert.equal(row.unit,'шт.');assert.equal(row.price,399.33);
+ assert.equal(coreSpecificationLineTotal(row),798.66);
+ assert(!built.frameResult.issues.some(issue=>issue.message.includes(row.name)&&/нет каталожных данных цены/.test(issue.message)));
+
+ const cabinet=channelCabinetForWidth(smartID,400,400,200,true);
+ const fitted=fitVerticalCabinet(cabinet,[0,800]);
+ const channel=calculateChannelFrame([pump],{...inputs,cabinet:fitted.cabinet.data});
+ assert.equal(channel.geometry.cabinetAdapter.widthMm,850);
+ const result=finishFrame(channelFrameParts({work,pumps:[],components,result:{channel,issues:[]}}));
+ const specification=result.next.entities['station-spec'].items;
+ const frame=specification.find(item=>item.option==='frame');
+ const profiles=frame.frameAssembly.parts.filter(part=>part.name===row.name);
+ assert.equal(profiles.length,1);assert.equal(profiles[0].quantity,2);assert.equal(profiles[0].unitPriceRub,399.33);
+ const withoutProfiles={...frame,frameAssembly:{...frame.frameAssembly,parts:frame.frameAssembly.parts.filter(part=>part.name!==row.name)}};
+ assert.equal(Math.round((coreSpecificationLineTotal(frame)-coreSpecificationLineTotal(withoutProfiles))*100),79866);
+ assert(!specification.some(item=>item.assemblyRole==='frame/profile'));
+});
 
 test('only the selected SMART cabinet and matching IEK enclosure get a documented rear mounting pattern',()=>{
  const make=(id,stationType='smart',catalog,explicit=size(400))=>({

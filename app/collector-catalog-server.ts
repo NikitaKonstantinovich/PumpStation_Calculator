@@ -1,3 +1,5 @@
+import { readFasteners } from "./fastener-cards-server";
+import { replaceFasteners } from "./fastener-cards";
 import { db } from "./auth-server";
 import { makeCollectorCatalog, type BindingCatalog } from "./collector-catalog";
 import type { CollectorCatalog } from "./collector-calculations";
@@ -57,7 +59,7 @@ async function readCollectorCatalog(database: Database): Promise<CollectorCatalo
     byId.get(field.componentId)?.fields.push({ column: field.column, headerPath: JSON.parse(field.headerPath), value: field.numericValue ?? field.textValue });
   }
   for (const price of prices.results ?? []) byId.get(price.componentId)?.prices.push(price);
-  const data: BindingCatalog = { source: active, items: [...byId.values()] };
+  const data: BindingCatalog = { source: active, items: replaceFasteners([...byId.values()], await readFasteners()), fastenerCardsApplied:true };
   const result = makeCollectorCatalog(data);
   // Reference dimensions belong to the workbook revision, not to a price row.
   const shipped = importedCatalog as CollectorCatalog & { sourceSha256?: string };

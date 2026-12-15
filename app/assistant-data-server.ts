@@ -8,6 +8,8 @@ import { readManualPumps } from "./manual-pump-server";
 import { mergePumpCatalog } from "./pump-catalog-client";
 import { pumpCardPhysicalData } from "./pump-card-data";
 import { currentInsertSource } from "./component-insert-catalog-server";
+import { readThreadedUnions } from "./threaded-unions-server";
+import { isReplacedBindingItem } from "./threaded-union-card";
 import { searchProductAlgorithms } from "./assistant-algorithms-server";
 import { searchProgramDocumentation } from "./assistant-knowledge-server";
 import { assistantInputKeys, assistantProductPins, assistantProjectSnapshot } from "./assistant-project";
@@ -175,7 +177,10 @@ export function createAssistantDataTools(access: AssistantDataAccess) {
     if (catalog === "components" || catalog === "project_components") {
       const terms = query.split(/\s+/).map(normalize).filter(Boolean);
       const getSource = async () => {
-        if (catalog === "components") return { ...await currentInsertSource(), origin: "Действующий импорт комплектующих D1" };
+        if (catalog === "components") {
+          const [binding, unions] = await Promise.all([currentInsertSource(), readThreadedUnions()]);
+          return { ...binding, items: [...binding.items.filter(item => !isReplacedBindingItem(item)), ...unions], origin: "Действующий каталог комплектующих D1" };
+        }
         if (access.profile !== "full") throw new DataError("Снимок комплектации продукта доступен в full.");
         const { product, applied } = await project(), pin = product?.sourceVersions.station_catalog;
         if (!pin) throw new DataError("Справочники комплектации не закреплены за этим продуктом.");

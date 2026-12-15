@@ -13,6 +13,7 @@ import type { DnEntity, InputEntity, ProjectConfig, SettingsEntity, ValveConnect
 import type { Pump } from "../pump-catalog";
 import { pumpPortField, type PumpPortData, type PumpPortOverride } from "../pump-ports";
 import { pumpThreadDn } from "../pump-thread-size";
+import { crvCatalogPort } from "../crv-connections";
 import type { CatalogItem } from "./catalog-schema";
 import type { ParameterBinding, ToolContext, Values, View } from "./schema";
 import type { DnCircuit, DnContext, DnResult, DnSpeed, StationCollectorDns } from "./dn-nodes";
@@ -56,6 +57,8 @@ export function dnSelectedPump(value: unknown, selection: unknown, context: Tool
 /** Read the pinned source. Thread sizes supply a nominal DN only for threaded ports. */
 export function dnSourcePort(pump: Pump | undefined, side: "inlet" | "outlet", selectedConnection?: ValveConnection | null): PumpPortData | null {
   if (!pump) return null;
+  const crv=crvCatalogPort(pump.id,side,pump);
+  if(crv && (selectedConnection===undefined || selectedConnection===crv.connection))return crv;
   const p = record(pump[side]), connectionType = String(p.type ?? p.connection_type ?? p.connection ?? "").toLowerCase();
   const limits = [p.maxPressure,p.max_working_pressure_bar,p.pn_nominal_bar,Number(String(p.pressure_class ?? "").replace(/^PN\s*/i, ""))].filter(positive);
   const pressure = limits.length ? Math.min(...limits) : null;

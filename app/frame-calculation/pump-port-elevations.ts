@@ -3,20 +3,18 @@ import type { CollectorCardState, CollectorsEntity } from "../collector-project"
 import type { ComponentsDatabase } from "../component-database-types";
 import type { InputEntity, ModelEntity, ProjectConfig, SettingsEntity, SpecEntity } from "../project-config";
 import type { Pump } from "../pump-catalog";
-import { resolvePumpSpatial } from "../model-editor/pump-spatial";
+import { resolvePumpSpatial, resolveStationPumpLayout } from "../model-editor/pump-spatial";
 import { preparedPumpCadModel } from "../model-editor/prepared-pump-cad";
 import { cdm15_6CadProfile } from "../model-editor/cdm15-6-cad";
-import { crvPreparedProfile } from "../model-editor/crv-mounting";
-import { onisMvCadProfile } from "../model-editor/onis-mv-cad";
+import { crvPreparedProfile, isCrv } from "../model-editor/crv-mounting";
 import { positive, type Mounting } from "./types";
 
 type Heights = Partial<Record<CollectorType, number>>;
 
 /** Heights of real horizontal nozzle axes above the supporting face, in millimetres. */
 export function pumpPortElevations(pump: Pump, mounting?: Pick<Mounting,"foundationPlate"> | null): Heights {
-  const profile = crvPreparedProfile(pump) ?? cdm15_6CadProfile(pump) ??
-    onisMvCadProfile(pump) ?? preparedPumpCadModel(pump)?.profile;
-  const spatial = resolvePumpSpatial(pump, profile);
+  const profile = crvPreparedProfile(pump) ?? cdm15_6CadProfile(pump) ?? preparedPumpCadModel(pump)?.profile;
+  const spatial = isCrv(pump) ? resolveStationPumpLayout(pump,profile) : resolvePumpSpatial(pump, profile);
   const drawing = profile && !spatial.ports.some(p => p.id === "inlet" || p.id === "outlet") ? resolvePumpSpatial(pump) : spatial;
   const result: Heights = {};
   for (const [side, id] of [["suction", "inlet"], ["discharge", "outlet"]] as const) {

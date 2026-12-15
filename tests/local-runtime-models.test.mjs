@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,resolve,join} from 'node:path';
-import {loadRuntimeModelAssets,runtimeModelAssets,syncRuntimeModelAssets} from '../scripts/local-runtime-models.mjs';
+import {loadRuntimeModelAssets,runtimeModelAssets,syncRuntimeModelAssets,verifyRuntimeModelAssets} from '../scripts/local-runtime-models.mjs';
 import {localModelAssets} from '../scripts/local-model-assets.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const asset=bytes=>({sourceHash:'a'.repeat(64),meshHash:hash(bytes),meshUrl:`/model-assets/model-${'a'.repeat(64)}-v1.stl`});
@@ -38,9 +38,33 @@ test('checksum failures reject startup without overwriting existing published ge
   assert.equal(await readFile(join(f.library,name),'utf8'),'existing geometry');
 });
 
+test('a clean checkout can verify installed factory meshes by their published checksums',async t=>{
+  const {library}=await fixture(t);
+  const prior=process.env.PROJECT_MODEL_LIBRARY;
+  process.env.PROJECT_MODEL_LIBRARY=library;
+  t.after(()=>{if(prior===undefined)delete process.env.PROJECT_MODEL_LIBRARY;else process.env.PROJECT_MODEL_LIBRARY=prior;});
+  const assets=runtimeModelAssets([asset('installed mesh')]);
+  const target=join(library,assets[0].name);
+  await writeFile(target,'installed mesh');
+  await verifyRuntimeModelAssets(assets);
+  await writeFile(target,'wrong mesh');
+  await assert.rejects(verifyRuntimeModelAssets(assets),/source checksum/);
+});
+
+test('the full release includes the checked meshes for all 37 ONIS MH models',async()=>{
+  const models=async file=>JSON.parse(await readFile(new URL('../data/'+file,import.meta.url),'utf8')).models;
+  const pumps={...await models('prepared-pump-cad-models.json'),...await models('onis-mh-factory-models.json')};
+  const mh=Object.values(pumps).filter(pump=>pump.manufacturer==='ONIS'&&pump.series==='MH');
+  const assets=new Map((await loadRuntimeModelAssets()).map(asset=>[asset.name,asset.meshHash]));
+  assert.equal(mh.length,37);
+  for(const {profile} of mh)assert.equal(assets.get(profile.meshUrl.split('/').pop()),profile.meshHash);
+});
+
 test('threaded mounts and all stamped flanges are checksum-pinned and stream unchanged',async t=>{
   const mounts=JSON.parse(await readFile(new URL('../data/threaded-line-mounts.json',import.meta.url),'utf8'));
-  const mounted=mounts.filter(row=>row.meshHash);
+  const mounted=mounts.filter(row=>row.meshHash).flatMap(row=>row.previousGeometry
+    ? [row,{meshHash:row.previousGeometry.sourceHash,stlSha256:row.previousGeometry.stlSha256}]
+    : [row]);
   const names=new Set(mounted.map(row=>`model-${row.meshHash}-v1.stl`));
   assert.ok(names.size>0);
   const earlier=await loadRuntimeModelAssets({includeThreaded:false});
@@ -63,6 +87,15 @@ test('threaded mounts and all stamped flanges are checksum-pinned and stream unc
   const stamped=JSON.parse(await readFile(new URL('../data/stamped-loose-flanges.json',import.meta.url),'utf8'));
   for(const part of Object.values(stamped.parts)){
     const name=`stamped-${part.sourceHash}.stl`;
+    assert.equal(assets.find(asset=>asset.name===name)?.meshHash,part.meshHash);
+    const response=await serve(new Request('http://local'+part.meshUrl));
+    assert.equal(response.status,200);
+    assert.equal(hash(Buffer.from(await response.arrayBuffer())),part.meshHash);
+  }
+  const checkValves=JSON.parse(await readFile(new URL('../data/check-valve-models.json',import.meta.url),'utf8'));
+  const supplierValves=JSON.parse(await readFile(new URL('../data/line-valve-models.json',import.meta.url),'utf8'));
+  for(const part of [...checkValves.rows,...supplierValves.rows.filter(row=>row.series==='010C')]){
+    const name=part.meshUrl.split('/').pop();
     assert.equal(assets.find(asset=>asset.name===name)?.meshHash,part.meshHash);
     const response=await serve(new Request('http://local'+part.meshUrl));
     assert.equal(response.status,200);

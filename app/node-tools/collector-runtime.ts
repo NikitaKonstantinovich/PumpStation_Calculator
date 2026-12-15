@@ -1,14 +1,12 @@
 import { collectorCalculationDate, collectorCatalogCurrent, collectorDateValidity, matchesCollectorPricingConfiguration } from "../collector-validity";
 import type { Step } from "../engineering/engine";
 import { withEvaluationProgram } from "../engineering/runtime";
-import { coreCalculateCollector, collectorCode, collectorFlow, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, currentCollectorLengthRule, matchesCollectorConfiguration, type CollectorCatalog } from "../collector-calculations";
+import { coreCalculateCollector, collectorCode, collectorFabricationIdentity, collectorFlow, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, currentCollectorLengthRule, matchesCollectorConfiguration, type CollectorCatalog } from "../collector-calculations";
 import { collectorSourceFingerprint, coreCollectorRecommendation, coreResolveCollector, createCollectors, normalizeCollectors, syncCollectorSpec, type CollectorCardState, type CollectorsEntity } from "../collector-project";
 import { collectorSpacingConfirmed } from "../collector-spacing";
 import { baseConfigurationIdentity } from "../base-values";
-import { collectorInstrumentPortIdentity } from "../hydraulic-port-ledger";
 import { pressureChecksEnabled } from "../pressure-check-policy";
 import type { DnEntity, ProjectConfig, SettingsEntity } from "../project-config";
-import type { CollectorConfiguration } from "../collector-calculations";
 import type { Pump } from "../pump-catalog";
 import type { CollectorDiameters } from "../dn-defaults";
 import { canEditAllSettings } from "../user-types";
@@ -23,7 +21,6 @@ const finite = (value: unknown): value is number => typeof value === "number" &&
 const issue = (step: Step, message: string, key = ""): Diagnostic => ({ key, node: step.id, message, severity: "warning" });
 const empty = (issues: Diagnostic[] = []): CollectorNodeResult => ({ project: null, pumps: [], entity: createCollectors(), catalog: null, issues });
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, child) => child && typeof child === "object" && !Array.isArray(child) ? Object.fromEntries(Object.entries(child).sort(([a], [b]) => a.localeCompare(b))) : child);
-const physicalIdentity = (c: CollectorConfiguration): string => canonical({ type: c.type, sectionBreaks: c.sectionBreaks ?? 0, dn: c.dn, pn: c.pn, material: c.material, connection: c.connection, eccentric: c.eccentric, circuits: [c.primary, c.secondary].filter(Boolean).map(v => ({ dn: v!.dn, pn: v!.pn, connection: v!.connection, spacing: v!.spacing, count: (v!.working ?? 0) + (v!.reserve ?? 0) })), ports: c.instrumentPorts === undefined ? "legacy" : collectorInstrumentPortIdentity(c.instrumentPorts) });
 function source(value: unknown): { project: ProjectConfig; pumps: Pump[]; issues: Diagnostic[]; spacing?: import("./dn-nodes").DnResult["spacing"]; sharedDn?: CollectorDiameters } | null {
   const v = object(value), project = v.project as ProjectConfig | undefined;
   if (v.context && object(v.context).status !== "ready") return null;
@@ -79,7 +76,7 @@ function resolve(step: Step, values: Values): CollectorNodeResult {
     const calculation = previous.calculation;
     const errors = [...new Set([...configurationWarnings(configuration), ...collectorBranchDiameterErrors(configuration, currentCatalog)])];
     const saved = previous.database;
-    const sameRecord = saved && saved.code === code && physicalIdentity(saved.configuration) === physicalIdentity(configuration);
+    const sameRecord = saved && saved.code === code && collectorFabricationIdentity(saved.configuration) === collectorFabricationIdentity(configuration);
     const designFlow = collectorFlow(configuration).flow;
     const databaseValid = sameRecord && currentCollectorLengthRule(saved.calculation, configuration) && saved.calculation.complete && saved.calculation.flow === designFlow;
     const matchesSaved = saved && collectorDateValidity(saved.priceUpdatedAt) === "current" ? matchesCollectorPricingConfiguration : matchesCollectorConfiguration;

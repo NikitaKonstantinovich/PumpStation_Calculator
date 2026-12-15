@@ -4,6 +4,7 @@ import pumpMounts from "../data/end-suction-flange-mounts.json";
 import mounts from "../data/flange-cad-mounts.json";
 import type { AssemblyComponent } from "./suction-catalog";
 import { vibrationExecution } from "./vibration-dimensions";
+import { mblPumpDrilling } from "./model-editor/onis-mbl-flanges";
 
 type Mount = { holes: number[][]; face: number[]; holeDiameter: number; holeKind: string; source: string };
 export type Drilling = { holes: number; circle: number; diameter: number; source: string };
@@ -17,7 +18,7 @@ function drilling(m?: Mount): Drilling | undefined {
 export function pumpVibrationDrilling(id: string | undefined, side: "inlet" | "outlet") {
   const hash = models[id ?? ""]?.profile.sourceHash;
   return drilling((pumpMounts as Record<string,Record<string,Mount>>)[hash]?.[side] ??
-    (mounts.models as Record<string,Record<string,Mount>>)[hash]?.[side]);
+    (mounts.models as Record<string,Record<string,Mount>>)[hash]?.[side]) ?? (id ? mblPumpDrilling(id,side) : undefined);
 }
 export function vibrationDrilling(item: AssemblyComponent, pn: number) {
   const execution = vibrationExecution(item,pn);

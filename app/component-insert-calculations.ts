@@ -71,7 +71,7 @@ export type InsertEngineering = {
   collarSelections?: InsertCollarSelection[];
   collarAssembly?: InsertCollarAssembly;
   weldOuterDiameterTolerance?: { exclusiveLimitMm: number; source: string };
-  flangeAssembly?: { faceOffsetMm: number; clearanceFactor: number; fastenerModels: string[]; source: string };
+  flangeAssembly?: { faceOffsetMm: number; pipeFaceOffsetMm?: number; clearanceFactor: number; fastenerModels: string[]; source: string };
   /** Legacy input retained for compatibility; pump reducers never use this rule. */
   reducerExtension?: { side: "left"; weldFactor: number; weldGapMm: number; source: string; wallMismatchAllowance?: InsertWallMismatchAllowance };
   flangeBoring?: FlangeBoringPolicy;
@@ -83,6 +83,14 @@ export type InsertEngineering = {
 export type InsertSensorPlug = { id: string; name: string; dn: number; pn: number | null; threadGender: "male" | "female" | null; physicalIdentity: string | null; price: number | null; source: string };
 export type InsertStandardBolt = { id: string; diameterMm: number; lengthMm: number; source: string };
 export type InsertCatalog = { weldRates?: {aisi304:number;st20:number}; version: string; parts: InsertPart[]; nominalDns: number[]; materials: InsertMaterial[]; engineering: InsertEngineering; issues: string[]; sensorPlugs?: InsertSensorPlug[]; standardBolts?: InsertStandardBolt[]; valveReferences?: InsertValveReference[]; paintingRates?: InsertPaintingRate[]; flangeBoringRates?: FlangeBoringRate[] };
+export function applyInsertPipeFlangeOffset(catalog: InsertCatalog, offsetMm: number): InsertCatalog {
+  const { flangeAssembly } = catalog.engineering;
+  if (!flangeAssembly || offsetMm === (flangeAssembly.pipeFaceOffsetMm ?? flangeAssembly.faceOffsetMm)) return catalog;
+  return {
+    ...catalog, version: `${catalog.version}:pipe-flange-face:${offsetMm}`,
+    engineering: { ...catalog.engineering, flangeAssembly: { ...flangeAssembly, pipeFaceOffsetMm: offsetMm } },
+  };
+}
 export type InsertBomItem = { role: string; componentId: string | null; kind: InsertPartKind | "plug" | "welding" | "painting" | "machining"; name: string; quantity: number | null; unit: "м" | "шт."; unitPrice: number | null; cost: number | null; source: string | null };
 export type InsertDimension = { name: string; value: number | null; unit: "мм" | "бар" | "°C"; source: string | null };
 export type InsertWeld = { role: string; name: string; count: number; factor: number | null; diameterMm: number | null; lengthMm: number | null; cost: number | null; source: string; acceptedDiameterDifferenceMm?: number };
@@ -169,10 +177,12 @@ export function parseInsertRequest(value: unknown): InsertRequest {
 
 export function insertCatalogMetadata(catalog: InsertCatalog) {
   const engineeringIssues = [...catalog.issues];
+  const flangeAssembly = catalog.engineering.flangeAssembly;
+  const pipeFlangeOffsetMm = flangeAssembly?.pipeFaceOffsetMm ?? flangeAssembly?.faceOffsetMm;
   if (!catalog.engineering.connectionPairs?.length) engineeringIssues.push("Не подтверждены допустимые сочетания соединений двух концов вставки");
   if (!catalog.engineering.straightLength) engineeringIssues.push("Не подтверждены модель затвора и выбор расчётной либо стандартной полной длины болта для прямой вставки");
   else if (!catalog.engineering.boltReferences.length) engineeringIssues.push("Нет данных подбора стандартного болта затвора; таблица двух фланцев не применяется");
-  if (!catalog.engineering.endRules.length && !confirmedCollarAssembly(catalog.engineering)) engineeringIssues.push(catalog.engineering.flangeAssembly ? "Для воротников нужны осевые размеры и схема посадки; для приварных фланцев принят отступ торца 5 мм" : "Не подтверждены осевые добавки фланцев и воротников с учётом посадки основной детали");
+  if (!catalog.engineering.endRules.length && !confirmedCollarAssembly(catalog.engineering)) engineeringIssues.push(flangeAssembly ? "Для воротников нужны осевые размеры и схема посадки" : "Не подтверждены осевые добавки фланцев и воротников с учётом посадки основной детали");
   if (!catalog.engineering.looseFlangeInBom) engineeringIssues.push("Не подтверждено включение свободных фланцев в состав и стоимость воротниковой вставки");
   if (!catalog.engineering.sensorNipple) engineeringIssues.push("Не подтверждены DN и исполнение приварного сгона вставки");
   if (!catalog.parts.some(part => part.kind === "threadEnd")) engineeringIssues.push("В каталоге нет подтверждённых резьбовых концов вставки с PN, длиной и технологией присоединения; предел резьбы — 2 дюйма");
@@ -201,7 +211,7 @@ export function insertCatalogMetadata(catalog: InsertCatalog) {
   const reducerAvailability = [...new Map(catalog.parts.filter(part => part.kind === "reducer" && !part.excludedFromStandardInserts).map(part => [
     `${part.material}:${part.dn}:${part.geometry}`, { material: part.material, dn: part.dn, geometry: part.geometry },
   ])).values()];
-  return { dns: catalog.nominalDns, materials: catalog.materials, pressures: [...new Set(catalog.parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.pn).filter(positive))].sort((a, b) => a - b), engineeringIssues: [...new Set(engineeringIssues)], connectionNotes, reducerAvailability };
+  return { dns: catalog.nominalDns, materials: catalog.materials, pressures: [...new Set(catalog.parts.filter(part => part.kind === "pipe" || part.kind === "reducer").map(part => part.pn).filter(positive))].sort((a, b) => a - b), pipeFlangeOffsetMm, engineeringIssues: [...new Set(engineeringIssues)], connectionNotes, reducerAvailability };
 }
 
 /** Physical fields deliberately exclude source ID, supplier price and display name. */
@@ -213,6 +223,23 @@ export function insertPartIdentity(part: InsertPart): string {
     ...(part.compatiblePns ? [{ compatiblePns: [...part.compatiblePns].sort((a, b) => a - b) }] : []),
     ...(part.threadLengthMm == null ? [] : [{ threadLengthMm: part.threadLengthMm }]),
     ...(part.finish ? [{ finish: part.finish, stockBoreMm: part.stockBoreMm }] : [])]);
+}
+
+/** Compare a current V1 part key with a saved key after new reducer measurements. */
+export function matchesMeasuredReducerIdentity(currentKey: string, savedKey: string | null, allowMeasuredSmallDn = false): boolean {
+  if (currentKey === savedKey) return true;
+  if (!savedKey) return false;
+  const current: unknown[] = JSON.parse(currentKey);
+  if (current[0] !== "reducer") return false;
+  let saved: unknown;
+  try { saved = JSON.parse(savedKey); } catch { return false; }
+  if (!Array.isArray(saved)) return false;
+  // V1 stores the two straight-end lengths at 13 and 14. Analogue length reviews can also predate the small DN at 3.
+  for (const index of allowMeasuredSmallDn ? [3, 13, 14] : [13, 14]) {
+    const value = current[index];
+    if (saved[index] === null && typeof value === "number" && Number.isFinite(value) && value >= 0) current[index] = null;
+  }
+  return JSON.stringify(current) === savedKey;
 }
 
 export function deduplicateInsertParts(parts: InsertPart[]): InsertPart[] {
@@ -277,9 +304,12 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
   const engineering = catalog.engineering;
   const seating: InsertSeatingSettings = { ...sourceSeating(), ...input.seating };
   const flangeAssembly = engineering.flangeAssembly;
+  const pipeFlangeOffsetMm = base.kind === "pipe" ? flangeAssembly?.pipeFaceOffsetMm : undefined;
+  const flangeSeatingSource = pipeFlangeOffsetMm === undefined ? flangeAssembly?.source
+    : `Базовые значения проекта. От зеркала приварного фланца до торца трубы ${pipeFlangeOffsetMm} мм.`;
   const collarAssembly = confirmedCollarAssembly(engineering);
   // A confirmed assembly rule is enforced on the server, including old UI requests.
-  if (flangeAssembly) seating.flanged = { mode: "face-offset", valueMm: flangeAssembly.faceOffsetMm };
+  if (flangeAssembly) seating.flanged = { mode: "face-offset", valueMm: pipeFlangeOffsetMm ?? flangeAssembly.faceOffsetMm };
   if (collarAssembly) seating.collar = { mode: "insertion-depth", valueMm: 0 };
   // Pump reducers do not span valve/check-valve fasteners. Only straight inserts do.
   const checkFlangeClearance = Boolean(base.kind === "pipe" && flangeAssembly && left.connection === "flanged" && right.connection === "flanged");
@@ -399,7 +429,7 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
       additionSource = "Явный параметр пользователя: торец основы вровень с привалочной плоскостью, Δ = 0 мм";
     } else if (choice.mode === "face-offset") {
       addition = choice.valueMm!;
-      additionSource = end.connection === "flanged" && flangeAssembly ? flangeAssembly.source : `Явный параметр пользователя: расстояние от торца основы до привалочной плоскости, Δ = ${addition} мм`;
+      additionSource = end.connection === "flanged" && flangeSeatingSource ? flangeSeatingSource : `Явный параметр пользователя: расстояние от торца основы до привалочной плоскости, Δ = ${addition} мм`;
       if (axialSize !== null && addition > axialSize) warnings.push(`Расстояние до привалочной плоскости ${endLabel} конца ${addition} мм превышает осевой размер детали ${axialSize} мм: между деталями остаётся зазор, дополнительная деталь не задана`);
     } else {
       const butt = end.connection === "collar" ? collarAssembly : null;
@@ -557,13 +587,15 @@ function calculateVariant(base: InsertPart, left: End, right: End, input: Insert
     const maximum = fastenersComplete && lengths.length ? Math.max(...lengths) : null;
     // Round away binary floating point noise, not down to an integer millimetre.
     const requiredGap = maximum !== null ? Number((flangeAssembly.clearanceFactor * maximum).toFixed(9)) : null;
-    addDimension("Наибольшая полная длина крепежа затвора / обратного клапана", maximum, flangeAssembly.source);
-    addDimension("Минимальный внутренний зазор между фланцами", requiredGap, `${flangeAssembly.source}; ${flangeAssembly.clearanceFactor} × наибольшая полная длина крепежа`);
+    const clearanceSource = pipeFlangeOffsetMm === undefined ? flangeAssembly.source
+      : "Уточнение пользователя 26.10.2026 о минимальном зазоре для крепежа затвора 017W и обратного клапана 010C.";
+    addDimension("Наибольшая полная длина крепежа затвора / обратного клапана", maximum, clearanceSource);
+    addDimension("Минимальный внутренний зазор между фланцами", requiredGap, `${clearanceSource} ${flangeAssembly.clearanceFactor} × наибольшая полная длина крепежа`);
     const thicknessLeft = positive(left.part?.thicknessMm) && hasSource(left.part?.dimensionSources.thicknessMm) ? left.part.thicknessMm : null;
     const thicknessRight = positive(right.part?.thicknessMm) && hasSource(right.part?.dimensionSources.thicknessMm) ? right.part.thicknessMm : null;
     const overlap = thicknessLeft !== null && thicknessRight !== null && axialLeftMm !== null && axialRightMm !== null ? thicknessLeft + thicknessRight - axialLeftMm - axialRightMm : null;
     if (overlap === null) warnings.push("Нет подтверждённых толщин обоих фланцев и посадки для проверки внутреннего зазора");
-    const lengthSource = `${flangeAssembly.source}; Lтрубы = Lзазора + (bлев − Δлев) + (bправ − Δправ); bлев: ${left.part?.dimensionSources.thicknessMm ?? "нет данных"}; bправ: ${right.part?.dimensionSources.thicknessMm ?? "нет данных"}`;
+    const lengthSource = `${flangeSeatingSource ?? clearanceSource}; Lтрубы = Lзазора + (bлев − Δлев) + (bправ − Δправ); bлев: ${left.part?.dimensionSources.thicknessMm ?? "нет данных"}; bправ: ${right.part?.dimensionSources.thicknessMm ?? "нет данных"}`;
     if (base.kind === "pipe") {
       baseLengthMm = requiredGap !== null && overlap !== null ? Number((requiredGap + overlap).toFixed(9)) : null;
       pipeLengthSource = lengthSource;

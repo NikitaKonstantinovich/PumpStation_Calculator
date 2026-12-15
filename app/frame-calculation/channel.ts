@@ -5,8 +5,9 @@ import { positive, type Bounds, type Placement } from "./types";
 import { calculateVerticalChannelFrame, verticalFramePump } from "./vertical-channel";
 import { inlineNeedsThroughBolts, reviewedMonoblocFeet } from "./channel-mountings";
 import { channelFastenerRadius } from "./channel-fasteners";
+import { supportRows } from "./catalog";
 
-import { finite, channelBounds, channelMounting, channelCabinet, resolveChannelRules, memberBounds, channelAnchorPositions } from "./channel-common";
+import { finite, channelBounds, channelMounting, channelCabinet, resolveChannelRules, memberBounds, channelAnchorPositions, hasSpecifiedAnchors, channelGeometryStatus } from "./channel-common";
 export { channelBounds, channelMounting, channelCabinet, resolveChannelRules, memberBounds, channelAnchorPositions } from "./channel-common";
 
 const shift=(b:Bounds,x:number,y:number):Bounds=>({minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y});
@@ -183,7 +184,8 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
    if(!existing)member(`cabinet-${i}`,`Швеллер под ножку шкафа ${i+1}`,"y",start,width-b,x-b/2,1);
   });
  }
- for(const y of [b-flat,width-b+flat])for(const [i,x] of channelAnchorPositions(length,rules.anchorEndMm,rules.anchorMaxPitchMm).entries())
+ const foundationRows=hasSpecifiedAnchors(inputs)?channelAnchorPositions(length,rules.anchorEndMm,rules.anchorMaxPitchMm):supportRows(length,rules.anchorEndMm);
+ for(const y of [b-flat,width-b+flat])for(const [i,x] of foundationRows.entries())
   holes.push({id:`anchor-${y===b-flat?"front":"rear"}-${i}`,owner:"foundation",x,y,diameterMm:positive(inputs.foundationHoleMm)?inputs.foundationHoleMm:null,face:"bottom",valid:false});
  if(!positive(inputs.foundationHoleMm)||!inputs.foundationSource){issue("anchors","Тип и диаметр крепления к основанию не подтверждены; показаны предварительные оси");result.dataStatus="missing";}
  for(let i=0;i<members.length;i++){
@@ -217,6 +219,6 @@ export function calculateChannelFrame(pumps:ChannelPump[],inputs:ChannelInputs={
  result.geometry=geometry;result.stockLengthMm=members.reduce((sum,m)=>sum+m.end-m.start,0);result.stockMassKg=result.stockLengthMm/1000*profile.kgM;
  const drillingKnown=holes.every(v=>v.valid&&positive(v.diameterMm));
  result.drilledMassKg=drillingKnown?result.stockMassKg-holes.reduce((sum,v)=>sum+Math.PI*(v.diameterMm!/2)**2*profile.flange*7.85e-6,0):null;
- result.geometryStatus=result.issues.some(i=>i.blocking&&!["channel-service","channel-fasteners","channel-anchors","channel-spacing-conditional","channel-body","channel-cabinet","channel-scope"].includes(i.code))?"incomplete":"ready";
+ result.geometryStatus=channelGeometryStatus(result.issues,false);
  return result;
 }

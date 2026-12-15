@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
+import { FLANGE_FACE_TO_PIPE_END_LABEL } from "../base-values";
 import type { Component } from "./model";
 import type { CollectorCardState } from "../collector-project";
 import type { LineCatalog } from "./line-types";
-import { DEFAULT_INSTRUMENT_LENGTH_MM, type CollectorMount } from "./collector-types";
+import { DEFAULT_INSTRUMENT_LENGTH_MM, resolveCollectorMount, type CollectorMount } from "./collector-types";
 import { applyCollectorTemplate, buildCollectorTemplate } from "./collector-template";
 import { saddleRings } from "./collector-intersection";
 
@@ -12,12 +13,12 @@ function OptionalDimension({label,value,disabled,min,placeholder="Не зада�
   const commit=()=>{if(draft===null)return;const v=draft.trim()?Number(draft.replace(",",".")):null;if(v===null||Number.isFinite(v)&&Math.abs(v)<=1e5&&(min===undefined||v>=min))onCommit(v);setDraft(null);};
   return <label className="model-editor__number"><span>{label}</span><input aria-label={label} disabled={disabled} value={draft??(value===null?"":String(value))} placeholder={placeholder} inputMode="decimal" onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape")setDraft(null);}}/></label>;
 }
-export function CollectorDetails({component:c,card,data,selectedPieceId,onSelect,onReplace}:{component:Component;card:CollectorCardState;data?:LineCatalog;selectedPieceId?:string;onSelect:(id:string)=>void;onReplace:(c:Component)=>void}){
+export function CollectorDetails({component:c,card,data,baseFlangeOffsetMm,selectedPieceId,onSelect,onReplace}:{component:Component;card:CollectorCardState;data?:LineCatalog;baseFlangeOffsetMm:number;selectedPieceId?:string;onSelect:(id:string)=>void;onReplace:(c:Component)=>void}){
   const binding=c.collector!,t=binding.template,disabled=c.locked||!data||binding.manualGeometry===true;
   const rebuild=(mount:CollectorMount)=>{
     if(!data||c.locked)return;
     const pumps=t.ports.filter(p=>!p.id.startsWith("network-")).map(p=>({id:p.id,circuit:t.branches.find(b=>b.portId===p.id)?.circuit??(/^(pump-2-|collector-branch-2-)/.test(p.id)?2:1),x:p.point[0]}));
-    const next=applyCollectorTemplate(c,buildCollectorTemplate(card,data,pumps,t.side,mount,t.pumpBranchOrientation));next.collector!.manualGeometry=false;onReplace(next);
+    const next=applyCollectorTemplate(c,buildCollectorTemplate(card,data,pumps,t.side,resolveCollectorMount(mount,baseFlangeOffsetMm),t.pumpBranchOrientation));next.collector!.manualGeometry=false;onReplace(next);
   };
   const parts=[...(t.main?[{id:"main",name:"Основная труба",source:t.main.source}]:[]),...t.branches,...t.pieces];
   const selected=parts.find(p=>p.id===selectedPieceId),branch=t.branches.find(b=>b.id===selectedPieceId);
@@ -29,7 +30,8 @@ export function CollectorDetails({component:c,card,data,selectedPieceId,onSelect
     <details><summary>Монтажные базы и посадки</summary>
       <label>База расчётной длины патрубка<select aria-label="База длины патрубка" disabled={disabled} value={t.mount.branchLengthReference} onChange={e=>rebuild({...t.mount,branchLengthReference:e.target.value as CollectorMount["branchLengthReference"]})}><option value="axis-to-pipe-end">От оси магистрали до торца трубы</option><option value="surface-to-pipe-end">От наружной касательной до торца трубы</option></select></label>
       <p>Выбранная база — явно сохранённое допущение компоновки. Она не меняет метраж и стоимость расчёта.</p>
-      <OptionalDimension label="От поверхности фланца до торца трубы, мм" value={t.mount.flangeFaceToPipeEndMm} min={0} disabled={disabled} onCommit={v=>rebuild({...t.mount,flangeFaceToPipeEndMm:v})}/>
+      <OptionalDimension label={FLANGE_FACE_TO_PIPE_END_LABEL+", мм"} value={t.mount.flangeFaceToPipeEndMm} min={0} disabled={disabled} onCommit={v=>rebuild({...t.mount,flangeSeatingSource:"manual",flangeFaceToPipeEndMm:v})}/>
+      {t.mount.flangeSeatingSource==="manual"&&<button disabled={disabled} onClick={()=>rebuild({...t.mount,flangeSeatingSource:"base"})}>Использовать базовое значение ({baseFlangeOffsetMm} мм)</button>}
       <OptionalDimension label="Полная длина сгонов по умолчанию, мм" value={t.mount.instrumentDefaultLengthMm??DEFAULT_INSTRUMENT_LENGTH_MM} min={.1} disabled={disabled} onCommit={v=>rebuild({...t.mount,instrumentDefaultLengthMm:v??DEFAULT_INSTRUMENT_LENGTH_MM,instrumentRulesRevision:2})}/>
       <label>База индивидуальных длин сгонов<select aria-label="База длины сгонов" disabled={disabled} value={t.mount.instrumentLengthReference??"surface-to-pipe-end"} onChange={e=>rebuild({...t.mount,instrumentLengthReference:e.target.value as CollectorMount["instrumentLengthReference"]})}><option value="blank-length">Полная длина заготовки</option><option value="surface-to-pipe-end">Выступ от поверхности коллектора</option></select></label>
       {card.configuration?.eccentric&&<><OptionalDimension label="Смещение оси врезки по локальной Z, мм" value={t.mount.eccentricOffsetMm} placeholder="По верхней образующей" disabled={disabled} onCommit={v=>rebuild({...t.mount,eccentricOffsetMm:v})}/><p>Пустое поле: верх патрубков совмещён с верхом основной трубы; смещение = (OD коллектора − OD патрубка) / 2 для каждого контура. Число задаёт общее ручное смещение; 0 — оси на одной высоте.</p></>}

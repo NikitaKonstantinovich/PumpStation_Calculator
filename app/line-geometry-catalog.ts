@@ -13,10 +13,13 @@ import { gasketPressures } from "./sealing-selection";
 import reonModels from "../data/reon-valve-models.json";
 import { isReonButterfly } from "./reon-valves";
 import valveModels from "../data/line-valve-models.json";
+import checkValveModels from "../data/check-valve-models.json";
 import threadedLineMounts from "../data/threaded-line-mounts.json";
 import type { Bounds, Vec3 } from "./model-editor/model";
 import { vibrationExecutions } from "./vibration-dimensions";
 import { eccentricOffset } from "./model-editor/eccentric-offset";
+import { threadEndMount } from "./model-editor/thread-end-mount";
+import { ldPrideBallValveModel } from "./ld-pride-ball-valves";
 
 const positive = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
@@ -69,7 +72,8 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   const get = (pattern: RegExp) => number(field(item, pattern));
   const source = part ? Object.values(part.dimensionSources).join("; ") || part.source : `Каталог: ${item.id}`;
   const result: LineGeometry = { equipmentId: item.id, revision: catalog.version, source, length: null, ports: [], fidelity: "missing", issues: [], kind: part?.kind, dn: itemDn(item) ?? undefined, pn: get(/^PN$/i) ?? undefined };
-  const mount = threadedMounts.get(item.id);
+  const mountId = item.catalogId === "шаровые-краны" ? ldPrideBallValveModel(item, result.dn)?.equipmentId : item.id;
+  const mount = mountId ? threadedMounts.get(mountId) : undefined;
   if (mount) return applyThreadedMount(result, mount);
   const vibrations = vibrationExecutions(item);
   if (vibrations.length) {
@@ -135,13 +139,18 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   } else if (reonSeries) {
     result.issues.push(`Не опубликован STEP для РЕОН ${reonSeries} DN${result.dn}`);
   }
-  const series = /\b017W\b(?!\.)/.test(item.family) ? "017W" : /010[СC]/i.test(item.family) ? "010C" : null;
-  if (series && ["затворы", "обратные-клапаны"].includes(item.catalogId)) result.valveModels = valveModels.rows.filter(m => m.series === series && m.dn === result.dn).map(m => ({
-    drive: m.drive, series: m.series, source: m.source, length: m.length, catalogLength: m.catalogLength,
-    flowDirection: "flowDirection" in m && m.flowDirection === "left-to-right" ? "left-to-right" as const : undefined,
-    shape: { kind: "mesh", meshUrl: `/model-assets/model-${m.sourceHash}-v1.stl`, modelHash: m.sourceHash, meshBounds: m.bounds as Bounds, modelPosition: m.position as Vec3, modelRotation: m.rotation as Vec3 },
-  }));
-  if (part?.kind === "pipe" || part?.kind === "nipple") {
+  const series = /\b017W\b(?!\.)/.test(item.family) ? "017W" : /010[СC]/i.test(item.family) ? "010C" : /\b012F\b/i.test(item.family) ? "012F" : null;
+  if (series && ["затворы", "обратные-клапаны"].includes(item.catalogId)) {
+    const original = checkValveModels.rows.find(m => m.series === series && m.dn === result.dn && (!m.componentId || m.componentId === item.id));
+    const matches = original ? [original] : valveModels.rows.filter(m => m.series === series && m.dn === result.dn);
+    if (matches.length) result.valveModels = matches.map(m => ({
+      drive: m.drive, series: m.series, source: m.source, length: m.length, catalogLength: m.catalogLength,
+      cadSource: { path: m.source, hash: m.sourceHash },
+      flowDirection: "flowDirection" in m && m.flowDirection === "left-to-right" ? "left-to-right" as const : undefined,
+      shape: { kind: "mesh", meshUrl: `/model-assets/model-${m.sourceHash}-v1.stl`, modelHash: m.sourceHash, meshBounds: m.bounds as Bounds, modelPosition: m.position as Vec3, modelRotation: m.rotation as Vec3 },
+    }));
+  }
+  if (part?.kind === "pipe" || part?.kind === "nipple" || part?.kind === "threadEnd") {
     if (positive(length) && positive(outer) && positive(inner) && inner < outer) {
       shape = { kind: "tube", lengthMm: length, outerMm: outer, innerMm: inner }; result.wall = (outer - inner) / 2;
     } else result.issues.push(...(!positive(wall) ? ["Не задана толщина стенки"] : []));
@@ -203,12 +212,18 @@ export function lineGeometry(item: AssemblyComponent, catalog: InsertCatalog, co
   if (!positive(result.length)) result.issues.push("Неизвестна монтажная длина");
   if (part) result.issues.push(...part.warnings);
   const brassCoreCheck = item.catalogId === "обратные-клапаны" && /латунн[а-яё]*\s+сердечник/i.test(item.family) && !/фланц/i.test(item.family);
-  const threaded = brassCoreCheck || /резьб|американ|ниппель|шаров/i.test(item.family) || part?.kind === "nipple";
+  const threaded = brassCoreCheck || /резьб|американ|ниппель|шаров/i.test(item.family) || part?.kind === "nipple" || part?.kind === "threadEnd";
   const connection = threaded ? "threaded" : ["pipe", "reducer", "collar"].includes(part?.kind ?? "") ? "weld" : "flanged";
   const provisional = !positive(result.length) || threaded || !shape || result.fidelity === "outline";
-  if (threaded) result.issues.push("Не подтверждены монтажные плоскости и глубина навинчивания резьбы");
+  if (threaded && part?.kind !== "threadEnd") result.issues.push("Не подтверждены монтажные плоскости и глубина навинчивания резьбы");
   const common: Partial<Port> = { connection, dn: result.dn, pn: result.pn, material: part?.material, source: result.source, provisional, plane: threaded ? "thread-reference" : connection === "weld" ? "weld-end" : "mating-face", up: [0, 0, 1], purpose: "connection" };
   result.ports = [{ ...common, id: "left", point: [0, 0, 0], axis: [-1, 0, 0] }, { ...common, id: "right", point: [result.length ?? 0, shape?.offset?.[1] ?? 0, shape?.offset?.[2] ?? 0], axis: [1, 0, 0], ...(part?.dnSmall ? { dn: part.dnSmall } : {}) }];
+  if (part?.kind === "threadEnd") {
+    const mount = threadEndMount(part, result.source);
+    Object.assign(result.ports[0], { connection: "weld", plane: "weld-end" });
+    Object.assign(result.ports[1], mount);
+    if (mount.threadDepthMm === undefined) result.issues.push("Не подтверждена глубина навинчивания резьбового патрубка");
+  }
   if (part?.kind === "collar") {
     Object.assign(result.ports[0], { connection: "flanged", plane: "mating-face" });
     if (positive(result.lipThickness)) result.ports.push({ ...common, id: "flange-seat", point: [result.lipThickness, 0, 0], axis: [1, 0, 0], connection: "collar", plane: "mating-face" });

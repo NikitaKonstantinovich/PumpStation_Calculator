@@ -111,11 +111,13 @@ test("fallback uses facing extents, complete envelope, orientation and pinned po
  assert.equal(core.resolvePumpSpacing(l,base.legacyBaseSnapshot()).spacing,null,"legacy pins are not replaced by seed");
  assert.equal(core.resolvePumpSpacing(l,undefined).spacing,null);
 });
-test("manual decisions keep unknown geometry unknown and cannot override known clearance violation",()=>{
+test("manual confirmation preserves unknown dimensions and records an actual clearance shortfall",()=>{
  const l=layout({links:[]}),r=core.resolvePumpSpacing(l,applied());
  assert.equal(core.manualSpacing(r,650,true).source,"manual");assert.equal(core.manualSpacing(r,650,true).dimensions,null);
  l.geometry=geometry(l);const known=core.resolvePumpSpacing(l,applied());
- assert.equal(core.manualSpacing(known,600,true).clearanceViolation,true);assert.equal(core.manualSpacing(known,600,true).status,"conflict");
+ assert.equal(core.manualSpacing(known,600,false).status,"conflict");
+ const reviewed=core.manualSpacing(known,600,true);
+ assert.equal(reviewed.clearanceViolation,true);assert.equal(reviewed.status,"confirmed");assert.equal(reviewed.gap,60);
  const c={type:"suction",primary:{pumpId:l.pumpId,spacing:750,spacingBase:750,spacingManual:true,radius:null,spacingStatus:r.status,spacingResult:r},secondary:null,baseVersions:applied().versions};
  c.primary.spacingConfirmation=collector.collectorSpacingConfirmation(c,0);assert(collector.collectorSpacingConfirmed(JSON.parse(JSON.stringify(c)),0));
  for(const changes of [{motorKey:"IE4"},{orientation:"along_flow"},{installed:4},{snapshotId:"b".repeat(64)}]){
@@ -146,8 +148,17 @@ test("server rebuild equals client, ignores forged evidence and refuses stale pi
  c.primary.spacingResult.layout.snapshotId="b".repeat(64);await assert.rejects(()=>server.applyVerifiedCollectorSpacing(c,a),/Pinned/);
  delete globalThis.__spacingSnapshot;
 });
-test("known asymmetric clearance blocks collector even after manual confirmation",()=>{
- const l=layout({links:[]});l.geometry=geometry(l);const r=core.resolvePumpSpacing(l,applied());
- const c={type:"discharge",dn:100,pn:16,material:"aisi304",connection:"flanged",eccentric:false,stationType:"utility",simultaneous:false,jockey:false,primary:{flow:20,working:1,reserve:1,dn:50,pn:16,connection:"flanged",pumpId:l.pumpId,spacing:600,spacingBase:r.spacing,spacingStatus:r.status,spacingResult:r,spacingManual:true},secondary:null};
- c.primary.spacingConfirmation=collector.collectorSpacingConfirmation(c,0);assert(calculation.configurationWarnings(c).some(s=>s.includes("зазор")));assert.equal(calculation.collectorCode(c),null);
+test("400 mm can be confirmed with 110 mm clearance against a 150 mm target, independently on each collector",()=>{
+ const l=layout({links:[]});l.geometry=geometry(l,{leftMm:120,rightMm:170});const r=core.resolvePumpSpacing(l,applied());
+ assert.equal(r.spacing,450);
+ for(const type of ["suction","discharge"]){
+  const c={type,dn:100,pn:16,material:"aisi304",connection:"flanged",eccentric:false,stationType:"utility",simultaneous:false,jockey:false,primary:{flow:20,working:1,reserve:1,dn:50,pn:16,connection:"flanged",pumpId:l.pumpId,spacing:400,spacingBase:r.spacing,spacingStatus:r.status,spacingResult:r,spacingManual:true},secondary:null};
+  assert.ok(calculation.configurationWarnings(c).some(s=>s.includes("зазор 110 мм")));
+  assert.equal(calculation.collectorCode(c),null);
+  c.primary.spacingConfirmation=collector.collectorSpacingConfirmation(c,0);
+  assert.deepEqual(collector.collectorSpacingClearance(c.primary),{gap:110,requiredGap:150,insufficient:true});
+  assert.deepEqual(calculation.configurationWarnings(c),[]);
+  assert.ok(calculation.collectorCode(c));assert.equal(calculation.collectorLength(c),800);
+  c.primary.spacing=400.5;assert.equal(calculation.collectorCode(c),null);
+ }
 });

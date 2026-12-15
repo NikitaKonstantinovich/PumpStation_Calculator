@@ -26,7 +26,7 @@ export const SPECIFICATION_GROUPS: Array<{ number: number; title: string; sectio
   { number: 7, title: "Наценка", sections: [{ id: "markup" }] },
   { number: 8, title: "Прочие опции", sections: [{ id: "other" }] },
 ];
-export const SPECIFICATION_OPERATIONS = ["spec.pumps", "spec.cabinet", "spec.frame", "spec.lines", "spec.linesAutomatic", "spec.options", "electrical.selectKit", "spec.finalize", "spec.readiness", "spec.notices", "spec.masses", "ui.componentMasses", "ui.specification"] as const;
+export const SPECIFICATION_OPERATIONS = ["spec.pumps", "spec.cabinet", "spec.frame", "spec.lines", "spec.linesAutomatic", "spec.options", "electrical.selectKit", "spec.finalize", "spec.readiness", "spec.notices", "spec.masses", "ui.componentMasses", "ui.specification", "spec.stationResults", "ui.stationResults"] as const;
 const field = (key: string, name: string, meaning: string, kind: Field["kind"] = "object", direction: Field["direction"] = "input"): Field => makeField(key, name, kind, meaning, "", direction);
 const output = (key: string, name: string, meaning: string) => field(key, name, meaning, "object", "output");
 export function specificationNodeTypes(): NodeType[] {
@@ -46,5 +46,11 @@ export function specificationNodeTypes(): NodeType[] {
   add("spec.masses", "Массы позиций спецификации", "Использует тот же состав и количество оборудования. Массы берутся из закреплённых каталогов и расчётного состава сборок. Неизвестные массы не заменяются нулём; сборки учитываются один раз.", [field("result", "Результат спецификации", "stationSpecificationResult"),output("data", "Массы комплектующих", "stationMassData")]);
   add("ui.componentMasses", "Таблица масс комплектующих", "Спецификация по разделам: масса единицы, масса позиции, вложенный состав и итог. Выгрузка CSV/XLSX содержит массы вместо цен.", [field("data", "Массы комплектующих", "stationMassData"),output("value", "Интерфейс", "view")]);
   add("ui.specification", "Таблица спецификации", "Привычная таблица по разделам, суммы, сообщения, выбор вставок и исполнений гидравлики, ручные позиции и выгрузка CSV/XLSX. Изменения выполняются только через подключённые параметры.", [field("data", "Таблица и готовность", "stationSpecificationData"), field("manualBinding", "Параметр ручных позиций", "parameterBinding"), field("hydraulicBinding", "Параметр гидравлических опций", "parameterBinding"), field("dnBinding", "Параметр настроек DN", "parameterBinding"), {...field("frameBinding", "Настройки размещения шкафа", "parameterBinding"),required:false}, output("value", "Интерфейс", "view")]);
+  add("spec.stationResults", "Сводка установки", "Собирает характеристики активных контуров, цену, массу, размеры и опции выбранной установки.", [
+    field("specification", "Состав установки", "stationSpecificationResult"), field("specificationUi", "Отображаемая спецификация", "view"),
+    ...[["primaryChart", "График первого контура", "view"], ["secondaryChart", "График второго контура", "view"],
+      ["dn", "Диаметры контуров", "stationDnResult"], ["mass", "Масса установки", "stationMassData"], ["model", "Сохранённая компоновка", "modelState"]]
+      .map(([key, name, meaning]) => ({...field(key, name, meaning), required: false})), output("data", "Сводка установки", "stationResults")]);
+  add("ui.stationResults", "Результаты расчёта", "Показывает сводку установки с выгрузкой спецификации и сохранением позиции в базе.", [field("data", "Сводка установки", "stationResults"), output("value", "Интерфейс", "view")]);
   return types;
 }

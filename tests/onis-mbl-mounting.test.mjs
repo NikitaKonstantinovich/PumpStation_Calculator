@@ -10,6 +10,8 @@ const data=await json('data/onis-mbl-dwg-mounts.json');
 const fasteners=await json('data/onis-mbl-fasteners-reviewed.json');
 const model=await load('model-editor/model'),calc=await load('frame-calculation/project');
 const {preparedPumpCadModel}=await load('model-editor/prepared-pump-cad');
+const {cadFlangeMount,measuredFlangeSeat}=await load('model-editor/cad-flange-mount');
+const {pumpVibrationDrilling}=await load('pump-vibration-drilling');
 const {reviewedChannelMount}=await load('frame-calculation/channel-mountings');
 const {withFramePrices}=await load('frame-calculation/catalog-prices');
 const close=(a,b)=>assert(Math.abs(a-b)<.01,`${a} != ${b}`);
@@ -39,7 +41,7 @@ test('37 exact MBL executions retain STEP grids and distinguish the owner clamp 
  }
 });
 
-test('every foot center passes through its actual browser mesh, with material next to the bore',async()=>{
+test('every MBL foot and nozzle bolt axis passes through the corresponding bore in its browser mesh',async()=>{
  const material=new MeshBasicMaterial({side:DoubleSide}),loader=new STLLoader();
  for(const row of data.rows){
   const p=data.models[row.variantId].profile;
@@ -47,6 +49,22 @@ test('every foot center passes through its actual browser mesh, with material ne
   assert.equal(createHash('sha256').update(bytes).digest('hex'),p.meshHash);
   const geometry=loader.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
   const mesh=new Mesh(geometry,material);mesh.updateMatrixWorld();
+  for(const port of p.ports){
+   const d=p.drilling[port.id],mount=cadFlangeMount(p.sourceHash,port),seat=measuredFlangeSeat(p.sourceHash,port);
+   assert.equal(mount.holes.length,d.holes);assert.equal(seat.holes,d.holes);close(seat.circle,d.boltCircleMm);
+   assert.equal(pumpVibrationDrilling(row.variantId,port.id).holes,d.holes);
+   assert.equal(cadFlangeMount(p.sourceHash,{...port,point:port.point.map(v=>v+1)}),undefined);
+   const axis=new Vector3(...mount.axis),face=new Vector3(...mount.face);
+   const cast=point=>new Raycaster(point.clone().addScaledVector(axis,1),axis.clone().negate(),0,mount.thickness+2).intersectObject(mesh);
+   for(const center of mount.holes){
+    const hole=new Vector3(...center),towardBore=face.clone().sub(hole).normalize();
+    assert.equal(cast(hole).length,0,row.designation+' '+port.id+' bolt axis');
+    const shell=cast(hole.clone().addScaledVector(towardBore,d.holeDiameterMm/2+1));
+    assert(shell.some(hit=>Math.abs(hit.distance-1)<.05),row.designation+' flange front');
+    assert(shell.some(hit=>Math.abs(hit.distance-1-mount.thickness)<.05),row.designation+' flange back');
+    close(seat.thickness,new Vector3(...port.point).sub(face).dot(axis)+mount.thickness);
+   }
+  }
   for(const [i,[x,y,z]] of row.mounting.cad.pointsMm.entries()){
    const ray=(a,b)=>new Raycaster(new Vector3(a,b,z-.1),new Vector3(0,0,1),0,12.2).intersectObject(mesh);
    assert.equal(ray(x,y).length,0,row.designation+' '+i);

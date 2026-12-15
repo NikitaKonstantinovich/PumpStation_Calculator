@@ -99,6 +99,21 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   assert.deepEqual(reloaded.calculation.bom, updated.calculation.bom);
   assert.equal((await send("refresh")).status, 200);
   assert.equal(sqlite.prepare("SELECT count(*) n FROM collectors").get().n, 1); assert.equal(painted().length, 2);
+  const reonConfig = { ...configuration, flangeValveBrand: "reon" };
+  const lookup = async config => {
+    const query = new URLSearchParams({ code, configuration: JSON.stringify(config) });
+    const response = await api.GET(new Request(`http://local/api/collectors?${query}`));
+    return (await response.json()).collector;
+  };
+  assert.equal(await lookup(reonConfig), null);
+  const reonResponse = await send("create", { configuration: reonConfig });
+  assert.equal(reonResponse.status, 201);
+  const reon = (await reonResponse.json()).collector;
+  assert.notEqual(reon.id, saved.id);
+  assert.equal(reon.code, saved.code);
+  assert.equal(reon.calculation.branchBoltReferences[0].model, "RSV811");
+  assert.equal((await lookup(reonConfig)).id, reon.id);
+  assert.equal((await lookup(configuration)).id, saved.id);
   // Changing live hardware must change length, pipe and painting on the same saved collector.
   const shortBolts = binding.items.filter(item => item.catalogId === "метизы" && item.fields.some(field => field.headerPath.at(-1) === "Наименование" && /^Болт М16х/.test(String(field.value))) && item.fields.some(field => field.headerPath.at(-1) === "Длина болта, мм" && Number(field.value) < 130));
   for (const bolt of shortBolts) sqlite.prepare("UPDATE components SET is_active=0 WHERE source_id=?").run(bolt.id);

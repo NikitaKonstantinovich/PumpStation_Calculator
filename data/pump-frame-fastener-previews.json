@@ -79,5 +79,869 @@
         -100
       ]
     ]
+  },
+  "HM:AQUASTRONG:ECH:014afc6bef71d3fd:ECH2-30": {
+    "sourceHash": "29d0a60e6538930774fad859853cfed264269fbfb828422d7767f08b1e58396d",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        183.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        183.9,
+        56.0,
+        -71.0
+      ],
+      [
+        273.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        273.9,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:2d650f1fb428b565:ECH2-60": {
+    "sourceHash": "c8d07a8674b1fa440974a20716c56accfc050d74b8645e18962fe03af15d307c",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        238.8,
+        -56.0,
+        -71.0
+      ],
+      [
+        238.8,
+        56.0,
+        -71.0
+      ],
+      [
+        328.8,
+        -56.0,
+        -71.0
+      ],
+      [
+        328.8,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:2ea3bebfaac72862:ECH10-50": {
+    "sourceHash": "306ea8832ab8af6f6aa023c748bd18474078aff49995667404a788f9ba9f4fb0",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        291.6,
+        -70.0,
+        -90.0
+      ],
+      [
+        291.6,
+        70.0,
+        -90.0
+      ],
+      [
+        416.6,
+        -70.0,
+        -90.0
+      ],
+      [
+        416.6,
+        70.0,
+        -90.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:36d0560ff1b3ec24:ECH4-30": {
+    "sourceHash": "97dd7f9bc71af142e089a87de23b6a43e7b07db5961a68f008a7a5d5af40b9e6",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        202.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        202.9,
+        56.0,
+        -71.0
+      ],
+      [
+        292.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        292.9,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:3ebd1f641f67df12:ECH2-20": {
+    "sourceHash": "ea712f5de45c94c11b0b744cc539cc91e5d4013fcff58108d38a961324e66ddd",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        165.6,
+        -56.0,
+        -71.0
+      ],
+      [
+        165.6,
+        56.0,
+        -71.0
+      ],
+      [
+        255.6,
+        -56.0,
+        -71.0
+      ],
+      [
+        255.6,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:46ee3f0718c5995a:ECH10-40": {
+    "sourceHash": "35bf4ed510c85f86c995d56b82592c5076a5389746e877ddfa4510bfcf31140a",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        261.4,
+        -70.0,
+        -90.0
+      ],
+      [
+        261.4,
+        70.0,
+        -90.0
+      ],
+      [
+        386.4,
+        -70.0,
+        -90.0
+      ],
+      [
+        386.4,
+        70.0,
+        -90.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:5921154ded502b37:ECH4-20": {
+    "sourceHash": "2d1fd3ab7b51f2d8b8222e8e0d9515369d63d11246c534a3e53bcbee3f2efad1",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        175.6,
+        -56.0,
+        -71.0
+      ],
+      [
+        175.6,
+        56.0,
+        -71.0
+      ],
+      [
+        265.6,
+        -56.0,
+        -71.0
+      ],
+      [
+        265.6,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:65349772253e18da:ECH15-20": {
+    "sourceHash": "030a9f612e318ad6912d7db72114c4779212e8aafadcda62c242ac50bb493989",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        222.0,
+        -70.0,
+        -90.0
+      ],
+      [
+        222.0,
+        70.0,
+        -90.0
+      ],
+      [
+        347.0,
+        -70.0,
+        -90.0
+      ],
+      [
+        347.0,
+        70.0,
+        -90.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:785089e3ed4284e8:ECH4-40": {
+    "sourceHash": "82a538df9dec8faa1e241674f9c5be70fbffc17d46ca6fabbba3a180f9b06074",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        229.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        229.9,
+        56.0,
+        -71.0
+      ],
+      [
+        319.9,
+        -56.0,
+        -71.0
+      ],
+      [
+        319.9,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:8f1d5c686e498a55:ECH10-30": {
+    "sourceHash": "206d70c074e10db1c81db9730b0d2a7628001899600d9d83683f58f06b1b3336",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        245.5,
+        -62.5,
+        -80.0
+      ],
+      [
+        245.5,
+        62.5,
+        -80.0
+      ],
+      [
+        345.5,
+        -62.5,
+        -80.0
+      ],
+      [
+        345.5,
+        62.5,
+        -80.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:975b9fe7da3f2975:ECH2-50": {
+    "sourceHash": "c16a52bf20778cd7ed92d8be44258bfdb69fc66668786ef666dc03407c01afac",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        220.5,
+        -56.0,
+        -71.0
+      ],
+      [
+        220.5,
+        56.0,
+        -71.0
+      ],
+      [
+        310.5,
+        -56.0,
+        -71.0
+      ],
+      [
+        310.5,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:9b2b54b10783e12c:ECH15-10": {
+    "sourceHash": "282ea5d21429763d52f2217e0e2909e629a68a619f7e39cc8813026673b5aaf0",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        233.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        233.6,
+        62.5,
+        -80.0
+      ],
+      [
+        333.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        333.6,
+        62.5,
+        -80.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:9da4ef34ca3d9b2d:ECH20-20": {
+    "sourceHash": "01e1360925b06f9299a2662ae18d275e71e492a2d46f8e1664580085098b70ea",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        222.0,
+        -70.0,
+        -90.0
+      ],
+      [
+        222.0,
+        70.0,
+        -90.0
+      ],
+      [
+        347.0,
+        -70.0,
+        -90.0
+      ],
+      [
+        347.0,
+        70.0,
+        -90.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:b224c692cc443c1e:ECH20-10": {
+    "sourceHash": "bd1bc310e92c807c28bcbdde6e0eeb709c97d6fb6d971df6c387d6acb76d47f6",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        233.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        233.6,
+        62.5,
+        -80.0
+      ],
+      [
+        333.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        333.6,
+        62.5,
+        -80.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:c04c1fdb570ac6da:ECH15-40": {
+    "sourceHash": "278fd6b48534115c3d74bcb8f5356c594e631a2e87773838eac50303e19e9d11",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 15,
+    "pointsMm": [
+      [
+        -475.2,
+        -80.0011,
+        -99.9993
+      ],
+      [
+        -475.2,
+        79.9989,
+        -99.9993
+      ],
+      [
+        -335.2,
+        -80.0011,
+        -99.9993
+      ],
+      [
+        -335.2,
+        79.9989,
+        -99.9993
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:c5496128304818da:ECH4-60": {
+    "sourceHash": "3eeee28ac4a4ceabe3294125c419741d60b14b5b519ce28ce23c8f463f496e63",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        293.0,
+        -62.5,
+        -80.0
+      ],
+      [
+        293.0,
+        62.5,
+        -80.0
+      ],
+      [
+        393.0,
+        -62.5,
+        -80.0
+      ],
+      [
+        393.0,
+        62.5,
+        -80.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:d1ffc5a8128a8231:ECH2-40": {
+    "sourceHash": "533a0e28a70f98c230aa17ba1f8e4ef24702d1ba90bf5503e41adef9676cfc48",
+    "boltDiameterMm": 6,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        202.2,
+        -56.0,
+        -71.0
+      ],
+      [
+        202.2,
+        56.0,
+        -71.0
+      ],
+      [
+        292.2,
+        -56.0,
+        -71.0
+      ],
+      [
+        292.2,
+        56.0,
+        -71.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:d4469e51539c71c8:ECH20-30": {
+    "sourceHash": "a5ffb4d9b6288b8537fe09fc1508e0a99927613df3759897d800466f26723bf1",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 15,
+    "pointsMm": [
+      [
+        291.2,
+        -80.0,
+        -100.0
+      ],
+      [
+        291.2,
+        80.0,
+        -100.0
+      ],
+      [
+        431.2,
+        -80.0,
+        -100.0
+      ],
+      [
+        431.2,
+        80.0,
+        -100.0
+      ]
+    ]
+  },
+  "HM:AQUASTRONG:ECH:fa93d14d8cbe2066:ECH10-10": {
+    "sourceHash": "a9a75f2d3bb2d965d86ae98f2038c1af6cf918e3ec3069757de34d042c8fc334",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 10,
+    "pointsMm": [
+      [
+        212.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        212.6,
+        62.5,
+        -80.0
+      ],
+      [
+        312.6,
+        -62.5,
+        -80.0
+      ],
+      [
+        312.6,
+        62.5,
+        -80.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:1305d882022bfcef:112018": {
+    "sourceHash": "ea4d2d617e279b0d64d3559acaab97333a2629018b0e1f68c6474124bf182a3a",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        154.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        154.0,
+        62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:1b83c8378f756256:112013": {
+    "sourceHash": "a8a58ff815e5ff88320303030bf5ef46253c5e522e4a05c510ad04c86d13b406",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        154.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        154.0,
+        62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:46eed7a3b36bec8f:112008": {
+    "sourceHash": "21372031bae3be0058a0b42d3c8ad7a66ae10d5f006530a5c8553716e2219f2a",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        154.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        154.0,
+        62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:78f4c5ce93b0e65a:112010": {
+    "sourceHash": "8ab19d42e9fd59570d51fe761c1d45bdad61ccea8046c246d8a238dd8619f81a",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        208.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        208.0,
+        62.5,
+        -77.0
+      ],
+      [
+        304.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        304.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:9a98820ecdaa709e:112014": {
+    "sourceHash": "f0d1740b46927ffb9143c8ca653be87efd1f7060cf3c77fcec55cf5008590202",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        172.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        172.0,
+        62.5,
+        -77.0
+      ],
+      [
+        268.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        268.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:9e124b776017e376:112009": {
+    "sourceHash": "9b3df67c4249cad34fbbc6f1b72614bba5552fadd037200c9f0a9cd4d1e74c4b",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        172.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        172.0,
+        62.5,
+        -77.0
+      ],
+      [
+        268.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        268.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:a972692d65df3d62:112015": {
+    "sourceHash": "826526471d252ee3d400d3fe3506050e0b2fea27155f03e4fc994526c72b9598",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        208.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        208.0,
+        62.5,
+        -77.0
+      ],
+      [
+        304.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        304.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:d5582919999302c6:112022": {
+    "sourceHash": "b9149fe4645121fea6145d8bb215c754b366acc2dc1fcf8d48686aecee26774b",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        136.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        136.0,
+        62.5,
+        -77.0
+      ],
+      [
+        232.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        232.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:dea11208ca1a2739:112017": {
+    "sourceHash": "1ac797fb7d0be3ddcc1a6fb2311322ca352b9e876373c417c188ce16955e381d",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        136.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        136.0,
+        62.5,
+        -77.0
+      ],
+      [
+        232.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        232.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:ed7755557479ba08:112023": {
+    "sourceHash": "791526ab5e88f667ac6deaa656a009b8c4be1ced03019ea1c66dcfef6ea22c51",
+    "boltDiameterMm": 10,
+    "clampHeightMm": 2.5,
+    "pointsMm": [
+      [
+        154.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        154.0,
+        62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        -62.5,
+        -77.0
+      ],
+      [
+        250.0,
+        62.5,
+        -77.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:f60d11d9cb358373:112039": {
+    "sourceHash": "df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 3.0,
+    "pointsMm": [
+      [
+        184.7,
+        -80.0,
+        -100.0
+      ],
+      [
+        184.7,
+        80.0,
+        -100.0
+      ],
+      [
+        324.7,
+        -80.0,
+        -100.0
+      ],
+      [
+        324.7,
+        80.0,
+        -100.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:1077dceb192fc831:112043": {
+    "sourceHash": "d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 3.0,
+    "pointsMm": [
+      [
+        184.7,
+        -80.0,
+        -100.0
+      ],
+      [
+        184.7,
+        80.0,
+        -100.0
+      ],
+      [
+        324.7,
+        -80.0,
+        -100.0
+      ],
+      [
+        324.7,
+        80.0,
+        -100.0
+      ]
+    ]
+  },
+  "HM:ONIS:MH:ab6ab05dbd7ac7d6:112044": {
+    "sourceHash": "77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04",
+    "boltDiameterMm": 8,
+    "clampHeightMm": 3.0,
+    "pointsMm": [
+      [
+        205.6,
+        -80.0,
+        -100.0
+      ],
+      [
+        205.6,
+        80.0,
+        -100.0
+      ],
+      [
+        345.6,
+        -80.0,
+        -100.0
+      ],
+      [
+        345.6,
+        80.0,
+        -100.0
+      ]
+    ]
   }
 }

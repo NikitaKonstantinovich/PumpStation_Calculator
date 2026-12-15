@@ -13,6 +13,7 @@ import { withInletPressureChecks } from "./suction-pressure";
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
 import { collectorCalculationDate, collectorCatalogCurrent, collectorDateValidity } from "./collector-validity";
 import { collectorSpacingConfirmed } from "./collector-spacing";
+import { flangeValveBrand } from "./reon-valves";
 
 export type CollectorOverrides = Partial<Pick<CollectorConfiguration, "dn" | "pn" | "material" | "connection">> & { primaryDn?: number; secondaryDn?: number; primaryConnection?: "threaded" | "flanged"; secondaryConnection?: "threaded" | "flanged"; secondaryPn?: number };
 export type SavedCollector = { id: string; code: string; configuration: CollectorConfiguration; price: number; priceUpdatedAt: string; source: string; calculation: CollectorCalculation };
@@ -60,7 +61,7 @@ export function coreCollectorRecommendation(project: ProjectConfig, type: Collec
     const connection = suction?.connection ?? resolveDnConnection(settings, Math.max(...pair.map(v => v ?? pumpDn ?? 0)), secondary, secondary ? dn.secondaryConnectionType : dn.connectionType).connection;
     return { flow: input.flowRate, working: input.workingPumpCount, reserve: input.reservePumpCount, pumpId: selectedPumpId, pumpModel: input.selectedPumpModel ?? (input.selectedPumpId && input.selectedPumpId !== (prefix ? project.station.secondaryPumpId : project.station.selectedPumpId) ? undefined : prefix ? project.station.secondaryPumpModel : project.station.selectedPumpModel), dn: branchDn, connection, pn: (secondary ? dn.secondaryPn : dn.pn) ?? 16, spacing: spacingRule.spacing ?? 0, ...(resolved ? { spacingResult: resolved, spacingBase: resolved.spacing, radius: resolved.radius, spacingStatus: resolved.status, spacingNote: resolved.message } : {}), ...(settings.baseValues && !settings.baseValues.values.spacing.legacy ? { spacingBase:spacingRule.spacing, radius:spacingRule.radius, spacingStatus:spacingRule.status, spacingNote:spacingRule.message } : {}) } as CollectorConfiguration["primary"];
   };
-  const base = { ...(settings.baseValues ? {baseVersions:settings.baseValues.versions,velocityRules:collectorRules} : {}), stationType: settings.stationType, jockey: settings.jockeyPump, simultaneous: settings.combinedCircuitsSimultaneous };
+  const base = { ...(settings.baseValues ? {baseVersions:settings.baseValues.versions,velocityRules:collectorRules} : {}), stationType: settings.stationType, flangeValveBrand: flangeValveBrand(settings), jockey: settings.jockeyPump, simultaneous: settings.combinedCircuitsSimultaneous };
   const primary = circuit(first, false), secondary = secondaryAllowed(base) ? circuit(second, true) : null;
   const collectors = sharedDn ?? stationCollectorDns(dn, settings, first.flowRate, second.flowRate);
   const networkDn = type === "suction" ? collectors.suctionCollectorDn : collectors.dischargeCollectorDn;

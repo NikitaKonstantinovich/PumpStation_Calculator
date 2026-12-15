@@ -74,7 +74,7 @@ const worker = {
       }, allowedWidths);
     }
 
-    if(/^\/api\/(?:projects|collectors|component-calculator|component-insertions-3d|model-preparation|control-cabinets)(?:\/|$)/.test(url.pathname)){
+    if(/^\/api\/(?:projects|station-positions|collectors|component-calculator|component-insertions-3d|model-preparation|control-cabinets)(?:\/|$)/.test(url.pathname)){
       try{const program=await readProgram(request.headers.get("x-engineering-version"));
         if(Object.keys(program.plans).length)await import("../app/engineering/native-server");
         return engineeringScope.run(program,()=>handler.fetch(request,env,ctx));

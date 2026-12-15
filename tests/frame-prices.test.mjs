@@ -3,10 +3,38 @@ import assert from 'node:assert/strict';
 import {load,json,resources} from './fixtures/station-specification.mjs';
 const {withFramePrices}=await load('frame-calculation/catalog-prices');
 const {frameSupportCandidates,supportFasteners}=await load('frame-calculation/supports');
-const {componentPrice,componentField}=await load('frame-calculation/components');
+const {componentPrice,componentField,bindFramePart}=await load('frame-calculation/components');
+const {cabinetProfile}=await load('frame-calculation/hardware');
 const {withComponentMasses}=await load('component-mass-catalog');
 const frames=(await json('data/frame-catalog-import.json')).items;
 const fresh=withComponentMasses(withFramePrices([...resources.components.items,...frames]));
+
+test('cabinet profile cuts share the per-piece tariff and bind only to their own length',async()=>{
+ const stock=(await json('data/frame-fasteners-import.json')).items.filter(i=>i.id.startsWith('frame-hardware-profile-'));
+ for(const length of [600,800,850,950]){
+  const part=bindFramePart(cabinetProfile(length),stock);
+  assert.equal(part.unitPriceRub,399.33);assert.equal(part.lengthMm,length);
+  assert.equal(part.componentId,[600,800].includes(length)?`frame-hardware-profile-${length}`:undefined);
+  assert.match(part.source,/Доп оборудование!G21/);
+ }
+ const cut=cabinetProfile(850);
+ const reference=stock.find(i=>i.id==='frame-hardware-profile-800');
+ const perPiece=amount=>[{label:'Цена, руб./шт.',currency:'RUB',amount}];
+ const perMetre=[{label:'Цена, руб./м',currency:'RUB',amount:1000}];
+ const quoted={...reference,prices:perPiece(450),fields:[...reference.fields,{column:'Масса, кг',headerPath:['Масса, кг'],value:2}]};
+ for(const items of [[],[{...reference,prices:perMetre}]]){
+  assert.equal(bindFramePart(cut,items).unitPriceRub,399.33);
+ }
+ const otherLength=bindFramePart(cut,[quoted]);
+ assert.equal(otherLength.unitPriceRub,450);assert.equal(otherLength.unitMassKg,null);
+ assert.equal(otherLength.componentId,undefined);
+ assert.match(otherLength.source,/frame-hardware-profile-800/);assert.doesNotMatch(otherLength.source,/399,33/);
+ const exact={id:'project-profile-850',catalogId:'метизы',family:cut.name,fields:[{column:'Масса, кг',headerPath:['Масса, кг'],value:1.7}]};
+ for(const [prices,expected] of [[[],450],[perMetre,450],[perPiece(0),0],[perPiece(510),510]]){
+  const part=bindFramePart(cut,[quoted,{...exact,prices}]);
+  assert.equal(part.componentId,exact.id);assert.equal(part.unitPriceRub,expected);assert.equal(part.unitMassKg,1.7);
+ }
+});
 
 test('price completion preserves existing prices, support passports and source input',()=>{
  const original=frames.find(i=>i.id==='frame-support-6'),copy=structuredClone(original);

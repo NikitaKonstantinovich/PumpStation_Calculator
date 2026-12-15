@@ -5,6 +5,7 @@ import { crvFlangeMount } from "./crv-mounting";
 import type { FlangeMount } from "./fastener-types";
 import type { Port } from "./model";
 import { reviewedMvMounts } from "./onis-flow";
+import { mblFlangeMount } from "./onis-mbl-flanges";
 import washerStock from "../../data/flange-hardware-supplement.json";
 
 type Mounts = Record<string, Record<string, FlangeMount> | undefined>;
@@ -17,7 +18,7 @@ export function cadFlangeMount(hash: string, port: Port): FlangeMount | undefine
     m.axis.every((v,i) => Math.abs(v-port.axis![i]) < .001)) : [];
   return crvFlangeMount(hash, port) ?? model?.[port.id] ?? (physical.length === 1 ? physical[0] : undefined)
     ?? (reonVibrationFlangeMounts as unknown as Mounts)[hash]?.[port.id]
-    ?? (horizontal as unknown as Mounts)[hash]?.[port.id] ?? reviewedMvMounts(hash)?.[port.id];
+    ?? (horizontal as unknown as Mounts)[hash]?.[port.id] ?? reviewedMvMounts(hash)?.[port.id] ?? mblFlangeMount(hash,port);
 }
 
 export function narrowSeatWasher(seat?: FlangeMount["seat"]) {

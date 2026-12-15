@@ -6,19 +6,22 @@ import type { PipePaintingRate } from "./component-painting";
 import type { ChannelPaintingRate } from "./channel-painting";
 import type { BaseVersions, VelocityRule } from "./base-values";
 import { collectorInstrumentPortErrors, collectorInstrumentPortIdentity, type CollectorInstrumentPort } from "./hydraulic-port-ledger";
-import { collectorSpacingConfirmed, collectorSpacingIsManual } from "./collector-spacing";
+import { collectorSpacingClearance, collectorSpacingConfirmed, collectorSpacingIsManual, validCollectorSpacing } from "./collector-spacing";
 import { compatibleWeldDiameters, saddleCrownMm, saddleStartMm } from "./collector-threaded-outlets";
 import { collectorLooseFlangeId } from "./galvanized-insert-flanges";
+import { reonValveColor, reonValveId, type FlangeValveBrand } from "./reon-valves";
 
 export type CollectorType = "suction" | "discharge";
 export type CollectorCircuit = { spacingResult?: import("./pump-spacing").SpacingResult; flow: number | null; working: number | null; reserve: number | null; pumpId?: string; pumpModel?: string; dn: number | null; connection: ValveConnection; spacing: number; pn: number; radius?: number | null; spacingStatus?: string; spacingNote?: string; spacingBase?: number | null; spacingManual?: boolean; spacingConfirmation?: string };
-export type CollectorConfiguration = { type: CollectorType; dn: number | null; pn: number; material: CollectorMaterial; connection: ValveConnection; eccentric: boolean; stationType: StationType; simultaneous: boolean; jockey: boolean; primary: CollectorCircuit; secondary: CollectorCircuit | null; instrumentPorts?: CollectorInstrumentPort[]; instrumentRuleIssue?:string; sectionBreaks?: number; baseVersions?:BaseVersions; velocityRules?:VelocityRule[] };
+export type CollectorConfiguration = { type: CollectorType; dn: number | null; pn: number; material: CollectorMaterial; connection: ValveConnection; flangeValveBrand?: FlangeValveBrand; eccentric: boolean; stationType: StationType; simultaneous: boolean; jockey: boolean; primary: CollectorCircuit; secondary: CollectorCircuit | null; instrumentPorts?: CollectorInstrumentPort[]; instrumentRuleIssue?:string; sectionBreaks?: number; baseVersions?:BaseVersions; velocityRules?:VelocityRule[] };
 export type ComponentKind = "pipe" | "weldFlange" | "looseFlange" | "collar" | "nipple" | "plug" | "threadEnd";
 export type CollectorComponent = { id: string; kind: ComponentKind; name: string; dn: number; pn: number | null; material: CollectorMaterial | "brass"; threadGender?: "female" | "male"; lengthMm?: number | null; price: number | null; outerDiameter: number | null; innerDiameter: number | null; requiredPipeOuterDiameterMm?: number; source: string };
-export type CollectorValveBolt = { dn: number; pn: number; material: CollectorMaterial; model: "017W"; fastener?: "bolt" | "stud"; length: number | null; minimumLengthMm: number | null; componentId: string | null; diameter: number; source: string; warnings: string[] };
-export const COLLECTOR_BRANCH_LENGTH_RULE = "branch-connection-v5-pfsor";
+export type CollectorValveBolt = { dn: number; pn: number; material: CollectorMaterial; model: "017W" | "RSV811"; valveComponentId?: string; looseFlangeId?: string; fastener?: "bolt" | "stud"; length: number | null; minimumLengthMm: number | null; componentId: string | null; diameter: number; source: string; warnings: string[] };
+export const COLLECTOR_BRANCH_LENGTH_RULE = "branch-connection-v6-valve-model";
 export function currentCollectorLengthRule(calculation?: CollectorCalculation | null, configuration?: CollectorConfiguration | null) {
   if (calculation?.branchLengthRule === COLLECTOR_BRANCH_LENGTH_RULE) return true;
+  if (configuration && collectorReonExecution(configuration)) return false;
+  if (calculation?.branchLengthRule === "branch-connection-v5-pfsor") return true;
   if (configuration && [configuration, ...activeCircuits(configuration)].some(port =>
     port.connection === "flanged" && collectorLooseFlangeId(configuration, port.dn, port.pn))) return false;
   if (calculation?.branchLengthRule === "branch-connection-v4") return true;
@@ -28,7 +31,7 @@ export function currentCollectorLengthRule(calculation?: CollectorCalculation | 
   if (!(calculation?.branchLengthRule === "017W-standard-fastener-v2" || calculation?.branchLengthRule === "017W-standard-bolt-v1" && calculation.complete)) return false;
   return !!configuration && activeCircuits(configuration).every(circuit => circuit.connection === "flanged");
 }
-export type CollectorCatalog = { threadEndsIncluded?: boolean; valveBolts?: CollectorValveBolt[]; galvanizedValveBolts?: CollectorValveBolt[]; version: string; components: CollectorComponent[]; bolts: Array<{ dn: number; pn: number; length: number; source: string }>; paintingRates?: PipePaintingRate[];channelPaintingRates?:ChannelPaintingRate[]; weldRates?: {aisi304:number;st20:number} };
+export type CollectorCatalog = { threadEndsIncluded?: boolean; valveBolts?: CollectorValveBolt[]; galvanizedValveBolts?: CollectorValveBolt[]; reonValveBolts?: CollectorValveBolt[]; version: string; components: CollectorComponent[]; bolts: Array<{ dn: number; pn: number; length: number; source: string }>; paintingRates?: PipePaintingRate[];channelPaintingRates?:ChannelPaintingRate[]; weldRates?: {aisi304:number;st20:number} };
 export type CollectorBomItem = { role: string; componentId: string | null; kind: ComponentKind | "welding" | "painting"; name: string; quantity: number | null; unit: "м" | "шт."; unitPrice: number | null; cost: number | null; source: string | null; cutLengthMm?: number };
 export type WeldOperation = { role: string; name: string; count: number; lengthMm: number; cost: number };
 export type CollectorCalculation = { branchLengthRule?: string; branchBoltReferences?: Array<CollectorValveBolt | null>; fingerprint: string; catalogVersion: string; code: string | null; complete: boolean; warnings: string[]; flow: number | null; mode: string; lengthMm: number; branchLengthsMm: Array<number | null>; velocities: { collector: number | null; primary: number | null; secondary: number | null }; bom: CollectorBomItem[]; welds: WeldOperation[]; weldLengthMm: number; weldCost: number; subtotal: number; price: number | null };
@@ -39,6 +42,21 @@ const countValid = (v: unknown): v is number => typeof v === "number" && Number.
 export const pumpCount = (c: CollectorCircuit) => (c.working ?? 0) + (c.reserve ?? 0);
 export const secondaryAllowed = (c: Pick<CollectorConfiguration, "stationType" | "jockey">) => c.stationType === "combined" || (c.stationType === "fire" && c.jockey);
 export const activeCircuits = (c: CollectorConfiguration) => [c.primary, ...(secondaryAllowed(c) && c.secondary ? [c.secondary] : [])];
+// Before the brand was recorded, every flanged branch was sized using 017W.
+function collectorReonExecution(c: CollectorConfiguration) {
+  return c.flangeValveBrand === "reon" && activeCircuits(c).some(circuit => circuit.connection === "flanged") ? reonValveColor(c) : undefined;
+}
+export const collectorValveName = (c: CollectorConfiguration) => c.flangeValveBrand === "reon" ? "РЕОН RSV811" : "DENDOR 017W";
+function collectorBranchBolt(c: CollectorConfiguration, circuit: CollectorCircuit, catalog: CollectorCatalog) {
+  const { dn, pn } = circuit;
+  const ring = collectorLooseFlangeId(c, dn, pn);
+  if (c.flangeValveBrand === "reon" && dn !== null) {
+    const valveId = reonValveId("butterfly", reonValveColor(c), dn);
+    return catalog.reonValveBolts?.find(b => b.valveComponentId === valveId && b.dn === dn && b.pn === pn && b.material === c.material && b.looseFlangeId === ring);
+  }
+  const bolts = ring ? catalog.galvanizedValveBolts : catalog.valveBolts;
+  return bolts?.find(b => b.model === "017W" && b.dn === dn && b.pn === pn && b.material === c.material);
+}
 export function connectionValid(dn: number | null, connection: ValveConnection) { return positive(dn) && (connection === "flanged" || (connection === "threaded" && Boolean(THREAD_SIZES[dn]))); }
 function matchesThreadEnd(part: CollectorComponent, dn: number | null, pn: number, material: CollectorMaterial) {
   return part.kind === "threadEnd" && part.threadGender === "male" && part.material === material && part.dn === dn && positive(part.pn) && part.pn >= pn;
@@ -61,6 +79,7 @@ export function configurationWarnings(c: CollectorConfiguration): string[] {
   if (!["suction", "discharge"].includes(c.type)) warnings.push("Неизвестный тип коллектора");
   if (!["utility", "fire", "combined", "smart"].includes(c.stationType)) warnings.push("Неизвестный тип станции");
   if (!Object.hasOwn(WELD_RATES, c.material)) warnings.push("Неизвестный материал");
+  if (c.flangeValveBrand !== undefined && c.flangeValveBrand !== "reon" && c.flangeValveBrand !== "dendor") warnings.push("Неизвестная марка фланцевой арматуры");
   if (![10, 16, 25].includes(c.pn)) warnings.push("Выберите PN10, PN16 или PN25");
   if (c.eccentric && c.type !== "suction") warnings.push("Эксцентрическое исполнение разрешено только для всасывающего коллектора");
   if (!connectionValid(c.dn, c.connection)) warnings.push("Сетевое соединение: укажите DN; резьба разрешена только до 2\" включительно");
@@ -68,13 +87,13 @@ export function configurationWarnings(c: CollectorConfiguration): string[] {
   activeCircuits(c).forEach((circuit, i) => {
     if (!connectionValid(circuit.dn, circuit.connection)) warnings.push(`Контур ${i + 1}: укажите DN; резьба разрешена только до 2" включительно`);
     if (!countValid(circuit.working) || circuit.working < 1 || !countValid(circuit.reserve)) warnings.push(`Контур ${i + 1}: укажите количество рабочих и резервных насосов`);
-    if (!positive(circuit.spacing) || circuit.spacing > 100000) warnings.push(`Контур ${i + 1}: укажите межосевое расстояние`);
+    if (!validCollectorSpacing(circuit)) warnings.push(`Контур ${i + 1}: укажите межосевое расстояние`);
+    const confirmed = collectorSpacingConfirmed(c, i);
     if (collectorSpacingIsManual(circuit)) {
-      if (!collectorSpacingConfirmed(c, i)) warnings.push(`Контур ${i+1}: подтвердите ручное межосевое расстояние или верните базовое значение.`);
+      if (!confirmed) warnings.push(`Контур ${i+1}: подтвердите ручное межосевое расстояние или верните базовое значение.`);
     } else if(circuit.spacingStatus && circuit.spacingStatus !== "confirmed" && circuit.spacingStatus !== "legacy") warnings.push(`Контур ${i+1}: ${circuit.spacingNote ?? "Межосевое расстояние требует уточнения"}`);
-    const knownGap = circuit.spacingResult?.dimensions ? circuit.spacing-circuit.spacingResult.dimensions.leftMm-circuit.spacingResult.dimensions.rightMm : null;
-    if (knownGap !== null && circuit.spacingResult?.requiredGap != null && knownGap < circuit.spacingResult.requiredGap) warnings.push(`Контур ${i+1}: свободный зазор ${knownGap} мм меньше ${circuit.spacingResult.requiredGap} мм.`);
-    if(!circuit.spacingResult && positive(circuit.radius) && circuit.spacing-2*circuit.radius<150) warnings.push(`Контур ${i+1}: свободный зазор ${circuit.spacing-2*circuit.radius} мм меньше 150 мм.`);
+    const { gap, requiredGap, insufficient } = collectorSpacingClearance(circuit);
+    if (!confirmed && insufficient) warnings.push(`Контур ${i+1}: свободный зазор ${gap} мм меньше ${requiredGap} мм.`);
     if (![10, 16, 25].includes(circuit.pn)) warnings.push(`Контур ${i + 1}: неизвестный PN`);
   });
   if (c.sectionBreaks !== undefined && (!Number.isInteger(c.sectionBreaks) || c.sectionBreaks < 0 || c.sectionBreaks > 30 || (c.sectionBreaks > 0 && !["fire", "combined"].includes(c.stationType)))) warnings.push("Некорректное количество разделительных стыков коллектора");
@@ -102,7 +121,15 @@ export function collectorStorageCode(c: CollectorConfiguration): string | null {
   }
   let baseSuffix="";
   if(c.baseVersions && [c.baseVersions.spacing,c.baseVersions.welding,c.baseVersions.painting,c.baseVersions.velocity].some(v=>v!=="legacy-v1")){let hash=2166136261;for(const ch of JSON.stringify([c.baseVersions.spacing,c.baseVersions.welding,c.baseVersions.painting,c.baseVersions.velocity])){hash=Math.imul(hash^ch.charCodeAt(0),16777619);}baseSuffix=`_Б-${(hash>>>0).toString(16)}`;}
-  return `${code}${portsSuffix}${c.sectionBreaks ? `_СЕК-${c.sectionBreaks + 1}` : ""}${baseSuffix}`;
+  const execution = collectorReonExecution(c);
+  return `${code}${portsSuffix}${c.sectionBreaks ? `_СЕК-${c.sectionBreaks + 1}` : ""}${baseSuffix}${execution ? `_RSV811-${execution}` : ""}`;
+}
+/** Inputs that distinguish fabricated collectors even when their display codes match. */
+export function collectorFabricationIdentity(c: CollectorConfiguration) {
+  return JSON.stringify({ type: c.type, sectionBreaks: c.sectionBreaks ?? 0, dn: c.dn, pn: c.pn, material: c.material,
+    connection: c.connection, eccentric: c.eccentric, reonExecution: collectorReonExecution(c),
+    circuits: [c.primary, c.secondary].filter(Boolean).map(v => ({ dn: v!.dn, pn: v!.pn, connection: v!.connection, spacing: v!.spacing, count: pumpCount(v!) })),
+    ports: c.instrumentPorts === undefined ? "legacy" : collectorInstrumentPortIdentity(c.instrumentPorts) });
 }
 export function coreCollectorFlow(c: CollectorConfiguration): { flow: number | null; mode: string } {
   return collectorDesignFlow({ stationType: c.stationType, jockeyPump: c.jockey, combinedCircuitsSimultaneous: c.simultaneous }, c.primary.flow, c.secondary?.flow);
@@ -141,6 +168,7 @@ function collectorCircuitIdentity(circuit: CollectorCircuit) {
 export function collectorConfigurationIdentity(c: CollectorConfiguration) {
   const identity = { ...baseConfigurationIdentity(c) };
   delete identity.baseVersions;
+  if (!collectorReonExecution(c)) delete identity.flangeValveBrand;
   return { ...identity, primary: collectorCircuitIdentity(identity.primary), secondary: identity.secondary ? collectorCircuitIdentity(identity.secondary) : identity.secondary };
 }
 // JSONB preserves values and array order, but not object key order.
@@ -287,11 +315,13 @@ export function coreCalculateCollector(c: CollectorConfiguration, catalog: Colle
         }
       }
     } else {
-      const bolts = collectorLooseFlangeId(c, circuit.dn, circuit.pn) ? catalog.galvanizedValveBolts : catalog.valveBolts;
-      const bolt = bolts?.find(v => v.model === "017W" && v.dn === circuit.dn && v.pn === circuit.pn && v.material === c.material);
+      const bolt = collectorBranchBolt(c, circuit, catalog);
       branchBoltReferences.push(bolt ?? null);
-      warnings.push(...(bolt?.warnings ?? []).map(reason => `Контур ${i + 1}: ${reason}`));
-      if (!positive(bolt?.length)) warnings.push(`Контур ${i + 1}: нет полной длины выбранного крепежа затвора 017W DN${circuit.dn ?? "?"} PN${circuit.pn} ${c.material === "aisi304" ? "AISI304" : "СТ20"}; справочник двух фланцев не применяется`);
+      const valve = `${collectorValveName(c)} DN${circuit.dn ?? "?"} PN${circuit.pn}`;
+      if (c.flangeValveBrand !== "reon" && positive(circuit.dn) && circuit.dn < 32)
+        warnings.push(`Контур ${i + 1}: в серии DENDOR 017W нет затвора DN${circuit.dn}. Типоразмеры начинаются с DN32.`);
+      else if (bolt?.warnings.length) warnings.push(...bolt.warnings.map(reason => `Контур ${i + 1}: ${reason}`));
+      else if (!positive(bolt?.length)) warnings.push(`Контур ${i + 1}: в каталоге нет данных для подбора крепежа затвора ${valve}.`);
       length = branchLength(main?.outerDiameter ?? null, bolt?.warnings.length ? null : bolt?.length ?? null);
       stockLength = length;
       pipe = dimensions(add(`${role}-pipe`, "pipe", circuit.dn, circuit.pn, count * (length ?? 0) / 1000), label("pipe", circuit.dn, circuit.pn));
@@ -316,7 +346,9 @@ export function coreCalculateCollector(c: CollectorConfiguration, catalog: Colle
   }
   const weldLengthMm = welds.reduce((sum, v) => sum + v.lengthMm, 0), weldCost = weldLengthMm / 1000 * rate;
   bom.push({ role: "welding", componentId: null, kind: "welding", name: "Сварочные работы", quantity: weldLengthMm / 1000, unit: "м", unitPrice: rate, cost: weldCost, source: "Тариф конструктора" });
-  const subtotal = bom.reduce((sum, v) => sum + (v.cost ?? 0), 0), uniqueWarnings = [...new Set(warnings)];
+  const subtotal = bom.reduce((sum, v) => sum + (v.cost ?? 0), 0);
+  if (!Number.isFinite(lengthMm) || !Number.isFinite(subtotal * 1_000_000)) warnings.push("Расчётная длина или стоимость коллектора превышает числовой диапазон.");
+  const uniqueWarnings = [...new Set(warnings)];
   return { branchLengthRule: COLLECTOR_BRANCH_LENGTH_RULE, branchBoltReferences, fingerprint: configurationFingerprint(c), catalogVersion: catalog.version, code: collectorCode(c), complete: !uniqueWarnings.length, warnings: uniqueWarnings, ...flow, lengthMm, branchLengthsMm, velocities: { collector: flowSpeed(flow.flow, main?.innerDiameter ?? null), primary: velocities[0], secondary: velocities[1] ?? null }, bom, welds, weldLengthMm, weldCost, subtotal, price: uniqueWarnings.length ? null : subtotal };
 }
 

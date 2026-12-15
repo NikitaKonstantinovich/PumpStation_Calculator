@@ -1,6 +1,7 @@
 import { readPumpMountingCad } from "../frame-calculation/types";
 import { bentFrameFootSeat } from "../frame-calculation/bent-foot-seats";
 import { bentFrameTopHalfWidth } from "../frame-calculation/layout";
+import { reviewedPumpFastenerPreview } from "../frame-calculation/reviewed-pump-fasteners";
 import models from "../../data/frame-stand-models.json";
 import fastenerPreviews from "../../data/pump-frame-fastener-previews.json";
 import horizontalDrawingModels from "../../data/horizontal-pump-drawing-models.json";
@@ -14,7 +15,8 @@ import type { Assembly, Bounds, Component, Vec3 } from "./model";
 import { frameBoltSeat, type FrameHardware } from "./frame-hardware";
 import { composeValvePose, relativePose } from "./valve-controls";
 
-export const FRAME_STAND_REVISION=models.revision+"-shared-hardware-v2-"+CABINET_MOUNT_REVISION;
+const frameMountRevision=models.revision+"-shared-hardware-v2-"+CABINET_MOUNT_REVISION;
+export const FRAME_STAND_REVISION=frameMountRevision+"-pump-grid-v1";
 type PumpFastenerPreview={sourceHash:string;boltDiameterMm:number;clampHeightMm:number;pointsMm:Vec3[]};
 const reviewedPreviews=fastenerPreviews as unknown as Readonly<Record<string,PumpFastenerPreview>>;
 const drawingPreviews=horizontalDrawingModels.models as unknown as Readonly<Record<string,{
@@ -25,6 +27,7 @@ export function pumpFrameFastenerPreview(equipmentId?:string){
  if(Object.hasOwn(reviewedPreviews,equipmentId))return reviewedPreviews[equipmentId];
  const drawing=Object.hasOwn(drawingPreviews,equipmentId)?drawingPreviews[equipmentId]:undefined;
  if(drawing?.fastenerPreview)return {...drawing.fastenerPreview,sourceHash:drawing.profile.sourceHash};
+ return reviewedPumpFastenerPreview(equipmentId);
 }
 const roles=["stand-left","stand-right","cabinet","profile-upper","profile-lower","hardware","support"] as const;
 export type FrameMount={version:1;parentId:string;role:typeof roles[number];revision:string;position:Vec3;rotation:Vec3;manual?:boolean};
@@ -76,7 +79,7 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig,turnCabin
  const children:Component[]=[],row=(role:string)=>spec.items.find(r=>r.assemblyRole===`frame/${role}`);
  function component(id:string,name:string,role:FrameMount["role"],parent:Component,position:Vec3,rotation:Vec3,bounds:Bounds,source?:SpecItem):Component {
   const pose=parent===frame&&cabinetTurn?composeValvePose(cabinetTurn,{position,rotation}):{position,rotation};
-  const frameMount:FrameMount={version:1,parentId:parent.id,role,revision:FRAME_STAND_REVISION+(layout!.smartStands?"-"+SMART_STAND_REVISION:""),...pose};
+  const frameMount:FrameMount={version:1,parentId:parent.id,role,revision:frameMountRevision+(layout!.smartStands?"-"+SMART_STAND_REVISION:""),...pose};
   const c:Component={id,name,kind:"equipment",sourceKey:id,equipmentId:source?.equipmentId,...composeValvePose(parent,frameMount),hidden:false,locked:false,opacity:1,frameMount,bounds,parameters:dimensions(bounds),ports:[],sourceNote:"Монтаж по расчёту рамы."};
   children.push(c);return c;
  }
@@ -89,8 +92,7 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig,turnCabin
   const parts=Object.fromEntries(Object.entries({bolt:ref(circuit?`pump-${circuit}-bolts`:`bolt-m${data.diameter}-${data.length}`),
    washer:data.washer?ref(`washer-m${data.diameter}`):undefined,rivet:ref(circuit?`pump-${circuit}-rivets`:`rivet-m${data.diameter}`)}).filter((entry):entry is [string,{id:string|undefined;name:string}]=>!!entry[1]));
   c.frameHardware={version:1,...data,centers,parts:data.parts??parts};
-  c.sourceNote=data.previewOnly?"Компоновочные положения крепежа по пазам STEP. Привязка сверления рамы требует подтверждения."
-   :data.joint==="through"?"Сквозной болт с гайкой и двумя шайбами по выбранной комплектации."
+  c.sourceNote=data.joint==="through"?"Сквозной болт с гайкой и двумя шайбами по выбранной комплектации."
    :"Болт, шайба (если предусмотрена) и гайка-заклёпка по выбранной комплектации. Резьба показана номинальным цилиндром; деформация заклёпки условная.";
   return c;
  }
@@ -128,29 +130,42 @@ export function addFrameStands(assembly:Assembly,project:ProjectConfig,turnCabin
   const circuit=/^pump-(\d+)-/.exec(placement.id)?.[1],index=placement.id.split("-").at(-1);
   const pump=assembly.components.find(c=>c.kind==="pump"&&c.id.startsWith(`pump-${circuit}-`)&&c.id.endsWith(`-${index}`));
   const f=calculation.parts.find(p=>p.id===`frame/pump-${circuit}-bolts`)?.fastening;
-  if(!pump||!f)continue;
-  const points=frame.frameDrilling.holes.filter(h=>h.owner===placement.id).map(h=>h.point);
+  if(!pump)continue;
+  const grid=layout.holes.filter(h=>h.owner===placement.id);
+  const drawingDatum=placement.datumFromInletMm!==undefined&&placement.equipmentId===pump.equipmentId;
+  if(!f){
+   if(drawingDatum&&grid.every(h=>h.diameterMm===null&&!outsideSheet(h)))frame.ports.push(...grid.map(h=>({
+    id:h.id,point:pointFor(h),axis:[0,1,0] as Vec3,provisional:true,
+    source:"Монтажная ось по размерному листу насоса. Размеры крепежа требуют подтверждения.",
+   })));
+   continue;
+  }
+  let points=frame.frameDrilling.holes.filter(h=>h.owner===placement.id).map(h=>h.point);
+  let previewSource:string|undefined;
   const id=`frame-hardware-${placement.id}`,name=`Крепление насоса · ${pump.name}`;
   if(!points.length){
+   if(!grid.length||grid.some(h=>h.diameterMm!==null)||placement.equipmentId!==pump.equipmentId)continue;
    const preview=pumpFrameFastenerPreview(placement.equipmentId);
-   if(!preview||pump.cadSource?.hash!==preview.sourceHash||f.diameter!==preview.boltDiameterMm||f.clamp!==preview.clampHeightMm)continue;
-   const pending=layout.holes.filter(h=>h.owner===placement.id);
-   if(pending.length!==preview.pointsMm.length||pending.some(h=>h.diameterMm!==null))continue;
-   const seats=preview.pointsMm.map(([x,y,z]):Vec3=>[x,y,z-(f.supportLift??f.head)]);
-   const fits=seats.every(position=>{
-    const [x,y,z]=relativePose(frame,composeValvePose(pump,{position,rotation:[0,0,0]})).position;
-    return Math.abs(y-top)<.05&&!outsideSheet({x:length/2-z,y:x,diameterMm:f.headDiameter});
-   });
-   if(fits){
-    const first=seats[0];
-    const centers=seats.map(([x,y]):Vec3=>[0,y-first[1],first[0]-x]);
-    hardware(id,name+" (компоновка)",pump,first,[0,-90,0],{...f,sheet,washer:0,previewOnly:true},centers);
+   if(preview&&pump.cadSource?.hash===preview.sourceHash){
+    if(f.diameter!==preview.boltDiameterMm||f.clamp!==preview.clampHeightMm||grid.length!==preview.pointsMm.length)continue;
+    const pads=preview.pointsMm.map(position=>relativePose(frame,composeValvePose(pump,{position,rotation:[0,0,0]})).position);
+    // The nominal rivet seat is on the sheet. Small STEP protrusions below an
+    // ECH foot move the displayed pad by up to 0.8 mm from that seat.
+    const padHeight=top+(f.supportLift??f.head);
+    if(pads.some(([x,y,z])=>Math.abs(y-padHeight)>1||outsideSheet({x:length/2-z,y:x,diameterMm:f.headDiameter})))continue;
+    points=pads.map(([x,,z])=>[x,top,z]);
+    previewSource="по пазам STEP";
+   }else{
+    if(!drawingDatum||placement.cad||grid.some(h=>outsideSheet({...h,diameterMm:f.headDiameter})))continue;
+    points=grid.map(pointFor);
+    previewSource="по монтажной сетке размерного листа";
    }
-   continue;
   }
   const pose=relativePose(pump,composeValvePose(frame,{position:points[0],rotation:[0,0,90]}));
   const centers=points.map(p=>[0,-(p[0]-points[0][0]),p[2]-points[0][2]] as Vec3);
-  hardware(id,name,pump,pose.position,pose.rotation,{...f,sheet,washer:0},centers);
+  const group=hardware(id,previewSource?name+" (компоновка)":name,pump,pose.position,pose.rotation,
+   {...f,sheet,washer:0,...(previewSource?{previewOnly:true}:{})},centers);
+  if(previewSource)group.sourceNote=`Крепёж показан ${previewSource}. Привязка сверления рамы требует подтверждения.`;
  }
  const cabinetRow=spec.items.find(r=>r.option==="controlCabinet"&&r.quantity>0);
  if(layout.stands.length===2&&(layout.smartStands||Math.abs(calculation.rules.standPitchMm-350)<.001)){

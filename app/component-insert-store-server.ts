@@ -3,6 +3,7 @@ import type { InsertCalculation } from "./component-insert-calculations";
 import type { InsertResultRow } from "./component-insert-types";
 import { suctionCatalogItems, type AssemblyComponent } from "./suction-catalog";
 import { isLegacyNomenclature } from "./component-nomenclature";
+import { INSERTION_CATALOG_ID } from "./threaded-union-card";
 import { insertionBomIssues, insertionPrice, type CalculatedInsertion } from "./calculated-insertion";
 import { insertionFlangeSeries } from "./galvanized-insert-flanges";
 import { insertVariantSlot } from "./component-insert-variants";
@@ -116,7 +117,7 @@ export function savedInsertionComponent(saved: SavedInsertion, currentCatalogVer
     "Версия исходных данных": saved.catalog_version,
   };
   return {
-    id: `calculated-insertion:${saved.id}`, catalogId: "ответные-части", family: saved.name,
+    id: `calculated-insertion:${saved.id}`, catalogId: INSERTION_CATALOG_ID, family: saved.name,
     calculatedInsertion: snapshot,
     fields: Object.entries(values).map(([column, value]) => ({ column, headerPath: [column], value })),
     prices: amount === null ? [] : [{ label: "Цена, ₽/шт", amount, currency: "RUB" }],

@@ -12,6 +12,8 @@ export type LibraryModel = {
 export type ModelLibrary = { version: 1; models: LibraryModel[] };
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+const libraryMesh = (url: unknown, hash: string) => /^[a-f0-9]{64}$/.test(hash) &&
+  (url === `/model-assets/model-${hash}-v1.stl` || url === `/model-assets/model-${hash}-v2.stl`);
 const validBounds = (value: unknown): value is Bounds => Array.isArray(value) && value.length === 6 && value.every(n => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e7) && [0, 1, 2].every(i => value[i + 3] > value[i]);
 
 /** Public metadata is still validated before a URL or dimensions enter a project. */
@@ -24,7 +26,7 @@ export function parseModelLibrary(raw: unknown): ModelLibrary {
     if (typeof row.id !== "string" || !/^[a-f0-9]{64}$/.test(row.id) || ids.has(row.id) || row.sourceHash !== row.id || row.units !== "mm"
       || typeof row.name !== "string" || typeof row.source !== "string" || !["ready", "pending", "error"].includes(String(row.status))) throw new Error("Некорректная запись библиотеки моделей");
     ids.add(row.id);
-    if (row.status === "ready" && (!validBounds(row.bounds) || row.meshUrl !== `/model-assets/model-${row.id}-v1.stl`)) throw new Error(`Некорректная готовая модель: ${row.name}`);
+    if (row.status === "ready" && (!validBounds(row.bounds) || !libraryMesh(row.meshUrl, row.id))) throw new Error(`Некорректная готовая модель: ${row.name}`);
     const crv = row.status === "ready" ? crvMounting(row.id) : undefined;
     const ports = crv ? crvPorts(crv) : row.status==="ready" && validBounds(row.bounds) ? reviewedOnisLibraryPorts(row.id,row.source,row.bounds) : [];
     const warnings = crv ? crvMountingNotes(crv) : strings(row.warnings).filter(w => !ports.length || !w.startsWith("Направление потока MV не подтверждено"));
@@ -57,10 +59,11 @@ export function mergePreparedPumpLibrary(library: ModelLibrary): ModelLibrary {
     const warnings = unique([...(existing?.warnings ?? []), preparedPumpCadNote(entry.scope), ...profile.warnings]);
     if (existing?.status === "ready") {
       // A source shared by multiple executions exposes only ports common to all of them.
-      const measuredInline = ["inline_measured_faces", "inline_drawing_matched_faces"].includes(profile.mapping) &&
-        existing.bounds?.every((value, i) => Math.abs(value - profile.bounds[i]) < .05) &&
+      const sameDatum = existing.bounds?.every((value, i) => Math.abs(value - profile.bounds[i]) < .05);
+      const measuredMv = sameDatum && entry.manufacturer === "ONIS" && entry.series === "MV" && !existing.ports.length;
+      const measuredInline = sameDatum && ["inline_measured_faces", "inline_drawing_matched_faces"].includes(profile.mapping) &&
         existing.ports.every(port => port.provisional && ["port-a", "port-b"].includes(port.id));
-      const ports = measuredInline ? profile.ports : pinned.has(profile.sourceHash) ? existing.ports :
+      const ports = measuredInline || measuredMv ? profile.ports : pinned.has(profile.sourceHash) ? existing.ports :
         existing.ports.filter(port => profile.ports.some(candidate => port.id === candidate.id &&
           JSON.stringify([port.point, port.axis, port.provisional]) === JSON.stringify([candidate.point, candidate.axis, candidate.provisional])));
       models.set(profile.sourceHash, { ...existing, searchTerms, categories, sources, warnings, ports });
@@ -83,7 +86,7 @@ export function mergePreparedPumpLibrary(library: ModelLibrary): ModelLibrary {
 export function addLibraryModel(assembly: Assembly, model: LibraryModel, id: string): Assembly {
   if (assembly.components.length >= 500) throw new Error("В сборке уже 500 компонентов");
   if (!id || assembly.components.some(c => c.id === id)) throw new Error("Компонент с таким ID уже существует");
-  if (model.status !== "ready" || !validBounds(model.bounds) || model.meshUrl !== `/model-assets/model-${model.sourceHash}-v1.stl`) throw new Error("Браузерная модель ещё не готова");
+  if (model.status !== "ready" || !validBounds(model.bounds) || !libraryMesh(model.meshUrl, model.sourceHash)) throw new Error("Браузерная модель ещё не готова");
   const bounds: Bounds = [...model.bounds], occupied = assemblyBounds(assembly);
   const component: Component = {
     id, name: model.name, kind: "equipment", sourceKey: "manual",

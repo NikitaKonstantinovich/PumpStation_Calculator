@@ -4,6 +4,18 @@ import type { CollectorCircuit, CollectorConfiguration } from "./collector-calcu
 export const collectorBaseSpacing = (circuit: CollectorCircuit, index: number) => circuit.spacingBase === undefined ? (index ? 400 : 500) : circuit.spacingBase;
 export const collectorSpacingIsManual = (circuit: CollectorCircuit) => circuit.spacingManual === true || (circuit.spacingBase !== undefined && circuit.spacing !== (circuit.spacingBase ?? 0));
 
+export function validCollectorSpacing(circuit: CollectorCircuit): boolean {
+  return Number.isFinite(circuit.spacing) && circuit.spacing > 0 && (collectorSpacingIsManual(circuit) || circuit.spacing <= 100000);
+}
+
+export function collectorSpacingClearance(circuit: CollectorCircuit) {
+  const dimensions = circuit.spacingResult?.dimensions;
+  const width = dimensions ? dimensions.leftMm + dimensions.rightMm : circuit.radius && circuit.radius > 0 ? 2 * circuit.radius : null;
+  const gap = width === null ? null : circuit.spacing - width;
+  const requiredGap = circuit.spacingResult ? circuit.spacingResult.requiredGap : 150;
+  return { gap, requiredGap, insufficient: gap !== null && requiredGap !== null && gap < requiredGap };
+}
+
 // A confirmation belongs to this value, pump and published spacing version.
 // It records a user decision; it does not certify unknown pump dimensions.
 export function collectorSpacingConfirmation(configuration: CollectorConfiguration, index: number): string {
@@ -16,7 +28,7 @@ export function collectorSpacingConfirmation(configuration: CollectorConfigurati
 
 export function collectorSpacingConfirmed(configuration: CollectorConfiguration, index: number): boolean {
   const circuit = index ? configuration.secondary : configuration.primary;
-  return Boolean(circuit && collectorSpacingIsManual(circuit) && circuit.spacingConfirmation === collectorSpacingConfirmation(configuration, index));
+  return Boolean(circuit && collectorSpacingIsManual(circuit) && validCollectorSpacing(circuit) && circuit.spacingConfirmation === collectorSpacingConfirmation(configuration, index));
 }
 
 /** Rebuild rule data on the server before checking a manual confirmation. */

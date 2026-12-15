@@ -98,6 +98,8 @@ export type SpecItem = {
   assemblyRole?: string;
   pumpPlacement?: "last" | "except-last";
   pumpFlangeThicknessMm?: number;
+  /** Mounting length per stud when the material quantity is measured in metres. */
+  studCutLengthMm?: number;
   sourceFingerprint?: string;
   position: string;
   name: string;

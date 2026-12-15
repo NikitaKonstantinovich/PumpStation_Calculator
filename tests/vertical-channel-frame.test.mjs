@@ -556,13 +556,13 @@ test('hidden pipeline includes C-profiles, tank hardware, welding and paint in o
  const saved=model.normalizeEditor({version:1,assembly}).assembly;assert.deepEqual(saved.components.find(c=>c.id==='frame').channelFrame,g);
  assert(Math.abs(frame.bounds[5]-frame.bounds[2]-g.lengthMm)<1e-6);
  const frameRow=p.entities['station-spec'].items.find(row=>row.option==='frame');
- const cuts=frameRow.frameAssembly.parts.filter(part=>part.lengthMm);
+ const cuts=frameRow.frameAssembly.parts.filter(part=>part.lengthMm&&part.name.startsWith(`Швеллер ${g.profile.name},`));
  const rails=cuts.find(part=>Math.abs(part.lengthMm-g.lengthMm)<1e-6);
  assert.equal(rails?.quantity,2);
  const totalCut=cuts.reduce((sum,part)=>sum+part.lengthMm*part.quantity,0);
  assert(Math.abs(totalCut-work.frameResult.channel.stockLengthMm)<1e-5);
  assert(Math.abs(totalCut/1000*g.profile.kgM-work.frameResult.channel.stockMassKg)<1e-5);
- const parent=p.entities['station-spec'].items.filter(r=>r.option==='frame');assert.equal(parent.length,1);assert(!p.entities['station-spec'].items.flatMap(r=>r.hydraulicAssembly?.parts??[r]).some(r=>/tank-mount-/.test(r.assemblyRole??'')));assert.equal(parent[0].frameAssembly.parts.filter(p=>p.lengthMm).reduce((s,p)=>s+p.quantity,0),g.members.length);assert(work.frameResult.parts[0].children.some(p=>p.role==='profile'&&p.quantity===2));assert(work.frameResult.parts[0].children.some(p=>p.role==='frame-painting'));
+ const parent=p.entities['station-spec'].items.filter(r=>r.option==='frame');assert.equal(parent.length,1);assert(!p.entities['station-spec'].items.flatMap(r=>r.hydraulicAssembly?.parts??[r]).some(r=>/tank-mount-/.test(r.assemblyRole??'')));assert.equal(cuts.reduce((s,p)=>s+p.quantity,0),g.members.length);assert(work.frameResult.parts[0].children.some(p=>p.role==='profile'&&p.quantity===2&&p.lengthMm===g.cabinetAdapter.widthMm));assert(work.frameResult.parts[0].children.some(p=>p.role==='frame-painting'));
  const moved={...frame,position:[20,40,70],rotation:[90,0,30]};const anchor=floorTankAnchor({...assembly,components:assembly.components.map(c=>c===frame?moved:c)},assembly.components.find(c=>c.kind==='pump'),tank);assert(world(moved,tank.tankMount.frameAnchor).distanceTo(new Vector3(...anchor.position))<.001);
 });
 import {readFile} from 'node:fs/promises';

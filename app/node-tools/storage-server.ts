@@ -16,6 +16,7 @@ import { deriveTools } from "./product";
 import { renameFrameDocument, renameFrameProgram } from "./frame-title";
 import { questionnaireDocument } from "./questionnaire";
 import { electricalKitDraft, stationPublicationDocument } from "./specification-work-tool";
+import { stationResultsDocument } from "./station-results-tool";
 import { secondaryOrientationDocument } from "./secondary-pump-orientation";
 import { productContexts, ownBindings, usesCatalog, invalidSelections, invalidateInactiveSelections } from "./product-state";
 import { catalogSnapshot, catalogVersion } from "./catalog-server";
@@ -30,7 +31,7 @@ import { isUserRole, type UserRole } from "../user-types";
 import { ToolError } from "./errors";
 export { ToolError } from "./errors";
 import { DEFAULT_ALGORITHM, algorithmForProject } from "./algorithm-schema";
-import { ensureAlgorithmLibrary, algorithmRow, algorithmInfo, algorithmHistory, algorithmSnapshot, algorithmDocument, checkRevision, saveAlgorithmDraft, saveAlgorithmVersion, restoreAlgorithm } from "./algorithm-store-server";
+import { ensureAlgorithmLibrary, ensureStationResultsVersion, algorithmRow, algorithmInfo, algorithmHistory, algorithmSnapshot, algorithmDocument, checkRevision, saveAlgorithmDraft, saveAlgorithmVersion, restoreAlgorithm } from "./algorithm-store-server";
 const FACTORY = "node-tools-v1";
 const compiledCaches = new WeakMap<ReturnType<typeof db>, Map<string, Promise<ToolProgram>>>();
 async function stateRow() {
@@ -51,7 +52,7 @@ async function seed() {
     await db().batch([db().prepare("INSERT OR IGNORE INTO node_tool_versions(id,document,program,author) VALUES(?,?,?,?)").bind(FACTORY, JSON.stringify(doc), JSON.stringify(program), "Заводской инструмент"), db().prepare("UPDATE node_tool_state SET active=? WHERE id=1 AND revision=0 AND active IS NULL AND draft IS NULL").bind(FACTORY)]);
   }
 }
-export async function initializeAlgorithms() { await seed(); await ensureAlgorithmLibrary(); }
+export async function initializeAlgorithms() { await seed(); await ensureAlgorithmLibrary(); await ensureStationResultsVersion(); }
 export async function toolState(algorithmId = DEFAULT_ALGORITHM) {
   await initializeAlgorithms();
   const row = await algorithmRow(algorithmId), versions = await algorithmHistory(algorithmId);
@@ -59,7 +60,7 @@ export async function toolState(algorithmId = DEFAULT_ALGORITHM) {
   const document = JSON.parse(saved) as ToolDocument;
   renameFrameDocument(document);
   const questionnaire = algorithmId === DEFAULT_ALGORITHM ? questionnaireDocument(document) : document;
-  const draft = algorithmId === DEFAULT_ALGORITHM ? electricalKitDraft(questionnaire) : questionnaire;
+  const draft = algorithmId === DEFAULT_ALGORITHM ? stationResultsDocument(electricalKitDraft(questionnaire)) : questionnaire;
   return { revision:row.revision, active:row.active, draft, versions,
     algorithmId, name:row.name, connected:!!row.connected, hasDraft:!!row.draft_dirty || draft !== questionnaire };
 }

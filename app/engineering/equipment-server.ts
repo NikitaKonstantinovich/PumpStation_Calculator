@@ -1,3 +1,4 @@
+import { readFasteners } from "../fastener-cards-server";
 import { catalogPumpPort } from "../pump-ports";
 import type { Pump } from "../pump-catalog";
 import {readSavedInsertions,savedInsertionComponent} from "../component-insert-store-server";
@@ -7,19 +8,22 @@ import {mergePumpCatalog} from "../pump-catalog-client";
 import {assembleComponentDatabase,type RawBindingDatabase,type RawControlDatabase} from "../component-database";
 import type {StationSpecificationResources} from "../station-specification";
 import { equipmentAsset, readEquipmentCatalog } from "../equipment-catalog-server";
+import { readThreadedUnions } from "../threaded-unions-server";
+import { UNION_EQUIPMENT_CATEGORY } from "../threaded-union-card";
 import { equipmentLabel, type EquipmentRow } from "../equipment-admin";
 import { makeField, type DataKind, type NodeType } from "./schema";
 export async function trialResources():Promise<StationSpecificationResources>{
   async function data<T>(url:string){const response=await equipmentAsset(url);if(!response.ok)throw Error("Каталог недоступен · "+url);return response.json() as Promise<T>;}
-  const [base,manual,binding,control,cabinets,saved,catalog]=await Promise.all([data<Pump[]>("/pumps.json"),readManualPumps(),data<RawBindingDatabase>("/binding-components.json"),data<RawControlDatabase&{cabinets:StationSpecificationResources["smartCabinets"]}>("/control-cabinet-database.json"),data<StationSpecificationResources["cabinets"]>("/control-cabinets.json"),readSavedInsertions(),currentInsertCatalog().catch(()=>null)]);
-  return {pumps:mergePumpCatalog(base,manual.map(r=>r.pump)),cabinets,smartCabinets:control.cabinets,components:assembleComponentDatabase(binding,control,saved.map(r=>savedInsertionComponent(r,catalog?.version??null)))};
+  const [base,manual,binding,control,cabinets,saved,catalog,unions,fasteners]=await Promise.all([data<Pump[]>("/pumps.json"),readManualPumps(),data<RawBindingDatabase>("/binding-components.json"),data<RawControlDatabase&{cabinets:StationSpecificationResources["smartCabinets"]}>("/control-cabinet-database.json"),data<StationSpecificationResources["cabinets"]>("/control-cabinets.json"),readSavedInsertions(),currentInsertCatalog().catch(()=>null),readThreadedUnions(),readFasteners()]);
+  return {pumps:mergePumpCatalog(base,manual.map(r=>r.pump)),cabinets,smartCabinets:control.cabinets,components:assembleComponentDatabase(binding,control,saved.map(r=>savedInsertionComponent(r,catalog?.version??null)),unions,fasteners)};
 }
 const stable = (value: string) => {
   let hash = 2166136261;
   for (const c of value) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
   return (hash >>> 0).toString(36);
 };
-export const categoryId = (category: string) => "equipment." + stable(category);
+// Saved engineering graphs refer to the category by this immutable hash.
+export const categoryId = (category: string) => "equipment." + stable(category === UNION_EQUIPMENT_CATEGORY ? "binding:ответные-части" : category);
 function attributes(row: EquipmentRow) {
   const fields: Record<string, unknown> = {
     ...row.values
@@ -69,6 +73,7 @@ export async function equipmentTypes() {
     });
   }
   for (const row of catalog.rows) {
+    if (row.category === "review:метизы") continue;
     const id = categoryId(row.category);
     let group = groups.get(id);
     if (!group) {
@@ -107,7 +112,7 @@ export async function equipmentSamples(category: string, search: string, id?: st
   const {
     rows
   } = await readEquipmentCatalog(false);
-  const filtered = rows.filter(r => categoryId(r.category) === category);
+  const filtered = rows.filter(r => r.category !== "review:метизы" && categoryId(r.category) === category);
   if (id) {
     const row = filtered.find(r => r.key === id);
     return row ? {

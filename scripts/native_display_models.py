@@ -3,8 +3,9 @@ import json
 import math
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 
-from model_assets import file_hash, valid_stl
+from model_assets import file_hash, run_cad_command, valid_stl
 
 
 def display_stl(data, target):
@@ -46,6 +47,31 @@ def display_stl(data, target):
         for normal, triangle in triangles:
             stream.write(struct.pack("<12fH", *normal, *(n for p in triangle for n in p), 0))
     return bounds
+
+
+def publish_reviewed_display(source, output, cadmpeg, source_hash, mesh_hash, bounds):
+    if file_hash(source) != source_hash:
+        raise ValueError(f"CAD source differs from the reviewed file: {source}")
+    target = output / f"model-{source_hash}-v1.stl"
+    if target.exists():
+        if not valid_stl(target) or file_hash(target) != mesh_hash:
+            raise ValueError(f"Published mesh differs from the reviewed file: {target}")
+        return
+
+    with TemporaryDirectory(dir=output) as staging:
+        stage = Path(staging)
+        cadir, mesh, log_path = stage / "source.json", stage / target.name, stage / "cadmpeg.log"
+        with log_path.open("w", encoding="utf-8") as log:
+            code = run_cad_command([str(cadmpeg), "dump", str(source), "-o", str(cadir)], log, 60)
+        if code:
+            raise ValueError(f"Cannot read {source}: {log_path.read_text(encoding='utf-8')}")
+        measured = display_stl(json.loads(cadir.read_bytes()), mesh)
+        if (not valid_stl(mesh) or file_hash(mesh) != mesh_hash
+                or any(abs(a - b) > 0.00001 for a, b in zip(measured, bounds, strict=True))
+                or file_hash(source) != source_hash):
+            raise ValueError(f"Mesh conversion no longer matches the review: {source}")
+        mesh.rename(target)
+    print(target.name)
 
 
 def native_library_models(root, output):

@@ -18,6 +18,7 @@ import { diagnosticKey, type SavedTool, type ToolContext, type ToolProgram, type
 import type { UserRole } from "../user-types";
 import type { ProjectConfig, SettingsEntity } from "../project-config";
 import { ProductIdentityContext, ProductModelScope } from "./geometry-view";
+import { ResultsPendingSave } from "./station-results-view";
 import { ProductWindows } from "./product-windows";
 import { ProductAction, ProductActionsMenu } from "./product-actions-menu";
 import {ProductRibbon,type WindowRibbonActions} from "./product-ribbon";
@@ -36,7 +37,7 @@ import type { Evaluation, View } from "./schema";
 import "./tools.css";
 import "./product-workspace.css";
 const hasGeometryView = (view?: View): boolean => view?.kind === "station-geometry" || !!view?.children?.some(hasGeometryView);
-const hasSpecificationView = (view?: View): boolean => view?.kind === "specification" || !!view?.children?.some(hasSpecificationView);
+const hasSpecificationView = (view?: View): boolean => view?.kind === "specification" || view?.kind === "station-results" || !!view?.children?.some(hasSpecificationView);
 function ToolResult({ value }: { value: unknown }) {
   const [open, setOpen] = useState(false);
   return <details onToggle={event => setOpen(event.currentTarget.open)}><summary>Результат инструмента</summary>{open && <DataTree value={value} label="Вычисленные данные" />}</details>;
@@ -387,7 +388,7 @@ function NodeWorkspaceContent({
     setError("");
   }
   const tools = remote?.program.tools.filter(t => t.enabled !== false) ?? [];
-  const contexts = useMemo(()=>remote ? productContexts(remote.program,working,remote.defaults,remote.role,catalogs.resources) : {},[remote,working,catalogs.resources]);
+  const contexts = useMemo(()=>remote ? productContexts(remote.program,working,remote.defaults,remote.role,catalogs.resources,project.project.name) : {},[remote,working,catalogs.resources,project.project.name]);
   const rules=currentPublication();
   const calculation = useIncrementalCalculation<{key:string;pass:WorkspacePass;evaluate:ReturnType<typeof productEvaluator>} | null>([remote,contexts,requestKey,working.product,rules], previous => {
     if (!remote) return null;
@@ -455,7 +456,7 @@ function NodeWorkspaceContent({
         }),
       ]);
       signal.throwIfAborted();
-      const activeContexts = available.size === catalogs.available.size ? contexts : productContexts(remote.program, working, remote.defaults, remote.role, resources);
+      const activeContexts = available.size === catalogs.available.size ? contexts : productContexts(remote.program, working, remote.defaults, remote.role, resources, project.project.name);
       const reader = activeContexts === contexts ? session : productEvaluator(remote.program, activeContexts);
       return nodeAssistantProject({ program: remote.program, name: remote.algorithm.name, data: working, available, pendingInput,
         evaluate: reader,
@@ -463,7 +464,7 @@ function NodeWorkspaceContent({
     };
     assistantContextRef.current = read;
     return () => { if (assistantContextRef.current === read) assistantContextRef.current = null; };
-  }, [assistantContextRef, remote, working, disabled, catalogs.available, catalogs.resources, contexts, session, pendingInput]);
+  }, [assistantContextRef, remote, working, disabled, catalogs.available, catalogs.resources, contexts, session, pendingInput, project.project.name]);
   if(disabled)return <main className="nt-workspace"><h1>{loaded?.algorithm.name ?? name}</h1><p>Продукт отключён администратором. Введённые данные остаются в этой вкладке.</p><button onClick={()=>update(working)}>Сохранить введённые данные</button><button onClick={()=>{const blob=new Blob([JSON.stringify({...project,workspace2:working},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="project.json";link.click();URL.revokeObjectURL(url);}}>Скачать проект</button><button onClick={back}>Мои проекты</button><p>{status}</p></main>;
   const archived = Object.keys(working.tools).filter(id => !tools.some(t => t.id === id));
   const ribbon=(windows?:WindowRibbonActions)=><ProductRibbon storageKey={"product-ribbon/1/"+[userId,algorithmId].map(encodeURIComponent).join("/")} name={loaded?.algorithm.name??name} windows={windows}
@@ -508,7 +509,7 @@ function NodeWorkspaceContent({
   function renderTool(toolId: string) {
     if (!remote) return null;
     if (working.product) return <WorkspaceCatalogGate catalogs={catalogs} sources={toolSourceDependencies(remote.program, toolId)} versions={remote.sourceVersions}>
-      <ProductTool toolId={toolId} data={working} remote={remote} dirty={dataDirty} change={changeData} save={()=>{update(working);flush();}} evaluate={evaluate}/>
+      <ResultsPendingSave.Provider value={dirty || pendingSave}><ProductTool toolId={toolId} data={working} remote={remote} dirty={dataDirty} change={changeData} save={()=>{update(working);flush();}} evaluate={evaluate}/></ResultsPendingSave.Provider>
     </WorkspaceCatalogGate>;
     if (remote.program.product) return <p>В меню «Действия продукта» нажмите «Применить актуальную версию продукта». Предыдущие значения сохранятся.</p>;
     return <RuntimeTool key={project.project.id+"/"+toolId} algorithmId={algorithmId} toolId={toolId} initial={working.tools[toolId]} applyProduct={apply} save={data=>changeData({...working,algorithmId,tools:{...working.tools,[toolId]:data}})}/>;

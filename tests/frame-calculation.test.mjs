@@ -51,7 +51,7 @@ test('layout retains the minimum frame and shifts the whole station to fit the d
  assert.equal(l.holes.filter(h=>h.owner==='stand-1').reduce((s,h)=>s+Math.abs(h.y),0),350);
  const m=layoutFrame([{...pump,count:2,spacingMm:500}],600,null,r);
  assert.equal(m.lengthMm,800);assert.equal(m.profiles,false);assert.equal(m.standDistanceMm,560);assert.equal(m.stationAlignment,'cabinet');
- assert.equal(m.stationOffsetMm,35);assert.equal(m.pumps[1].x-m.pumps[0].x,500);
+ assert.equal(m.stationOffsetMm,55);assert.equal(m.pumps[1].x-m.pumps[0].x,500);
  for(const p of m.pumps)for(const h of m.holes.filter(h=>h.owner===p.id))assert.equal(Math.abs(h.x-p.x),50);
  assert.equal(layoutFrame([{...pump,count:10,spacingMm:500}],800,null,r).lengthMm,null);
  assert(layoutFrame([{...pump,mounting:null}],600,null,r).issues.some(i=>i.code==='mounting'));
@@ -59,7 +59,7 @@ test('layout retains the minimum frame and shifts the whole station to fit the d
 
 test('766 mm native 1800 stand span is fitted inside the chosen blank; otherwise pumps and tank are centered with profile mounting',()=>{
  const direct=layoutFrame([{...pump,spacingMm:700}],800,null,r);
- assert.equal(direct.lengthMm,1000);assert.equal(direct.stationOffsetMm,41);assert.equal(direct.standDistanceMm,766);assert.equal(direct.profiles,false);
+ assert.equal(direct.lengthMm,1000);assert.equal(direct.stationOffsetMm,61);assert.equal(direct.standDistanceMm,766);assert.equal(direct.profiles,false);
  const compact=layoutFrame([{...pump,count:1}],800,null,r);
  assert.equal(compact.lengthMm,600);assert.equal(compact.stationAlignment,'centered');assert.equal(compact.profiles,true);
  assert.equal(compact.pumps[0].bounds.minX,compact.lengthMm-compact.pumps[0].bounds.maxX);
@@ -85,8 +85,8 @@ test('stand selection can skip two blanks and shifts the pump drilling only once
  }
 });
 
-test('full 40 mm stand foot fits between bodies and smaller gaps are reported after centering',()=>{
- const wide={...pump,spacingMm:460,mounting:{...mounting,holes:[[-200,-100],[-200,100],[200,-100],[200,100]].map(([x,y],i)=>({id:String(i),owner:'pump',x,y,diameterMm:11})),bounds:{minX:-210,maxX:210,minY:-120,maxY:120}}};
+test('the 40 mm stand foot needs the configured clear gap on each side, including after centering',()=>{
+ const wide={...pump,spacingMm:500,mounting:{...mounting,holes:[[-200,-100],[-200,100],[200,-100],[200,100]].map(([x,y],i)=>({id:String(i),owner:'pump',x,y,diameterMm:11})),bounds:{minX:-210,maxX:210,minY:-120,maxY:120}}};
  assert(layoutFrame([wide],600,null,{...r,minStandGap:50}).issues.some(i=>i.code==='stand-placement'));
  const layout=layoutFrame([wide],600,null,r);
  assert.deepEqual(layout.issues,[]);
@@ -94,10 +94,13 @@ test('full 40 mm stand foot fits between bodies and smaller gaps are reported af
  assert(Math.min(...holes.map(h=>Math.abs(x-h.x)))>=20);
  assert(Math.min(...holes.map(h=>h.x))-layout.stands[0].x>=r.minStandGap);
  assert(layout.standDistanceMm<=560);
- assert(layout.pumps.every(p=>x+20<=p.bounds.minX||x-20>=p.bounds.maxX));
- const blocked=layoutFrame([{...wide,spacingMm:459}],600,null,r);
+ for(const stand of layout.stands)for(const p of layout.pumps)
+  assert(Math.max(p.bounds.minX-stand.x-20,stand.x-20-p.bounds.maxX)>=r.minStandGap);
+ assert.equal(x-20-layout.pumps[0].bounds.maxX,20);
+ assert.equal(layout.pumps[1].bounds.minX-x-20,20);
+ const blocked=layoutFrame([{...wide,spacingMm:499}],600,null,r);
  assert(blocked.issues.some(i=>i.code==='stand-placement'&&i.message.includes('≥20 мм')));
- assert.equal(blocked.lengthMm,1000);
+ assert.equal(blocked.lengthMm,1100);
  assert.equal(blocked.issues.filter(i=>i.code==='stand-placement').length,1);
  assert(!blocked.holes.some(h=>h.owner.startsWith('stand-')));
  assert.equal(blocked.stands.length,0);assert.equal(blocked.stationAlignment,'centered');

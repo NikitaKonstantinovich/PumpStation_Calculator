@@ -264,9 +264,23 @@ test("threaded pump uses a union and two nipples with six sealed joints and no F
   assert.match(filled.find(row => row.option === "primaryDischargeValve").details, /DN25/);
 });
 
+test("automatic nipple selection uses the CAD-linked catalogue row and its pressure limit", async () => {
+  const { selectStraightThreadedNipple } = await loadTs(new URL("../app/line-vibration.ts", import.meta.url));
+  for (const [dn, position, maxPn] of [[15, 216, 40], [20, 217, 40], [25, 218, 40], [32, 219, 25], [40, 220, 25], [50, 221, 25]]) {
+    const item = database.items.find(row => row.id === `резьбовые-фитинги-001-r0${position}`);
+    const other = { ...item, id: "alternative-nipple" };
+    assert.equal(selectStraightThreadedNipple([other, item], dn, maxPn), item);
+    assert.equal(selectStraightThreadedNipple([other, item], dn, maxPn + 1), undefined);
+    assert.equal(selectStraightThreadedNipple([other], dn, 16), undefined);
+    const lower = { ...item, fields: [...item.fields, field("PN", 16)] };
+    assert.equal(selectStraightThreadedNipple([lower], dn, 25), undefined);
+  }
+});
+
 test("mixed connections orient RF correctly and account for actual threaded joints", () => {
   const threaded = build(fixture({ pumpDn: 40, valveDn: 40, connection: "threaded" }));
-  assert.equal(role(threaded, "primary-adapter").equipmentId, "suction-table:rf-40");
+  assert.equal(role(threaded, "primary-adapter").equipmentId, undefined);
+  assert.equal(role(threaded, "primary-adapter").price, null);
   assert.equal(role(threaded, "primary-pump-nipple"), undefined);
   assert.equal(role(threaded, "primary-between-valves-nipple").equipmentId, "резьбовые-фитинги-001-r0220");
   assert.equal(role(threaded, "primary-flax").quantity, 1.2);
@@ -367,7 +381,12 @@ test("full workspace automatically fills ECH projects despite false or absent le
     assert.equal(p.entities["station-spec"].autoHydraulics, true);
     for (const [option, dn] of [["primarySuctionValve", 40], ["primaryDischargeValve", 32], ["primaryCheckValve", 32]]) {
       const row = rowsOf(p).find(row => row.option === option);
-      assert.equal(row.quantity, 3); assert.ok(row.equipmentId); assert.ok(row.price > 0);
+      assert.equal(row.quantity, 3); assert.ok(row.equipmentId);
+      if (option === "primaryCheckValve") {
+        assert.equal(row.equipmentId, "suction-table:check-library-32-pn16");
+        assert.equal(row.price, null);
+        assert.equal(row.status, "clarify");
+      } else assert.ok(row.price > 0);
       assert.match(row.details, new RegExp(`DN${dn}.*[Рр]езьбовое`));
       assert.doesNotMatch(row.name, /Затвор дисковый/);
     }

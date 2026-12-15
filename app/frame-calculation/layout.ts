@@ -17,19 +17,25 @@ export function bentPumpDepth(p: PumpInput, rules: Rules): number {
   return p.type==="vertical_multistage"?-frameBaseValues(rules.channel).verticalPumpSuctionOffsetMm:0;
 }
 export function holesOverlap(a:Hole,b:Hole,webMm=3){return (a.face??"top")===(b.face??"top")&&distance(a,b)<(a.clearanceMm??a.diameterMm??0)/2+(b.clearanceMm??b.diameterMm??0)/2+webMm;}
-function standFits(x:number,l:Layout,r:Rules,offset=0):boolean {
- const holes=l.holes.filter(h=>h.owner.startsWith("pump-"));
- return holes.every(h=>Math.abs(x-h.x-offset)+1e-6>=r.minStandGap)
-  &&[...l.pumps,...(l.tank?[l.tank]:[])].every(p=>!p.bounds||x+STAND_HALF_LENGTH_MM<=p.bounds.minX+offset+1e-6||x-STAND_HALF_LENGTH_MM>=p.bounds.maxX+offset-1e-6);
+/** Open intervals for stand axes, in the unshifted station coordinates. */
+function standExclusions(l:Layout,r:Rules):[number,number][] {
+ const pumpMargin=STAND_HALF_LENGTH_MM+r.minStandGap;
+ const ranges:[number,number][]=l.pumps.map(p=>[p.bounds!.minX-pumpMargin,p.bounds!.maxX+pumpMargin]);
+ if(l.tank?.bounds)ranges.push([l.tank.bounds.minX-STAND_HALF_LENGTH_MM,l.tank.bounds.maxX+STAND_HALF_LENGTH_MM]);
+ for(const h of l.holes.filter(h=>h.owner.startsWith("pump-")))ranges.push([h.x-r.minStandGap,h.x+r.minStandGap]);
+ return ranges;
 }
-function secondStandFits(x:number,l:Layout,r:Rules,betweenSecondAndThird:boolean,offset=0):boolean {
- if(!standFits(x,l,r,offset))return false;
+function standFits(x:number,ranges:[number,number][]):boolean {
+ return ranges.every(([left,right])=>x<=left+1e-6||x>=right-1e-6);
+}
+function secondStandFits(x:number,l:Layout,ranges:[number,number][],betweenSecondAndThird:boolean):boolean {
+ if(!standFits(x,ranges))return false;
  if(betweenSecondAndThird){
   const second=l.pumps[1].bounds!,third=l.pumps[2].bounds!;
-  return x-STAND_HALF_LENGTH_MM>=second.maxX+offset-1e-6&&x+STAND_HALF_LENGTH_MM<=third.minX+offset+1e-6;
+  return x>=second.maxX&&x<=third.minX;
  }
  const holes=l.holes.filter(h=>h.owner.startsWith("pump-"));
- const after=l.pumps.filter(p=>x>Math.max(...holes.filter(h=>h.owner===p.id).map(h=>h.x+offset))).length;
+ const after=l.pumps.filter(p=>x>Math.max(...holes.filter(h=>h.owner===p.id).map(h=>h.x))).length;
  return after>=1&&after<=2;
 }
 function shiftStation(l:Layout,offset:number){
@@ -102,18 +108,8 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  result.lengthMm=lengths[0]??null;
  if(!result.lengthMm){fail("frame-length","Требуется другой тип рамы: компоновка длиннее 2000 мм");return result;}
  const minOffset=betweenSecondAndThird?r.endMarginMm-min:Math.max(0,-min);
- const mountRows=result.holes.filter(h=>h.owner.startsWith("pump-"));
- // Body edges and hole clearances are the only points where a fit can change.
- // Keep them in station coordinates until a blank fits both stands.
- const offsets=[minOffset,0,...[r.firstStandX,target].flatMap(x=>[
-  ...bodies.flatMap(b=>[x+STAND_HALF_LENGTH_MM-b.minX,x-STAND_HALF_LENGTH_MM-b.maxX]),
-  ...mountRows.flatMap(h=>[x-h.x-r.minStandGap,x-h.x+r.minStandGap])])];
- const standEdges=(b:Bounds)=>[b.minX-STAND_HALF_LENGTH_MM,b.maxX+STAND_HALF_LENGTH_MM];
- const standCandidates=[
-  ...result.pumps.flatMap(p=>standEdges(p.bounds!)),
-  ...(smart?result.holes:mountRows).flatMap(h=>[h.x-r.minStandGap,h.x+r.minStandGap]),
-  ...(result.tank?.bounds?standEdges(result.tank.bounds):[]),
- ];
+ const exclusions=standExclusions(result,r),standCandidates=exclusions.flat();
+ const offsets=[minOffset,0,...[r.firstStandX,target].flatMap(x=>standCandidates.map(edge=>x-edge))];
  let stationOffset=(result.lengthMm-min-max)/2;
  result.stationAlignment="centered";
  let stand2:number|undefined;
@@ -124,7 +120,7 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
   const exactOffset=target<=end ? [...offsets,available]
    .filter(d=>d>=minOffset&&d<=available+1e-6)
    .sort((a,b)=>Math.abs(a)-Math.abs(b)||b-a)
-   .find(d=>standFits(r.firstStandX,result,r,d)&&secondStandFits(target,result,r,betweenSecondAndThird,d)) : undefined;
+   .find(d=>standFits(r.firstStandX-d,exclusions)&&secondStandFits(target-d,result,exclusions,betweenSecondAndThird)) : undefined;
   if(exactOffset!==undefined){
    result.lengthMm=length;
    result.stationAlignment="cabinet";
@@ -133,13 +129,13 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
    break;
   }
   const centeredOffset=(length-min-max)/2;
-  if(!standFits(r.firstStandX,result,r,centeredOffset))continue;
+  if(!standFits(r.firstStandX-centeredOffset,exclusions))continue;
   const limit=smart?end:Math.min(target,end);
   const candidates=[Math.min(target,end),limit,...standCandidates.map(x=>x+centeredOffset)];
   const secondX=candidates
    .filter(x=>x<=limit&&(smart?x>=r.firstStandX+SMART_STAND_MIN_SPAN:x>r.firstStandX+2*STAND_HALF_LENGTH_MM))
    .sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))
-   .find(x=>secondStandFits(x,result,r,betweenSecondAndThird,centeredOffset));
+   .find(x=>secondStandFits(x-centeredOffset,result,exclusions,betweenSecondAndThird));
   if(secondX!==undefined){
    result.lengthMm=length;
    stationOffset=centeredOffset;
@@ -150,7 +146,7 @@ export function layoutFrame(pumps:PumpInput[],cabinetWidth:number|null,tank:Tank
  shiftStation(result,stationOffset);
  if(stand2===undefined){
   const location=betweenSecondAndThird?" Вторая стойка должна помещаться между вторым и третьим насосами.":"";
-  fail("stand-placement",`На стандартных гнутых рамах до ${lengths[lengths.length-1]} мм нет места для обеих стоек ШУ с опорной лапой ${STAND_HALF_LENGTH_MM*2} мм и зазором между осями креплений ≥${r.minStandGap} мм.${location}`);
+  fail("stand-placement",`На стандартных гнутых рамах до ${lengths[lengths.length-1]} мм нет места для обеих стоек ШУ с опорной лапой ${STAND_HALF_LENGTH_MM*2} мм. Требуется зазор от края лапы до насоса ≥${r.minStandGap} мм.${location}`);
   return result;
  }
  if(!smart&&Math.abs(r.standPitchMm-350)>.001){fail("stand-pitch","Поперечный шаг выбранных стоек 1500 мм составляет 350 мм; монтажные отверстия рамы не совпадают с CAD стоек.");return result;}

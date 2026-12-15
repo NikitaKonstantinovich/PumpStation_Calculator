@@ -37,7 +37,7 @@ for length,row in zip(range(45,81,5),range(32,40)):
     price(f'frame-hardware-bolt-m12-{length}',1,'Болты',f'G{row}',mass_cell=f'K{row}')
 for item in items.values():
     rivet = next((f['value'] for f in item['fields'] if f['column']=='FRAME_RIVET'),None)
-    if rivet:
+    if rivet and rivet['threadMm'] in (6,8,10,12):
         d = rivet['threadMm'];row={6:120,8:121,10:122,12:123}[d]
         price(item['id'],0,'Метизы',f'H{row}','Цена аналога BRALO того же диаметра; согласовано пользователем 11.11.2026. Технические параметры RIVKLE не заменены')
         rivet.update(holeDiameterMm={6:9,8:11,10:13,12:16}[d],headDiameterMm={6:13,8:16,10:19,12:23}[d])

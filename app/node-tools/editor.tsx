@@ -29,6 +29,7 @@ import { ToolForm } from "./form";
 import { applyParameterWrites } from "./form-actions";
 import { visualizationSources, addVisualizationTool } from "./visualization-tools";
 import { addStationTool, stationToolSources, type StationToolKind } from "./station-tools";
+import { addStationResults, resultSpecifications, RESULTS_TITLE } from "./station-results-tool";
 import { deriveTools, productConnectionProblem } from "./product";
 import { prepareDocument, addProductTool, updateToolMetadata } from "./authoring";
 import { loadCatalog } from "./catalog-client";
@@ -181,7 +182,7 @@ export function ToolEditor({
   const [metadata, setMetadata] = useState(false);
   const [publishPrompt, setPublishPrompt] = useState(false);
   const [restoreVersion,setRestoreVersion]=useState<string|null>(null);
-  const [template, setTemplate] = useState<null | {kind:"hydraulic"|"card"|"secondary"|StationToolKind;selectionId:string;settingsId:string;secondarySelectionId?:string;dnId?:string;collectorsId?:string}>(null);
+  const [template, setTemplate] = useState<null | {kind:"hydraulic"|"card"|"secondary"|"results"|StationToolKind;selectionId:string;settingsId:string;secondarySelectionId?:string;dnId?:string;collectorsId?:string;specificationId?:string}>(null);
   const [dataset, setDataset] = useState<"preview" | "saved" | "test">("preview");
   const [role, setRole] = useState<UserRole>("pro");
   const [savedDefaultsData, setSavedDefaultsData] = useState<{key: string; defaults: Values} | null>(null);
@@ -821,7 +822,7 @@ export function ToolEditor({
           const sources = visualizationSources(doc);
           setError("");
           const stationSources = stationToolSources(doc);
-          setTemplate({kind:"hydraulic",selectionId:sources.selections[0]?.id??"",settingsId:sources.settings[0]?.id??"",dnId:stationSources.dn[0]?.id,collectorsId:stationSources.collectors[0]?.id});
+          setTemplate({kind:"hydraulic",selectionId:sources.selections[0]?.id??"",settingsId:sources.settings[0]?.id??"",dnId:stationSources.dn[0]?.id,collectorsId:stationSources.collectors[0]?.id,specificationId:resultSpecifications(doc)[0]?.id});
         }}>Готовые инструменты</button><button onClick={() => setMetadata(true)}>Определение</button><button disabled={!trial.result?.view?.node} onClick={() => previewSelect(trial.result!.view.node)}>Свойства формы</button><button onClick={() => setLibrary(!library)}>＋ Библиотека</button><button onClick={() => {
         if (at.graph === root) {
           const instance = doc.diagrams.find(g => g.id === root)?.nodes.find(n => n.id === toolId),
@@ -1050,7 +1051,8 @@ export function ToolEditor({
         }}>Создать параметр</button>{error && <p role="alert">{error}</p>}</section></div>}
     {publishPrompt && <div className="gn-shade"><section className="gn-dialog" role="dialog" aria-modal="true" aria-label="Публикация инструментов"><header><h2>Сохранить версию алгоритма</h2><button onClick={() => setPublishPrompt(false)}>Отмена</button></header><p>Проверить и сохранить новую версию алгоритма?</p><p>Сохранённые проекты продолжат использовать закреплённые версии. Новая версия применяется в проекте отдельной командой.</p><button disabled={busy} onClick={() => { setPublishPrompt(false); void action("publish"); }}>Сохранить версию</button></section></div>}
     {template && <div className="gn-shade"><section className="gn-dialog" role="dialog" aria-label="Готовый инструмент"><header><h2>Готовый инструмент</h2><button onClick={() => setTemplate(null)}>Закрыть</button></header>
-      <label>Инструмент<select value={template.kind} onChange={e => setTemplate({...template,kind:e.target.value as NonNullable<typeof template>["kind"]})}><option value="hydraulic">Гидравлическая кривая</option><option value="card">Карточка насоса</option><option value="dn">Расчёт DN</option><option value="collectors">Конструктор коллекторов</option><option value="cabinet">Конфигуратор ШУ</option><option value="specification">Спецификация</option><option value="secondary">Добавить инструменты второго контура</option></select></label>
+      <label>Инструмент<select value={template.kind} onChange={e => setTemplate({...template,kind:e.target.value as NonNullable<typeof template>["kind"]})}><option value="hydraulic">Гидравлическая кривая</option><option value="card">Карточка насоса</option><option value="dn">Расчёт DN</option><option value="collectors">Конструктор коллекторов</option><option value="cabinet">Конфигуратор ШУ</option><option value="specification">Спецификация</option><option value="results">{RESULTS_TITLE}</option><option value="secondary">Добавить инструменты второго контура</option></select></label>
+      {template.kind === "results" && <label>Источник спецификации<select value={template.specificationId ?? ""} onChange={e => setTemplate({...template,specificationId:e.target.value})}><option value="">Выберите спецификацию…</option>{resultSpecifications(doc).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
       {["hydraulic", "card", "dn"].includes(template.kind) && <label>Источник выбранного насоса<select value={template.selectionId} onChange={e => setTemplate({...template,selectionId:e.target.value})}><option value="">Выберите инструмент подбора…</option>{visualizationSources(doc).selections.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       {["hydraulic", "dn", "secondary"].includes(template.kind) && <label>Источник настроек проекта<select value={template.settingsId} onChange={e => setTemplate({...template,settingsId:e.target.value})}><option value="">{template.kind !== "hydraulic" ? "Выберите настройки проекта…" : "Без изменения рабочей точки на графике"}</option>{visualizationSources(doc).settings.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       {template.kind === "dn" && <label>Подбор насоса второго контура<select value={template.secondarySelectionId ?? ""} onChange={e => setTemplate({...template,secondarySelectionId:e.target.value})}><option value="">Не подключён</option>{visualizationSources(doc).selections.filter(s => s.id !== template.selectionId).map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
@@ -1058,9 +1060,9 @@ export function ToolEditor({
       {template.kind === "specification" && <label>Источник коллекторов и параметров установки<select value={template.collectorsId ?? ""} onChange={e => setTemplate({...template,collectorsId:e.target.value})}><option value="">Выберите конструктор коллекторов…</option>{stationToolSources(doc).collectors.map(source=><option key={source.id} value={source.id}>{source.name}</option>)}</select></label>}
       <p>Создаётся отдельный инструмент на общем полотне с редактируемыми внутренними нодами и связями с выбранными источниками.</p>
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy || (template.kind === "secondary" ? !template.settingsId : ["collectors", "cabinet"].includes(template.kind) ? !template.dnId : template.kind === "specification" ? !template.collectorsId : !template.selectionId || template.kind === "dn" && !template.settingsId)} onClick={() => {
+      <button disabled={busy || (template.kind === "results" ? !template.specificationId : template.kind === "secondary" ? !template.settingsId : ["collectors", "cabinet"].includes(template.kind) ? !template.dnId : template.kind === "specification" ? !template.collectorsId : !template.selectionId || template.kind === "dn" && !template.settingsId)} onClick={() => {
         try {
-          const added=template.kind === "secondary" ? addSecondaryTools(doc, template.settingsId) : template.kind === "hydraulic" || template.kind === "card" ? addVisualizationTool(doc,template.kind,{selectionId:template.selectionId,settingsId:template.settingsId||undefined}) : addStationTool(doc,template.kind,template);
+          const added=template.kind === "results" ? addStationResults(doc, template.specificationId!) : template.kind === "secondary" ? addSecondaryTools(doc, template.settingsId) : template.kind === "hydraulic" || template.kind === "card" ? addVisualizationTool(doc,template.kind,{selectionId:template.selectionId,settingsId:template.settingsId||undefined}) : addStationTool(doc,template.kind,template);
           change(added.document);
           setToolId(added.id);
           setValues({});

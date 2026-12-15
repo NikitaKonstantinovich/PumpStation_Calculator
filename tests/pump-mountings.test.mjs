@@ -187,6 +187,32 @@ test('EVR has verified foot thickness and catalogue-only CDM5 and CDM3 grids hav
   const row=manifest.rows.find(r=>r.designation.startsWith(prefix)&&r.mounting);assert(row);assert(row.mounting.holes.every(h=>h.diameterMm===null));
  }
 });
+test('EVR20-2 selects twelve M14 bolts and grip-matched rivets from the reviewed stock with a legacy catalogue',async()=>{
+ const row=manifest.rows.find(r=>r.variantId==='AQUASTRONG:EVR:EVR20-2');
+ const mounting=readMounting(catalogMounting(args(row)).frameV1);
+ const legacy=JSON.parse(await readFile(new URL('../public/binding-components.json',import.meta.url),'utf8')).items;
+ for(const [sheet,length,code,grip,tail] of [
+  [3,50,'23301140300','1,5–3',21.8],[4,50,'23301140450','3–4,5',21.8],[5,55,'23301140600','4,5–6',23.2],
+ ]){
+  const count=3*mounting.holes.length;
+  const result=pumpFasteners(mounting,sheet,count,'pump-1',legacy);
+  assert.equal(result.issue,undefined);
+  const [bolt,rivet]=result.parts;
+  assert.deepEqual([bolt.quantity,rivet.quantity],[12,12]);
+  assert.equal(bolt.componentId,`frame-hardware-bolt-m14-${length}`);
+  assert.equal(rivet.componentId,'frame-hardware-rivkle-'+code);
+  assert(rivet.source.includes('обжим '+grip+' мм'));
+  assert.deepEqual(bolt.fastening,{diameter:14,length,clamp:20,hole:18,head:2.5,headDiameter:24,tail});
+  assert(mounting.holes.every(h=>h.diameterMm===16));
+ }
+ assert(pumpFasteners(mounting,7,12,'pump-1',legacy).issue);
+ const priced={...frameHardware.find(i=>i.id==='frame-hardware-bolt-m14-50'),id:'project-m14-50',prices:[{label:'Цена за шт.',currency:'RUB',amount:39}]};
+ const selected=pumpFasteners(mounting,4,12,'pump-1',[...legacy,priced]).parts[0];
+ assert.equal(selected.componentId,priced.id);assert.equal(selected.unitPriceRub,39);
+ const small=manifest.rows.find(r=>r.variantId==='AQUASTRONG:EVR:EVR5-36');
+ const parts=pumpFasteners(readMounting(catalogMounting(args(small)).frameV1),5,4,'pump-1',legacy).parts;
+ assert.deepEqual(parts.map(p=>p.componentId),['frame-hardware-bolt-m12-45','frame-hardware-rivkle-23301120070']);
+});
 test('the accepted CDM15-6 STEP resolves all eight fasteners with the heads recessed',()=>{
  const row=manifest.rows.find(r=>r.variantId==='CNP:CDM:1100092321');
  const mounting=readMounting(catalogMounting(args(row)).frameV1);

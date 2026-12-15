@@ -42,6 +42,74 @@ function select(program, ctx, tool, variant, node = "selection") {
 }
 function confirmed(f) { const ctx = contexts(f.program); select(f.program, ctx, "pumpFixture", "primary", "checkSelection"); select(f.program, ctx, f.tools.selection, "secondary"); return ctx; }
 
+test("station results follow both confirmed charts and hide a disabled circuit", async () => {
+  const {addStationResults, stationResultsDocument} = await loadTs(new URL("node-tools/station-results-tool.ts", base));
+  const f = fixture(), added = addStationResults(f.document, f.spec);
+  assert.equal(addStationResults(added.document, f.spec).document, added.document);
+  assert.equal(stationResultsDocument(added.document), added.document);
+  assert(!f.document.diagrams.some(g => g.id === added.diagram));
+  f.program = compileTools(added.document, "station-results-test");
+  const ctx = confirmed(f);
+  ctx[added.id].projectName = "Проект двухконтурной установки";
+  ctx.settings.values = {...ctx.settings.values, vibrationCompensators:true, dendorValves:true};
+  const summary = () => findView(evaluateProduct(f.program, added.id, ctx).view, "station-results").stationResults;
+  const both = summary();
+  assert.equal(both.projectName,ctx[added.id].projectName);
+  assert.equal(both.circuits.length, 2);
+  for (const [i, chartId] of [f.mainChart, f.tools.chart].entries()) {
+    const chart = findView(evaluateProduct(f.program, chartId, ctx).view, "hydraulic-chart").chart;
+    assert.deepEqual(both.circuits[i].chart?.point, chart.point);
+    assert.equal(both.circuits[i].flow, chart.model.request.flowRate);
+    assert.equal(both.circuits[i].suctionDn, evaluateProduct(f.program, f.dn, ctx).value[i ? "secondary" : "primary"].suction.dn);
+  }
+  assert(both.options.includes("Виброкомпенсаторы") && both.options.includes("Арматура Дендор"));
+  assert.equal(both.knownPrice, both.specification.readiness.knownTotal);
+  assert.equal(both.price, null);
+  ctx.settings.values.stationType = "utility";
+  assert.equal(summary().circuits.length, 1);
+});
+
+test("station results show the actual valve connection size on each side of both circuits", async () => {
+  const {addStationResults} = await loadTs(new URL("node-tools/station-results-tool.ts", base));
+  const f = fixture(), tool = addStationResults(f.document, f.spec);
+  f.program = compileTools(tool.document, "valve-sizes-test");
+  const ctx = confirmed(f);
+  ctx[f.dn].values = {dnOverrides:{
+    connectionType:"flanged", suctionValveDn:50, suctionValveType:"butterfly", dischargeValveDn:32, dischargeValveType:"ball",
+    secondaryConnectionType:"threaded", secondarySuctionValveDn:50, secondaryDischargeValveDn:50,
+  }};
+  const results = () => findView(evaluateProduct(f.program, tool.id, ctx).view, "station-results").stationResults;
+  const sizes = () => results().circuits.map(c => [c.suctionValveSize, c.dischargeValveSize]);
+  assert.deepEqual(sizes(), [["DN 50","1¼″"],["2″","2″"]]);
+  assert.deepEqual(results().circuits.map(c => [c.suctionDn,c.dischargeDn]), [[50,32],[50,50]]);
+  Object.assign(ctx[f.dn].values.dnOverrides, {secondaryConnectionType:"flanged", secondarySuctionValveType:"ball", secondaryDischargeValveType:"butterfly"});
+  assert.deepEqual(sizes(), [["DN 50","1¼″"],["2″","DN 50"]]);
+});
+
+test("adding station results publishes one version and preserves an independent editor draft and existing project pins", async () => {
+  const store=await engineeringStore();
+  try {
+    const f=fixture(), doc=f.document, draft=structuredClone(doc);
+    draft.diagrams.find(g=>g.id===draft.product.root).name="Авторская правка";
+    const original=JSON.stringify(doc), edited=JSON.stringify(draft);
+    store.sql.prepare("INSERT INTO node_tool_versions(id,document,program,author) VALUES(?,?,?,?)").run("pinned",original,JSON.stringify(f.program),"tester");
+    store.sql.prepare("UPDATE node_tool_state SET revision=2,active='pinned',draft=? WHERE id=1").run(edited);
+    const api=await store.load("node-tools/storage-server");
+    await api.initializeAlgorithms();
+    const state=await api.toolState(), root=state.draft.diagrams.find(g=>g.id===draft.product.root);
+    assert.notEqual(state.active,"pinned");
+    assert.equal(root.name,"Авторская правка");
+    assert(root.nodes.some(n=>n.id==="stationResults"));
+    const old=await api.toolProgram("pinned"), current=await api.toolProgram(state.active);
+    assert(!old.tools.some(t=>t.id==="stationResults"));
+    assert(current.tools.some(t=>t.id==="stationResults"));
+    assert.equal(store.sql.prepare("SELECT draft FROM node_algorithms WHERE id='pump-station'").get().draft,edited);
+    assert.equal(store.sql.prepare("SELECT document FROM node_tool_versions WHERE id='pinned'").get().document,original);
+    await api.initializeAlgorithms();
+    assert.equal((await api.toolState()).active,state.active);
+  } finally {store.close();}
+});
+
 function orientationResources(ctx) {
   const horizontal = { type: "horizontal_multistage", manufacturer: "Horizontal", series: "H", price: 1 };
   const items = [...snapshot.items, item("horizontal-primary", [[0, 30], [60, 20], [100, 10]], horizontal),

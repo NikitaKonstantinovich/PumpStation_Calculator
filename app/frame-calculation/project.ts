@@ -1,9 +1,12 @@
 import { crvPumpFrameMounting, crvPumpMounting } from "../model-editor/crv-mounting";
+import { isRegisteredEvr, preparedPumpCadModel } from "../model-editor/prepared-pump-cad";
+import { onisMvCadSource } from "../model-editor/onis-mv-cad";
+import type { Pump } from "../pump-catalog";
 import { frameTankConnection } from "./tank-connection";
 import { VERTICAL_PLACEMENT_REVISION } from "./vertical-placement";
 import { frameBaseValues } from "../frame-base-values";
 import { flowReviewedMounting } from "./cdm-flow-mounting";
-import { channelProjectInputs, placeChannelFrame, channelFrameParts, checkChannelLoads, finishChannelFrame } from "./channel-project";
+import { channelProjectInputs, placeChannelFrame, channelFrameParts, finishChannelFrame } from "./channel-project";
 import { inlineNeedsThroughBolts, pumpFrameOrientation, reviewedChannelMount, reviewedMonoblocFeet } from "./channel-mountings";
 import { VERTICAL_CHANNEL_REVISION, verticalFramePump } from "./vertical-channel";
 import type { ChannelInputs, ChannelResult } from "./channel-types";
@@ -15,6 +18,7 @@ import { smartBentCabinetParts } from "./smart-cabinet-hardware";
 import { specificationMassParts, frameManagedOptions } from "./specification-mass";
 import { stationElevationInsertions } from "../station-elevation-insertions";
 import { componentField, numeric, componentMass, bindFramePart, pumpFasteners } from "./components";
+import { completeDrawingPumpFasteners } from "./reviewed-pump-fasteners";
 import type { ComponentItem } from "../component-database-types";
 import type { InputEntity, SettingsEntity, SpecEntity, SpecItem } from "../project-config";
 import type { CollectorsEntity } from "../collector-project";
@@ -32,11 +36,24 @@ import { requiredStationMass, stationMass } from "./mass";
 import { stationCollectorWaterKg } from "./collector-water";
 import { standHardware, chooseLoadHardware } from "./hardware";
 import { FRAME_SUPPORT_REVISION, frameSupportCandidates, supportFasteners, supportAssembly, pendingSupportParts, type SupportAssembly } from "./supports";
-import { loadVerticalChannelSupports } from "./channel-supports";
+import { loadChannelSupports } from "./channel-supports";
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const field=componentField,number=numeric,itemMass=componentMass;
-const BENT_FRAME_REVISION="bent-frame-cabinet-stand-length-v2";
+const BENT_FRAME_REVISION="bent-frame-pump-fasteners-stand-clearance-v3";
 const VERTICAL_FRAME_CONSTRUCTION_REVISION="vertical-frame-bent-under-100-v1";
+function verticalPumpMountingEnvelope(pump: Pump | undefined, mounting: Mounting | null): Mounting | null {
+  if (!mounting || mounting.cad || !pump || !(isRegisteredEvr(pump.id) || onisMvCadSource(pump.id))) return mounting;
+ const profile = preparedPumpCadModel(pump)?.profile;
+ if (!profile) return mounting;
+ const [a,b] = profile.ports;
+ const flow = (a.point[0] + b.point[0]) / 2, row = (a.point[1] + b.point[1]) / 2;
+ const [x0,y0,,x1,y1] = profile.bounds, bounds = mounting.bounds;
+ return {...mounting,bounds:{
+  minX:Math.min(bounds.minX,y0-row),maxX:Math.max(bounds.maxX,y1-row),
+  minY:Math.min(bounds.minY,x0-flow),maxY:Math.max(bounds.maxY,x1-flow),
+ }};
+}
+
 export function readMounting(value:unknown):Mounting|null {
  const m=object(value),b=object(m.bounds);
  if(typeof m.verified!=="boolean"||typeof m.source!=="string"||!m.source||!Array.isArray(m.holes)||!m.holes.length||![b.minX,b.maxX,b.minY,b.maxY].every(v=>typeof v==="number"&&Number.isFinite(v))||Number(b.minX)>=Number(b.maxX)||Number(b.minY)>=Number(b.maxY))return null;
@@ -78,7 +95,8 @@ export function beginFrame(work:StationWork,rules:Rules=DEFAULT_FRAME_RULES):Fra
   const pump=work.resources.pumps?.find(v=>v.id===input.selectedPumpId),extra=components.find(c=>field(c,"FRAME_PUMP_ID")===pump?.id);
   const circuit=i?collectors?.discharge?.configuration?.secondary:collectors?.discharge?.configuration?.primary;
   const data=object(pump?.mounting),plate=object(data.optionalFoundationPlate);
-  const mounting=readMounting(field(extra,"FRAME_MOUNTING"))??crvPumpFrameMounting(pump)??readMounting(data.frameV1??plate.frameV1);
+  const mounting=readMounting(field(extra,"FRAME_MOUNTING"))??crvPumpFrameMounting(pump)??
+   verticalPumpMountingEnvelope(pump,completeDrawingPumpFasteners(pump,readMounting(data.frameV1??plate.frameV1)));
   return {id:pump?.id??`missing-${i}`,name:pump?.model??"Насос не выбран",type:pump?.type,orientation:pumpFrameOrientation(pump),count:(input.workingPumpCount??0)+(input.reservePumpCount??0),massKg:pump?.weightKg??(pump && crvPumpMounting(pump)?.article==="74121730"?92:null),spacingMm:circuit?.spacing??null,mounting,circuit:(i?2:1) as 1|2,plan:pumpPlan(pump)};
  });
  const cabinetRow=spec.items.find(v=>v.option==="controlCabinet"),cabinetWidth=cabinetFrameWidth(work);
@@ -233,7 +251,11 @@ export function frameParts(state:FrameWork):FrameWork {
  const flatHalf=bentFrameTopHalfWidth(v.widthMm,v.thicknessMm);
  if(l.holes.some(h=>h.diameterMm&&(Math.abs(h.y)+h.diameterMm/2>flatHalf||h.x<h.diameterMm/2||h.x+h.diameterMm/2>v.lengthMm)))
   r.issues.push({code:"frame-drilling",message:"Монтажное отверстие выходит на гиб или за край листа рамы. Требуется изменить размещение или основание; такое отверстие в 3D не вырезается.",blocking:true});
- for(const p of r.parts.filter(p=>!p.componentId))r.issues.push({code:"unbound-component",message:p.name+(p.specified?": размеры заданы; нет каталожных данных цены и массы":": не найдена однозначная каталожная позиция"),blocking:!p.specified});
+ for(const p of r.parts.filter(p=>!p.componentId)){
+  const missing=[p.unitPriceRub===null?"цены":null,p.unitMassKg===null?"массы":null].filter(Boolean).join(" и ");
+  const note=p.specified&&missing?`Размеры заданы, нет каталожных данных ${missing}.`:"Не найдена однозначная каталожная позиция.";
+  r.issues.push({code:"unbound-component",message:p.name+". "+note,blocking:!p.specified});
+ }
  return state;
 }
 /** Reattach the current commercial rows to a verified, physically identical route. */
@@ -271,7 +293,7 @@ export function weighFrame(state:FrameWork):FrameWork {
 }
 export function loadFrame(state:FrameWork):FrameWork {
  if(state.result.issues.some(i=>i.code==="manual-frame"))return state;
- if(state.channelProfileCode)return state.pumps.every(p=>p.type==="vertical_multistage")?loadVerticalChannelSupports(state):checkChannelLoads(state);
+ if(state.channelProfileCode)return loadChannelSupports(state);
  const r=state.result;if(!r.layout?.lengthMm)return state;
  const standardSupports=state.pumps.every(p=>p.type==="vertical_multistage"||p.type==="horizontal_multistage"||p.type==="end_suction");
  const supports=standardSupports?frameSupportCandidates(state.components):state.components.flatMap(c=>{const s=field(c,"FRAME_SUPPORT");return s?[s as Support]:[];}),eyes=state.components.flatMap(c=>{const e=field(c,"FRAME_EYELET");return e?[e as Eyelet]:[];});

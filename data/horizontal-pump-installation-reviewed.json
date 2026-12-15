@@ -1,5 +1,5 @@
 {
-  "version": "horizontal-pump-installation-2026-11-19-v3",
+  "version": "horizontal-pump-installation-2026-12-05-v5",
   "rows": [
     {
       "variantId": "HM:AQUASTRONG:ECH:014afc6bef71d3fd:ECH2-30",
@@ -5533,20 +5533,27 @@
         "path": "database/catalog-v2/documents/horizontal/9567592cd254-112043.pdf",
         "page": 2,
         "sha256": "9567592cd25419ad3b25ead0e37f494e121e3fc920a2f2706d91bac109a7bb59",
-        "url": null
+        "url": null,
+        "factoryStep": {
+          "path": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-1-e88f3419a78b.step",
+          "sha256": "d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7"
+        }
       },
       "holePattern": {
         "axialMm": 96,
         "transverseMm": 125,
         "count": 4,
         "firstRowFromInletMm": 207,
-        "shape": "четыре монтажные позиции по схеме",
-        "source": "9567592cd254-112043.pdf, стр. 2 · SHA-256 9567592cd25419ad3b25ead0e37f494e121e3fc920a2f2706d91bac109a7bb59"
+        "shape": "пазы",
+        "source": "9567592cd254-112043.pdf, стр. 2 · SHA-256 9567592cd25419ad3b25ead0e37f494e121e3fc920a2f2706d91bac109a7bb59",
+        "openingMm": [
+          17.0,
+          10.0
+        ],
+        "openingSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH20-1-e88f3419a78b.step · SHA-256 d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7."
       },
       "missing": [
-        "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
-        "Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "Требуется подтверждение комплекта крепежа и монтажной высоты."
+        "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 207 мм по листу, 184.7 мм по STEP, продольный шаг — 96 мм по листу, 140 мм по STEP, поперечный шаг — 125 мм по листу, 160 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения."
       ],
       "mounting": {
         "verified": true,
@@ -5562,31 +5569,38 @@
           {
             "x": -62.5,
             "y": 3.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 62.5,
             "y": 3.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": -62.5,
             "y": 99.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 62.5,
             "y": 99.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           }
         ],
-        "boltDiameterMm": null,
-        "clampHeightMm": null,
-        "footThicknessMm": null,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0,
+        "footThicknessMm": 3.0,
         "datumFromInletMm": 203.5,
-        "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "drillingRequiresReview": true
+        "note": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 207 мм по листу, 184.7 мм по STEP, продольный шаг — 96 мм по листу, 140 мм по STEP, поперечный шаг — 125 мм по листу, 160 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "layoutNote": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 207 мм по листу, 184.7 мм по STEP, продольный шаг — 96 мм по листу, 140 мм по STEP, поперечный шаг — 125 мм по листу, 160 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "drillingRequiresReview": true,
+        "fastenerSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH20-1-e88f3419a78b.step · SHA-256 d9379e08980ed991add2ed36a9dd57a8dedb9de138e7d6738f8958cd7a46f1d7. М8 по ширине паза 10 мм, ISO 273."
+      },
+      "fasteners": {
+        "holeCount": 4,
+        "holeDiameterMm": 10.0,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0
       }
     },
     {
@@ -5782,60 +5796,107 @@
         "path": "database/catalog-v2/documents/horizontal/b8dd3a14c235-112037.pdf",
         "page": 2,
         "sha256": "b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc",
-        "url": null
+        "url": null,
+        "factoryStep": {
+          "path": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-1-7a9c421e88f7.step",
+          "sha256": "81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64"
+        }
       },
       "holePattern": {
         "axialMm": 96,
         "transverseMm": 125,
         "count": 4,
         "firstRowFromInletMm": 190,
-        "shape": "четыре монтажные позиции по схеме",
-        "source": "b8dd3a14c235-112037.pdf, стр. 2 · SHA-256 b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc"
+        "shape": "пазы",
+        "source": "b8dd3a14c235-112037.pdf, стр. 2 · SHA-256 b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc",
+        "openingMm": [
+          17.0,
+          10.0
+        ],
+        "openingSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-1-7a9c421e88f7.step · SHA-256 81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64."
       },
-      "missing": [
-        "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
-        "Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "Требуется подтверждение комплекта крепежа и монтажной высоты."
-      ],
+      "missing": [],
       "mounting": {
         "verified": true,
         "scope": "catalogue_layout",
-        "source": "b8dd3a14c235-112037.pdf, стр. 2 · SHA-256 b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc",
+        "source": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-1-7a9c421e88f7.step · SHA-256 81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64. Монтажная сетка и высота всасывания сверены с размерным листом b8dd3a14c235-112037.pdf, стр. 2 · SHA-256 b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc.",
         "bounds": {
-          "minX": -79.0,
-          "maxX": 79.0,
-          "minY": -188.5,
-          "maxY": 188.5
+          "minX": -91.00000010002202,
+          "maxX": 91.00000010002398,
+          "minY": -188.65000074419282,
+          "maxY": 188.65000074419282
         },
         "holes": [
           {
-            "x": -62.5,
-            "y": 1.5,
-            "diameterMm": null
+            "x": -62.6017,
+            "y": 1.4499993558073072,
+            "diameterMm": 10.0
           },
           {
-            "x": 62.5,
-            "y": 1.5,
-            "diameterMm": null
+            "x": 62.3983,
+            "y": 1.4499993558073072,
+            "diameterMm": 10.0
           },
           {
-            "x": -62.5,
-            "y": 97.5,
-            "diameterMm": null
+            "x": -62.6017,
+            "y": 97.44999935580734,
+            "diameterMm": 10.0
           },
           {
-            "x": 62.5,
-            "y": 97.5,
-            "diameterMm": null
+            "x": 62.3983,
+            "y": 97.44999935580734,
+            "diameterMm": 10.0
           }
         ],
-        "boltDiameterMm": null,
-        "clampHeightMm": null,
-        "footThicknessMm": null,
-        "datumFromInletMm": 188.5,
-        "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "drillingRequiresReview": true
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0,
+        "footThicknessMm": 3.0,
+        "note": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-1-7a9c421e88f7.step · SHA-256 81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64. Монтажная сетка и высота всасывания сверены с размерным листом b8dd3a14c235-112037.pdf, стр. 2 · SHA-256 b8dd3a14c235d6c4afaef74414f7cd678b872c34b83330c84239854092eb6cbc.",
+        "fastenerSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-1-7a9c421e88f7.step · SHA-256 81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64. М8 по ширине паза 10 мм, ISO 273.",
+        "cad": {
+          "sourceHash": "81298b80472c6ab9331e990b914354eb605d6a26ca0303cbdaf4d1f886410a64",
+          "anchorMm": [
+            188.6500006441927,
+            0,
+            -100.0
+          ],
+          "boundsMm": [
+            -1.0000014210854715e-07,
+            -91.00000010002202,
+            -100.00000010097926,
+            377.3000013883855,
+            91.00000010002398,
+            118.00000010001011
+          ],
+          "pointsMm": [
+            [
+              190.1,
+              -62.6017,
+              -100.0
+            ],
+            [
+              190.1,
+              62.3983,
+              -100.0
+            ],
+            [
+              286.1,
+              -62.6017,
+              -100.0
+            ],
+            [
+              286.1,
+              62.3983,
+              -100.0
+            ]
+          ]
+        }
+      },
+      "fasteners": {
+        "holeCount": 4,
+        "holeDiameterMm": 10.0,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0
       }
     },
     {
@@ -6612,20 +6673,27 @@
         "path": "database/catalog-v2/documents/horizontal/9e1db2ce0a79-112044.pdf",
         "page": 2,
         "sha256": "9e1db2ce0a796e9677dbea46b11192b054cc0841acfb44c171483a3a554ec20d",
-        "url": null
+        "url": null,
+        "factoryStep": {
+          "path": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH20-2-7ea202699c25.step",
+          "sha256": "77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04"
+        }
       },
       "holePattern": {
         "axialMm": 140,
         "transverseMm": 160,
         "count": 4,
         "firstRowFromInletMm": 200,
-        "shape": "четыре монтажные позиции по схеме",
-        "source": "9e1db2ce0a79-112044.pdf, стр. 2 · SHA-256 9e1db2ce0a796e9677dbea46b11192b054cc0841acfb44c171483a3a554ec20d"
+        "shape": "пазы",
+        "source": "9e1db2ce0a79-112044.pdf, стр. 2 · SHA-256 9e1db2ce0a796e9677dbea46b11192b054cc0841acfb44c171483a3a554ec20d",
+        "openingMm": [
+          17.0,
+          10.0
+        ],
+        "openingSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH20-2-7ea202699c25.step · SHA-256 77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04."
       },
       "missing": [
-        "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
-        "Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "Требуется подтверждение комплекта крепежа и монтажной высоты."
+        "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 200 мм по листу, 205.6 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения."
       ],
       "mounting": {
         "verified": true,
@@ -6641,31 +6709,38 @@
           {
             "x": -80.0,
             "y": -19.0,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
             "y": -19.0,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": -80.0,
             "y": 121.0,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
             "y": 121.0,
-            "diameterMm": null
+            "diameterMm": 10.0
           }
         ],
-        "boltDiameterMm": null,
-        "clampHeightMm": null,
-        "footThicknessMm": null,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0,
+        "footThicknessMm": 3.0,
         "datumFromInletMm": 219.0,
-        "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "drillingRequiresReview": true
+        "note": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 200 мм по листу, 205.6 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "layoutNote": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 200 мм по листу, 205.6 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "drillingRequiresReview": true,
+        "fastenerSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH20-2-7ea202699c25.step · SHA-256 77ee67a10269ba4fad79e86718f0684d8a440c460fa19e4cfb9834047bc94a04. М8 по ширине паза 10 мм, ISO 273."
+      },
+      "fasteners": {
+        "holeCount": 4,
+        "holeDiameterMm": 10.0,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0
       }
     },
     {
@@ -6687,60 +6762,107 @@
         "path": "database/catalog-v2/documents/horizontal/04349463374f-112040.pdf",
         "page": 2,
         "sha256": "04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf",
-        "url": null
+        "url": null,
+        "factoryStep": {
+          "path": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-3-d4340d1baeff.step",
+          "sha256": "f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4"
+        }
       },
       "holePattern": {
         "axialMm": 140,
         "transverseMm": 160,
         "count": 4,
         "firstRowFromInletMm": 248,
-        "shape": "четыре монтажные позиции по схеме",
-        "source": "04349463374f-112040.pdf, стр. 2 · SHA-256 04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf"
+        "shape": "пазы",
+        "source": "04349463374f-112040.pdf, стр. 2 · SHA-256 04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf",
+        "openingMm": [
+          17.0,
+          10.0
+        ],
+        "openingSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-3-d4340d1baeff.step · SHA-256 f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4."
       },
-      "missing": [
-        "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
-        "Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "Требуется подтверждение комплекта крепежа и монтажной высоты."
-      ],
+      "missing": [],
       "mounting": {
         "verified": true,
         "scope": "catalogue_layout",
-        "source": "04349463374f-112040.pdf, стр. 2 · SHA-256 04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf",
+        "source": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-3-d4340d1baeff.step · SHA-256 f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4. Монтажная сетка и высота всасывания сверены с размерным листом 04349463374f-112040.pdf, стр. 2 · SHA-256 04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf.",
         "bounds": {
-          "minX": -100.0,
-          "maxX": 100.0,
-          "minY": -241.5,
-          "maxY": 241.5
+          "minX": -100.0000001,
+          "maxX": 100.0000001,
+          "minY": -241.35000009999766,
+          "maxY": 241.3500000999977
         },
         "holes": [
           {
             "x": -80.0,
-            "y": 6.5,
-            "diameterMm": null
+            "y": 6.449999999997516,
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
-            "y": 6.5,
-            "diameterMm": null
+            "y": 6.449999999997516,
+            "diameterMm": 10.0
           },
           {
             "x": -80.0,
-            "y": 146.5,
-            "diameterMm": null
+            "y": 146.44999999999752,
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
-            "y": 146.5,
-            "diameterMm": null
+            "y": 146.44999999999752,
+            "diameterMm": 10.0
           }
         ],
-        "boltDiameterMm": null,
-        "clampHeightMm": null,
-        "footThicknessMm": null,
-        "datumFromInletMm": 241.5,
-        "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "drillingRequiresReview": true
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0,
+        "footThicknessMm": 3.0,
+        "note": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-3-d4340d1baeff.step · SHA-256 f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4. Монтажная сетка и высота всасывания сверены с размерным листом 04349463374f-112040.pdf, стр. 2 · SHA-256 04349463374fbe67c98da7e4d7e1b24e373ba9ee885c99d248067a42b9227fcf.",
+        "fastenerSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-3-d4340d1baeff.step · SHA-256 f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4. М8 по ширине паза 10 мм, ISO 273.",
+        "cad": {
+          "sourceHash": "f2bfb350466de5847c43ae97461fcf8c3a96aba3744845d142e520d7b91be5f4",
+          "anchorMm": [
+            241.3500000000025,
+            0,
+            -100.0
+          ],
+          "boundsMm": [
+            -9.999516830939683e-08,
+            -100.0000001,
+            -100.0000001,
+            482.7000001000002,
+            100.0000001,
+            139.50000010000198
+          ],
+          "pointsMm": [
+            [
+              247.8,
+              -80.0,
+              -100.0
+            ],
+            [
+              247.8,
+              80.0,
+              -100.0
+            ],
+            [
+              387.8,
+              -80.0,
+              -100.0
+            ],
+            [
+              387.8,
+              80.0,
+              -100.0
+            ]
+          ]
+        }
+      },
+      "fasteners": {
+        "holeCount": 4,
+        "holeDiameterMm": 10.0,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0
       }
     },
     {
@@ -7023,20 +7145,27 @@
         "path": "database/catalog-v2/documents/horizontal/491bf1b204f9-112039.pdf",
         "page": 2,
         "sha256": "491bf1b204f987eb8e97bf9b0a427c9449106265dfbea0d2f94c9d8d20f0b1ba",
-        "url": null
+        "url": null,
+        "factoryStep": {
+          "path": "Equipment/Pumps/3D_ONIS_Normalized/MH/MH15-2-7b7a0de06f8c.step",
+          "sha256": "df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420"
+        }
       },
       "holePattern": {
         "axialMm": 140,
         "transverseMm": 160,
         "count": 4,
         "firstRowFromInletMm": 206,
-        "shape": "четыре монтажные позиции по схеме",
-        "source": "491bf1b204f9-112039.pdf, стр. 2 · SHA-256 491bf1b204f987eb8e97bf9b0a427c9449106265dfbea0d2f94c9d8d20f0b1ba"
+        "shape": "пазы",
+        "source": "491bf1b204f9-112039.pdf, стр. 2 · SHA-256 491bf1b204f987eb8e97bf9b0a427c9449106265dfbea0d2f94c9d8d20f0b1ba",
+        "openingMm": [
+          17.0,
+          10.0
+        ],
+        "openingSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-2-7b7a0de06f8c.step · SHA-256 df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420."
       },
       "missing": [
-        "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
-        "Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "Требуется подтверждение комплекта крепежа и монтажной высоты."
+        "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 206 мм по листу, 184.7 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения."
       ],
       "mounting": {
         "verified": true,
@@ -7052,31 +7181,38 @@
           {
             "x": -80.0,
             "y": 2.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
             "y": 2.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": -80.0,
             "y": 142.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           },
           {
             "x": 80.0,
             "y": 142.5,
-            "diameterMm": null
+            "diameterMm": 10.0
           }
         ],
-        "boltDiameterMm": null,
-        "clampHeightMm": null,
-        "footThicknessMm": null,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0,
+        "footThicknessMm": 3.0,
         "datumFromInletMm": 203.5,
-        "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки. Диаметр отверстий или ширина пазов не указан на подтверждённом чертеже.",
-        "drillingRequiresReview": true
+        "note": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 206 мм по листу, 184.7 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "layoutNote": "По заводскому листу и STEP для 380 В различаются размеры: первый ряд от входа — 206 мм по листу, 184.7 мм по STEP. Крепёж подобран по STEP. Привязка сверления требует подтверждения.",
+        "drillingRequiresReview": true,
+        "fastenerSource": "Обмер четырёх сквозных пазов и опорных плоскостей заводского STEP 380 В · MH15-2-7b7a0de06f8c.step · SHA-256 df2e6008b6922c516c071e318924159280335ee594498010dda4e95e6b7a8420. М8 по ширине паза 10 мм, ISO 273."
+      },
+      "fasteners": {
+        "holeCount": 4,
+        "holeDiameterMm": 10.0,
+        "boltDiameterMm": 8,
+        "clampHeightMm": 3.0
       }
     },
     {
@@ -13024,6 +13160,153 @@
         "note": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
         "layoutNote": "Поперечный габарит указан по основанию. Вылет корпуса и двигателя требует проверки.",
         "fastenerSource": "https://wellmix-pump.ru/upload/iblock/613/gvz89h7afpzdwkoboqj45wlve6oudpvn/CUC-4_20T-11019986.pdf, стр. 1 · SHA-256 bb6f168717103b9bfee6d6b52d0aebcb47110042368c31cec5638d9db9fd0d3a. М8 по проходному размеру 8.5 мм, ISO 273. Высота зажима: CUC 4-20T-BACE.stp · SHA-256 3f67f965600d165ff6f5e8253c3deec9cb714cd5f6111e3c8fc776d9d59a69ec."
+      }
+    },
+    {
+      "variantId": "AIKON:SMA:150-125-315-200-2-SWHZ",
+      "modelId": "AIKON:SMA:model:150-125-315-200-2-SWHZ",
+      "manufacturer": "AIKON",
+      "series": "SMA(A)",
+      "designation": "SMA(A)150-125-315-200/2 SWHZ",
+      "article": "SMA(A)150-125-315-200/2 SWHZ",
+      "motor": {
+        "power_kw": 200,
+        "phase_count": 3,
+        "frequency_hz": 50,
+        "speed_rpm": 2975,
+        "efficiency_class": "IE2",
+        "protection_class": "IP55"
+      },
+      "evidence": {
+        "kind": "horizontal_step_mount",
+        "path": "Equipment/Pumps/PreparedForAssembly/step/SMA-A-150-125-315_185-2_INLET_ZERO_Z_UP--d4d88aef66b50c52.step",
+        "sha256": "d4d88aef66b50c52f515f265471ad9438762f23f1258c5876ac886069fc0e1e1",
+        "scope": "owner_selected_factory_base_and_nozzles",
+        "originalSha256": "e74e52b933444ddeb694cbd0ddb0f3104d24070ff8cb2380d8b1d60013207305"
+      },
+      "holePattern": {
+        "axialMm": 1100,
+        "transverseMm": 525,
+        "count": 4,
+        "openingMm": 24,
+        "shape": "круглые",
+        "firstRowFromInletMm": 300,
+        "firstRowBasis": "От привалочной плоскости всасывающего фланца",
+        "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026."
+      },
+      "missing": [],
+      "spatial": {
+        "version": 1,
+        "units": "mm",
+        "coordinateSystem": "inlet",
+        "boundsMm": [
+          0.0,
+          -327.5,
+          -545.0,
+          2089.0,
+          327.5,
+          530.0
+        ],
+        "ports": [
+          {
+            "id": "inlet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "axis": [
+              -1,
+              0,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "connection": "flanged",
+            "dn": 150,
+            "pn": 16,
+            "purpose": "connection",
+            "plane": "mating-face",
+            "material": "HT250",
+            "boreMm": 150,
+            "boltCircleMm": 240,
+            "boltHoles": 8,
+            "boltHoleMm": 18,
+            "provisional": false,
+            "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026."
+          },
+          {
+            "id": "outlet",
+            "point": [
+              140,
+              0,
+              355
+            ],
+            "axis": [
+              0,
+              0,
+              1
+            ],
+            "up": [
+              1,
+              0,
+              0
+            ],
+            "connection": "flanged",
+            "dn": 125,
+            "pn": 16,
+            "purpose": "connection",
+            "plane": "mating-face",
+            "material": "HT250",
+            "boreMm": 125,
+            "boltCircleMm": 210,
+            "boltHoles": 8,
+            "boltHoleMm": 18,
+            "provisional": false,
+            "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026."
+          }
+        ],
+        "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026.",
+        "rule": "Центр входного фланца задаёт начало координат, +X в сторону двигателя, +Z вверх.",
+        "issues": [
+          "В STEP показан двигатель 185 кВт. Паспортные параметры исполнения 200 кВт приведены в техническом листе."
+        ]
+      },
+      "ports": {
+        "inlet": {
+          "axis_height_mm": 545,
+          "installation_source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026.",
+          "flange_drilling": {
+            "boltCircleMm": 240,
+            "boltHoles": 8,
+            "boltHoleMm": 18,
+            "source": "Обмер STEP SMA(A)150-125-315-185_2.STEP. Привалочная плоскость, восемь сквозных цилиндрических отверстий и задняя опорная грань."
+          },
+          "outer_diameter_mm": 285,
+          "flange_thickness_mm": 26,
+          "orientation": "axial_horizontal"
+        },
+        "outlet": {
+          "axis_height_mm": 900,
+          "installation_source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026.",
+          "flange_drilling": {
+            "boltCircleMm": 210,
+            "boltHoles": 8,
+            "boltHoleMm": 18,
+            "source": "Обмер STEP SMA(A)150-125-315-185_2.STEP. Привалочная плоскость, восемь сквозных цилиндрических отверстий и задняя опорная грань."
+          },
+          "outer_diameter_mm": 250,
+          "flange_thickness_mm": 22,
+          "orientation": "radial_up"
+        }
+      },
+      "assets": {
+        "imagePath": "/reference-pump-assets/120eefa5845641a711c4bae1198fb03ced400dae4f7696a44e34fd55d0c1a675.png",
+        "drawingPath": "/reference-pump-assets/adfe465cad87a238fca1f1897d885c8863c559a940c62cf85a233a801cd29551.png",
+        "modelPath": "Equipment/Pumps/PreparedForAssembly/step/SMA-A-150-125-315_185-2_INLET_ZERO_Z_UP--d4d88aef66b50c52.step"
       }
     }
   ]

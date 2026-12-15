@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "series": "010C",
+      "dn": 32,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN32.SLDPRT",
+      "sourceHash": "16f996c9d683933857da4ba60e45015c4e4476c6334acdc42456c6258c2ce437",
+      "meshUrl": "/model-assets/model-16f996c9d683933857da4ba60e45015c4e4476c6334acdc42456c6258c2ce437-v1.stl",
+      "meshHash": "c4ce66b559aabfec9b097f1737e49cbd282f1f4b6f56b027890f9cd0112e0523",
+      "bounds": [
+        -41.0,
+        -40.7754,
+        -43.0,
+        41.0,
+        40.7754,
+        0.0
+      ],
+      "length": 43.0,
+      "catalogLength": 43.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 40,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN40.SLDPRT",
+      "sourceHash": "59e9b6adb3a870059fe069cae215735c46cbe25c8e97afd970a4cd768a7309b9",
+      "meshUrl": "/model-assets/model-59e9b6adb3a870059fe069cae215735c46cbe25c8e97afd970a4cd768a7309b9-v1.stl",
+      "meshHash": "0a09519c91c2fb48cb4d5f8d2f90ee0674b55f294c045952ddccc67673349601",
+      "bounds": [
+        -46.0,
+        -45.74801,
+        -43.0,
+        46.0,
+        45.74801,
+        0.0
+      ],
+      "length": 43.0,
+      "catalogLength": 43.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 65,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN65.SLDPRT",
+      "sourceHash": "af69a8657ceff0722ff9165c3312a6d6aa8906063ab53030a9a40d48e6429b5b",
+      "meshUrl": "/model-assets/model-af69a8657ceff0722ff9165c3312a6d6aa8906063ab53030a9a40d48e6429b5b-v1.stl",
+      "meshHash": "c838fe518edb3e4b7a834f8d8869ac4582910784eed43c1498f9a59ccdbaf963",
+      "bounds": [
+        -63.5,
+        -63.15214,
+        -46.0,
+        63.5,
+        63.15214,
+        0.0
+      ],
+      "length": 46.0,
+      "catalogLength": 46.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 80,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN80.SLDPRT",
+      "sourceHash": "d49fa74b7b6ea4cb3f9dcade03dca883b72d3f85cbb1ff9bd0e637907ef387f6",
+      "meshUrl": "/model-assets/model-d49fa74b7b6ea4cb3f9dcade03dca883b72d3f85cbb1ff9bd0e637907ef387f6-v1.stl",
+      "meshHash": "bb9fd83f85a3f50e374f89573443886ec5435eb8a70c3c237cb5fdc03ada74dc",
+      "bounds": [
+        -71.0,
+        -70.61105,
+        -64.0,
+        71.0,
+        70.61105,
+        0.0
+      ],
+      "length": 64.0,
+      "catalogLength": 64.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 125,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN125.SLDPRT",
+      "sourceHash": "34c05f0f2208af4cd7de749007f2e209bc2d82166c6dfbcc62a995adcc1492a8",
+      "meshUrl": "/model-assets/model-34c05f0f2208af4cd7de749007f2e209bc2d82166c6dfbcc62a995adcc1492a8-v1.stl",
+      "meshHash": "6a478ef48cb7a80890104bae3d71142e5a3eceffa5be420702fbeea92bc0d06f",
+      "bounds": [
+        -96.0,
+        -95.4741,
+        -70.0,
+        96.0,
+        95.47774,
+        0.0
+      ],
+      "length": 70.0,
+      "catalogLength": 70.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 150,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN150.SLDPRT",
+      "sourceHash": "ca94b9df6e15addb4dd7ad1bcfe69d7d36f31636123c463d3aeac30552492be1",
+      "meshUrl": "/model-assets/model-ca94b9df6e15addb4dd7ad1bcfe69d7d36f31636123c463d3aeac30552492be1-v1.stl",
+      "meshHash": "c59f26b641cfbcd5633684630f79dcf0473d463401237d9fcb03d34f7b4d0ef2",
+      "bounds": [
+        -109.0,
+        -108.40289,
+        -76.0,
+        109.0,
+        108.40289,
+        0.0
+      ],
+      "length": 76.0,
+      "catalogLength": 76.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 200,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN200.SLDPRT",
+      "sourceHash": "9d76192dc00a2c9936ac450e7f184518d0bd6c6338223a651517d418cd805953",
+      "meshUrl": "/model-assets/model-9d76192dc00a2c9936ac450e7f184518d0bd6c6338223a651517d418cd805953-v1.stl",
+      "meshHash": "46e34a327c84ca5ac1e61fa4a41dc87b5bfe43a7766527d3db3141523beab09a",
+      "bounds": [
+        -136.5,
+        -135.9715,
+        -89.0,
+        136.5,
+        135.9715,
+        0.0
+      ],
+      "length": 89.0,
+      "catalogLength": 89.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "010C",
+      "dn": 250,
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный 010С DN250.SLDPRT",
+      "sourceHash": "afdc4ebaaaec9933300bf3492105baa703838639ea7efc923cf5ac86ae13f4e1",
+      "meshUrl": "/model-assets/model-afdc4ebaaaec9933300bf3492105baa703838639ea7efc923cf5ac86ae13f4e1-v1.stl",
+      "meshHash": "4bedc34027238cda82ed5d707e4213c1c6018e9c45a2510bee90957b0e57cd42",
+      "bounds": [
+        -164.0,
+        -163.40135,
+        -114.0,
+        164.0,
+        163.40135,
+        0.0
+      ],
+      "length": 114.0,
+      "catalogLength": 114.0,
+      "rotation": [
+        180,
+        -90,
+        0
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "series": "012F",
+      "dn": 100,
+      "componentId": "обратные-клапаны-003-r0095",
+      "drive": "none",
+      "source": "Equipment/Valves/3D/Обратные/Клапан обратный шаровой 012F DN100 PN10-16.SLDPRT",
+      "sourceHash": "247973e7ef2d79d83b949b81eeb13d2871ffe580d1b5ad386c8c4ab4e1d0820f",
+      "meshUrl": "/model-assets/model-247973e7ef2d79d83b949b81eeb13d2871ffe580d1b5ad386c8c4ab4e1d0820f-v1.stl",
+      "meshHash": "e8728e56f6d9ff476d30d3e5abc7ab9a3345c1d7593b8b81308df51e2b8b83b0",
+      "bounds": [
+        -150.00001,
+        -110.0,
+        -110.0,
+        150.00001,
+        110.0,
+        185.0
+      ],
+      "length": 300,
+      "catalogLength": 300,
+      "rotation": [
+        0,
+        0,
+        180
+      ],
+      "position": [
+        150,
+        0,
+        0
+      ],
+      "flowDirection": "left-to-right",
+      "nativeFlowAxis": [
+        -1,
+        0,
+        0
+      ]
+    }
+  ]
+}

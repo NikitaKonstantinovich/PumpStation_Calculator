@@ -58,9 +58,11 @@ test("threaded pump locks valve to actual nozzle DN, including reload and collec
     assert.ok(!byRole(r,"primary-pump-gasket"));
   }
 });
-test("flanged pump and ball valve use RF plus one gasket and two threaded joints per pump",()=>{
+test("flanged pump and ball valve require a calculated insertion, one gasket and two threaded joints per pump",()=>{
   const rows=build(fixture({pumpConnection:"flanged"}));
-  assert.equal(byRole(rows,"primary-adapter").equipmentId,"suction-table:rf-40");
+  assert.equal(byRole(rows,"primary-adapter").equipmentId,undefined);
+  assert.equal(byRole(rows,"primary-adapter").price,null);
+  assert.equal(byRole(rows,"primary-adapter").technicalStatus,"unverified");
   assert.equal(byRole(rows,"primary-pump-nipple"),undefined);
   assert.equal(byRole(rows,"primary-pump-gasket").quantity,3);
   assert.equal(byRole(rows,"primary-flax").quantity,.6);
@@ -102,7 +104,7 @@ test("network seals are per collector, and unions and adapters use their own cat
   assert.equal(byRole(build(fixture({network:"threaded",count:5})),"network-flax").quantity,.2);
   assert.equal(byRole(build(fixture({pn:25})),"primary-union").price,2334);
   const rows=build(fixture({pumpDn:20,valveDn:20,pumpConnection:"flanged"}));
-  assert.equal(byRole(rows,"primary-adapter").price,null,"table DN20 mates with 1/2 inch, not 3/4");
+  assert.equal(byRole(rows,"primary-adapter").price,null,"no matching calculated insertion");
 });
 test("fasteners select piece price and unresolved own flanges never receive a guessed bolt",async()=>{
   const rows=build(fixture({pumpDn:65,valveDn:80,pumpConnection:"flanged",valveConnection:"flanged"}));
@@ -113,7 +115,7 @@ test("fasteners select piece price and unresolved own flanges never receive a gu
   const actual=selectJointFasteners(binding,"st20",80,16,true);
   assert.ok(actual.standardLength>=actual.length);assert.ok(actual.bolt.prices.some(p=>p.amount>0));
   const project=fixture({pumpConnection:"flanged",material:"aisi304"}), stainless=build(project);
-  assert.ok(byRole(stainless,"primary-pump-fasteners-bolts").price > 0);
+  assert.equal(byRole(stainless,"primary-pump-fasteners-bolts").price,null,"bolt length requires the selected insertion end");
   const missingThickness=structuredClone(binding);
   for(const item of missingThickness.items) if(item.id.startsWith("фланцы-006-")) {
     item.fields=item.fields.filter(value=>value.column!=="CALC_FLANGE_B");

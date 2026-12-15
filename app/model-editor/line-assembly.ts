@@ -1,6 +1,6 @@
 import type { ProjectConfig, SpecEntity, SpecItem, InputEntity, SettingsEntity } from "../project-config";
 import type { Assembly, Component, Port, PortRef, ProfileCatalog, Vec3 } from "./model";
-import { pipeThreadDesignation, type LineCatalog, type LineGeometry, type LineJoint } from "./line-types";
+import { threadedOverlap, type LineCatalog, type LineGeometry, type LineJoint } from "./line-types";
 import { applyCollectorTemplate, exposeCollectorWeld, extendCollectorBranches, moveCollectorBranchX } from "./collector-template";
 import { elevationComponent } from "./elevation-template";
 import { pumpMatingFlangeTemplate } from "../pump-mating-flange";
@@ -47,6 +47,12 @@ export function mountingRotation(localAxis: Vec3, targetAxis: Vec3, localUp: Vec
 export const INLINE_DISCHARGE_UPRIGHT_REVISION = ":inline-discharge-up-v1";
 export const INLINE_DISCHARGE_UPRIGHT_NOTE = "Напорный затвор вертикального одноступенчатого насоса установлен приводом вверх";
 export const DISCHARGE_QUARTER_TURN_NOTE = "Напорный затвор повёрнут на 90° вокруг оси трубы в сторону всасывающего патрубка; монтажные плоскости сохранены";
+export const REON_VALVE_TURN_REVISION = ":reon-rsv811-stem-180-v1";
+
+/** Keep the line's connection IDs when exchanging the two physical end frames. */
+export function swapValveMountingPorts(left: Port, right: Port): [Port, Port] {
+  return [{ ...right, id: left.id }, { ...left, id: right.id }];
+}
 
 /** Quarter-turn about the flow axis; choose the sign facing the suction port.
  * Collinear ports have no radial side preference, so use the positive turn. */
@@ -64,7 +70,10 @@ function branchRole(row: SpecItem, prefix: string) {
 export function lineEntries(rows: SpecItem[], prefix: string, side: "suction" | "discharge", count: number, data?: LineCatalog, lastPump = false): Entry[] {
   const entries: Entry[] = [];
   const matching = rows.filter(row => !row.pumpPlacement || (row.pumpPlacement === "last") === lastPump);
-  const perPump = (row: SpecItem) => row.quantity / (row.pumpPlacement === "last" ? 1 : row.pumpPlacement === "except-last" ? count - 1 : count);
+  const perPump = (row: SpecItem) => {
+    const pieces = row.studCutLengthMm && row.unit === "м" ? Math.round(row.quantity * 1000 / row.studCutLengthMm) : row.quantity;
+    return pieces / (row.pumpPlacement === "last" ? 1 : row.pumpPlacement === "except-last" ? count - 1 : count);
+  };
   const order: Record<string, number> = { "pump-gasket": 1, "vibration-pump-gasket": 1, "vibration-compensator": 4, "vibration-insertion-gasket": 6,
     "pump-flange": 9, "adapter-flange": 9, "after-vibration-insertion-flange": 9, "union": 12, "adapter": 12, "insertion": 12, "pump-insertion": 12, "after-vibration-insertion": 12, "pump-nipple": 15,
     "insertion-reducer-gasket": 17, "reducer-small-flange": 18, "reducer": 20, "reducer-large-flange": 22, "check-flange": 24, "valve-flange": side === "suction" ? 24 : 85,
@@ -72,7 +81,7 @@ export function lineEntries(rows: SpecItem[], prefix: string, side: "suction" | 
     "mixed-joint-gasket": 17, "mixed-second-insertion-from-flange": 18, "mixed-second-insertion": 20, "mixed-second-insertion-to-flange": 22,
     "between-valves-insertion": 55, "between-valves-nipple": 55, "valve-union": 65 };
   const threadedFirst = matching.some(row => row.section === side && row.assemblyRole?.startsWith(`${prefix}-`) &&
-    row.equipmentId?.startsWith("suction-table:rf-") && row.insertionRequirement?.from.connection === "threaded");
+    row.insertionRequirement?.from.connection === "threaded" && (row.insertionRequirement.to.connection === "flanged" || row.insertionRequirement.to.connection === "collar"));
   const butterfly = rows.some(row => row.section === side && row.option === `${prefix}${side === "suction" ? "SuctionValve" : "DischargeValve"}` && /затвор|017W/i.test(row.name));
   for (const row of matching) {
     if (row.section !== side || row.quantity <= 0 || row.elevationInsertion) continue;
@@ -137,13 +146,18 @@ function geometryFor(row: SpecItem, data: LineCatalog, profiles: ProfileCatalog)
   const valve = requestedPn <= 16 && requestedPn > 0 ? g.valveModels?.find(m => m.drive === drive) : undefined;
   if (valve) {
     g.shape = valve.shape; g.length = valve.length; g.fidelity = "cad"; g.source = valve.source; g.cadSource = valve.cadSource ?? g.cadSource;
-    const flowUnreviewed = valve.series === "010C" && valve.flowDirection !== "left-to-right";
+    const checkValve = valve.series === "010C" || valve.series === "012F";
+    const flowUnreviewed = checkValve && valve.flowDirection !== "left-to-right";
     g.ports = [{ id: "left", point: [0, 0, 0], axis: [-1, 0, 0], up: [0, 0, 1], provisional: flowUnreviewed, dn: g.dn, pn: requestedPn, connection: "flanged", source: valve.source }, { id: "right", point: [g.length, 0, 0], axis: [1, 0, 0], up: [0, 0, 1], provisional: flowUnreviewed, dn: g.dn, pn: requestedPn, connection: "flanged", source: valve.source }];
+    if (valve.series === "RSV811") {
+      g.ports = swapValveMountingPorts(g.ports[0], g.ports[1]);
+      g.revision += REON_VALVE_TURN_REVISION;
+    }
     g.issues = g.issues.filter(i => !/Нет подтверждённой геометрии|Неизвестна монтажная длина/.test(i));
-    g.issues.push("Геометрия серии и монтажные плоскости проверены по STEP; материал, уплотнение и PN конкретного исполнения требуют сверки с паспортом");
-    if (valve.series === "010C") g.issues.push(flowUnreviewed
+    g.issues.push("Геометрия серии и монтажные плоскости проверены по CAD. Материал, уплотнение и PN конкретного исполнения сверяются с паспортом.");
+    if (checkValve) g.issues.push(flowUnreviewed
       ? "Направление стрелки CAD обратного клапана не подтверждено"
-      : "Стрелка на корпусе обратного клапана направлена от насоса к напорному коллектору");
+      : "Вход и выход обратного клапана ориентированы по потоку от насоса к напорному коллектору");
     if (Math.abs(valve.length - valve.catalogLength) > .01) g.issues.push(`Расхождение монтажной длины: каталог ${valve.catalogLength} мм / плоскости CAD ${valve.length} мм; использованы фактические плоскости без масштабирования`);
   }
   const gasket = g.gasketModels?.find(m => m.pn === requestedPn);
@@ -239,16 +253,6 @@ function seatLooseFlanges(branch: Component[], joints: LineJoint[]) {
   }
 }
 
-function threadedOverlap(a?: Port, b?: Port): number {
-  if (a?.connection !== "threaded" || b?.connection !== "threaded" || a.plane !== "thread-reference" || b.plane !== "thread-reference"
-    || !a.axis || !b.axis || !a.gender || !b.gender || a.gender === b.gender || (a.dn && b.dn && a.dn !== b.dn)) return 0;
-  const thread = pipeThreadDesignation(a.thread), from = a.threadDepthMm, to = b.threadDepthMm;
-  if (!thread || thread !== pipeThreadDesignation(b.thread) || !from || !to || !Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to < 0) return 0;
-  // The shorter usable thread limits the nominal CAD fit. The port evidence
-  // still controls whether the fit is provisional.
-  return Math.min(from, to);
-}
-
 export function addLineAssemblies(base: Assembly, project: ProjectConfig, profiles: ProfileCatalog, data: LineCatalog, uprightButterfly: ReadonlyMap<string, "both" | "discharge"> = new Map()): Assembly {
   const rows = (project.entities["station-spec"] as SpecEntity).items;
   const settings = project.entities["station-settings"] as SettingsEntity | undefined;
@@ -341,6 +345,7 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
           ...(g.template ? { insertion: { template: g.template, hiddenPieceIds: [] } } : {}),
           line: { version: 1, circuit, pumpId: pump.id, side, role, specPosition: row.position, equipmentId: row.equipmentId, instance: index, quantity, sequence: entry.sequence, fidelity: g.fidelity, length: g.length, issues,
             ...(row.pumpFlangeThicknessMm ? {pumpFlangeThicknessMm:row.pumpFlangeThicknessMm} : {}),
+            ...(row.studCutLengthMm ? {studCutLengthMm:row.studCutLengthMm} : {}),
             ports: auxiliary ? null : [a.id, b.id], baseline: { position: [0, 0, 0], rotation }, geometryRevision: inlineDischarge ? g.revision + INLINE_DISCHARGE_UPRIGHT_REVISION : g.revision, auxiliary } };
         if (!c.bounds) {
           if (g.shape?.kind === "mesh" && g.shape.meshBounds) c.bounds = transformedBounds(g.shape.meshBounds, g.shape.modelRotation ?? [0,0,0], g.shape.modelPosition ?? [0,0,0]);
@@ -352,7 +357,8 @@ export function addLineAssemblies(base: Assembly, project: ProjectConfig, profil
         c.line!.baseline.position = [...c.position];
         components.push(c); branch.push(c); represented.add(`${row.section}:${row.position}`);
         if (!auxiliary) {
-          if (row.insertionRequirement && !row.equipmentId) {
+          const missingInsertion = row.equipmentId?.startsWith("calculated-insertion:") && !g.template && !g.length;
+          if (missingInsertion || (row.insertionRequirement && !row.equipmentId)) {
             c.line!.issues.push("Сборка ветви остановлена: не определены длина и монтажные концы обязательной вставки. Следующие детали не присоединены.");
             interrupted = true;
             break;

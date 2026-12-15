@@ -5,11 +5,11 @@ import { collectorCalculationDate, collectorCatalogCurrent, matchesCollectorPric
 import { useCallback, useEffect, useId, useState, type Dispatch, type SetStateAction } from "react";
 import type { ProjectConfig } from "./project-config";
 import type { Pump } from "./pump-catalog";
-import { calculateCollector, collectorFlow, collectorLength, collectorVelocityWarning, collectorPressureChecks, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, pumpCount, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
+import { calculateCollector, collectorFlow, collectorLength, collectorValveName, collectorVelocityWarning, collectorPressureChecks, configurationFingerprint, configurationWarnings, collectorBranchDiameterErrors, pumpCount, type CollectorCatalog, type CollectorConfiguration, type CollectorType } from "./collector-calculations";
 import { pressureCheckWarning } from "./dn-defaults";
 import { synchronizeCollectors, type CollectorCardState, type CollectorOverrides, type CollectorsEntity, type SavedCollector } from "./collector-project";
 import { useRuntimeDiagnostic, useStoredDiagnostic } from "./diagnostics-ui";
-import { collectorBaseSpacing, collectorSpacingConfirmation, collectorSpacingConfirmed, collectorSpacingIsManual } from "./collector-spacing";
+import { collectorBaseSpacing, collectorSpacingClearance, collectorSpacingConfirmation, collectorSpacingConfirmed, collectorSpacingIsManual, validCollectorSpacing } from "./collector-spacing";
 import { collectorRequest as api, lookupCollector } from "./collector-api";
 
 const money = (v: number | null | undefined) => v == null ? "—" : `${v.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`;
@@ -80,16 +80,16 @@ function CollectorCard({ automaticLookupEnabled = true, canCustomize = false, pr
   const spacingControl = (index: number) => {
     const circuit = index ? c.secondary! : c.primary, baseSpacing = collectorBaseSpacing(circuit,index);
     const manual = collectorSpacingIsManual(circuit), confirmed = collectorSpacingConfirmed(c,index);
-    const knownGap = circuit.spacingResult?.dimensions ? circuit.spacing-circuit.spacingResult.dimensions.leftMm-circuit.spacingResult.dimensions.rightMm : null;
-    const valid = (knownGap === null || knownGap >= (circuit.spacingResult?.requiredGap ?? 150)) && Number.isFinite(circuit.spacing) && circuit.spacing > 0 && circuit.spacing <= 100000 && (!circuit.radius || circuit.spacing-2*circuit.radius >= (circuit.spacingResult?.requiredGap ?? 150));
-    const accepted = valid && (manual ? confirmed : !circuit.spacingStatus || ["confirmed","legacy"].includes(circuit.spacingStatus));
+    const { gap, requiredGap, insufficient } = collectorSpacingClearance(circuit);
+    const valid = validCollectorSpacing(circuit);
+    const accepted = valid && (manual ? confirmed : !insufficient && (!circuit.spacingStatus || ["confirmed","legacy"].includes(circuit.spacingStatus)));
     const inputId = `${spacingFieldId}-${index}`;
     const statusLabel = accepted ? "Межосевое расстояние принято" : "Межосевое расстояние требует внимания";
     const reset = () => patch(index ? { spacing2:baseSpacing ?? 0, spacing2Manual:false, spacing2Confirmation:undefined } : { spacing1:baseSpacing ?? 0, spacing1Manual:false, spacing1Confirmation:undefined });
     return <div className="collector-field">
       <label htmlFor={inputId}>Межосевое расстояние, мм</label>
       <div className="collector-spacing-input">
-      <input id={inputId} type="number" min="1" max="100000" value={circuit.spacing || ""} onChange={e => patch(index ? { spacing2:Number(e.target.value), spacing2Manual:true, spacing2Confirmation:undefined } : { spacing1:Number(e.target.value), spacing1Manual:true, spacing1Confirmation:undefined })}/>
+      <input id={inputId} type="number" min="0" step="any" value={circuit.spacing || ""} onChange={e => patch(index ? { spacing2:Number(e.target.value), spacing2Manual:true, spacing2Confirmation:undefined } : { spacing1:Number(e.target.value), spacing1Manual:true, spacing1Confirmation:undefined })}/>
       <details className="collector-spacing-details">
       <summary className={`collector-spacing-status collector-spacing-status--${accepted ? "accepted" : "warning"}`} aria-label={`${statusLabel}. Показать или скрыть подробности`} title={`${statusLabel}. Показать или скрыть подробности`}>
         {accepted ? <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m4 10 4 4 8-8"/></svg> : <span aria-hidden="true">!</span>}
@@ -102,7 +102,7 @@ function CollectorCard({ automaticLookupEnabled = true, canCustomize = false, pr
           <p>{baseSpacing === null ? "Базовое межосевое расстояние для этого насоса не задано." : `Используется базовое расстояние: ${measure(baseSpacing,"мм")}.`}</p>
           <p>{circuit.spacingNote ?? "Сохранённое стандартное исполнение."}</p>
         </>}
-        {circuit.radius == null && knownGap == null && <p>Габариты насоса не подтверждены: требуемый зазор {circuit.spacingResult?.requiredGap ?? 150} мм необходимо проверить отдельно.</p>}
+        {gap === null && <p>Габариты насоса не подтверждены. Свободный зазор необходимо проверить отдельно.</p>}
         {circuit.spacingResult && <><p>{circuit.spacingResult.message}</p>{circuit.spacingResult.missing.map(text => <p key={text}>{text}</p>)}</>}
         {manual && <div className="collector-spacing-actions">
           {!confirmed && <button type="button" className="button" disabled={!valid || !!busy} onClick={event => {
@@ -115,7 +115,7 @@ function CollectorCard({ automaticLookupEnabled = true, canCustomize = false, pr
       </div>
       </details>
       </div>
-      <small>Свободный зазор: {circuit.radius ? measure(circuit.spacing-2*circuit.radius,"мм") : "не подтверждён"}</small>
+      <small>Свободный зазор: {gap === null ? "не подтверждён" : measure(gap,"мм")}{insufficient && ` при рекомендуемом ${measure(requiredGap,"мм")}`}</small>
     </div>;
   };
   const run = async (action: "calculate" | "create" | "refresh" | "lookup") => {
@@ -158,12 +158,12 @@ function CollectorCard({ automaticLookupEnabled = true, canCustomize = false, pr
       {connectionControl("Присоединение к насосам", i ? "secondaryConnection" : "primaryConnection", circuit.connection, circuit.dn)}
       {spacingControl(i)}
       {i === 1 && <label className="collector-field"><span>PN контура 2</span><select value={circuit.pn} onChange={e => override("secondaryPn", Number(e.target.value))}>{[10,16,25].map(pn => <option key={pn} value={pn}>PN{pn}</option>)}</select><small>Из расчёта DN: PN{recommended.secondary?.pn}</small>{state.overrides.secondaryPn && <button type="button" className="collector-reset" onClick={() => override("secondaryPn", undefined)}>Вернуть из расчёта DN</button>}</label>}
-    </div><p>От оси коллектора до торца патрубка {measure(values?.branchLengthsMm[i], "мм")} · {circuit.connection === "threaded" ? "резьбовой выход под шаровый кран" : <>{values?.branchBoltReferences?.[i]?.fastener === "stud" ? "шпилька" : "болт"} затвора 017W {measure(values?.branchBoltReferences?.[i]?.length, "мм")}</>} · скорость {measure(i ? values?.velocities.secondary : values?.velocities.primary, "м/с")}</p></section>)}
+    </div><p>От оси коллектора до торца патрубка {measure(values?.branchLengthsMm[i], "мм")} · {circuit.connection === "threaded" ? "резьбовой выход под шаровый кран" : values?.branchBoltReferences?.[i]?.length ? <>{values.branchBoltReferences[i]?.fastener === "stud" ? "шпилька" : "болт"} затвора {collectorValveName(c)} {measure(values.branchBoltReferences[i]?.length, "мм")}</> : `крепёж затвора ${collectorValveName(c)} не подобран`} · скорость {measure(i ? values?.velocities.secondary : values?.velocities.primary, "м/с")}</p></section>)}
     </fieldset>
     <dl className="collector-metrics"><div><dt>Расчётный расход</dt><dd>{measure(collectorFlow(c).flow, "м³/ч")}</dd></div><div><dt>Длина коллектора</dt><dd>{measure(collectorLength(c), "мм")}</dd></div><div><dt>Скорость в коллекторе</dt><dd>{measure(values?.velocities.collector, "м/с")}</dd></div></dl>
     {velocityWarning && <p data-issue-id={`collectors/${type}/velocity`} role="alert" className="collector-warning">{velocityWarning}</p>}
     {pressureChecksEnabled && type === "suction" && <section aria-label="Проверка давления по напору на входе"><h3>Давление по напору на входе</h3>{collectorPressureChecks(c,inletHead,catalog,true,pressureBom).map((check,index)=><p data-issue-id={`collectors/${type}/pressure/${index}`} key={index} className={check.status==="exceeded"?"issue-notice issue-notice--error":pressureCheckWarning(check)?"collector-warning":"collector-note"}>{check.message}</p>)}<p className="collector-note">Проверка по указанному напору на входе. Прочность, гидроудары и пригодность к работе под вакуумом не оцениваются.</p></section>}
-    {[c.primary, c.secondary].some(group => group?.connection === "flanged") && <p className="collector-note">Длина фланцевого патрубка равна половине наружного диаметра коллектора плюс 1,1 длины крепежа затвора 017W. Крепёж входит в спецификацию обвязки.</p>}
+    {[c.primary, c.secondary].some(group => group?.connection === "flanged") && <p className="collector-note">Длина фланцевого патрубка равна половине наружного диаметра коллектора плюс 1,1 длины крепежа затвора {collectorValveName(c)}. Крепёж входит в спецификацию обвязки.</p>}
     {[c.primary, c.secondary].some(group => group?.connection === "threaded") && <p className="collector-note">Для резьбового выхода берётся приварной патрубок с наружной резьбой. При перепаде высот резьбовой конец ставится у шарового крана, а со стороны коллектора вставка приваривается к трубе.</p>}
     {values?.welds.some(weld => weld.role === "branch2-thread-weld") && <p className="collector-note">Для каждого выхода второго контура учтены отрезок трубы под седловую врезку и один стыковой шов между трубой и сгоном.</p>}
     {c.material === "st20" && <p className="collector-note">Включена окраска трубы коллектора и всех патрубков, в том числе резервных насосов. Для каждой группы: суммарная длина в метрах × тариф её DN. Стоимость и источник тарифа показаны в составе. Сохранённая цена обновляется кнопкой «Обновить цену в базе».</p>}

@@ -12,7 +12,7 @@ import { withComponentMasses } from "../component-mass-catalog";
 import { withElectricalKitCatalog } from "../electrical-kit-catalog";
 import { withCollectorThreadEnds } from "../collector-threaded-outlets";
 import { derivedFlangeRows } from "../flange-verification";
-import { withCollectorGalvanizedFlanges } from "../collector-catalog";
+import { withCollectorGalvanizedFlanges, withCollectorReonValveBolts } from "../collector-catalog";
 
 
 export type StationCatalogResources = {
@@ -71,7 +71,8 @@ export function executeStationCatalog(step: Step, _values: Values, context: Tool
   let collectorCatalog = collectorCatalogs.get(resource);
   if (!collectorCatalog) {
     const pinned = resource.collectorCatalog ?? resource.components.collectorCatalog;
-    collectorCatalog = withCollectorGalvanizedFlanges(withCollectorThreadEnds(pinned, resource.components.items), resource.components);
+    const flanges = withCollectorGalvanizedFlanges(withCollectorThreadEnds(pinned, resource.components.items), resource.components);
+    collectorCatalog = withCollectorReonValveBolts(flanges, station.components);
     collectorCatalogs.set(resource, collectorCatalog);
   }
   const components = withElectricalKitCatalog(collectorCatalog === station.components.collectorCatalog ? station.components : { ...station.components, collectorCatalog });

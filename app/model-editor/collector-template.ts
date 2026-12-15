@@ -63,11 +63,13 @@ export function finishCollectorTemplate(t:CollectorTemplate):CollectorTemplate {
 export function coreBuildCollectorTemplate(card:CollectorCardState, data:LineCatalog, pumps:Array<{id:string;circuit:number;x:number}>, side:"suction"|"discharge", savedMount=defaultCollectorMount(), pumpBranchOrientation:CollectorTemplate["pumpBranchOrientation"]="side"):CollectorTemplate {
   const mount=resolveCollectorMount(savedMount);
   const bottom=side==="discharge"&&pumpBranchOrientation==="bottom";
+  const flangeOffset = mount.flangeFaceToPipeEndMm;
   const t:CollectorTemplate={version:1,ruleVersion:3,side,pumpBranchOrientation:bottom?"bottom":"side",mount:structuredClone(mount),main:null,branches:[],pieces:[],ports:[],issues:[],assumptions:[
     "Компоновочный шаблон saddle-on-surface v1: патрубок прилегает седлом к наружной поверхности; производственное исполнение врезки не подтверждено.",
     mount.branchLengthReference==="axis-to-pipe-end"?"Расчётная длина патрубка предварительно отложена от оси магистрали до плоского торца трубы.":"Расчётная длина патрубка предварительно отложена от наружной касательной поверхности магистрали до плоского торца трубы.",
     "Координаты насосных врезок согласуются с ветвями сборки; отдельный просмотр использует центры ячеек. Сгоны направлены вверх; их распределение по длине предварительное.",
-    "Решение пользователя 31.10.2026: отступ торца трубы от привалочной поверхности приварного фланца по умолчанию 5 мм, на концах магистрали и насосных патрубках. Явная монтажная настройка имеет приоритет; длина трубы и стоимость не меняются.",
+    flangeOffset === null ? "Не задано расстояние от зеркала приварного фланца до торца трубы."
+      : `Расстояние от зеркала приварного фланца до торца трубы на концах магистрали и насосных патрубках — ${flangeOffset} мм (${mount.flangeSeatingSource === "base" ? "базовые значения проекта" : "монтажная настройка"}).`,
   ],geometryKey:"",bounds:[-1,-1,-1,1,1,1]};
   if(bottom)t.assumptions.push("Напорные линии идут вверх от выходов насосов; насосные патрубки коллектора направлены вниз. Сгоны КИП остаются сверху; длины взяты из расчёта и спецификации.");
   const c=card.configuration,calc=card.calculation;
@@ -136,8 +138,13 @@ export function coreBuildCollectorTemplate(card:CollectorCardState, data:LineCat
         } else t.issues.push(`${id}: нет размеров приварного сгона для резьбового выхода`);
         t.pieces.push(terminal);
       }
-      if(group.connection==="threaded")t.issues.push(`${id}: плоскость и глубина резьбового подключения не подтверждены`);
-      t.ports.push({id:portId,point:face,axis,provisional:true,dn:group.dn??undefined,pn:group.pn,material:c.material,connection:group.connection,plane:group.connection==="threaded"?"thread-reference":"mating-face",source:"Монтажный шаблон коллектора v1; базы предварительные",boreMm:valid && positive(outlet?.outerDiameter) && positive(outlet.wall) ? outlet.outerDiameter-2*outlet.wall : undefined});
+      const thread = t.branches.at(-1)?.id === id && group.connection === "threaded" ? outlet?.ports.find(p => p.connection === "threaded") : undefined;
+      if(group.connection==="threaded" && !thread?.threadDepthMm)t.issues.push(`${id}: плоскость и глубина резьбового подключения не подтверждены`);
+      t.ports.push({id:portId,point:face,axis,provisional:true,dn:group.dn??undefined,pn:group.pn,material:c.material,connection:group.connection,plane:group.connection==="threaded"?"thread-reference":"mating-face",
+        source:thread?.source ?? "Монтажный шаблон коллектора v1; базы предварительные",
+        ...(thread?.thread && {thread:thread.thread}), ...(thread?.gender && {gender:thread.gender}),
+        ...(thread?.threadDepthMm && {threadDepthMm:thread.threadDepthMm}),
+        boreMm:valid && positive(outlet?.outerDiameter) && positive(outlet.wall) ? outlet.outerDiameter-2*outlet.wall : undefined});
     }offset+=n*group.spacing;
   });
   if(t.main)for(const [name,s]of [["left",-1],["right",1]] as const){const d:Vec3=[s,0,0],tip:Vec3=[s*t.main.lengthMm/2,0,0],face=c.connection==="flanged"?flange(`end-${name}`,"end",c.dn??0,c.pn,t.main.outerMm,tip,d,s<0?"Левый конец":"Правый конец"):tip;

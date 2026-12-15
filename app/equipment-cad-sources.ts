@@ -15,6 +15,7 @@ import projectFittings from "../data/dn65-project-fittings.json";
 import collars from "../data/collar-dimensions.json";
 import reducers from "../data/st20-concentric-reducers.json";
 import audited from "../data/equipment-cad-bindings.json";
+import threadedMounts from "../data/threaded-line-mounts.json";
 import {INSTRUMENT_SIDE_FITTINGS} from "./instrument-connection";
 import {TANK_VALVE_20_ID} from "./tank-connection";
 import {cadSource,type EquipmentCadModel,type EquipmentRow} from "./equipment-admin";
@@ -30,6 +31,8 @@ function add(key:string,path:string,hash?:string,note?:string) {
   models.set(key,list);
 }
 for(const part of Object.values(projectFittings))add(`equipment:${part.componentId}`,part.source,part.sourceHash,part.basis);
+for(const mount of threadedMounts)if(mount.equipmentId.startsWith("suction-table:union-") && mount.cadPath)
+  add(`equipment:${mount.equipmentId}`,mount.cadPath,mount.meshHash,mount.source);
 for(const model of [...valves.models,...reon.models,...reonVibrations.models])add(model.key,model.source,model.sourceHash,model.warnings.join(" "));
 for(const model of insertions.rows)if("componentId" in model && model.componentId)add(`equipment:${model.componentId}`,model.source,model.hash);
 for(const model of dimensions.rows)add(`equipment:${model.componentId}`,model.modelPath,model.modelSha256,model.method);
@@ -65,20 +68,21 @@ asset("мембранный-бак-001-r0006",tanks.assets.tank80);
 asset("мембранный-бак-001-r0007",tanks.assets.tank100);
 
 function hardwareModels(row:EquipmentRow):EquipmentCadModel[] {
-  if(row.values.catalogId!=="метизы" || /нерж|aisi|[аa][24]/i.test(row.name) || !/\sЦ\s/.test(row.name))return [];
+  if((row.productCard !== "fastener" && row.values.catalogId !== "метизы") || /нерж|aisi|[аa][24]/i.test(row.name) || !/\sЦ\s/.test(row.name))return [];
   const kinds={"Болт":"bolt","Шпилька":"stud","Гайка":"nut","Шайба":"washer"} as const;
   const kind=kinds[row.name.split(" ")[0] as keyof typeof kinds];
   if(!kind || kind==="bolt"&&!/DIN\s*933\b/i.test(row.name) || kind==="nut"&&!/DIN\s*934\b/i.test(row.name) || kind==="washer"&&!/DIN\s*125\b/i.test(row.name))return [];
   const fields=Array.isArray(row.values.fields)?row.values.fields as Array<{headerPath?:string[];value?:unknown}>:[];
   const field=(label:string)=>fields.find(f=>f.headerPath?.at(-1)===label)?.value;
-  const diameter=field("Диаметр резьбы, мм"),length=field("Длина шпильки, мм")??field("Длина болта, мм");
+  const diameter=row.values["Номинальная резьба"] ?? row.values["Под резьбу крепежа"] ?? field("Диаметр резьбы, мм");
+  const length=row.values["Длина, мм"] ?? field("Длина шпильки, мм") ?? field("Длина болта, мм");
   if(typeof diameter!=="number" || (kind==="bolt"||kind==="stud")&&typeof length!=="number")return [];
   const named=(kind==="bolt"||kind==="stud")?row.name.match(/^(?:Болт|Шпилька)\s+[МM]?(\d+)\s*[xх×]\s*(\d+)\b/i):row.name.match(/^(?:Гайка\s+[МM]|Шайба плоская\s+)(\d+)\b/i);
   if(!named||Number(named[1])!==diameter||named[2]&&Number(named[2])!==length)return [];
   return nativeParts.flatMap(part=>{
     if(!("hardware" in part)||part.hardware!==kind||part.nominalMm!==diameter)return [];
     if((kind==="bolt"||kind==="stud")&&part.dimensions?.lengthMm!==length)return [];
-    const width=field("Ширина, мм");
+    const width=row.values["Толщина шайбы, мм"] ?? row.values["Высота гайки, мм"] ?? field("Ширина, мм");
     const difference=(kind==="nut"||kind==="washer")&&typeof width==="number"&&Math.abs(width-part.dimensions.lengthMm)>.035?` Толщина в исходном CAD ${part.dimensions.lengthMm} мм, в каталоге ${width} мм; размеры требуют проверки.`:"";
     return [{path:part.source,hash:part.sourceHash,configuration:part.configuration,note:`В SolidWorks выберите конфигурацию «${part.configuration}». Размеры: M${diameter}${kind==="bolt"||kind==="stud"?` × ${length} мм`:""}; материал и класс прочности — по каталогу.${difference}`}];
   });
@@ -94,5 +98,12 @@ export function withEquipmentCadSources(row:EquipmentRow):EquipmentRow {
   const cadModels:EquipmentCadModel[]=[...new Map(candidates
     .map(model=>[JSON.stringify([model.path,model.hash??null,model.configuration??null]),model])).values()];
   if(!cadModels?.length)return row;
+  if (row.productCard) {
+    const model = cadModels[0];
+    const warning = model.note?.match(/Толщина в исходном CAD [^;]+(?=; размеры требуют проверки)/)?.[0];
+    return {...row,cadModels,values:{...row.values,"3D-модель":model.path.split(/[\\/]/).at(-1),
+      ...(model.configuration ? {"Конфигурация 3D-модели":model.configuration} : {}),
+      ...(warning ? {"Проверка размеров":warning.replace(/(\d)\.(?=\d)/g,"$1,")+"."} : {})}};
+  }
   return {...row,cadModels,values:{...row.values,"Исходные CAD-модели":cadModels.map(model=>({"Файл":model.path,"SHA-256":model.hash,"Конфигурация SolidWorks":model.configuration??null,"Примечание":model.note??null}))}};
 }

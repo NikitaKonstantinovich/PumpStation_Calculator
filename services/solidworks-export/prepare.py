@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,6 +48,9 @@ def read_catalog(root, name):
 
 def library(root):
     entries = list(model_assets(root).load_library(root).values())
+    prepared_pumps = read_catalog(root, "prepared-pump-cad-models.json").get("models", {})
+    entries.extend(pump["profile"] for pump in prepared_pumps.values()
+                   if pump["manufacturer"] == "ONIS" and pump["series"] == "MH")
     service = Path(__file__).resolve()
     paths = [root / "frontend/public/model-assets/library.json", root / "frontend/data/instrument-mounts.json",
              root / "frontend/data/tank-models.json", root / "frontend/data/valve-control-mounts.json",
@@ -67,8 +71,8 @@ def library(root):
             entries.append({"source": (frame_directory / native).as_posix(), "sourceHash": frame["nativeHash"]})
     if os.environ.get("CAD_EXPORT_LIBRARY"):
         paths.append(Path(os.environ["CAD_EXPORT_LIBRARY"]))
-    for name in ("instrument-mounts.json", "tank-models.json", "tank-channel-models.json",
-                 "valve-control-mounts.json", "line-valve-models.json", "line-gasket-models.json",
+    for name in ("onis-mh-factory-models.json", "onis-mv-cad-models.json", "evr-cad-models.json", "crv-mounting.json", "crv-drawing-models.json", "instrument-mounts.json", "tank-models.json", "tank-channel-models.json",
+                 "valve-control-mounts.json", "line-valve-models.json", "check-valve-models.json", "line-gasket-models.json",
                  "collar-cad-models.json", "frame-cabinet-models.json", "square-cabinet-models.json",
                  "smart-cabinet-bodies.json", "smart-cabinet-stand-models.json", "frame-support-models.json", "threaded-line-layouts.json"):
         paths.append(data_file(root, name))
@@ -77,6 +81,7 @@ def library(root):
         for row in json.loads(threaded_path.read_text(encoding="utf-8-sig")):
             if row.get("cadPath") and re.fullmatch(r"[a-f0-9]{64}", row.get("meshHash", "")):
                 entries.append({"source": row["cadPath"], "sourceHash": row["meshHash"], "equipmentId": row["equipmentId"]})
+            entries.extend(records(row.get("previousGeometry")))
     for path in dict.fromkeys(paths):
         if path.is_file(): entries.extend(records(json.loads(path.read_text(encoding="utf-8-sig"))))
     return entries
@@ -100,6 +105,64 @@ def source(root, entry):
     if model_assets(root).file_hash(path) != entry["sourceHash"]:
         raise SourceProblem("source_changed", "SHA-256 исходного файла отличается от выбранной версии.")
     return path
+
+
+def stage_evr_step(path, inputs, digest):
+    # SOLIDWORKS 2023 opens a modal confirmation for the manufacturer's AP242
+    # files in LoadFile4. Translate the B-rep before starting the unattended import.
+    with path.open("rb") as stream:
+        if not re.search(rb"FILE_SCHEMA\s*\(\s*\(\s*'AP242", stream.read(8192), re.I):
+            return path
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.Interface import Interface_Static
+    from OCP.STEPControl import STEPControl_Reader, STEPControl_Writer, STEPControl_AsIs
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+
+    def read_shape(filename):
+        reader = STEPControl_Reader()
+        if reader.ReadFile(str(filename)) != IFSelect_RetDone or not reader.TransferRoots():
+            raise SourceProblem("part_creation", "Не удалось прочитать STEP насоса EVR.")
+        return reader.OneShape()
+
+    def measure(shape):
+        box = Bnd_Box()
+        BRepBndLib.AddOptimal_s(shape, box, False, False)
+        counts = []
+        for kind in (TopAbs_FACE, TopAbs_SOLID):
+            explorer, count = TopExp_Explorer(shape, kind), 0
+            while explorer.More():
+                count += 1
+                explorer.Next()
+            counts.append(count)
+        return counts, (*box.CornerMin().Coord(), *box.CornerMax().Coord())
+
+    shape = read_shape(path)
+    target = inputs / f"evr-{digest}.step"
+    with tempfile.TemporaryDirectory(dir=inputs) as tmp:
+        staged = Path(tmp) / target.name
+        settings = {"write.step.schema":"AP214IS", "write.step.unit":"MM", "write.step.assembly":"Off"}
+        previous = {key:Interface_Static.CVal_s(key) for key in settings}
+        try:
+            for key, value in settings.items():
+                Interface_Static.SetCVal_s(key, value)
+            writer = STEPControl_Writer()
+            if writer.Transfer(shape, STEPControl_AsIs) != IFSelect_RetDone or writer.Write(str(staged)) != IFSelect_RetDone:
+                raise SourceProblem("part_creation", "Не удалось записать STEP AP214 для SOLIDWORKS.")
+        finally:
+            for key, value in previous.items():
+                Interface_Static.SetCVal_s(key, value)
+        with staged.open("rb") as stream:
+            if not re.search(rb"FILE_SCHEMA\s*\(\s*\(\s*'AUTOMOTIVE_DESIGN", stream.read(8192), re.I):
+                raise SourceProblem("part_creation", "Не подтверждена схема STEP AP214.")
+        counts, bounds = measure(shape)
+        converted_counts, converted_bounds = measure(read_shape(staged))
+        if not counts[0] or counts != converted_counts or any(abs(a-b) > .05 for a,b in zip(bounds, converted_bounds)):
+            raise SourceProblem("part_creation", "При переводе STEP EVR в AP214 изменились тела, грани или габариты.")
+        staged.replace(target)
+    return target
 
 
 # In these supplier STEP assemblies SOLIDWORKS uses product/occurrence labels as
@@ -741,7 +804,7 @@ def prepare(root, folder):
                 resolved.append({**part, "detailName":label, "path":str(path), "browserTransform":part["transform"],
                                  "transform":compose_transform(part["transform"], native_pose),
                                  "configuration":entry.get("configuration"), "sourceFile":entry["source"],
-                                 "origin":"library", "sourceHash":digest})
+                                 "origin":"library", "sourceHash":digest, "surfaceReference":False})
                 continue
             if kind == "unavailable":
                 raise SourceProblem("unsupported_geometry", g.get("reason", "Нет точной геометрии."))
@@ -763,6 +826,8 @@ def prepare(root, folder):
                     legacy_reon = path.parent.name.upper() == "REON" and re.fullmatch(r"RSV811-DN\d+\.st(?:ep|p)", path.name, re.I)
                     if entry["sourceHash"] in valve_hashes or legacy_reon:
                         path = stage_valve_step(path, inputs, entry["sourceHash"])
+                    elif entry["source"].startswith("Equipment/Pumps/3D_Vertical_Prepared/EVR/"):
+                        path = stage_evr_step(path, inputs, entry["sourceHash"])
                 else:
                     if kind not in {"tube", "elbow", "flange", "collar", "reducer", "tank-envelope", "hex-cap", "rod", "hex", "rivet-nut", "collector-main", "collector-branch", "frame-profile", "smart-drilled-stand", "channel-member", "reon-limit-switch", "reon-switch-plate"}:
                         raise SourceProblem("unsupported_geometry", f"Нет генератора геометрии {kind}.")
@@ -780,7 +845,8 @@ def prepare(root, folder):
             resolved.append({**part, "detailName":canonical_label(part,g), "path": cache[key], "origin":"library" if native else "generated",
                              "browserTransform":part["transform"], "transform":compose_transform(part["transform"],local_pose),
                              "sourceFile":native_entries[key]["source"] if native else None,
-                             "sourceHash":native_entries[key]["sourceHash"] if native else None})
+                             "sourceHash":native_entries[key]["sourceHash"] if native else None,
+                             "surfaceReference":native and native_entries[key].get("surfaceReference") is True})
         except (ValueError, TypeError, KeyError, RuntimeError) as error:
             failures.append(dict(id=part["id"], code=getattr(error, "code", "part_creation"), reason=str(error)))
     labels = {}

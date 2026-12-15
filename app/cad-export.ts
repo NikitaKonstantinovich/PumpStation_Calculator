@@ -332,7 +332,7 @@ export function cadContents(assembly?: Assembly | null, spec: SpecItem[] = [], s
     }
     if(c.frameHardware){
       if(c.frameHardware.previewOnly){
-        warnings.add("Крепёж насосов по справочным точкам STEP показан в редакторе. Для передачи в CAD требуется подтвердить привязку сверления рамы.");
+        warnings.add("Крепёж насосов по справочным точкам STEP или размерного листа показан в редакторе. Для передачи в CAD подтвердите привязку сверления рамы.");
         continue;
       }
       const b=c.frameHardware,seat=frameBoltSeat(b);

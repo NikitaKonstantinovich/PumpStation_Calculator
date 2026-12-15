@@ -63,6 +63,26 @@ test("one actual-size set spans two flanges and actual gasket; renderer instance
   assert.deepEqual(rebuildFasteners(a),a);
 });
 
+test("a DN25 RSV811 draws four cut M12 studs at their installed length", () => {
+  const assembly = pair(), valve = assembly.components.find(c => c.id === "gasket");
+  valve.name = "Затвор РЕОН RSV811"; valve.line.role = "primaryDischargeValve";
+  valve.shape.lengthMm = 32; valve.ports[1].point[0] = 32;
+  for (const flange of assembly.components.filter(c => c.id === "a" || c.id === "b")) {
+    Object.assign(flange.shape, {lengthMm:18, outerMm:115, innerMm:29, boltCircleMm:85, boltHoles:4, boltHoleMm:14});
+    flange.ports[0].dn = 25;
+    if (flange.id === "b") flange.position[0] = 32;
+  }
+  const stock = hardware.items.find(item => item.kind === "stud" && item.diameter === 12 && item.length === 1000);
+  assert.ok(stock);
+  assembly.components.push({...valve,id:"cut-M12",equipmentId:stock.id,ports:[],shape:undefined,
+    line:{...valve.line,role:"primary-valve-fasteners-studs",quantity:4,studCutLengthMm:103}});
+  const binding = rebuildFasteners(assembly).components.find(c => c.fastener).fastener;
+  assert.equal(binding.status,"ready",binding.issues.join("\n"));
+  assert.deepEqual([binding.grip,binding.minimumLength,binding.dimensions.length,binding.count,binding.dimensions.ends],[68,103,103,4,2]);
+  assert.equal(binding.hardware.rod.id,stock.id);
+  assert.equal(stock.length,1000);
+});
+
 test("017W uses the specified studs and two nuts and washers in 3D on both regular and last-pump tank joints",()=>{
   for(const role of ["primary-valve-fasteners-studs","primary-tank-valve-fasteners-studs"]){
     const assembly=pair(), valve=assembly.components.find(c=>c.id==="gasket");

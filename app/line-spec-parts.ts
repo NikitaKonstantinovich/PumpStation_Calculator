@@ -7,13 +7,14 @@ import { collectorLooseFlangeId } from "./galvanized-insert-flanges";
 import { selectGasket, selectFlax, gasketPressures, sealingName, sealingPrice } from "./sealing-selection";
 import { stationLineInsertionDesign, selectAutomaticStationInsertion, selectStationInsertion, type InsertionRequirement } from "./station-insertion-selection";
 import { insertionPrice } from "./calculated-insertion";
-import { jointFastenerLength, minimumStandardBoltLength } from "./joint-fastener-length";
+import { jointFastenerLength, m12StudCutLength, minimumStandardBoltLength } from "./joint-fastener-length";
 import { insertionEndThickness, pumpFlangeReference } from "./line-joint-stack";
 
 export const field = (item: AssemblyComponent, pattern: RegExp) => item.fields.find(f=>pattern.test(f.headerPath.at(-1)??""))?.value;
 export const number = (v:unknown) => Number(String(v??"").replace(",",".").match(/\d+(?:\.\d+)?/)?.[0]) || null;
 export const itemDn = (item:AssemblyComponent) => number(field(item,/^DN$/i));
 export function price(item?: AssemblyComponent): number | null {
+  if (item?.productCard) return item.prices[0]?.amount ?? null;
   const quotes = item?.prices.filter(p => p.currency === "RUB" && /(?:^|\/)\s*цен[аы]/i.test(p.label) && Number.isFinite(p.amount) && p.amount > 0) ?? [];
   const single = quotes.find(p => /(?:\/|\sза\s+)\s*(?:1\s*)?шт/iu.test(p.label));
   if (single) return single.amount;
@@ -31,13 +32,14 @@ export const itemName = (item?:AssemblyComponent) => item ? String(field(item,/^
 // Thickness is the sum of all elements captured by this set of bolts.
 // null means dimensions are missing; no bolt length may be guessed.
 export type JointStack = { gaskets: number; thickness: number | null; flangeThickness?: number | null; holes?: number; fastener?: "bolt" | "stud"; allowStudFallback?: boolean; source?: string; allowance?: string;
-  pumpDrilling?: { circle: number; holes: number; pn?: number }; mateCircle?: number; pumpThickness?: number | null;
+  pumpDrilling?: { circle: number; holes: number; pn?: number; holeDiameterMm?: number }; mateCircle?: number; pumpThickness?: number | null;
   pumpSeat?: { diameter: number; washerId?: string; maxProjection?: number } };
 /** Shared by station valve hardware and insert pipe sizing. Keeps the same catalogue selection. */
 export function selectJointFasteners(database: { items: AssemblyComponent[] }, material: CollectorConfiguration["material"], size: number, pn: number, wafer: boolean | JointStack = false, collarComponentId?: string, weldFlangeComponentId?: string, looseFlangeComponentId?: string) {
   const reference = fastenerReference.find(row => row.dn === size && row.pn === pn);
   if (!reference) return null;
   const diameter = reference.boltDiameter;
+  if (typeof wafer === "object" && wafer.pumpDrilling?.holeDiameterMm && diameter >= wafer.pumpDrilling.holeDiameterMm) return null;
   const hardware = database.items.filter(item => item.catalogId === "метизы" && number(field(item, /^Диаметр резьбы, мм$/i)) === diameter);
   const requested: JointStack = typeof wafer === "object" ? wafer : { gaskets: wafer ? 0 : 1, thickness: wafer ? reference.wafer017WLength : 0 };
   const seat = requested.pumpSeat?.diameter === diameter ? requested.pumpSeat : undefined;
@@ -58,8 +60,9 @@ export function selectJointFasteners(database: { items: AssemblyComponent[] }, m
     const kind = fastener === "stud" ? /^Шпилька /i : /^Болт /i;
     const candidates = minimumLength !== null ? hardware.filter(item => {
       const available = number(field(item, lengthField));
+      const installed = fastener === "stud" ? m12StudCutLength(itemName(item), diameter, available, length) ?? available : available;
       return kind.test(itemName(item)) && available !== null && available >= minimumLength &&
-        (seat?.maxProjection === undefined || grip !== null && available <= grip + ends*seat.maxProjection + .01);
+        (seat?.maxProjection === undefined || grip !== null && installed !== null && installed <= grip + ends*seat.maxProjection + .01);
     }).sort((a, b) => number(field(a, lengthField))! - number(field(b, lengthField))!) : [];
     const closest = candidates[0];
     const bolt = (requested.allowStudFallback || fastener === "stud" && seat?.maxProjection !== undefined) && closest ? candidates.find(item => price(item) !== null &&
@@ -72,6 +75,7 @@ export function selectJointFasteners(database: { items: AssemblyComponent[] }, m
   const stack: JointStack = useStud ? { ...requested, fastener: "stud" } : requested;
   const { ends, length, bolt } = useStud ? pick("stud") : first;
   const standardLength = bolt ? number(field(bolt, lengthField)) : null;
+  const studCutLengthMm = stack.fastener === "stud" ? m12StudCutLength(itemName(bolt), diameter, standardLength, length) : null;
   const boltShortfall = length !== null && standardLength !== null && standardLength < length
     ? `Недобор длины болта ${Number((length - standardLength).toFixed(9))} мм принят по проектному допуску до 2 мм от 16.11.2026` : null;
   const holes = stack.source && Number.isInteger(stack.holes) && stack.holes! > 0 && stack.holes! <= 128 ? stack.holes : flange?.holes;
@@ -79,9 +83,10 @@ export function selectJointFasteners(database: { items: AssemblyComponent[] }, m
   const drillingWarning = physical && mateCircle && Math.abs(physical.circle - mateCircle) > .2
     ? `Сверловка патрубка DN${size}${physical.pn ? " PN"+physical.pn : ""} — ${physical.holes} отв. на Ø${physical.circle} мм, ответный фланец PN${pn} — Ø${mateCircle} мм. Для монтажа требуется согласовать ответный фланец.` : undefined;
   return { reference: holes ? { ...reference, holes } : reference, diameter, nut, washer, nutWidth, washerWidth, stack, ends, flangeThickness, length, bolt,
-    standardLength, boltShortfall, drillingWarning,
+    standardLength, studCutLengthMm, boltShortfall, drillingWarning,
     warnings: legacySteel || stack.flangeThickness !== undefined ? [] : flange?.warnings ?? [], flangeDimensions: flange?.dimensions ?? [],
-    source: [stack.source ?? reference.source, flange?.source, boltShortfall, useStud && `${first.bolt ? "У подходящего болта отсутствует цена за штуку" : "В каталоге отсутствует подходящий болт для этого стыка"}. Подбор шпильки учитывает две гайки, две шайбы и выступ резьбы 5 мм с каждого конца.`].filter(Boolean).join("; ") };
+    source: [stack.source ?? reference.source, flange?.source, boltShortfall, useStud && `${first.bolt ? "У подходящего болта отсутствует цена за штуку" : "В каталоге отсутствует подходящий болт для этого стыка"}. Подбор шпильки учитывает две гайки, две шайбы и выступ резьбы 5 мм с каждого конца.`,
+      studCutLengthMm && `Шпилька М12 DIN 975: отрезок ${studCutLengthMm} мм из заготовки ${standardLength} мм.`].filter(Boolean).join("; ") };
 }
 export function lineSpecParts(rows: SpecItem[], section: "suction" | "discharge", fingerprint: string, collector: CollectorConfiguration, database: { items: AssemblyComponent[] }, catalog: CollectorCatalog, designs: DnEntity["insertionDesigns"] = {}, automaticInsertions = false, checkPressure = true) {
   const reducerGeometry: "concentric" | "eccentric" = section === "discharge" ? "concentric" : "eccentric";
@@ -129,11 +134,23 @@ export function lineSpecParts(rows: SpecItem[], section: "suction" | "discharge"
   const fasteners=(role:string,size:number,pn:number,joints:number,wafer: boolean | JointStack = false, atCollector = false)=>{
     const ringId = atCollector ? collectorLooseFlangeId(collector, size, pn) : undefined;
     const selected = selectJointFasteners(database, collector.material, size, pn, wafer, undefined, undefined, ringId);
-    if(!selected){for(const [key,name] of [["bolts","Болты"],["nuts","Гайки"],["washers","Шайбы"]])add(`${role}-${key}`,`${name} для фланцев DN${size}`,joints,`DN${size} · PN${pn} · нет таблицы сверловки`,undefined,"компл.");return;}
+    if (!selected) {
+      const grid = typeof wafer === "object" ? wafer.pumpDrilling : undefined;
+      const note = grid?.holeDiameterMm ? `Сверловка насоса ${grid.holes} × Ø${grid.holeDiameterMm} мм на окружности Ø${grid.circle} мм. Требуется согласовать крепёж ответного фланца.` : "Нет таблицы сверловки";
+      for (const [key,name] of [["bolts","Болты"],["nuts","Гайки"],["washers","Шайбы"]]) {
+        add(`${role}-${key}`, `${name} для фланцев DN${size}`, joints, `DN${size} · PN${pn} · ${note}`, undefined, "компл.");
+      }
+      return;
+    }
     const { reference, diameter, nut, washer, stack, ends, length, bolt, boltShortfall, source, warnings } = selected;
     const count=joints*reference.holes;
     const details=`DN${size} · PN${pn} · ${reference.holes} шт. × ${joints} стыков${length?` · ${boltShortfall ? "расчётная длина" : "длина не менее"} ${length} мм`:" · длину болта уточнить по толщине фланцев и межфланцевых элементов"}${stack.allowance ? ` · ${stack.allowance}` : ""}`;
-    const rod=add(`${role}-${stack.fastener === "stud" ? "studs" : "bolts"}`,bolt?itemName(bolt):`${stack.fastener === "stud" ? "Шпилька" : "Болт"} М${diameter} для фланцев DN${size}`,count,details,bolt,"шт.",undefined,[source,...warnings].join("; "),warnings.length?"clarify":undefined);
+    const cut = selected.studCutLengthMm;
+    const rodName = bolt ? itemName(bolt) : `${stack.fastener === "stud" ? "Шпилька" : "Болт"} М${diameter} для фланцев DN${size}`;
+    const rod = add(`${role}-${stack.fastener === "stud" ? "studs" : "bolts"}`, rodName, cut ? count * cut / 1000 : count,
+      cut ? `${details} · раскрой: ${count} шт. по ${cut} мм` : details, bolt, cut ? "м" : "шт.", undefined,
+      [source,...warnings].join("; "), warnings.length ? "clarify" : undefined);
+    if (cut) rod.studCutLengthMm = cut;
     if (stack.pumpThickness && stack.pumpThickness > 0) rod.pumpFlangeThicknessMm=stack.pumpThickness;
     if (selected.drillingWarning) {
       rod.details += " · ⚠ "+selected.drillingWarning;

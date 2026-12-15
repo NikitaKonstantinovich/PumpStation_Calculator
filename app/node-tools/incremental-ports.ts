@@ -65,6 +65,7 @@ export function reusePorts(operation:string, before:Values, after:Values, output
   }
 }
 export function contextMatches(operation:string, a:ToolContext, b:ToolContext, same:Same) {
+  if ((operation === "spec.stationResults" || operation === "source") && a.projectName !== b.projectName) return false;
   if (a.role !== b.role || a.algorithmVersion !== b.algorithmVersion || !same(a.defaults,b.defaults) || !same(a.resources,b.resources)) return false;
   return operation !== "source" && operation !== "parameter" || same(a.values,b.values) && same(a.stored,b.stored);
 }

@@ -52,6 +52,7 @@ export function collectorAccessError(configuration: CollectorConfiguration, role
   if (canEditProjectOptions(role)) {
     const settings = project.entities["station-settings"] as SettingsEntity;
     settings.jockeyPump = configuration.jockey;
+    settings.dendorValves = configuration.flangeValveBrand === "dendor";
     settings.membraneTank = Boolean(configuration.instrumentPorts?.some(port => port.id === "tank" && port.state === "occupied"));
     settings.membraneTankVolume = configuration.instrumentPorts?.find(port => port.id === "tank")?.dn === 25 ? 50 : 8;
     settings.combinedCircuitsSimultaneous = configuration.simultaneous;
@@ -59,6 +60,7 @@ export function collectorAccessError(configuration: CollectorConfiguration, role
   const input = project.entities["system-input"] as InputEntity;
   project.entities["system-input"] = { ...input, flowRate: configuration.primary.flow, workingPumpCount: configuration.primary.working, reservePumpCount: configuration.primary.reserve, selectedPumpId: configuration.primary.pumpId, selectedPumpModel: configuration.primary.pumpModel };
   const expected = collectorRecommendation(project, configuration.type, pumps);
+  if (configuration.flangeValveBrand === undefined) delete expected.flangeValveBrand; // Pre-brand calculator clients.
   if (configuration.instrumentPorts === undefined) delete expected.instrumentPorts; // Legacy standalone collector requests.
   return same(configuration, expected) ? null : "Для вашего уровня доступен только автоматический подбор стандартного коллектора. Ручное исполнение доступно с pro.";
 }

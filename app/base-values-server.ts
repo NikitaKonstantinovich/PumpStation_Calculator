@@ -1,6 +1,9 @@
 import { db } from "./auth-server";
 import { isPipeBasePaintingRate } from "./base-values";
-import { BASE_SECTIONS, baseEqual, baseSnapshot, catalogManufacturers, initialBaseValues, legacyBaseValues, splitBaseVelocity, validateBaseValues, type AppliedBaseValues, type BasePublication, type BaseValues, type BaseVersions } from "./base-values";
+import { BASE_SECTIONS, DEFAULT_FLANGE_FACE_TO_PIPE_END_MM, baseEqual, baseFlangeFaceToPipeEndMm, baseSnapshot, catalogManufacturers, initialBaseValues, legacyBaseValues, splitBaseVelocity, validateBaseValues, type AppliedBaseValues, type BasePublication, type BaseValues, type BaseVersions } from "./base-values";
+
+const flangeSeatingPublication = "welded-flange-seating-v1";
+const flangeSeatingPath = "$.preferences.flangeFaceToPipeEndMm";
 
 export class BaseValuesError extends Error { constructor(message:string, public status=400) { super(message); } }
 export async function ensureBaseValues() {
@@ -12,7 +15,18 @@ export async function ensureBaseValues() {
     database.prepare("CREATE TRIGGER IF NOT EXISTS base_versions_immutable_delete BEFORE DELETE ON base_value_versions BEGIN SELECT RAISE(ABORT, 'Published base values are immutable'); END"),
     database.prepare("INSERT OR IGNORE INTO base_value_versions(id,values_json,author) VALUES ('legacy-v1',?,'Миграция прежних значений')").bind(JSON.stringify(legacyBaseValues())),
     database.prepare("INSERT OR IGNORE INTO base_value_versions(id,values_json,author) VALUES ('initial-v1',?,'Начальное заполнение из проекта и исследования')").bind(JSON.stringify(initialBaseValues())),
-    database.prepare("INSERT OR IGNORE INTO base_value_state(id,active_id,revision,draft_json,draft_author) VALUES(1,'initial-v1',0,?,'Начальное заполнение')").bind(JSON.stringify(initialBaseValues())),
+    // Publish the new default on top of the active version without rewriting any snapshots.
+    database.prepare(`INSERT OR IGNORE INTO base_value_versions(id,values_json,author)
+      SELECT ?,json_insert(values_json,?,?),'Настройка посадки приварных фланцев'
+      FROM base_value_versions
+      WHERE id=COALESCE((SELECT active_id FROM base_value_state WHERE id=1),'initial-v1') AND json_type(values_json,?) IS NULL`)
+      .bind(flangeSeatingPublication,flangeSeatingPath,DEFAULT_FLANGE_FACE_TO_PIPE_END_MM,flangeSeatingPath),
+    database.prepare(`INSERT OR IGNORE INTO base_value_state(id,active_id,revision,draft_json,draft_author)
+      SELECT 1,id,0,values_json,'Начальное заполнение' FROM base_value_versions WHERE id=?`).bind(flangeSeatingPublication),
+    database.prepare(`UPDATE base_value_state SET active_id=?,draft_json=json_insert(draft_json,?,?),revision=revision+1,updated_at=CURRENT_TIMESTAMP
+      WHERE id=1 AND EXISTS (SELECT 1 FROM base_value_versions WHERE id=base_value_state.active_id AND json_type(values_json,?) IS NULL)
+        AND EXISTS (SELECT 1 FROM base_value_versions WHERE id=?)`)
+      .bind(flangeSeatingPublication,flangeSeatingPath,DEFAULT_FLANGE_FACE_TO_PIPE_END_MM,flangeSeatingPath,flangeSeatingPublication),
   ]);
 }
 export async function readBasePublication(id:string):Promise<BasePublication> {
@@ -49,6 +63,9 @@ export async function writeBaseValues(actor:{id:string;name:string}, body:{actio
   if(!["save","publish"].includes(body.action??"")||!Number.isInteger(body.revision))throw new BaseValuesError("Укажите действие и ревизию черновика.");
   const errors=validateBaseValues(body.values);if(errors.length)throw new BaseValuesError(errors.join("\n"));
   const values=splitBaseVelocity(body.values as BaseValues);
+  if (values.preferences.flangeFaceToPipeEndMm === undefined) {
+    values.preferences = { ...values.preferences, flangeFaceToPipeEndMm: baseFlangeFaceToPipeEndMm((await currentBasePublication()).values) };
+  }
   for(const manufacturer of catalogManufacturers())if(!Object.hasOwn(values.financial.discounts,manufacturer))throw new BaseValuesError(`Задайте скидку для производителя ${manufacturer} из действующего каталога.`);
   if(values.spacing.legacy)throw new BaseValuesError("Режим прежних расстояний предназначен только для миграции старых проектов.");
   // Painting edits retain the catalogue's source row identities.

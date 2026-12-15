@@ -8,7 +8,7 @@ record Subassembly(string Id, string Name, double[] Transform);
 record Instance(string Id, string Name, string Path, double[] Transform, bool Hidden,
     string? DetailName = null, string? Configuration = null, string? Appearance = null, string? Material = null,
     string? SpecPosition = null, string? Origin = null, string? SourceFile = null, string? SourceHash = null, double[]? BrowserTransform = null,
-    string? DocumentKey = null, Subassembly? Subassembly = null)
+    string? DocumentKey = null, Subassembly? Subassembly = null, bool SurfaceReference = false)
 {
     public string Label => Program.SafeName(Regex.Replace(DetailName ?? Name, @" · \d+\.\d+$", ""));
     public string Document => DocumentKey ?? JsonSerializer.Serialize(new { Path, Configuration, Material });
@@ -170,7 +170,7 @@ internal static class Program
                 var extension = Path.GetExtension(source).ToLowerInvariant();
                 doc = extension is ".sldprt" or ".sldasm"
                     ? sw.OpenDoc6(source, extension == ".sldasm" ? 2 : 1, 3, part.Configuration ?? "", ref errors, ref warnings)
-                    : sw.LoadFile4(source, "r", sw.GetImportFileData(source), ref errors);
+                    : OpenStep(sw, part, ref errors);
                 if (doc is null || errors != 0) throw new InvalidDataException($"Не удалось открыть модель (код {errors}).");
                 code = "part_creation";
                 if (part.Configuration is string cfg && doc.ConfigurationManager.ActiveConfiguration.Name != cfg && !doc.ShowConfiguration2(cfg))
@@ -184,7 +184,9 @@ internal static class Program
                     doc=StageAssembly(sw,doc,Path.Combine(native,"import-"+part.Document[..16]));
                 }
                 DiagnoseImport(sw, doc, part, diagnostics);
-                if (SolidCount(doc) == 0) throw new InvalidDataException("В исходной модели нет твёрдых тел.");
+                var counts = BodyCounts(doc);
+                if (!ImportQuality.HasGeometry(part.Origin, part.SurfaceReference, counts.Solids, counts.Surfaces))
+                    throw new InvalidDataException("В исходной модели отсутствуют требуемые тела.");
                 var name = $"{part.Label} ({files.Count + 1:D3})";
                 var path = Path.Combine(native, name + (doc.GetType() == 2 ? ".sldasm" : ".sldprt"));
                 Save(doc, path);
@@ -302,7 +304,46 @@ internal static class Program
             File.WriteAllText(Path.Combine(folder, "reused-components.json"), JsonSerializer.Serialize(reused.Values, Json));
     }
 
-    static void DiagnoseImport(SldWorks sw, ModelDoc2 doc, Instance instance, List<object> report)
+    static ModelDoc2 OpenStep(SldWorks sw, Instance instance, ref int errors)
+    {
+        string path = instance.Path;
+        if (instance.SourceFile is not string source ||
+            !(source.StartsWith("Equipment/Pumps/3D_Vertical_Prepared/EVR/", StringComparison.Ordinal) ||
+              source.StartsWith("Equipment/Pumps/PreparedForAssembly/drawing-reference/EVR/", StringComparison.Ordinal) ||
+              source.StartsWith("Equipment/Pumps/PreparedForAssembly/step/AQUASTRONG-EVR-", StringComparison.Ordinal)))
+            return sw.LoadFile4(path, "r", sw.GetImportFileData(path), ref errors);
+
+        // The STEP importer evaluates the large-assembly thresholds even for a
+        // single multibody part. The EVR20-2 exterior contains 3479 surface bodies.
+        int mapping = (int)swUserPreferenceIntegerValue_e.swImportNeutralAssemblyStructureMapping;
+        int split = (int)swUserPreferenceToggle_e.swImportMultBodyAsPartData;
+        int large = (int)swUserPreferenceToggle_e.swLargeAsmModeEnabled;
+        int review = (int)swUserPreferenceToggle_e.swLargeAsmModeUseLargeDesignReview;
+        int limit = (int)swUserPreferenceIntegerValue_e.swLargeAsmModeThreshold;
+        int reviewLimit = (int)swUserPreferenceIntegerValue_e.swLargeAsmModeLargeDesignReviewThreshhold;
+        int previousMapping = sw.GetUserPreferenceIntegerValue(mapping);
+        bool previousSplit = sw.GetUserPreferenceToggle(split);
+        bool previousLarge = sw.GetUserPreferenceToggle(large), previousReview = sw.GetUserPreferenceToggle(review);
+        int previousLimit = sw.GetUserPreferenceIntegerValue(limit), previousReviewLimit = sw.GetUserPreferenceIntegerValue(reviewLimit);
+        try {
+            sw.SetUserPreferenceToggle(large, false);
+            sw.SetUserPreferenceToggle(review, false);
+            sw.SetUserPreferenceIntegerValue(limit, 1_000_000);
+            sw.SetUserPreferenceIntegerValue(reviewLimit, 1_000_000);
+            sw.SetUserPreferenceToggle(split, false);
+            sw.SetUserPreferenceIntegerValue(mapping, (int)swImportNeutralAssemblyStructureMapping_e.swImportNeutralAssemblyStructureMapping_MultibodyPart);
+            return sw.LoadFile4(path, "r", sw.GetImportFileData(path), ref errors);
+        } finally {
+            sw.SetUserPreferenceIntegerValue(limit, previousLimit);
+            sw.SetUserPreferenceIntegerValue(reviewLimit, previousReviewLimit);
+            sw.SetUserPreferenceToggle(large, previousLarge);
+            sw.SetUserPreferenceToggle(review, previousReview);
+            sw.SetUserPreferenceToggle(split, previousSplit);
+            sw.SetUserPreferenceIntegerValue(mapping, previousMapping);
+        }
+    }
+
+    static void DiagnoseImport(SldWorks sw, ModelDoc2 doc, Instance instance, List<object> report, bool assemblyChild = false)
     {
         if(doc.GetType()==2) {
             var assembly=(AssemblyDoc)doc;
@@ -317,11 +358,13 @@ internal static class Program
                 int errors=0,warnings=0;
                 var child=sw.OpenDoc6(path,1,1,component.ReferencedConfiguration,ref errors,ref warnings);
                 if(child is null||errors!=0)throw new InvalidDataException("Не открылась рабочая копия вложенной детали.");
-                if(child.ConfigurationManager.ActiveConfiguration.Name!=component.ReferencedConfiguration && !child.ShowConfiguration2(component.ReferencedConfiguration))
-                    throw new InvalidDataException("Не открылась конфигурация импортированной детали.");
-                DiagnoseImport(sw,child,instance with {Path=child.GetPathName(),DetailName=(instance.DetailName??instance.Name)+" / "+component.Name2},report);
-                if(!child.Save3(1,ref errors,ref warnings)||errors!=0)throw new InvalidDataException("Не сохранилось исправление импортированной детали.");
-                sw.CloseDoc(child.GetTitle());
+                try {
+                    if(child.ConfigurationManager.ActiveConfiguration.Name!=component.ReferencedConfiguration && !child.ShowConfiguration2(component.ReferencedConfiguration))
+                        throw new InvalidDataException("Не открылась конфигурация импортированной детали.");
+                    DiagnoseImport(sw,child,instance with {Path=child.GetPathName(),DetailName=(instance.DetailName??instance.Name)+" / "+component.Name2},report,assemblyChild:true);
+                    if(!child.Save3(1,ref errors,ref warnings)||errors!=0)throw new InvalidDataException("Не сохранилось исправление импортированной детали.");
+                }
+                finally { sw.CloseDoc(child.GetTitle()); }
             }
             int activationError=0;
             sw.ActivateDoc3(doc.GetTitle(),false,(int)swRebuildOnActivation_e.swDontRebuildActiveDoc,ref activationError);
@@ -338,11 +381,14 @@ internal static class Program
         for(var feature=doc.FirstFeature() as Feature;feature!=null&&!imported;feature=feature.GetNextFeature() as Feature)
             imported=feature.GetTypeName2() is "Imported" or "ImportedBody" or "BaseBody";
         var before=Faults(); int? result=null;
-        if(imported) result=part.ImportDiagnosis(true,false,true,0);
+        // Aquastrong supplies some complete pump exteriors as open shells.
+        // Retain these measured faces without asking the healer to close them.
+        bool diagnose=imported && !(instance.SurfaceReference && instance.Origin=="library" && Bodies(0).Length==0 && Bodies(1).Length>0);
+        if(diagnose) result=part.ImportDiagnosis(true,false,true,0);
         var after=Faults(); var solids=Bodies(0).Length; var surfaces=Bodies(1).Length;
-        var warning=ImportQuality.Warning(instance.Origin,result,after,solids,surfaces);
+        var warning=ImportQuality.Warning(instance.Origin,result,after,solids,surfaces,assemblyChild,instance.SurfaceReference);
         report.Add(new {documentKey=instance.Document,name=instance.DetailName??instance.Name,
-            attempted=imported,result,faultsBefore=before,faultsAfter=after,solids,surfaces,warning});
+            attempted=diagnose,result,faultsBefore=before,faultsAfter=after,solids,surfaces,warning});
     }
 
     static ModelDoc2 StageAssembly(SldWorks sw, ModelDoc2 doc, string destination, string? suffix = null)
@@ -352,8 +398,10 @@ internal static class Program
         var source=doc.GetPathName();
         var pack=doc.Extension.GetPackAndGo();pack.FlattenToSingleFolder=true;
         if(!pack.GetDocumentNames(out var names)||names is not string[] paths)throw new InvalidDataException("Не получены зависимости импортированной сборки.");
+        // SOLIDWORKS resolves open documents by filename even across staging directories.
+        var prefix=Path.GetFileName(destination);
         var targets=paths.Select((path,i)=>Path.Combine(destination,
-            (suffix is null ? $"source-{i:D4}" : Path.GetFileNameWithoutExtension(path) + suffix) + Path.GetExtension(path))).ToArray();
+            (suffix is null ? $"{prefix}-{i:D4}" : Path.GetFileNameWithoutExtension(path) + suffix) + Path.GetExtension(path))).ToArray();
         var index=Array.FindIndex(paths,path=>path.Equals(source,StringComparison.OrdinalIgnoreCase));
         if(index<0||!pack.SetDocumentSaveToNames(targets))throw new InvalidDataException("Не подготовлена копия импортированной сборки.");
         var statuses=doc.Extension.SavePackAndGo(pack) as int[];
@@ -534,19 +582,20 @@ internal static class Program
         }
         Console.WriteLine($"Verified {included.Count} instances and {checkedDocuments.Count} packaged documents");
         var report=new List<object>();
-        var bodies=new Dictionary<(string,string),int>();
+        var bodies=new Dictionary<(string,string),(int Solids,int Surfaces)>();
         foreach(Component2 c in PhysicalComponents(reopened)){
             var p=included[c.ComponentReference]; string path=c.GetPathName(), conf=c.ReferencedConfiguration;
             var doc=c.GetModelDoc2() as ModelDoc2 ?? sw.GetOpenDocumentByName(path) as ModelDoc2;
             if(doc is null)throw new InvalidDataException($"Не открылась деталь {p.Name}.");
-            if(!bodies.TryGetValue((path,conf),out var solids)) bodies[(path,conf)]=solids=SolidCount(doc);
-            if(solids==0 || p.Configuration!=null && conf!=p.Configuration)throw new InvalidDataException($"Неверное тело или конфигурация: {p.Name}.");
+            if(!bodies.TryGetValue((path,conf),out var counts)) bodies[(path,conf)]=counts=BodyCounts(doc);
+            if(!ImportQuality.HasGeometry(p.Origin,p.SurfaceReference,counts.Solids,counts.Surfaces) || p.Configuration!=null && conf!=p.Configuration)
+                throw new InvalidDataException($"Неверное тело или конфигурация: {p.Name}.");
             var actualColor=c.GetMaterialPropertyValues2(1,null) as double[];
             if(Finish(p.Appearance) is double[] wanted && (actualColor==null || actualColor.Length<3 || Enumerable.Range(0,3).Any(i=>Math.Abs(actualColor[i]-wanted[i])>.005)))
                 throw new InvalidDataException($"Не сохранился цвет {p.Name}.");
             if(!Path.GetFileNameWithoutExtension(path).StartsWith(p.Label,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException($"Потеряно имя экземпляра {p.Name}: {c.Name2}");
             files?.Add(p.Id, Path.GetFileName(path));
-            report.Add(new { id=p.Id,name=p.Name,component=c.Name2,file=Path.GetFileName(path),configuration=conf,solids,
+            report.Add(new { id=p.Id,name=p.Name,component=c.Name2,file=Path.GetFileName(path),configuration=conf,solids=counts.Solids,surfaces=counts.Surfaces,
                 origin=p.Origin,source=p.SourceFile,sourceHash=p.SourceHash,specPosition=p.SpecPosition,appearance=p.Appearance,documentKey=p.Document,subassembly=p.Subassembly?.Id,
                 rgb=actualColor?.Take(3),transform=p.BrowserTransform??p.Transform,nativeTransform=(double[])c.Transform2.ArrayData });
         }
@@ -566,13 +615,14 @@ internal static class Program
         "blue" => new[]{.035,.22,.65,.3,.75,.35,.35,0,0},
         "metal" => new[]{.72,.74,.76,.3,.70,.9,.8,0,0}, _=>null };
 
-    static int SolidCount(ModelDoc2 doc) {
-        if(doc.GetType()==1) return (((PartDoc)doc).GetBodies2(0,false) as object[])?.Length??0;
+    static (int Solids,int Surfaces) BodyCounts(ModelDoc2 doc) {
+        static int Count(PartDoc p,int type)=>(p.GetBodies2(type,false) as object[])?.Length??0;
+        if(doc.GetType()==1) return (Count((PartDoc)doc,0),Count((PartDoc)doc,1));
         var a=(AssemblyDoc)doc;
         a.ResolveAllLightWeightComponents(false);
-        return (a.GetComponents(false) as object[]??Array.Empty<object>()).Cast<Component2>()
-            .Where(c=>!c.IsSuppressed()).Select(c=>c.GetModelDoc2()).OfType<PartDoc>()
-            .Sum(p=>(p.GetBodies2(0,false) as object[])?.Length??0);
+        var parts=(a.GetComponents(false) as object[]??Array.Empty<object>()).Cast<Component2>()
+            .Where(c=>!c.IsSuppressed()).Select(c=>c.GetModelDoc2()).OfType<PartDoc>().ToArray();
+        return (parts.Sum(p=>Count(p,0)),parts.Sum(p=>Count(p,1)));
     }
 
     const int ResolvedReadOnly = (int)swOpenDocOptions_e.swOpenDocOptions_Silent |

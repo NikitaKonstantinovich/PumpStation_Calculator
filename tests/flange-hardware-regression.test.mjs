@@ -1,10 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {loadTs} from "./load-ts.mjs";
+import {readFile} from "node:fs/promises";
 import {hardware,realStation,model} from "./fixtures/flange-fasteners.mjs";
 const {rebuildFasteners}=await loadTs(new URL("../app/model-editor/flange-fasteners.ts",import.meta.url));
 const {waferFastenerLength}=await loadTs(new URL("../app/wafer-fastener-length.ts",import.meta.url));
 const hash="6f37639db64dafa2ca7bff1e788143ad6e58de128ba723612abb52c1cd803cd3";
+test("SMA uses its four-hole STEP base and keeps an oversized DN150 bolt out of the parts list", async () => {
+  const {pump} = JSON.parse(await readFile(new URL("../data/pump-catalog/sma-1308.json", import.meta.url), "utf8"));
+  const {pumpJointDrilling, pumpFlangeSeat} = await loadTs(new URL("../app/pump-flange-seat.ts", import.meta.url));
+  const {lineSpecParts, selectJointFasteners} = await loadTs(new URL("../app/line-spec-parts.ts", import.meta.url));
+  assert.deepEqual([pump.power, pump.price, pump.priceCurrency, pump.priceKind], [200, 23564, "USD", "list"]);
+  assert.deepEqual(pump.mounting.frameV1.cad.pointsMm, [[300,-262.5,-545],[1400,-262.5,-545],[300,262.5,-545],[1400,262.5,-545]]);
+  const rows = [], db = {items:[]};
+  const stack = side => ({gaskets:1, thickness:0, flangeThickness:50,
+    pumpDrilling:pumpJointDrilling(pump, side, pumpFlangeSeat(pump, side))});
+  assert.deepEqual(stack("inlet").pumpDrilling, {circle:240, holes:8, holeDiameterMm:18, pn:16});
+  lineSpecParts(rows, "suction", "sma", {material:"st20"}, db, {components:[]}).fasteners("pump-fasteners", 150, 16, 1, stack("inlet"));
+  assert.equal(rows.length, 3);
+  assert(rows.every(row => row.status === "clarify" && !row.equipmentId && row.details.includes("8 × Ø18")));
+  assert.equal(selectJointFasteners(db, "st20", 125, 16, stack("outlet")).diameter, 16);
+});
 function joint(side,holes=8,sourceHash=hash){
  const inlet=side==="inlet",origin=inlet?[0,0,0]:[100,0,180],axis=inlet?[-1,0,0]:[0,0,1];
  const pose={position:model.add(origin,axis.map(n=>n*2)),rotation:inlet?[0,0,180]:[0,-90,0]};

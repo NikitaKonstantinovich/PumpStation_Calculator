@@ -5,7 +5,8 @@ import {basename,dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','square-cabinet-models.json','smart-cabinet-bodies.json','smart-cabinet-stand-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json','stamped-loose-flanges.json','galvanized-insert-flanges.json','onis-mbl-dwg-mounts.json','inline-pump-drawing-models.json','horizontal-pump-drawing-models.json'];
+const metadata=['frame-models.json','frame-stand-models.json','frame-cabinet-models.json','square-cabinet-models.json','smart-cabinet-bodies.json','smart-cabinet-stand-models.json','instrument-mounts.json','tank-models.json','valve-control-mounts.json','reon-valve-models.json','reon-vibration-models.json','dn65-project-fittings.json','stamped-loose-flanges.json','galvanized-insert-flanges.json','onis-mbl-dwg-mounts.json','inline-pump-drawing-models.json','horizontal-pump-drawing-models.json','onis-mh-factory-models.json','onis-mv-cad-models.json','evr-cad-models.json','crv-mounting.json','crv-drawing-models.json'];
+const lineValveMetadata=['line-valve-models.json','check-valve-models.json'];
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha256=/^[a-f0-9]{64}$/;
 const assetName=/^(?:model-[a-f0-9]{64}-v1|stamped-[a-f0-9]{64})\.stl$/;
@@ -37,23 +38,31 @@ export function runtimeModelAssets(documents, threadedMounts=[]){
       // verifies the independent checksum of the converted STL bytes.
       add(`model-${mount.meshHash}-v1.stl`,mount.stlSha256);
     }
+    const previous=mount.previousGeometry;
+    if(previous)add(`model-${previous.sourceHash}-v1.stl`,previous.stlSha256);
   }
   return [...assets.values()];
 }
 
 export async function loadRuntimeModelAssets({includeThreaded=true}={}){
   const read=async name=>JSON.parse(await readFile(resolve(root,'data',name),'utf8'));
-  const [documents,threadedMounts]=await Promise.all([
-    Promise.all(metadata.map(read)),
+  const [documents,threadedMounts,preparedPumps]=await Promise.all([
+    Promise.all([...metadata,...lineValveMetadata].map(read)),
     includeThreaded?read('threaded-line-mounts.json'):[],
+    read('prepared-pump-cad-models.json'),
   ]);
-  return runtimeModelAssets(documents,threadedMounts);
+  const mh = Object.values(preparedPumps.models).filter(pump=>pump.manufacturer==='ONIS' && pump.series==='MH');
+  const supplied = await read('pump-catalog/sma-1308.json');
+  return runtimeModelAssets([...documents,mh,supplied.profile],threadedMounts);
 }
 
 async function runtimeAssetReader(source) {
   const candidates=source?[source]:[resolve(root,'public/model-assets')];
   // Release checkouts in frontend/work share the persistent frontend CAD assets.
   if(!source && basename(dirname(resolve(root)))==='work') candidates.push(resolve(root,'../../public/model-assets'));
+  if(!source && process.env.PROJECT_MODEL_LIBRARY) candidates.push(resolve(process.env.PROJECT_MODEL_LIBRARY));
+  if(!source && process.env.EQUIPMENT_ROOT) candidates.push(resolve(process.env.EQUIPMENT_ROOT,'Pumps/PreparedForAssembly/meshes'),
+    resolve(process.env.EQUIPMENT_ROOT,'../frontend/public/model-assets'));
   const roots=[];
   for(const candidate of candidates){
     try{roots.push(await realpath(candidate));}

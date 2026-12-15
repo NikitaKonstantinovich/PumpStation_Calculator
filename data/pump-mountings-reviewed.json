@@ -166893,6 +166893,137 @@
           "source": "database/catalog-v2/documents/wellmix-inline/sheets/28129979.pdf · PDF 1"
         }
       ]
+    },
+    {
+      "variantId": "AIKON:SMA:150-125-315-200-2-SWHZ",
+      "modelId": "AIKON:SMA:model:150-125-315-200-2-SWHZ",
+      "manufacturer": "AIKON",
+      "series": "SMA(A)",
+      "designation": "SMA(A)150-125-315-200/2 SWHZ",
+      "article": "SMA(A)150-125-315-200/2 SWHZ",
+      "motor": {
+        "power_kw": 200,
+        "phase_count": 3,
+        "frequency_hz": 50,
+        "speed_rpm": 2975,
+        "efficiency_class": "IE2",
+        "protection_class": "IP55"
+      },
+      "status": "catalogue_grid",
+      "missing": [],
+      "evidence": {
+        "kind": "horizontal_step_mount",
+        "path": "Equipment/Pumps/PreparedForAssembly/step/SMA-A-150-125-315_185-2_INLET_ZERO_Z_UP--d4d88aef66b50c52.step",
+        "sha256": "d4d88aef66b50c52f515f265471ad9438762f23f1258c5876ac886069fc0e1e1",
+        "scope": "owner_selected_factory_base_and_nozzles",
+        "originalSha256": "e74e52b933444ddeb694cbd0ddb0f3104d24070ff8cb2380d8b1d60013207305"
+      },
+      "mounting": {
+        "verified": true,
+        "orientation": "horizontal",
+        "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026.",
+        "note": "Для этого агрегата принята рама из STEP с четырьмя отверстиями Ø24 мм. На габаритном чертеже 200 кВт показано альтернативное основание с шестью отверстиями Ø28 мм.",
+        "holes": [
+          {
+            "x": -262.5,
+            "y": -744.5,
+            "diameterMm": 24
+          },
+          {
+            "x": -262.5,
+            "y": 355.5,
+            "diameterMm": 24
+          },
+          {
+            "x": 262.5,
+            "y": -744.5,
+            "diameterMm": 24
+          },
+          {
+            "x": 262.5,
+            "y": 355.5,
+            "diameterMm": 24
+          }
+        ],
+        "bounds": {
+          "minX": -327.5,
+          "maxX": 327.5,
+          "minY": -1044.5,
+          "maxY": 1044.5
+        },
+        "cad": {
+          "sourceHash": "d4d88aef66b50c52f515f265471ad9438762f23f1258c5876ac886069fc0e1e1",
+          "anchorMm": [
+            1044.5,
+            0,
+            -545
+          ],
+          "boundsMm": [
+            0.0,
+            -327.5,
+            -545.0,
+            2089.0,
+            327.5,
+            530.0
+          ],
+          "pointsMm": [
+            [
+              300.0,
+              -262.5,
+              -545
+            ],
+            [
+              1400.0,
+              -262.5,
+              -545
+            ],
+            [
+              300.0,
+              262.5,
+              -545
+            ],
+            [
+              1400.0,
+              262.5,
+              -545
+            ]
+          ]
+        },
+        "clampHeightMm": 20,
+        "footThicknessMm": 20,
+        "boltDiameterMm": 20,
+        "fastenerSource": "M20 подобран по проектной таблице проходных отверстий для Ø24 мм. Толщина под крепёж 20 мм измерена по STEP."
+      },
+      "drawings": [
+        {
+          "fileId": "adfe465cad87a238fca1f1897d885c8863c559a940c62cf85a233a801cd29551.png",
+          "name": "Монтажная схема SMA 200 SWHZ.png",
+          "scope": "variant",
+          "source": "Рама и патрубки по STEP SMA(A)150-125-315-185/2, приняты пользователем 02.12.2026.",
+          "note": "Для этого агрегата принята рама из STEP с четырьмя отверстиями Ø24 мм. На габаритном чертеже 200 кВт показано альтернативное основание с шестью отверстиями Ø28 мм."
+        },
+        {
+          "fileId": "0aa846531d6f09d4f69b9f32d17086fb2ece07e869b591a14078aafa6661397c.png",
+          "name": "Габаритный чертёж агрегата 200 кВт.png",
+          "scope": "designation",
+          "source": "ООО «СИЭНПИ РУС», заявка 1308, позиция Н-1, ред. 01 от 13.08.2026",
+          "note": "Для этого агрегата принята рама из STEP с четырьмя отверстиями Ø24 мм. На габаритном чертеже 200 кВт показано альтернативное основание с шестью отверстиями Ø28 мм."
+        },
+        {
+          "fileId": "6ec077d84901b9bee9afd8856f26b952a73dba5754f8eb699745bd848b70087c.png",
+          "name": "Габаритный чертёж двигателя 315L, 200 кВт.png",
+          "scope": "designation",
+          "source": "ООО «СИЭНПИ РУС», заявка 1308, позиция Н-1, ред. 01 от 13.08.2026",
+          "note": "Электродвигатель YE2-315L2-2-B3."
+        },
+        {
+          "fileId": "b83177952be23e2f68cc41b7b234c5afca2f523f845efc2aad173e022b1ed895.png",
+          "name": "Гидравлические характеристики одного насоса.png",
+          "scope": "designation",
+          "source": "ООО «СИЭНПИ РУС», заявка 1308, позиция Н-1, ред. 01 от 13.08.2026",
+          "note": "Характеристики одного насоса при 2900 об/мин."
+        }
+      ]
     }
   ]
 }

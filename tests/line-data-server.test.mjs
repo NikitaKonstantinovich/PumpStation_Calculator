@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
@@ -94,29 +95,45 @@ test("ordinary 3D clients receive the documented KMS dimensions by PN and an exa
   assert.equal(geometry.vibrationModels.find(m=>m.pn===25).shape,undefined);
 });
 
-test("threaded branch geometry serves exact DN25 nipple and check valve with provisional axial depths", async () => {
-  const nippleId = "резьбовые-фитинги-001-r0218", checkId = "suction-table:check-valtec-25";
-  const response = await api.POST(request([nippleId, checkId]));
+test("threaded branch geometry serves the reviewed nipple meshes and measured mounting ends", async () => {
+  const nipples = [
+    [15, 216, "Ниппель Ду 15_1_2.SLDPRT", "G1/2", 25, 10],
+    [20, 217, "LD.65.501.20.step", "G3/4", 29, 12],
+    [25, 218, "Ниппель Ду 25_1.SLDPRT", "G1", 35, 14],
+    [32, 219, "Ниппель Ду32 1 1_4 латунь.SLDPRT", "G1 1/4", 39, 15.5],
+    [40, 220, "Ниппель Ду40 1 1_2 латунь.SLDPRT", "G1 1/2", 38, 15],
+    [50, 221, "Ниппель Ду50 2 латунь.SLDPRT", "G2", 63, 26.5],
+  ];
+  const ids = nipples.map(([, position]) => `резьбовые-фитинги-001-r0${position}`);
+  const checkId = "suction-table:check-valtec-25";
+  const response = await api.POST(request([...ids, checkId]));
   assert.equal(response.status, 200);
   const { items, issues } = await response.json();
   assert.deepEqual(issues, []);
-  for (const [id, length, gender, depth, article] of [
-    [nippleId, 35, "male", 14, /ЛД Прайд|LD Pride/],
-    [checkId, 61.5, "female", 15.5, /VT\.151\.N\.06/],
-  ]) {
-    const item = items[id];
-    assert.equal(item.equipmentId, id);
+  const mounts = JSON.parse(await readFile(new URL("../data/threaded-line-mounts.json", import.meta.url), "utf8"));
+  for (const [index, [dn, , filename, thread, length, depth]] of nipples.entries()) {
+    const item = items[ids[index]];
+    assert.equal(item.equipmentId, ids[index]);
+    assert.equal(item.dn, dn);
     assert.equal(item.length, length);
     assert.equal(item.fidelity, "cad");
     assert.equal(item.shape.kind, "mesh");
-    assert.match(item.source, article);
-    assert.match(item.cadSource.path, /\.(?:step|stp)$/i);
+    assert.equal(item.cadSource.path.split("/").at(-1), filename);
     assert.equal(item.shape.meshUrl, `/model-assets/model-${item.cadSource.hash}-v1.stl`);
-    assert.ok((await readFile(new URL(`../public${item.shape.meshUrl}`, import.meta.url))).length > 84);
+    const mesh = await readFile(new URL(`../public${item.shape.meshUrl}`, import.meta.url));
+    assert.equal(mesh.length, 84 + 50 * mesh.readUInt32LE(80));
+    assert.equal(createHash("sha256").update(mesh).digest("hex"), mounts.find(row => row.equipmentId === item.equipmentId).stlSha256);
     assert.deepEqual(item.ports.map(port => [port.id, port.point, port.axis]), [["left", [0, 0, 0], [-1, 0, 0]], ["right", [length, 0, 0], [1, 0, 0]]]);
     assert.deepEqual(item.ports.map(port => [port.connection, port.thread, port.gender, port.threadDepthMm, port.provisional]),
-      Array.from({ length: 2 }, () => ["threaded", "G1", gender, depth, true]));
+      Array.from({ length: 2 }, () => ["threaded", thread, "male", depth, true]));
+    if (dn === 32 || dn === 50) assert.ok(item.issues.some(issue => issue.includes("паспортная длина")));
   }
+  const check = items[checkId];
+  assert.equal(check.length, 61.5);
+  assert.equal(check.fidelity, "cad");
+  assert.match(check.source, /VT\.151\.N\.06/);
+  assert.deepEqual(check.ports.map(port => [port.thread, port.gender, port.threadDepthMm, port.provisional]),
+    Array.from({ length: 2 }, () => ["G1", "female", 15.5, true]));
 });
 
 test("DN20 membrane-tank nipple gets its reviewed wall through the real geometry endpoint", async () => {
@@ -126,4 +143,61 @@ test("DN20 membrane-tank nipple gets its reviewed wall through the real geometry
   assert.equal(geometry.outerDiameter,26.9);assert.equal(geometry.wall,2.6);assert.equal(geometry.length,null);
   assert.match(geometry.source,/Ц0000003619/);assert.equal(JSON.stringify(original),before);
   assert.equal(globalThis.__lineServer.catalog.parts.find(p=>p.id===id).pn,null,"wall data must not confer a pressure rating");
+});
+
+test("the API serves distinct pressure-rated SolidWorks checks and keeps the correct 010C DN50 source", async () => {
+  const cases = [[25, 16, 58, 12, "G1"], [25, 25, 66, 12, "G1"], [32, 16, 66, 12, "G1 1/4"],
+    [40, 16, 71, 16, "G1 1/2"], [65, 16, 122, 16.5, "G2 1/2"]];
+  const ids = cases.map(([dn, pn]) => `suction-table:check-library-${dn}-pn${pn}`);
+  const wafer40 = "suction-table:check-010c-40", wafer50 = "обратные-клапаны-001-r0066";
+  const response=await api.POST(request([...ids, wafer40, wafer50]));
+  assert.equal(response.status,200);
+  const { items, issues }=await response.json();
+  assert.deepEqual(issues,[]);
+  for (const [i,[dn,pn,length,depth,thread]] of cases.entries()) {
+    const item=items[ids[i]];
+    assert.equal(item.dn,dn);
+    assert.equal(item.length,length);
+    assert.equal(item.fidelity,"cad");
+    assert.ok(item.cadSource.path.endsWith(`PN${pn}.SLDPRT`));
+    assert.deepEqual(item.shape.modelRotation,[0,0,180]);
+    assert.deepEqual(item.shape.modelPosition,[length/2,0,0]);
+    assert.deepEqual(item.ports.map(port=>[port.pn,port.thread,port.gender,port.threadDepthMm]),
+      Array.from({length:2},()=>[pn,thread,"female",depth]));
+  }
+  assert.notEqual(items[ids[0]].cadSource.hash,items[ids[1]].cadSource.hash);
+  assert.ok(items[wafer40].valveModels[0].cadSource.path.endsWith("010С DN40.SLDPRT"));
+  const dn50=items[wafer50].valveModels[0];
+  assert.ok(dn50.cadSource.path.endsWith("010С DN50.stp"));
+  assert.ok(Math.abs(dn50.shape.meshBounds[3]-dn50.shape.meshBounds[0]-107)<.01);
+});
+
+test("the API returns the LD Pride 47 lever models and measured end datums for all sizes", async () => {
+  const cases = [
+    [15,49,"G1/2","LD Pride 47.301.15.0.step",[12,11.809],[0,0,-90],[38.02904,0,0]],
+    [20,55,"G3/4","Ld_pride_47_20_40Pn Р.SLDPRT",[12,14],[90,0,0],[26.5,0,0]],
+    [25,64,"G1","Ld_pride_47_25_40Pn Кран шаровой DN25х1.SLDPRT",[14,14],[90,0,0],[32,0,0]],
+    [32,75.65,"G1 1/4","Кран шаровый Ld_pride_47_32_40Pn Р.SLDPRT",[15,15],[90,0,0],[38,0,0]],
+    [40,86,"G1 1/2","Кран шаровой Ld_pride_47_40_40Pn Р.SLDPRT",[16,17],[180,0,0],[66.5,0,0]],
+    [50,95,"G2","LD Pride 47.301.50.0.step",[17.5,19],[0,0,-90],[57,0,0]],
+  ];
+  const ids=cases.map((_,i)=>`шаровые-краны-001-r0${193+i}`);
+  const response=await api.POST(request(ids));
+  assert.equal(response.status,200);
+  const {items,issues}=await response.json();
+  assert.deepEqual(issues,[]);
+  const mounts=JSON.parse(await readFile(new URL("../data/threaded-line-mounts.json",import.meta.url),"utf8"));
+  for(const [index,[dn,length,thread,filename,depths,rotation,position]] of cases.entries()){
+    const item=items[ids[index]], mount=mounts.find(row=>row.equipmentId===item.equipmentId);
+    assert.equal(item.dn,dn);
+    assert.equal(item.length,length);
+    assert.equal(item.fidelity,"cad");
+    assert.equal(item.cadSource.path.split("/").pop(),filename);
+    assert.deepEqual(item.shape.modelRotation,rotation);
+    assert.deepEqual(item.shape.modelPosition,position);
+    assert.deepEqual(item.ports.map(port=>[port.point,port.thread,port.gender,port.threadDepthMm]),
+      depths.map((depth,i)=>[[i?length:0,0,0],thread,"female",depth]));
+    const mesh=await readFile(new URL(`../public${item.shape.meshUrl}`,import.meta.url));
+    assert.equal(createHash("sha256").update(mesh).digest("hex"),mount.stlSha256);
+  }
 });

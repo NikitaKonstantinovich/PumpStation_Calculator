@@ -1,3 +1,4 @@
+import { DEFAULT_FLANGE_FACE_TO_PIPE_END_MM, LEGACY_FLANGE_FACE_TO_PIPE_END_MM } from "../base-values";
 import type { Bounds, Port, Vec3 } from "./model";
 import type { InsertionPiece } from "./insertion-types";
 import { parseLineShape } from "./line-types";
@@ -9,6 +10,7 @@ export type CollectorMount = {
   confirmed: false; eccentricOffsetMm: number | null;
   flangeFaceToPipeEndMm: number | null;
   flangeSeatingRevision?: 1;
+  flangeSeatingSource?: "base" | "manual";
   instrumentLengthsMm: Record<string, number>;
   instrumentDefaultLengthMm?: number;
   instrumentLengthReference?: "blank-length" | "surface-to-pipe-end";
@@ -34,12 +36,16 @@ export type CollectorBinding = {
 };
 export const COLLECTOR_INSTRUMENT_RULES_REVISION = "collector-sgons-60-thread-v2";
 export const DEFAULT_INSTRUMENT_LENGTH_MM = 60;
-export const DEFAULT_FLANGE_FACE_TO_PIPE_END_MM = 5;
-export const defaultCollectorMount = (): CollectorMount => ({ version: 1, joint: "saddle-on-surface", branchLengthReference: "axis-to-pipe-end", confirmed: false, eccentricOffsetMm: null, flangeFaceToPipeEndMm: DEFAULT_FLANGE_FACE_TO_PIPE_END_MM, flangeSeatingRevision: 1, instrumentLengthsMm: {}, instrumentDefaultLengthMm: DEFAULT_INSTRUMENT_LENGTH_MM, instrumentLengthReference: "blank-length", instrumentRulesRevision: 2 });
-export function resolveCollectorMount(mount: CollectorMount): CollectorMount {
+export const defaultCollectorMount = (flangeFaceToPipeEndMm = DEFAULT_FLANGE_FACE_TO_PIPE_END_MM): CollectorMount => ({ version: 1, joint: "saddle-on-surface", branchLengthReference: "axis-to-pipe-end", confirmed: false, eccentricOffsetMm: null, flangeFaceToPipeEndMm, flangeSeatingRevision: 1, flangeSeatingSource: "base", instrumentLengthsMm: {}, instrumentDefaultLengthMm: DEFAULT_INSTRUMENT_LENGTH_MM, instrumentLengthReference: "blank-length", instrumentRulesRevision: 2 });
+export function resolveCollectorMount(mount: CollectorMount, baseOffsetMm?: number): CollectorMount {
   const legacyDefault = mount.instrumentRulesRevision === undefined && mount.instrumentDefaultLengthMm === 115;
-  return { ...defaultCollectorMount(), ...mount, flangeSeatingRevision: 1,
-    flangeFaceToPipeEndMm: mount.flangeSeatingRevision === undefined && mount.flangeFaceToPipeEndMm === null ? DEFAULT_FLANGE_FACE_TO_PIPE_END_MM : mount.flangeFaceToPipeEndMm,
+  const legacyFlange = mount.flangeFaceToPipeEndMm === LEGACY_FLANGE_FACE_TO_PIPE_END_MM
+    || mount.flangeSeatingRevision === undefined && mount.flangeFaceToPipeEndMm === null;
+  const flangeSeatingSource = mount.flangeSeatingSource ?? (legacyFlange ? "base" : "manual");
+  return { ...defaultCollectorMount(), ...mount, flangeSeatingRevision: 1, flangeSeatingSource,
+    flangeFaceToPipeEndMm: flangeSeatingSource === "base"
+      ? baseOffsetMm ?? mount.flangeFaceToPipeEndMm ?? LEGACY_FLANGE_FACE_TO_PIPE_END_MM
+      : mount.flangeFaceToPipeEndMm,
     instrumentRulesRevision: 2, instrumentDefaultLengthMm: legacyDefault ? DEFAULT_INSTRUMENT_LENGTH_MM : mount.instrumentDefaultLengthMm ?? DEFAULT_INSTRUMENT_LENGTH_MM,
     instrumentLengthReference: mount.instrumentLengthReference ?? (Object.keys(mount.instrumentLengthsMm).length ? "surface-to-pipe-end" : "blank-length") };
 }
@@ -53,6 +59,7 @@ export function parseCollectorBinding(raw: unknown): CollectorBinding | undefine
     || t.pumpBranchOrientation !== undefined && t.pumpBranchOrientation !== "side" && !(t.pumpBranchOrientation === "bottom" && t.side === "discharge")
     || m.instrumentRulesRevision !== undefined && m.instrumentRulesRevision !== 2
     || m.flangeSeatingRevision !== undefined && m.flangeSeatingRevision !== 1
+    || m.flangeSeatingSource !== undefined && m.flangeSeatingSource !== "base" && m.flangeSeatingSource !== "manual"
     || m.instrumentDefaultLengthMm !== undefined && (!finite(m.instrumentDefaultLengthMm) || m.instrumentDefaultLengthMm <= 0)
     || m.instrumentLengthReference !== undefined && !["blank-length", "surface-to-pipe-end"].includes(String(m.instrumentLengthReference))
     || !["axis-to-pipe-end", "surface-to-pipe-end"].includes(String(m.branchLengthReference)) || ![m.eccentricOffsetMm, m.flangeFaceToPipeEndMm].every(v => v === null || finite(v))

@@ -8,13 +8,14 @@ import type { CatalogSource } from "./workspace-sources";
 import { migrateCabinetProjectSetting } from "./cabinet-setting-upgrade";
 export const usesCatalog = (program: ToolProgram) => Object.values(program.plans).some(plan => plan.steps.some(step => step.operation === "pump.catalog"));
 export const ownBindings = (result: Evaluation, id: string) => result.bindings.filter(b => !b.toolId || b.toolId === id);
-export function productContexts(program: ToolProgram, data: WorkspaceData | undefined, defaults: Values, role: UserRole, resources?: ToolContext["resources"]): Record<string, ToolContext> {
+export function productContexts(program: ToolProgram, data: WorkspaceData | undefined, defaults: Values, role: UserRole, resources?: ToolContext["resources"], projectName?: string): Record<string, ToolContext> {
   return Object.fromEntries(program.tools.map(t => [t.id, {
     values: data?.tools[t.id]?.values ?? {},
     stored: data?.tools[t.id]?.values,
     defaults,
     role,
     resources,
+    ...(projectName ? {projectName} : {}),
     algorithmVersion: program.version
   }]));
 }

@@ -28,8 +28,12 @@ const data = { version: 1, nonRoundVariantIds: [blocked.id], models: { [pump.id]
 } };
 const replace = { [new URL("data/prepared-pump-cad-models.json", root).href]: JSON.stringify(data),
   [new URL("data/crv-mounting.json", root).href]: JSON.stringify({ models: {}, patterns: [], source: "fixture" }),
+  [new URL("data/crv-drawing-models.json", root).href]: JSON.stringify({ models: {}, legacyIds: {} }),
+  [new URL("data/crv-connections.json", root).href]: "{}",
   [new URL("data/inline-pump-drawing-models.json", root).href]: JSON.stringify({ models: {} }),
-  [new URL("data/onis-mh-factory-models.json", root).href]: JSON.stringify({ models: {} }),
+  [new URL("data/onis-mh-factory-models.json", root).href]: JSON.stringify({ models: {}, legacyIds: {} }),
+  [new URL("data/onis-mv-cad-models.json", root).href]: JSON.stringify({ models: {}, legacyIds: {}, legacyPowerKw: {} }),
+  [new URL("data/evr-cad-models.json", root).href]: JSON.stringify({ models: {}, legacyIds: {} }),
   [new URL("data/horizontal-pump-drawing-models.json", root).href]: JSON.stringify({ models: {} }),
   [new URL("data/onis-mbl-dwg-mounts.json", root).href]: JSON.stringify({ models: {}, rows: [] }),
   [new URL("data/horizontal-frame-mounts.json", root).href]: JSON.stringify({ models: {}, rows: [] }) };

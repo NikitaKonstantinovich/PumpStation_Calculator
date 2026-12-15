@@ -36,7 +36,9 @@ export function specificationMassParts(work:StationWork,options:{includeFrame?:b
     const calculated=options.includeFrame&&row.generatedBy==="station"?spec.frameCalculation?.parts.find(p=>p.id===row.assemblyRole):undefined;
     if(calculated)return withMassSources({...structuredClone(calculated),id,quantity:row.quantity,name:row.name,unit:row.unit});
     const item=database.find(c=>c.id===row.equipmentId),pump=work.resources.pumps?.find(p=>p.id===row.equipmentId),cabinet=work.resources.cabinets?.find(c=>c.id===row.equipmentId);
-    const selectedMass=readComponentMass(item,row.unit,{description:row.details+" "+row.name})??unselectedConnectionMass(row,spec.items,database);
+    // One catalogued M12 stock rod weighs exactly as much as one metre of this material.
+    const massUnit = row.studCutLengthMm && row.unit === "м" ? "шт." : row.unit;
+    const selectedMass=readComponentMass(item,massUnit,{description:row.details+" "+row.name})??unselectedConnectionMass(row,spec.items,database);
     const required=massRole(row);
     const result:Part={id,role:row.assemblyRole??row.option??"component",name:row.name,quantity:row.quantity,...(required?{massRole:required}:{}),...(options.includeFrame?{unit:row.unit}:{}),unitMassKg:pump?.weightKg??cabinet?.weightKg??selectedMass?.kg??null,unitPriceRub:row.price??null,componentId:row.equipmentId,source:selectedMass?(selectedMass.estimated?"Расчётная масса. ":"")+selectedMass.source:pump?(pump.weightEstimated?"Расчётная масса. ":"")+(pump.weightSource??"Закреплённое исполнение насоса"):cabinet?"Каталог готовых шкафов; внутренние комплектующие включены":undefined};
     if(row.hydraulicAssembly?.accounting==="assembly"){

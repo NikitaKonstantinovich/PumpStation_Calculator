@@ -1,8 +1,11 @@
+import { readFasteners } from "./fastener-cards-server";
+import { replaceFasteners } from "./fastener-cards";
 import { currentBasePublication } from "./base-values-server";
-import { applyBaseTariffs, baseSnapshot, type AppliedBaseValues } from "./base-values";
+import { applyBaseTariffs, baseFlangeFaceToPipeEndMm, baseSnapshot, type AppliedBaseValues } from "./base-values";
 import { db, sha256 } from "./auth-server";
 import type { BindingCatalog } from "./collector-catalog";
 import { makeInsertCatalog } from "./component-insert-catalog";
+import { applyInsertPipeFlangeOffset } from "./component-insert-calculations";
 import { WELD_RATES } from "./collector-calculations";
 import importedSource from "../public/component-insert-source.json";
 import vibrationReference from "../data/vibration-dimensions.json";
@@ -52,7 +55,9 @@ async function sourceRevision() {
 
 export async function currentInsertSource(): Promise<InsertSource> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const before = await sourceRevision(), source = await readInsertSource();
+    const before = await sourceRevision();
+    const [raw, fasteners] = await Promise.all([readInsertSource(), readFasteners()]);
+    const source = {...raw, items:replaceFasteners(raw.items, fasteners), fastenerCardsApplied:true};
     if (before === await sourceRevision()) return { ...mergeVibrationDimensions(source, vibrationReference), databaseRevision: before };
   }
   throw new Error("Исходный каталог изменяется во время чтения. Повторите расчёт.");
@@ -67,6 +72,10 @@ export async function currentInsertSourceCatalog(source?: InsertSource) {
 }
 export async function currentInsertCatalog(source?: InsertSource, applied?:AppliedBaseValues) {
   const catalog=await currentInsertSourceCatalog(source);
-  const bound=applied??await currentBasePublication().then(p=>baseSnapshot(p.id,p.values));
-  return applyBaseTariffs(catalog,bound);
+  let bound = applied;
+  if (!bound) {
+    const publication = await currentBasePublication();
+    bound = baseSnapshot(publication.id,publication.values);
+  }
+  return applyInsertPipeFlangeOffset(applyBaseTariffs(catalog,bound),baseFlangeFaceToPipeEndMm(bound.values));
 }

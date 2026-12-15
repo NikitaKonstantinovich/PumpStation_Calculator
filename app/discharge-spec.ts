@@ -9,12 +9,12 @@ import { checkInletPressure, dischargeHydraulics, pressureCheckWarning, type Inl
 import { pressureChecksEnabled, withoutPressureChecks } from "./pressure-check-policy";
 import { resolvePumpPortData } from "./pump-ports";
 import { componentPressureLimit } from "./suction-pressure";
-import { suctionCatalogItems, withLineFlangeHardware, type AssemblyComponent } from "./suction-catalog";
+import { suctionCatalogItems, lineCatalogItems, type AssemblyComponent } from "./suction-catalog";
 import { field, number, itemDn, itemName, lineSpecParts, type JointStack } from "./line-spec-parts";
 import fastenerReference from "./suction-fasteners.json";
 import { selectDischargeInstruments } from "./suction-instruments";
 import { addPumpConnectionAssembly, selectStraightThreadedNipple, selectThreadedUnion } from "./line-vibration";
-import { cdmPumpDrilling, pumpFlangeSeat } from "./pump-flange-seat";
+import { pumpJointDrilling, pumpFlangeSeat } from "./pump-flange-seat";
 import { PUMP_LINE_RULES_REVISION, selectLineInsertion as selectDischargeInsertion } from "./line-insertion";
 import { flangeStack, equipmentFlangeThickness } from "./line-joint-stack";
 import { jointFlangeThickness } from "./joint-flange-dimensions";
@@ -47,7 +47,7 @@ export function commonDischargeHead(project: ProjectConfig): number | null {
 }
 
 export function coreBuildDischargeSpec(project: ProjectConfig, database: { items: AssemblyComponent[] }, catalog: CollectorCatalog, valves: SpecItem[] = (project.entities["station-spec"] as { items: SpecItem[] }).items, pumps?:readonly Pump[]|null, automaticInsertions=false): SpecItem[] {
-  database = { ...database, items: withLineFlangeHardware(database.items) };
+  database = { ...database, items: lineCatalogItems(database) };
   const e = project.entities, settings = e["station-settings"] as SettingsEntity, dn = e["station-dn"] as DnEntity;
   const collector = baseConfigurationIdentity((e["station-collectors"] as CollectorsEntity).discharge.configuration!);
   if (!collector || !(e["system-input"] as InputEntity).calculated) return [];
@@ -103,7 +103,7 @@ export function coreBuildDischargeSpec(project: ProjectConfig, database: { items
     }
     const p = h.port, v = h.dn, pn = h.pn;
     const pumpSeat = p.connection === "flanged" ? pumpFlangeSeat(selectedPump, "outlet") : undefined;
-    const pumpGrid = cdmPumpDrilling(selectedPump,"outlet",pumpSeat);
+    const pumpGrid = pumpJointDrilling(selectedPump,"outlet",pumpSeat);
     let threads = addPumpConnectionAssembly({ parts, database, catalog, collector, port: p, pumpId: input.selectedPumpId, pumpSide: "outlet", pumpSeat, pumpGrid, valveDn: v, connection: h.connection, pn, count, prefix, title, vibration: Boolean(settings.vibrationCompensators), flangeValveBrand: flangeValveBrand(settings), terminal: "check" });
     const hasTank = usesTankInsertion(settings) && secondary === circuits.at(-1);
     const selected = (option: string) => database.items.find(item => item.id === valves.find(row => row.option === option)?.equipmentId);

@@ -14,7 +14,8 @@ const registry = await json("data/reon-valve-registry.json");
 const productCatalog = await json("data/reon-valves.json");
 const butterflies = models.rows.filter(row => row.series === "RSV811");
 const model = await load("model-editor/model");
-const { composeValvePose } = await load("model-editor/valve-controls");
+const { composeValvePose, followValveControls } = await load("model-editor/valve-controls");
+const { mountingRotation, REON_VALVE_TURN_REVISION } = await load("model-editor/line-assembly");
 const { cadContents } = await load("cad-export");
 const { reonValveItems, reonControlKitId } = await load("reon-valves");
 const { specificationItemPresentation } = await load("specification-presentation");
@@ -216,8 +217,8 @@ test("normal pump branches and staged separating valves use RSV81 without changi
       assert.equal(valve.shape.kind, "mesh");
       assert.equal(valve.shape.modelHash, row.sourceHash);
       assert.equal(valve.meshUrl, undefined, "the normalized mesh has one rendering path");
-      near(valve.ports[0].point, [0, 0, 0]);
-      near(valve.ports[1].point, [row.length, 0, 0]);
+      near(valve.ports[0].point, [valve.line ? row.length : 0, 0, 0]);
+      near(valve.ports[1].point, [valve.line ? 0 : row.length, 0, 0]);
       const controls = assembly.components.filter(component => component.valveControl?.parentId === valve.id);
       assert.deepEqual(controls.map(component => component.valveControl.role), stationType === "fire" ? ["bracket", "switch-1", "switch-2"] : []);
     }
@@ -226,6 +227,59 @@ test("normal pump branches and staged separating valves use RSV81 without changi
     assert.equal(exported.length, valves.length);
     assert.ok(exported.every(instance => instance.geometry.kind === "native" && instance.geometry.hash === row.sourceHash && instance.geometry.source === row.source));
     assert.equal(JSON.stringify(project), before);
+  }
+});
+
+test("installed REON valves turn around the stem with both joints and mounted controls in their proper frames", () => {
+  const { project, assembly, lines } = station("fire", { secondary: true, separators: false });
+  const valves = assembly.components.filter(c => c.line && c.equipmentId === "reon:rsv811-red-dn80");
+  assert.equal(valves.length, 6);
+  assert.deepEqual(new Set(valves.map(c => c.line.side)), new Set(["suction", "discharge"]));
+  assert.deepEqual(new Set(valves.map(c => c.line.circuit)), new Set([1, 2]));
+
+  const legacy = structuredClone(assembly);
+  for (const valve of valves) {
+    assert.ok(valve.line.geometryRevision.includes(REON_VALVE_TURN_REVISION));
+    const [nearEnd, farEnd] = valve.ports;
+    assert.deepEqual(valve.line.ports, [nearEnd.id, farEnd.id]);
+    const original = legacy.components.find(c => c.id === valve.id);
+    const stem = model.rotate([0, 0, 1], valve.rotation);
+    const direction = model.rotate([-1, 0, 0], valve.rotation);
+    const rotation = mountingRotation([1, 0, 0], direction, [0, 0, 1], stem);
+    const position = model.worldPoint(valve, nearEnd.point);
+    Object.assign(original, {
+      position, rotation,
+      ports: [{ ...farEnd, id: nearEnd.id }, { ...nearEnd, id: farEnd.id }],
+      line: { ...original.line, baseline: { position, rotation }, geometryRevision: original.line.geometryRevision.replace(REON_VALVE_TURN_REVISION, "") },
+    });
+    near(model.rotate([0, 0, 1], original.rotation), stem);
+    near(model.rotate([0, -1, 0], valve.rotation), model.rotate([0, 1, 0], original.rotation));
+    for (const port of valve.ports) {
+      near(model.portPoint(assembly, {componentId: valve.id, portId: port.id}),
+        model.portPoint(legacy, {componentId: valve.id, portId: port.id}));
+    }
+  }
+
+  const locked = legacy.components.find(c => c.id === valves[0].id);
+  const manual = legacy.components.find(c => c.id === valves[1].id);
+  locked.locked = true;
+  manual.position = model.add(manual.position, [0, 0, 5]);
+  const saved = followValveControls(legacy);
+  const refreshed = model.refreshModelAssets(saved, project, resources.pumps, profiles, lines);
+  const merged = model.mergeAssembly(refreshed, assembly);
+  assert.deepEqual(merged.lineJoints, saved.lineJoints);
+  for (const valve of valves) {
+    const before = saved.components.find(c => c.id === valve.id);
+    const hydrated = refreshed.components.find(c => c.id === valve.id);
+    assert.deepEqual(hydrated.ports, before.ports);
+    const result = merged.components.find(c => c.id === valve.id);
+    const expected = valve.id === locked.id || valve.id === manual.id ? before : valve;
+    near(result.position, expected.position);
+    near(result.rotation, expected.rotation);
+    assert.deepEqual(result.ports, expected.ports);
+    for (const child of merged.components.filter(c => c.valveControl?.parentId === result.id)) {
+      near(child.position, composeValvePose(expected, child.valveControl).position);
+    }
   }
 });
 
