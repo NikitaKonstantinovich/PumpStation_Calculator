@@ -21,8 +21,13 @@ globalThis.__betaTestEnv = { DB: {
   },
 } };
 const authUrl = new URL("../app/auth-server.ts", import.meta.url);
+const storageUrl = new URL("../app/project-storage-server.ts", import.meta.url);
+let storageCalls = 0;
+globalThis.__betaTestEnv.PROJECT_STORE = {
+  fetch() { storageCalls++; throw new Error("Disabled storage was invoked"); },
+};
 const replacements = { [new URL("../app/node-tools/catalog-binding-server.ts",import.meta.url).href]:"export const catalogService=()=>undefined;",
-  [new URL("../app/project-storage-server.ts", import.meta.url).href]: 'export const projectLimit=()=>10000000; export function storageOperation() { throw new Error("Disabled storage was invoked"); }',
+  [storageUrl.href]: (await readFile(storageUrl, "utf8")).replace('import { env } from "cloudflare:workers";', 'const env = globalThis.__betaTestEnv;'),
   [authUrl.href]: (await readFile(authUrl, "utf8")).replace('import { env } from "cloudflare:workers";', 'const env = globalThis.__betaTestEnv;'),
   [new URL("../app/model-converter-server.ts", import.meta.url).href]: 'export function converterRequest() { throw new Error("Disabled converter was invoked"); }',
 };
@@ -80,6 +85,7 @@ test("every disabled API method is denied for all roles before side effects", as
       }
     }
   }
+  assert.equal(storageCalls, 0);
   assert.equal(snapshot(), before, "Original projects must remain byte-for-byte intact");
   assert.equal(database.prepare("SELECT COUNT(*) AS count FROM users").get().count, 4);
 });

@@ -254,9 +254,9 @@ test("manual rows survive recalculation without impersonating managed equipment 
   for (const changed of [{ quantity: -1 }, { price: Infinity }, { section: "invented" }, { id: "" }]) assert.throws(() => normalizeSpecificationManualRows([{ ...raw[0], ...changed }]));
   assert.throws(() => normalizeSpecificationManualRows([raw[0], raw[0]]));
 });
-test("selected CHLF(T) executions retain the Excel list price, RUB purchase price and article in the specification", async () => {
+test("CHLF(T) selection offers the standard execution and both saved executions retain their Excel prices and articles", async () => {
   const { applyChlftCatalog } = await import("../app/chlft-catalog.mjs");
-  const { buildPumpSelection } = await loadTs(new URL("../app/pump-selection.ts", import.meta.url));
+  const { buildPumpSelection, evaluatePumpCandidates } = await loadTs(new URL("../app/pump-selection.ts", import.meta.url));
   const { items } = applyChlftCatalog({ items: [{ variantId: "HM:CNP:CHLF:fixture", pump: { model: "CHLF4-40" } }] });
   const catalog = { ...resources, pumps: items.map(item => item.pump) };
   const project = fixture();
@@ -264,7 +264,11 @@ test("selected CHLF(T) executions retain the Excel list price, RUB purchase pric
   Object.assign(input, { flowRate: 8, head: 31, staticHead: 0, workingPumpCount: 2, reservePumpCount: 1 });
   settings.usdRate = 90;
   settings.manufacturerDiscounts.cnp = 45;
-  const { candidates } = buildPumpSelection(catalog.pumps, { ...input, medium: "water" }, settings);
+  const selectionInput = { ...input, medium: "water" };
+  const offered = buildPumpSelection(catalog.pumps, selectionInput, settings);
+  assert.deepEqual(offered.candidates.map(choice => choice.pump.article), ["CHLFT4-40LSWPC"]);
+  assert.equal(offered.selectedPumpId, "CNP:CHLFT:CHLFT4-40LSWPC");
+  const candidates = evaluatePumpCandidates(catalog.pumps, selectionInput, settings);
   assert.equal(candidates.length, 2);
 
   for (const [article, cell, usd, purchaseRub] of [

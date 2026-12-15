@@ -95,8 +95,12 @@ test('specified stand hardware stays selected when pump fasteners are unknown; p
 });
 
 test('every audited execution is unique; supplements retain source provenance and use reviewed geometry only',()=>{
- assert.equal(manifest.rows.length,4577);assert.equal(new Set(manifest.rows.map(r=>r.variantId)).size,4577);
- assert.equal(fasteners.rows.length,4577);assert.equal(new Set(fasteners.rows.map(r=>r.variantId)).size,4577);
+ for(const {rows} of [manifest,fasteners]){
+  const ids=new Set(rows.map(r=>r.variantId));
+  assert.equal(rows.length,4578);
+  assert.equal(ids.size,rows.length);
+  assert(ids.has('AIKON:SMA:150-125-315-200-2-SWHZ'));
+ }
  const supplements=new Map(fasteners.rows.map(r=>[r.variantId,r]));
  for(const r of manifest.rows){
   const loaded=catalogMounting(args(r));assert(loaded);

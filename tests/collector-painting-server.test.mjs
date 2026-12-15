@@ -30,7 +30,8 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => { delete globalThis.__collectorPaintingTest; sqlite.close(); });
   sqlite.exec("PRAGMA foreign_keys=ON");
-  for (const file of ["0000_burly_jackpot.sql", "0001_organic_lady_bullseye.sql", "0002_control_cabinet_configurator.sql", "0003_control_cabinet_item_groups.sql", "0004_smart_power_ranges.sql", "0005_collectors.sql", "0009_component_source_revision.sql"]) sqlite.exec(await readFile(new URL(`../drizzle/${file}`, import.meta.url), "utf8"));
+  for (const file of ["0000_burly_jackpot.sql", "0001_organic_lady_bullseye.sql", "0002_control_cabinet_configurator.sql", "0003_control_cabinet_item_groups.sql", "0004_smart_power_ranges.sql", "0005_collectors.sql", "0009_component_source_revision.sql",
+    "0021_threaded_unions.sql", "0022_approved_product_cards.sql"]) sqlite.exec(await readFile(new URL(`../drizzle/${file}`, import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO users (id,email,name,password_hash) VALUES ('test','painting@example.invalid','Test','unused')");
   sqlite.prepare("INSERT INTO catalog_imports(id,source_file,source_sha256,source_size_bytes,source_modified_at) VALUES(1,'fixture',?,1,'fixture')").run(binding.source.sha256);
   // Real source rows for the required DN; supplied bolt/sgon references retain their workbook SHA.
@@ -115,8 +116,10 @@ test("server persists painting, refreshes from D1 prices, rejects missing tariff
   assert.equal((await lookup(reonConfig)).id, reon.id);
   assert.equal((await lookup(configuration)).id, saved.id);
   // Changing live hardware must change length, pipe and painting on the same saved collector.
-  const shortBolts = binding.items.filter(item => item.catalogId === "метизы" && item.fields.some(field => field.headerPath.at(-1) === "Наименование" && /^Болт М16х/.test(String(field.value))) && item.fields.some(field => field.headerPath.at(-1) === "Длина болта, мм" && Number(field.value) < 130));
-  for (const bolt of shortBolts) sqlite.prepare("UPDATE components SET is_active=0 WHERE source_id=?").run(bolt.id);
+  // The approved cards supersede the imported components, which remain in the database.
+  const removed = sqlite.prepare(`DELETE FROM fastener_variants WHERE id IN
+    (SELECT id FROM fastener_cards WHERE kind='Болт' AND nominal_mm=16 AND length_mm<130)`).run();
+  assert.ok(removed.changes > 0);
   assert.notEqual((await live()).version, changed.version);
   const lengthRefresh = await send("refresh"); assert.equal(lengthRefresh.status, 200);
   const longer = (await lengthRefresh.json()).collector;

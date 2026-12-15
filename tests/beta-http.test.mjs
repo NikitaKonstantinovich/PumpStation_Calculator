@@ -62,6 +62,7 @@ test(`built beta enforces access over real HTTP (${publicOrigin ?? "loopback"})`
     const baseStateResponse=await send("/api/base-values","GET",cookie);
     assert.equal(baseStateResponse.status,200,baseStateResponse.text);
     const baseState=JSON.parse(baseStateResponse.text),baseValues=structuredClone(baseState.draft);
+    for(const manufacturer of baseState.manufacturers) baseValues.financial.discounts[manufacturer]??=0;
     baseValues.welding.st20=2500;
     const published=await send("/api/base-values","PATCH",cookie,{action:"publish",revision:baseState.revision,values:baseValues});
     assert.equal(published.status,200,published.text);

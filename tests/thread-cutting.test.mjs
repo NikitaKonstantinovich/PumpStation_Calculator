@@ -41,12 +41,17 @@ test("thread tariffs use admin publication, retain old snapshots and reject stal
   const route=await loadTs(new URL("../app/api/base-values/route.ts",import.meta.url),replacements),server=await loadTs(new URL("../app/base-values-server.ts",import.meta.url),replacements);
   const send=body=>route.PATCH(new Request("http://local/api/base-values",{method:"PATCH",body:JSON.stringify(body)}));
   const prior=await server.baseAdminState(),values=structuredClone(prior.draft);values.welding.threadCutting=rates();
-  for(const role of ["base","plus","pro"]){globalThis.__threadTariffTest.user.role=role;assert.equal((await send({action:"publish",revision:0,values})).status,403);}
+  for(const manufacturer of prior.manufacturers) values.financial.discounts[manufacturer]??=0;
+  for(const role of ["base","plus","pro"]){globalThis.__threadTariffTest.user.role=role;assert.equal((await send({action:"publish",revision:prior.revision,values})).status,403);}
   globalThis.__threadTariffTest.user.role="admin";
-  const response=await send({action:"publish",revision:0,values});assert.equal(response.status,200);const published=await response.json();
+  const incomplete=structuredClone(values),manufacturer=prior.manufacturers[0];
+  delete incomplete.financial.discounts[manufacturer];
+  const rejected=await send({action:"publish",revision:prior.revision,values:incomplete});
+  assert.equal(rejected.status,400);assert.ok((await rejected.json()).error.includes(manufacturer));
+  const response=await send({action:"publish",revision:prior.revision,values});assert.equal(response.status,200,await response.clone().text());const published=await response.json();
   assert.deepEqual(published.active.values.welding.threadCutting,rates());
   assert.equal((await server.readBasePublication("initial-v1")).values.welding.threadCutting,undefined);
-  assert.equal((await send({action:"publish",revision:0,values})).status,409);
+  assert.equal((await send({action:"publish",revision:prior.revision,values})).status,409);
   const snapshot=await server.resolveBaseVersions({...base.baseSnapshot("initial-v1",base.initialBaseValues()).versions,welding:published.active.id});
   assert.equal(snapshot.values.welding.threadCutting.length,12);
   const forged=structuredClone(snapshot);forged.values.welding.threadCutting[0].pricePerEnd=1;await assert.rejects(()=>server.verifyAppliedBaseValues(forged),/Подмена/);

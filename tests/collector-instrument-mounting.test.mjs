@@ -79,8 +79,21 @@ test("vertical pumps turn the entire discharge kit on its mounting axis, includi
   }
 });
 
+test("without pressure checks a missing inlet head still selects a discharge gauge from the pump curve",()=>{
+  const input=fixture();
+  Object.assign(input.entities["station-settings"],{inletHead:null,pressureChecksEnabled:false});
+  const {p,assembly:a}=prepare(input),row=rows(p).find(r=>r.section==="discharge"&&r.assemblyRole==="gauge");
+  assert.ok(row.equipmentId);
+  const mounted=parts(a).filter(c=>c.id==="kip-discharge-1-gauge");
+  assert.equal(mounted.length,1);
+  assert.equal(mounted[0].equipmentId,row.equipmentId);
+  assert.equal(mounted[0].instrumentMount.specPosition,row.position);
+  assert.deepEqual(jointIssues(a),[]);
+});
+
 test("unresolved discharge range keeps a labelled layout gauge at its own specification position",async()=>{
-  const input=fixture();input.entities["station-settings"].inletHead=null;
+  const input=fixture();
+  Object.assign(input.entities["station-settings"],{inletHead:null,pressureChecksEnabled:true});
   const {p,assembly:a}=prepare(input),row=rows(p).find(r=>r.section==="discharge"&&r.assemblyRole==="gauge");
   assert.ok(!row.equipmentId);const mounted=parts(a).filter(c=>c.id==="kip-discharge-1-gauge");assert.equal(mounted.length,1);
   assert.equal(mounted[0].instrumentMount.specPosition,row.position);assert.match(mounted[0].name,/компоновочный/);

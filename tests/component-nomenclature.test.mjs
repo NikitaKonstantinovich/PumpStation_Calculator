@@ -25,9 +25,21 @@ test("only seven historical inserts move to old nomenclature, keeping IDs, names
   const other = suctionCatalogItems.filter(item => !isLegacyNomenclature(item));
   const hardware = other.filter(item => item.catalogId === "метизы");
   assert.deepEqual(hardware.map(item => item.id).sort(), flangeStock.map(item => item.id).sort());
-  assert.equal(other.length - hardware.length, 21); // 9 original mating parts and 12 VALTEC rows.
+  const valtecSizes = [15, 20, 25, 32, 40, 50];
+  const currentIds = [
+    ...[25, 32, 40, 50].map(dn => `union-${dn}`),
+    ...valtecSizes.flatMap(dn => [`check-valtec-${dn}`, `union-valtec-${dn}`]),
+    ...[[25, 16], [25, 25], [32, 16], [40, 16], [65, 16]].map(([dn, pn]) => `check-library-${dn}-pn${pn}`),
+    "check-010c-32", "check-010c-40",
+  ];
+  assert.deepEqual(other.filter(item => item.catalogId !== "метизы").map(item => item.id).sort(),
+    currentIds.map(id => `suction-table:${id}`).sort());
   assert.ok(other.every(item => item.catalogId !== LEGACY_NOMENCLATURE_CATALOG_ID && !item.id.includes(":ff-")));
-  assert.equal(other.filter(item=>item.id.includes("valtec-")).length,12);
+  for (const item of other.filter(item => item.id.startsWith("suction-table:check-010c-"))) {
+    assert.equal(item.catalogId, "обратные-клапаны");
+    assert.equal(item.fields.find(field => field.column === "PN").value, "PN10/16");
+    assert.deepEqual(item.prices, []);
+  }
 });
 
 test("catalogue routing depends on explicit classification, not an old name or directory alone", () => {

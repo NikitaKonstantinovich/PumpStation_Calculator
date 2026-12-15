@@ -29,9 +29,12 @@ settings.baseValues.values.spacing.rules.forEach(rule=>{rule.spacing=9999;});
 const config={schemaVersion:1,project:{id:"mine",name:"PRIVATE-PROJECT-NAME"},entities:{"system-input":{kind:"input",flowRate:20,head:40,selectedPumpId:"218",password:"PRIVATE-INPUT-FIELD"},"station-settings":settings,"station-dn":{suctionValveDn:40},"station-collectors":{suction:{spacing1:650,spacing1Manual:true}},"station-spec":{items:[{name:"PRIVATE-SPEC-NOTE"}]}}};
 sqlite.prepare("INSERT INTO user_projects(id,user_id,name,config_json) VALUES('mine','owner','PRIVATE-PROJECT-NAME',?)").run(JSON.stringify(config));
 sqlite.prepare("INSERT INTO user_projects(id,user_id,name,config_json) VALUES('theirs','other','PRIVATE-OTHER-PROJECT',?)").run(JSON.stringify({...config,entities:{...config.entities,"system-input":{flowRate:987654}}}));
-const latest=base.initialBaseValues();latest.spacing.rules.filter(rule=>rule.modelIds.includes("218")||rule.modelId==="218").forEach(rule=>{rule.spacing=800;});
-sqlite.prepare("INSERT INTO base_value_versions(id,values_json,author) VALUES('test-latest',?,'PRIVATE-AUTHOR')").run(JSON.stringify(latest));
-sqlite.exec("UPDATE base_value_state SET active_id='test-latest'; CREATE TABLE component_calculator_source_revision(id INTEGER,revision INTEGER); INSERT INTO component_calculator_source_revision VALUES(1,7); CREATE TABLE catalog_imports(id INTEGER,source_sha256 TEXT,imported_at TEXT,is_active INTEGER);");
+const prior=await baseServer.baseAdminState(),latest=structuredClone(prior.draft);
+for(const manufacturer of prior.manufacturers) latest.financial.discounts[manufacturer]??=0;
+latest.spacing.rules.filter(rule=>rule.modelIds.includes("218")||rule.modelId==="218").forEach(rule=>{rule.spacing=800;});
+const {active:publication}=await baseServer.writeBaseValues({id:"owner",name:"PRIVATE-AUTHOR"},{action:"publish",revision:prior.revision,values:latest});
+assert.notEqual(publication.id,prior.active.id);
+sqlite.exec("CREATE TABLE component_calculator_source_revision(id INTEGER,revision INTEGER); INSERT INTO component_calculator_source_revision VALUES(1,7); CREATE TABLE catalog_imports(id INTEGER,source_sha256 TEXT,imported_at TEXT,is_active INTEGER);");
 sqlite.exec("CREATE TABLE component_insertions(id TEXT,name TEXT,configuration_json TEXT,cached_price_microunits INTEGER,price_updated_at TEXT,catalog_version TEXT,revision INTEGER,created_by_user_id TEXT); CREATE TABLE collectors(id TEXT,code TEXT,configuration_json TEXT,cached_price_microunits INTEGER,price_updated_at TEXT,created_by_user_id TEXT);");
 for(let i=0;i<7;i++){sqlite.prepare("INSERT INTO component_insertions VALUES(?,?,?,?,?,?,?,?)").run(`i${i}`,`DN40-${i}`,JSON.stringify({dnLarge:40,pn:16,secret:"PRIVATE-CONFIG"}),100000000,"2026-10-29","old-snapshot",1,"PRIVATE-AUTHOR");sqlite.prepare("INSERT INTO collectors VALUES(?,?,?,?,?,?)").run(`c${i}`,`DN100-${i}`,JSON.stringify({dn:100,pn:16}),200000000,"2026-10-29","PRIVATE-AUTHOR");}
 const tools=(overrides={})=>data.createAssistantDataTools({userId:"owner",role:"pro",profile:"full",context:{projectId:"mine"},...overrides});
@@ -40,7 +43,7 @@ const call=async(instance,name,args)=>JSON.parse(await instance.run(name,JSON.st
 test("CDM 10-5 uses application rules and distinguishes published, pinned and manual values",async()=>{
   const instance=tools();
   const published=await call(instance,"search_pumps",{query:"CDM 10-5",scope:"published",offset:0});
-  assert.equal(published.data.exactMatch,true);assert.equal(published.data.items[0].id,"218");assert.equal(published.data.items[0].spacing.mm,800);assert.equal(published.data.baseVersions.spacing,"test-latest");
+  assert.equal(published.data.exactMatch,true);assert.equal(published.data.items[0].id,"218");assert.equal(published.data.items[0].spacing.mm,800);assert.equal(published.data.baseVersions.spacing,publication.id);
   const pinned=await call(instance,"search_pumps",{query:"218",scope:"project",offset:0});
   assert.equal(pinned.data.items[0].spacing.mm,600);assert.equal(pinned.data.items[0].spacing.status,"confirmed");assert.equal(pinned.data.baseVersions.spacing,"initial-v1");
   const project=await call(instance,"read_current_project",{});assert.equal(project.data.collectors.suction.spacing1,650);assert.equal(project.data.collectors.suction.spacing1Manual,true);
@@ -48,7 +51,7 @@ test("CDM 10-5 uses application rules and distinguishes published, pinned and ma
   const serialized=JSON.stringify([published,pinned,project]);for(const secret of ["PRIVATE-","private.example","9999"])assert.ok(!serialized.includes(secret));
 });
 test("published base values are readable by all roles, with bounded rows and no draft or author",async()=>{
-  for(const role of ["base","plus","pro","admin"]){const result=await call(tools({role}),"read_base_values",{scope:"published",section:"spacing",query:"",offset:0});assert.equal(result.data.version,"test-latest");assert.equal(result.data.values.rules.items.length,20);assert.equal(result.data.values.rules.nextOffset,20);assert.ok(!JSON.stringify(result).includes("PRIVATE-AUTHOR"));}
+  for(const role of ["base","plus","pro","admin"]){const result=await call(tools({role}),"read_base_values",{scope:"published",section:"spacing",query:"",offset:0});assert.equal(result.data.version,publication.id);assert.equal(result.data.values.rules.items.length,20);assert.equal(result.data.values.rules.nextOffset,20);assert.ok(!JSON.stringify(result).includes("PRIVATE-AUTHOR"));}
 });
 test("foreign or nonexistent project never falls back to another user's or published project data",async()=>{
   for(const id of ["theirs","missing"]){const instance=tools({role:"admin",context:{projectId:id}});assert.ok((await call(instance,"read_current_project",{})).error);const result=await call(instance,"search_pumps",{query:"218",scope:"project",offset:0});assert.equal(result.data.items[0].spacing,null);assert.ok(result.data.baseError);assert.ok(!JSON.stringify(result).includes("987654"));}

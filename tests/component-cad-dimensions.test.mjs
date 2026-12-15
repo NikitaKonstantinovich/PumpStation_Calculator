@@ -33,7 +33,10 @@ test("normalized equipment import and shipped catalog price the complete standar
     for (const withSensorNipple of [false, true]) {
       const rows = generateInsertCalculations({ dnFrom: 15, dnTo: 800, materials: ["st20"], includeEccentric: true, withSensorNipple }, catalog);
       assert.deepEqual(["straight", "concentric", "eccentric"].map(shape => rows.filter(r => r.geometry === shape).length),
-        withSensorNipple ? [69, 0, 0] : [69, 123, 123]);
+        withSensorNipple ? [69, 0, 0] : [70, 123, 123]);
+      const pumpAdapters = rows.filter(r => r.geometry === "straight" && r.dnLarge === 25 && r.pn === 16 &&
+        r.leftConnection === "threaded" && r.rightConnection === "flanged");
+      assert.deepEqual(pumpAdapters.map(r => r.configuration.construction), withSensorNipple ? [] : ["compact-threaded"]);
       assert.deepEqual(new Set(rows.map(row => row.pn)), new Set([10, 16, 25]));
       for (const row of rows) {
         identities.add(row.identityKey);
@@ -66,7 +69,7 @@ test("normalized equipment import and shipped catalog price the complete standar
         assert.equal(row.assemblyDecisions.length, 2);
       }
     }
-    assert.equal(identities.size, 315 + 69);
+    assert.equal(identities.size, 316 + 69);
   }
   const measured = makeInsertCatalog(normalized).parts.find(p => p.id === "переходы-001-r0036");
   assert.equal(measured.cylindricalLengthLargeMm, 11.977);

@@ -5,7 +5,8 @@ import test from 'node:test';
 import { readCatalogSnapshot } from '../services/local-storage/node-catalog.mjs';
 import { loadTs } from './load-ts.mjs';
 
-const path = fileURLToPath(new URL('../../../../database/catalog-v2/pumps.sqlite', import.meta.url));
+const root = process.env.PSC_CAD_ROOT_URL ?? new URL('../../../../', import.meta.url);
+const path = fileURLToPath(new URL('database/catalog-v2/pumps.sqlite', root));
 const testOptions = { skip: !existsSync(path) && 'Local canonical catalogue is unavailable' };
 const load = path => loadTs(new URL(path, import.meta.url));
 
@@ -132,7 +133,7 @@ test('CNP matched support and EPP drawing-aligned CAD keep the measured ports in
   const {readMounting} = await load('../app/frame-calculation/project.ts');
   const {mergePreparedPumpLibrary} = await load('../app/model-editor/library.ts');
   const td = snapshot.items.find(({pump:p})=>p.series==='TD' && p.manufacturer==='CNP' && p.mounting.frameV1?.cad).pump;
-  const epp = snapshot.items.find(({pump:p})=>p.series==='EPP' && p.mounting.cadConnectionFaces?.layoutMatchesDrawing).pump;
+  const epp = snapshot.items.find(({pump:p})=>p.model==='EPP50-35-3/2N' && p.mounting.cadConnectionFaces?.layoutMatchesDrawing).pump;
   const tdProfile = preparedPumpCadModel(td).profile;
   const eppProfile = preparedPumpCadModel(epp).profile;
   for(const [pump,profile] of [[td,tdProfile],[epp,eppProfile]]){
@@ -144,7 +145,12 @@ test('CNP matched support and EPP drawing-aligned CAD keep the measured ports in
   const mount = reviewedChannelMount(td,readMounting(td.mounting.frameV1));
   assert.equal(mount.mounting.cad.sourceHash,tdProfile.sourceHash);
   assert.equal(mount.mounting.holes.length,4);
-  assert.equal(reviewedChannelMount(epp,readMounting(epp.mounting.frameV1)).bodyBounds,null);
+  const eppMount = readMounting(epp.mounting.frameV1);
+  assert.deepEqual(eppMount.bounds, {minX:-127.5, maxX:127.5, minY:-200, maxY:200});
+  assert.deepEqual(reviewedChannelMount(epp,eppMount).bodyBounds,eppMount.bounds);
+  // A horizontal installation needs a CAD footprint before the body can be placed.
+  const horizontal = {...epp, mounting:{...epp.mounting, orientation:'horizontal'}};
+  assert.equal(reviewedChannelMount(horizontal,eppMount).bodyBounds,null);
   const existing={id:tdProfile.sourceHash,sourceHash:tdProfile.sourceHash,source:tdProfile.source,
     sources:[tdProfile.source],categories:[],warnings:[],ports:[],name:'TD',units:'mm',status:'ready',
     bounds:tdProfile.bounds,meshUrl:tdProfile.meshUrl};

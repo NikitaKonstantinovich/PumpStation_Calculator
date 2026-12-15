@@ -90,19 +90,29 @@ test('saved DN100 steel insertion renders two drilled flanges and keeps engineer
   assert.equal(JSON.stringify(row),before);
 });
 
-test('collector ends and both pump branches receive steel flanges at the existing 5 mm seat',()=>{
+test('collector ends and both pump branches respect the default and manual steel flange seats',()=>{
   const cfg={type:'discharge',dn:100,pn:16,material:'st20',connection:'flanged',eccentric:false,stationType:'fire',simultaneous:false,jockey:false,primary:{flow:50,working:1,reserve:1,dn:100,connection:'flanged',spacing:500,pn:16},secondary:null};
   const calculation=calculateCollector(cfg,collectorCatalog);
   const items=Object.fromEntries(calculation.bom.filter(b=>b.componentId).map(b=>{const i=old.items.find(i=>i.id===b.componentId);return [b.componentId,i?lineGeometry(i,catalog,context):undefined];}));
   const before=JSON.stringify(calculation);
-  const template=buildCollectorTemplate({configuration:cfg,calculation,status:'complete'},{version:1,revision:'test',items,issues:[]},[],'discharge');
-  const flanges=template.pieces.filter(p=>p.id.endsWith('-weldFlange'));
-  assert.equal(flanges.length,4);
-  assert.ok(flanges.every(p=>p.shape.kind==='flange'&&p.shape.boltHoles===8&&p.shape.outerMm===215));
-  assert.ok(!template.issues.some(s=>s.includes('привалочной поверхности')));
-  for(const b of template.branches.filter(b=>b.role==='branch')){
-    const f=flanges.find(p=>p.id===b.id+'-weldFlange');
-    assert.ok(Math.abs(f.position[1]-b.endMm-5)<1e-6);
+  const build=mount=>buildCollectorTemplate({configuration:cfg,calculation,status:'complete'},{version:1,revision:'test',items,issues:[]},[],'discharge',mount);
+  const initial=build();
+  const custom=build({...initial.mount,flangeSeatingSource:'manual',flangeFaceToPipeEndMm:5});
+  for(const [template,seat] of [[initial,10],[custom,5]]){
+    const flanges=template.pieces.filter(p=>p.id.endsWith('-weldFlange'));
+    assert.equal(flanges.length,4);
+    assert.ok(flanges.every(p=>p.shape.kind==='flange'&&p.shape.boltHoles===8&&p.shape.outerMm===215));
+    assert.ok(!template.issues.some(s=>s.includes('привалочной поверхности')));
+    for(const [end,sign] of [['left',-1],['right',1]]){
+      const f=flanges.find(p=>p.id==='end-'+end+'-weldFlange');
+      assert.ok(Math.abs(f.position[0]-sign*(template.main.lengthMm/2+seat))<1e-6);
+    }
+    const branches=template.branches.filter(b=>b.role==='branch');
+    assert.equal(branches.length,2);
+    for(const b of branches){
+      const f=flanges.find(p=>p.id===b.id+'-weldFlange');
+      assert.ok(Math.abs(f.position[1]-b.endMm-seat)<1e-6);
+    }
   }
   assert.equal(JSON.stringify(calculation),before);
 });

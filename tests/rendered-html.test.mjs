@@ -126,6 +126,23 @@ test("persists and normalizes the simultaneous combined-circuits setting", async
 });
 
 
+test("flanged check valves without an explicit PN use the series rating and material price", async () => {
+  const { coreRankValve } = await loadTs(new URL("../app/station-hydraulic-calculation.ts", import.meta.url));
+  const prices = [
+    { label: "Чугун / Цена, ₽", amount: 1200, currency: "RUB" },
+    { label: "Нержавеющая сталь / Цена, ₽", amount: 2150, currency: "RUB" },
+  ];
+  for (const series of ["010C", "010С", "010C.Y", "012F", "012F.M", "012F.Z", "010С.Y красный"]) {
+    const item = { id: series, catalogId: "обратные-клапаны", family: `Клапан обратный межфланцевый DENDOR ${series}`, fields: [], prices };
+    const select = (pn, material) => coreRankValve([item], "check", 80, "flanged", pn, "blue", material);
+    if (series.includes("красный")) assert.equal(select(10, "st20"), null, series);
+    else assert.equal(select(10, "st20")?.price, prices[0], series);
+    assert.equal(select(16, "st20")?.price, prices[0], series);
+    assert.equal(select(16, "aisi304")?.price, prices[1], series);
+    assert.equal(select(25, "aisi304"), null, series);
+  }
+});
+
 test("provides a persisted DN calculator with SP velocity defaults", async () => {
   const [page, styles, projectConfig] = await Promise.all([
     readPage(),
@@ -155,11 +172,6 @@ test("provides a persisted DN calculator with SP velocity defaults", async () =>
   assert.match(page, /sort\(\(a,b\)=>a\.colorRank-b\.colorRank/);
   assert.match(page, /componentColor\(item\)==="blue"\?0/);
   assert.match(page, /function buildValveSpecItems\(/);
-  assert.match(page, /const checkValvePns=/);
-  assert.match(page, /if\(\/\\b\(\?:010C/);
-  assert.match(page, /const checkValveMaterial=/);
-  assert.match(page, /material==="aisi304"\?"Нержавеющая сталь":"Чугун"/);
-  assert.match(page, /item\.prices\.find\(entry=>entry\.label\.toLocaleLowerCase\("ru-RU"\)\.includes\(material\.toLocaleLowerCase\("ru-RU"\)\)\)/);
   assert.match(page, /подобрано из базы комплектующих по DN, PN и материалу коллектора/);
   assert.match(page, /primarySuctionValve/);
   assert.match(page, /secondaryCheckValve/);
