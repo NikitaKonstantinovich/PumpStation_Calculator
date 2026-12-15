@@ -10,7 +10,7 @@ import type {StationSpecificationResources} from "../station-specification";
 import { equipmentAsset, readEquipmentCatalog } from "../equipment-catalog-server";
 import { readThreadedUnions } from "../threaded-unions-server";
 import { UNION_EQUIPMENT_CATEGORY } from "../threaded-union-card";
-import { equipmentLabel, type EquipmentRow } from "../equipment-admin";
+import { equipmentLabel, sourceFieldValues, type EquipmentRow } from "../equipment-admin";
 import { makeField, type DataKind, type NodeType } from "./schema";
 export async function trialResources():Promise<StationSpecificationResources>{
   async function data<T>(url:string){const response=await equipmentAsset(url);if(!response.ok)throw Error("Каталог недоступен · "+url);return response.json() as Promise<T>;}
@@ -50,7 +50,11 @@ function attributes(row: EquipmentRow) {
 }
 const attributeKey = (key: string) => /^[a-zA-Z_][\w]*$/.test(key) && !["constructor", "prototype", "__proto__"].includes(key) ? key : "attr_" + stable(key);
 export function rowValues(row: EquipmentRow) {
-  return Object.fromEntries(Object.entries(attributes(row)).map(([k, v]) => [attributeKey(k), v]));
+  // Existing graphs can still request a hash of the complete workbook path.
+  // Only the shared attributes are offered when a new graph is created.
+  const legacy = row.category.startsWith("binding:") && Array.isArray(row.values.fields)
+    ? sourceFieldValues(row.values.fields) : {};
+  return Object.fromEntries(Object.entries({...legacy, ...attributes(row)}).map(([k, v]) => [attributeKey(k), v]));
 }
 export async function equipmentTypes() {
   const catalog = await readEquipmentCatalog(false);
@@ -94,7 +98,7 @@ export async function equipmentTypes() {
       const key = attributeKey(raw);
       if (v == null || group.fields.has(key)) continue;
       const kind: DataKind = Array.isArray(v) ? "array" : typeof v === "number" ? "number" : typeof v === "boolean" ? "boolean" : typeof v === "object" ? "object" : "string";
-      const name = raw.split(".").map(k => equipmentLabel(k)).join(" → ");
+      const name = Object.hasOwn(row.values, raw) ? equipmentLabel(raw) : raw.split(".").map(k => equipmentLabel(k)).join(" → ");
       const dn = ["inletDn", "outletDn", "dn", "inlet.dn", "outlet.dn"].includes(raw) || /^DN$/i.test(raw),
         pn = /^PN$/i.test(raw);
       group.fields.set(key, makeField(key, name, kind, dn ? "dn" : pn ? "pn" : key === "weightKg" ? "mass" : key, key === "weightKg" ? "кг" : ""));

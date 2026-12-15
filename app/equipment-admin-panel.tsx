@@ -69,7 +69,8 @@ export function EquipmentAdminPanel({actor,onBack}:{actor:AccountUser;onBack:()=
   },[catalog]);
   const categoryRows=useMemo(()=>catalog?.rows.filter(row=>row.category===category)??[],[catalog,category]);
   const columns=useMemo(()=>equipmentColumns(categoryRows),[categoryRows]);
-  const cardColumns = category === "binding:метизы" ? ["Тип изделия","Стандарт","Номинальная резьба","Под резьбу крепежа","Длина, мм","Масса, кг/шт.","Цена, ₽/шт."]
+  const cardColumns = category === "binding:трубы" ? ["Материал","DN","PN","Диаметр, мм","Толщина, мм","Линейная масса, кг/м","Цена, ₽/м","Цена, ₽/кг","Цена, ₽/т"]
+    : category === "binding:метизы" ? ["Тип изделия","Стандарт","Номинальная резьба","Под резьбу крепежа","Длина, мм","Масса, кг/шт.","Цена, ₽/шт."]
     : category === "binding:американки" ? ["Артикул","DN","PN","Резьба","Габаритная длина, мм","Масса, кг","Цена, ₽/шт."] : null;
   const initialHidden=columns.filter(key=>!(cardColumns ?? [...columns.filter(key=>defaultColumns.includes(key)||/^(?:Брутто|По данным об упаковке).*\/ Масса, кг$/i.test(key)),...columns.filter(key=>/DN|PN|Наименование|Артикул|Материал|Цена|Вес|Масса|Длина|Диаметр/i.test(key)).slice(0,8)]).includes(key));
   const visibleColumns=columns.filter(key=>!(hidden[category]??initialHidden).includes(key));

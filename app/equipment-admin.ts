@@ -1,4 +1,6 @@
 import type { Pump } from "./pump-catalog";
+import { catalogValues, isDimensionQuote } from "./component-fields";
+import type { ComponentPrice } from "./component-database-types";
 import { UNION_EQUIPMENT_CATEGORY } from "./threaded-union-card";
 
 export type EquipmentKind = "drawing" | "model";
@@ -51,18 +53,26 @@ export function pumpEquipment(pump: Pump): EquipmentRow {
     active:pump.active !== false, incomplete:!pump.manufacturer || pump.power == null || pump.price == null || !pump.curve?.length,
     values:{...pump}, sources:{drawing:pump.assets?.drawingPath || pump.drawing || undefined, model:pump.assets?.modelPath || undefined} };
 }
-export function genericEquipment(prefix: string, category: string, categoryName: string, data: Record<string, unknown>): EquipmentRow {
-  const fields = Array.isArray(data.fields) ? data.fields as Array<{headerPath: string[]; value: unknown; column: string}> : [];
-  const values: Record<string, unknown> = {...data};
+type SourceField = {headerPath: string[]; value: unknown; column: string};
+export function sourceFieldValues(fields: SourceField[]) {
+  const values: Record<string, unknown> = {};
   const adoptedMass = new Set(fields.filter(field => /^MASS_KG(?:_PER_M)?(?:$|:)/.test(field.column)).map(field => field.headerPath.join(" / ")));
   for (const field of fields) {
     const label = field.headerPath.join(" / ") || field.column;
     const key = adoptedMass.has(label) && !/^MASS_KG(?:_PER_M)?(?:$|:)/.test(field.column) ? `Исходное значение / ${label}` : label;
     values[key in values ? `${key} [${field.column}]` : key] = field.value;
   }
+  return values;
+}
+export function genericEquipment(prefix: string, category: string, categoryName: string, data: Record<string, unknown>): EquipmentRow {
+  const fields = Array.isArray(data.fields) ? data.fields as SourceField[] : [];
+  const catalog = String(data.catalogId ?? category.replace(/^binding:/, ""));
+  const prices = Array.isArray(data.prices) ? (data.prices as ComponentPrice[]).filter(quote => !isDimensionQuote(catalog,quote)) : null;
+  const values = category.startsWith("binding:") && fields.length
+    ? {...data, ...(prices ? {prices} : {}), ...catalogValues(catalog, String(data.family ?? ""), fields, prices ?? [])}
+    : {...data, ...sourceFieldValues(fields)};
   const variant=fields.filter(f=>/^(DN|PN|DN1|DN2)$/i.test(f.headerPath.at(-1)??"")).map(f=>`${f.headerPath.at(-1)} ${String(f.value??"—").replace(/^(?:DN|PN)\s*/i,"")}`).join(" · ");
   const name = data.name || data.displayName || data.model || fields.find(f => /^Наименование$/i.test(f.headerPath.at(-1) ?? ""))?.value || (data.family?`${data.family}${variant?` · ${variant}`:""}`:data.id);
-  const prices = Array.isArray(data.prices) ? data.prices : null;
   return {key:`${prefix}:${data.id}`,category,categoryName,name:String(name),pump:false,active:data.active !== false && data.isActive !== false && data.is_active !== 0,
     incomplete:!name || (prices ? !prices.length : data.price == null && data.currentPrice == null && data.cachedPrice == null && data.cachedTotal == null), values, sources:{}};
 }

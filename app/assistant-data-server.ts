@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { catalogFieldLabel, isDimensionQuote, quoteLabel } from "./component-fields";
 import {storageOperation} from "./project-storage-server";
 import { db } from "./auth-server";
 import { BASE_SECTIONS, BASE_LABELS, baseSnapshot, spacingForPump, splitBaseVelocity, type AppliedBaseValues, type BaseSection } from "./base-values";
@@ -166,7 +167,7 @@ export function createAssistantDataTools(access: AssistantDataAccess) {
       const terms = query.split(/\s+/).map(normalize).filter(Boolean);
       const keys = ["id", "article", "manufacturer", "model", "family", "name", "code", "dn", "pn", "material", "weightKg", "price", "priceCurrency", "currentPrice", "currency", "cachedPrice", "cachedTotal", "priceUpdatedAt"];
       const items = rows.filter(row => !row.pump && (access.profile === "full" || row.category !== "collectors")).map(row => {
-        const attributes = Object.entries(row.values).filter(([key, value]) => /(?:артикул|масса|диаметр|толщина|длина|материал|давление|\bDN\b|\bPN\b)/i.test(key) && (typeof value === "string" || typeof value === "number"));
+        const attributes = Object.entries(row.values).filter(([key, value]) => /(?:артикул|масса|диаметр|толщина|длина|материал|давление|цена,|\bDN\b|\bPN\b)/i.test(key) && (typeof value === "string" || typeof value === "number"));
         return {
           key: row.key, category: row.categoryName, name: short(row.name, 180), active: row.active, incomplete: row.incomplete,
           details: pick(row.values, keys), attributes: Object.fromEntries(attributes.slice(0, 20).map(([key, value]) => [key.slice(0, 120), number(value) ?? short(value, 180)])),
@@ -192,7 +193,10 @@ export function createAssistantDataTools(access: AssistantDataAccess) {
       const matches = source.items.filter(item => { const text = normalize(`${item.id} ${item.family} ${item.catalogId} ${item.fields.map(field => `${field.headerPath.join(" ")} ${String(field.value ?? "")}`).join(" ")}`); return terms.every(term => text.includes(term)); });
       const result = page(matches, offset, 5);
       return { title: "База комплектующих", data: { origin: source.origin, databaseRevision: source.databaseRevision, ...result,
-        items: result.items.map(item => ({ id: item.id, catalogId: item.catalogId, family: short(item.family), fields: item.fields.slice(0,30).map(field => ({ name: field.headerPath.join(" / ").slice(0,180), value: typeof field.value === "boolean" ? field.value : number(field.value) ?? short(field.value) })), prices: item.prices.slice(0,8).map(price => ({ label: short(price.label), amount: number(price.amount), currency: short(price.currency,10) })) })) } };
+        items: result.items.map(item => ({ id: item.id, catalogId: item.catalogId, family: short(item.family),
+          fields: item.fields.slice(0,30).map(field => ({ name: catalogFieldLabel(item.catalogId,field).slice(0,180), value: typeof field.value === "boolean" ? field.value : number(field.value) ?? short(field.value) })),
+          prices: item.prices.filter(price => !isDimensionQuote(item.catalogId,price)).slice(0,8).map(price => ({ label: short(quoteLabel(item.catalogId,price)), amount: number(price.amount), currency: short(price.currency,10) }))
+        })) } };
     }
     const pattern = `%${query.replace(/[!%_]/g, character => `!${character}`)}%`;
     // Fixed projections and bound values: no SQL, table names or owner IDs supplied by the model.

@@ -58,7 +58,7 @@ HEADER_WORDS = re.compile(
     r"артикул|обозначение|единица|норма)(?:\b|,)",
     re.IGNORECASE,
 )
-PRICE_WORDS = re.compile(r"цен|стоим", re.IGNORECASE)
+PRICE_WORDS = re.compile(r"\b(?:цена|стоимость)\b|^\s*цены\b", re.IGNORECASE)
 FORMULA_REF = re.compile(
     r"(?:(?:'([^']+)'|([\wА-Яа-яЁё .()№-]+))!)?\$?([A-Z]{1,3})\$?(\d+)",
     re.UNICODE,
@@ -382,25 +382,15 @@ def parse_tables(worksheet_formula, worksheet_values, formula_map, sheet_id: str
                 if not fields:
                     continue
                 record_id = f"{sheet_id}-{table_number + 1:03d}-r{source_row:04d}"
-                prices = []
                 source_urls = []
                 for field in fields:
-                    header_text = " / ".join(field["headerPath"])
-                    amount = numeric_value(field["value"])
-                    if amount is not None and amount > 0 and PRICE_WORDS.search(header_text):
-                        prices.append({
-                            "label": header_text or "Цена",
-                            "amount": amount,
-                            "currency": "RUB",
-                            "sourceColumn": field["column"],
-                        })
                     if field.get("sourceUrl") and field["sourceUrl"] not in source_urls:
                         source_urls.append(field["sourceUrl"])
                 records.append({
                     "id": record_id,
                     "sourceRow": source_row,
                     "fields": fields,
-                    "prices": prices,
+                    "prices": rebuild_prices(fields),
                     "sourceUrls": source_urls,
                 })
             table_number += 1
@@ -423,11 +413,15 @@ def parse_tables(worksheet_formula, worksheet_values, formula_map, sheet_id: str
 def rebuild_prices(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     prices = []
     for field in fields:
-        label = " / ".join(field["headerPath"])
+        # Only the leaf identifies the metric. Parent labels describe the family
+        # or variant (e.g. «эксцентрические» contains «цен» even for a diameter).
+        path = field["headerPath"]
+        if not path or not PRICE_WORDS.search(path[-1]):
+            continue
         amount = numeric_value(field["value"])
-        if amount is not None and amount > 0 and PRICE_WORDS.search(label):
+        if amount is not None and amount > 0:
             prices.append({
-                "label": label or "Цена",
+                "label": " / ".join(path),
                 "amount": amount,
                 "currency": "RUB",
                 "sourceColumn": field["column"],

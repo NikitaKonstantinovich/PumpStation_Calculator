@@ -51,10 +51,18 @@ async function bindingCatalog(): Promise<BindingData> {
     return {...full,items:[...rows.values()]};
   }
   // Deliberately includes inactive records and every typed attribute (including dates and false).
+  const views = await all("SELECT name FROM sqlite_master WHERE type='view' AND name IN ('component_field_definitions','component_catalog_prices')");
+  if (views.length === 1) throw new Error("Неполная миграция полей комплектующих 0023.");
+  // Pre-0023 and workbook-only profiles use the same projection in component-fields.ts.
+  const definitions = views.length ? "component_field_definitions" : "attribute_definitions";
+  const quotes = views.length ? "component_catalog_prices" : "component_prices";
   const [items, fields, prices, catalogs] = await Promise.all([
     all("SELECT c.*,c.source_id AS sourceId,cat.source_id AS catalogId,f.source_id AS tableId,f.title AS family,cat.source_sheet AS sourceSheet FROM components c JOIN component_families f ON f.id=c.family_id JOIN component_catalogs cat ON cat.id=f.catalog_id WHERE cat.import_id=? ORDER BY c.id",active.id),
-    all("SELECT v.*,a.source_column AS sourceColumn,a.header_path_json AS headerPath,a.unit FROM component_attribute_values v JOIN attribute_definitions a ON a.id=v.attribute_definition_id JOIN component_families f ON f.id=a.family_id JOIN component_catalogs cat ON cat.id=f.catalog_id WHERE cat.import_id=? ORDER BY v.id",active.id),
-    all("SELECT p.* FROM component_prices p JOIN components c ON c.id=p.component_id JOIN component_families f ON f.id=c.family_id JOIN component_catalogs cat ON cat.id=f.catalog_id WHERE cat.import_id=?",active.id),
+    all(`SELECT v.*,a.source_column AS sourceColumn,a.header_path_json AS headerPath,a.unit${views.length ? ",a.field_key,a.variant" : ""}
+      FROM component_attribute_values v JOIN ${definitions} a ON a.id=v.attribute_definition_id
+      JOIN component_families f ON f.id=a.family_id JOIN component_catalogs cat ON cat.id=f.catalog_id WHERE cat.import_id=? ORDER BY v.id`,active.id),
+    all(`SELECT p.* FROM ${quotes} p JOIN components c ON c.id=p.component_id JOIN component_families f ON f.id=c.family_id
+      JOIN component_catalogs cat ON cat.id=f.catalog_id WHERE cat.import_id=? ORDER BY p.id`,active.id),
     all("SELECT source_id AS id,name FROM component_catalogs WHERE import_id=?",active.id),
   ]);
   const byComponent = (rows:RecordData[]) => {
