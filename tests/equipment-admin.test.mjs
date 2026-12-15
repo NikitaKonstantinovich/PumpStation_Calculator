@@ -95,6 +95,41 @@ test('complete records preserve zero, false, nested values and inactive rows; fi
   for(const path of ['pump.SLDPRT','assembly.zip','pump.step'])assert.equal(model.cadSource(path),true);
 });
 
+test('column filters use exact displayed values, preserving zero, false and missing fields separately',()=>{
+  const rows=[0,false,null,undefined,'','A','AB'].map((v,i)=>model.genericEquipment('equipment','test','Проверка',{
+    id:i,model:`Модель ${i}`,...(v===undefined?{}:{value:v}),
+  }));
+  const pick=(...values)=>model.filterEquipmentColumns(rows,new Map([['value',new Set(values)]]));
+  assert.deepEqual(pick(),rows);
+  assert.deepEqual(pick('0'),[rows[0]]);
+  assert.deepEqual(pick('Нет'),[rows[1]]);
+  assert.deepEqual(pick('—'),rows.slice(2,5));
+  assert.deepEqual(pick('A','0'),[rows[0],rows[5]]);
+  assert.deepEqual(model.filterEquipmentColumns(rows,new Map([[model.EQUIPMENT_NAME_COLUMN,new Set(['Модель 0'])]])),[rows[0]]);
+  assert.equal(model.equipmentCellText(rows[0],'name'),'—');
+});
+
+test('column options retain hidden choices and order localized decimals and nominal sizes naturally',()=>{
+  const rows=[10,2.9,2.15,null,-1.5,2.15,10000,10.1].map(value=>({values:{value}}));
+  const selected=new Set(['2,7','10']);
+  assert.deepEqual(model.equipmentFilterOptions(rows,'value',selected),
+    ['-1,5','2,15','2,7','2,9','10','10,1',model.equipmentValue(10000),'—']);
+  assert.deepEqual([...selected],['2,7','10']);
+  const sizes=['PN100','PN16','PN6','PN16'].map(PN=>({values:{PN}}));
+  assert.deepEqual(model.equipmentFilterOptions(sizes,'PN'),['PN6','PN16','PN100']);
+});
+
+test('approved product card filters follow the displayed thread, date and passport labels',()=>{
+  const row={productCard:'fastener',values:{
+    'Номинальная резьба':16,'Под резьбу крепежа':12,'Дата цены':'2026-12-01',
+    'Документация':'/api/pumps/catalog-drawings/'+'a'.repeat(64)+'.pdf',
+  }};
+  const fields=[['Номинальная резьба','М16'],['Под резьбу крепежа','М12'],['Дата цены','01.12.2026'],['Документация','Открыть паспорт (PDF)']];
+  for(const [key,label] of fields) assert.deepEqual(model.equipmentFilterOptions([row],key),[label]);
+  const filters=new Map(fields.map(([key,label])=>[key,new Set([label])]));
+  assert.deepEqual(model.filterEquipmentColumns([row,{values:row.values}],filters),[row]);
+});
+
 test('admin catalog uses real categories, durable attachments, access control and safe local file locations',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'equipment-admin-')),sqlite=new DatabaseSync(':memory:');
   const publicRoot=resolve('public'),equipmentRoot=join(directory,'Equipment'),uploaded=join(directory,'uploads'),manifestPath=join(directory,'manifest.json');

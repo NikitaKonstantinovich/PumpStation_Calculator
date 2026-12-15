@@ -5,7 +5,7 @@ import test from "node:test";
 import { loadTs } from "./load-ts.mjs";
 
 const app = name => new URL("../app/" + name + ".ts", import.meta.url);
-const { genericEquipment, equipmentColumns, filterEquipment } = await loadTs(app("equipment-admin"));
+const { genericEquipment, equipmentColumns, filterEquipment, filterEquipmentColumns, equipmentFilterOptions } = await loadTs(app("equipment-admin"));
 const source = JSON.parse(await readFile("public/binding-components.json", "utf8"));
 const items = catalog => source.items.filter(item => item.catalogId === catalog);
 const row = item => genericEquipment("equipment", "binding:" + item.catalogId, item.catalogId, item);
@@ -67,6 +67,28 @@ test("pipe sizes and quotes are shared, searchable and sortable across materials
   assert.equal(row(changed).values["Цена, ₽/м"],123.45);
   changed.prices.splice(changed.prices.indexOf(price),1);
   assert.equal(row(changed).values["Цена, ₽/м"],undefined);
+});
+
+test("pipe column filters combine DN, PN and material across the entire catalogue", () => {
+  const records = pipes.map(row);
+  const filters = new Map([["DN",new Set(["DN100","DN150"])],["PN",new Set(["PN16"])]]);
+  const options = key => equipmentFilterOptions(filterEquipmentColumns(records,filters,key),key,filters.get(key));
+  assert.equal(filterEquipmentColumns(records,filters).length,4);
+  assert.deepEqual(options("PN"),["PN10","PN16","PN25"]);
+  assert.deepEqual(options("Диаметр, мм"),["108","114,3","159","168,3"]);
+  filters.set("Материал",new Set(["AISI304"]));
+  assert.deepEqual(options("Диаметр, мм"),["114,3","168,3"]);
+  assert.deepEqual(new Set(options("Материал")),new Set(["Ст20","AISI304"]));
+  filters.set("Диаметр, мм",new Set(["114,3"]));
+  const matches = filterEquipmentColumns(records,filters);
+  assert.equal(matches.length,1);
+  const {DN, PN, Материал} = matches[0].values;
+  assert.deepEqual([DN, PN, Материал],["DN100","PN16","AISI304"]);
+  filters.set("Материал",new Set(["Ст20"]));
+  assert.deepEqual(filterEquipmentColumns(records,filters),[]);
+  assert.deepEqual(options("Диаметр, мм"),["108","114,3","159"]);
+  filters.clear();
+  assert.deepEqual(filterEquipmentColumns(records,filters),records);
 });
 
 test("reducer geometry never supplies a quote and simultaneous valve and PN variants survive", async () => {

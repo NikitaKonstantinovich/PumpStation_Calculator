@@ -38,16 +38,60 @@ export function equipmentLabel(key: string): string {
   const camel = key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
   return labels[key] ?? labels[camel] ?? key;
 }
+const equipmentNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 8 });
+const equipmentOrder = new Intl.Collator("ru-RU", { numeric: true });
+
 export function equipmentValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Да" : "Нет";
-  if (typeof value === "number") return value.toLocaleString("ru-RU", { maximumFractionDigits: 8 });
+  if (typeof value === "number") return equipmentNumber.format(value);
   if (typeof value === "object") return Array.isArray(value) ? `${value.length} значений` : `${Object.keys(value).length} характеристик`;
   return String(value);
 }
 export function equipmentColumns(rows: EquipmentRow[]) {
   return [...new Set(rows.flatMap(row => Object.keys(row.values).filter(key => row.values[key] === null || typeof row.values[key] !== "object")))];
 }
+export type EquipmentFilters = ReadonlyMap<string, ReadonlySet<string>>;
+export const EQUIPMENT_NAME_COLUMN = "$equipment";
+
+export function equipmentCellText(row: EquipmentRow, key: string): string {
+  if (key === EQUIPMENT_NAME_COLUMN) return row.name;
+  const value = row.values[key];
+  if (row.productCard) {
+    if (key === "Дата цены" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))
+      return value.split("-").reverse().join(".");
+    if ((key === "Номинальная резьба" || key === "Под резьбу крепежа") && typeof value === "number")
+      return `М${value}`;
+    if (key === "Документация" && typeof value === "string" && /^\/api\/pumps\/catalog-drawings\/[0-9a-f]{64}\.pdf$/.test(value))
+      return "Открыть паспорт (PDF)";
+  }
+  return equipmentValue(value);
+}
+
+// A column's own menu must still offer alternatives to its current selection.
+export function filterEquipmentColumns(rows: EquipmentRow[], filters: EquipmentFilters, except?: string): EquipmentRow[] {
+  const active = [...filters].filter(([key, selected]) => key !== except && selected.size);
+  return active.length ? rows.filter(row => active.every(([key, selected]) => selected.has(equipmentCellText(row, key)))) : rows;
+}
+
+export function equipmentFilterOptions(rows: EquipmentRow[], key: string, selected?: ReadonlySet<string>): string[] {
+  const values = new Set(selected);
+  for (const row of rows) values.add(equipmentCellText(row, key));
+  const numbers = new Map<string, number>();
+  for (const value of values) {
+    // The Russian display format uses a decimal comma and non-breaking thousands separators.
+    if (/^[+-]?\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?$/.test(value))
+      numbers.set(value, Number(value.replace(/[ \u00a0\u202f]/g, "").replace(",", ".")));
+  }
+  return [...values].sort((a, b) => {
+    if (a === "—" || b === "—") return Number(a === "—") - Number(b === "—");
+    const left = numbers.get(a), right = numbers.get(b);
+    if (left !== undefined && right !== undefined) return left - right;
+    if (left !== undefined || right !== undefined) return left === undefined ? 1 : -1;
+    return equipmentOrder.compare(a, b);
+  });
+}
+
 export function pumpEquipment(pump: Pump): EquipmentRow {
   return { key: `pump:${pump.id}`, category:"pumps", categoryName:"Насосы", name:pump.model, pump:true,
     active:pump.active !== false, incomplete:!pump.manufacturer || pump.power == null || pump.price == null || !pump.curve?.length,
@@ -82,12 +126,13 @@ export function filterEquipment(rows: EquipmentRow[], options: { search: string;
   return rows.filter(row => {
     if (options.status === "inactive" && row.active || options.status === "incomplete" && !row.incomplete) return false;
     if (options.field && !equipmentValue(row.values[options.field]).toLocaleLowerCase("ru").includes(options.value.toLocaleLowerCase("ru"))) return false;
+    if (!words.length) return true;
     const rating = row.category === UNION_EQUIPMENT_CATEGORY ? `DN${row.values.DN} PN${row.values.PN}` : "";
     const text = `${row.name} ${row.key} ${rating} ${JSON.stringify(row.values)}`.toLocaleLowerCase("ru");
     return words.every(word => text.includes(word));
   }).sort((a,b) => {
     const left = options.sort === "name" ? a.name : a.values[options.sort], right = options.sort === "name" ? b.name : b.values[options.sort];
-    const order = left == null ? right == null ? 0 : 1 : right == null ? -1 : typeof left === "number" && typeof right === "number" ? left-right : equipmentValue(left).localeCompare(equipmentValue(right),"ru",{numeric:true});
+    const order = left == null ? right == null ? 0 : 1 : right == null ? -1 : typeof left === "number" && typeof right === "number" ? left-right : equipmentOrder.compare(equipmentValue(left),equipmentValue(right));
     return (options.descending ? -order : order) || a.key.localeCompare(b.key);
   });
 }
