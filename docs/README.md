@@ -15,7 +15,7 @@
 
 - [Подбор насосов](assistant/knowledge/03-pump-selection.md), [гидравлическая кривая](hydraulic-curves.md), [карточка насоса](assistant/knowledge/04-curves-and-card.md).
 - [DN и давление](assistant/knowledge/05-dn-pressure.md), [межосевые расстояния](node-spacing-sources.md), [конструктор коллекторов](collector-constructor.md).
-- [Спецификация и её готовность](specification-consistency.md), [вставки](specification-insertions.md), [гидравлика и КИП](specification-hydraulics-instruments.md).
+- [Спецификация, результаты расчёта, запись установки и экспорт](specification-consistency.md), [вставки](specification-insertions.md), [гидравлика и КИП](specification-hydraulics-instruments.md).
 - [Шкаф управления и рама](assistant/knowledge/10-cabinets-frame.md), [расчёт гнутой рамы](bent-frame-calculation.md), [рама из швеллера](horizontal-channel-frame.md).
 - [Ошибки и предупреждения](diagnostics.md), [проверка давления](pressure-checks.md).
 
@@ -30,7 +30,7 @@
 
 - [Установка и команды сборки](../README.md), [локальный профиль full и хранилище](local-project-storage.md), [размещение beta на Windows](beta-0.1-windows-hosting.md).
 - [Права и пользователи](user-administration.md), [базовые значения](base-values.md), [заведение насоса](item-entry.md).
-- [База комплектующих](equipment-admin.md), [расчёт и сохранение вставок](component-calculator.md).
+- [База комплектующих, фильтры и сравнение труб](equipment-admin.md), [расчёт и сохранение вставок](component-calculator.md), [миграции локальной D1](local-project-storage.md).
 - [Сборка справки](help-center.md), [проверяемые статьи Pump-ика](assistant/README.md).
 
 Датированные отчёты исследований и перечни проверок хранятся в репозитории как источники. В Центре помощи публикуются проверенные руководства и справочники.

@@ -30,3 +30,7 @@ app/threaded-unions.ts text eol=lf
 app/use-incremental-calculation.ts text eol=lf
 # This deployed source has mixed line endings. Retain its exact bytes.
 app/component-insert-3d-server.ts -text !eol whitespace=trailing-space,space-before-tab,cr-at-eol
+
+# The help and assistant checks compare generated JSON byte for byte.
+app/help-documents.json text eol=lf
+app/assistant-knowledge.json text eol=lf
